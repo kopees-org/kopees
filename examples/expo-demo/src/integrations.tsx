@@ -1,0 +1,64 @@
+import React from 'react';
+import { Platform } from 'react-native';
+import LottieView from 'lottie-react-native';
+import * as Haptics from 'expo-haptics';
+import type { LottieRenderProps, PermissionResult } from '@kopees/react-native';
+
+export type Logger = (kind: 'info' | 'ok' | 'warn' | 'error', message: string) => void;
+
+/** The SDK has no native deps: the host app injects Lottie, haptics and permissions. */
+export function renderLottie({ source, loop, speed, height }: LottieRenderProps) {
+  return (
+    <LottieView
+      source={source as React.ComponentProps<typeof LottieView>['source']}
+      autoPlay
+      loop={loop}
+      speed={speed}
+      style={{ width: '100%', height }}
+    />
+  );
+}
+
+export function createHapticHandler(log: Logger) {
+  return (kind: 'selection' | 'impact') => {
+    log('info', `haptic: ${kind}`);
+    const run = kind === 'selection' ? Haptics.selectionAsync() : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    run.catch(() => undefined);
+  };
+}
+
+/**
+ * Permission modules are imported lazily so a module that Expo Go doesn't fully support on a
+ * platform (e.g. remote push on Android) can never crash the app at startup.
+ */
+export function createPermissionHandler(log: Logger) {
+  return async (type: 'push' | 'att' | 'location'): Promise<PermissionResult> => {
+    log('info', `permission requested: ${type}`);
+    try {
+      let granted = false;
+      if (type === 'push') {
+        const Notifications = await import('expo-notifications');
+        const res = await Notifications.requestPermissionsAsync();
+        granted = res.granted;
+      } else if (type === 'location') {
+        const Location = await import('expo-location');
+        const res = await Location.requestForegroundPermissionsAsync();
+        granted = res.granted;
+      } else {
+        if (Platform.OS !== 'ios') {
+          log('warn', 'ATT is iOS-only; treating as granted');
+          return 'granted';
+        }
+        const ATT = await import('expo-tracking-transparency');
+        const res = await ATT.requestTrackingPermissionsAsync();
+        granted = res.granted;
+      }
+      const result: PermissionResult = granted ? 'granted' : 'denied';
+      log(granted ? 'ok' : 'warn', `permission ${type}: ${result}`);
+      return result;
+    } catch (err) {
+      log('error', `permission ${type} unavailable here (${String(err)}); returning denied`);
+      return 'denied';
+    }
+  };
+}

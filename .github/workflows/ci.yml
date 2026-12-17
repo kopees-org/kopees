@@ -1,0 +1,105 @@
+# Runs on every pull request and every push to main.
+# A PR can only be merged when all of these jobs are green.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build, typecheck and test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+
+  expo-demo:
+    name: Expo demo typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/expo-demo/package-lock.json
+      - run: npm ci
+      - run: npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/react-native
+      - run: npm ci
+        working-directory: examples/expo-demo
+      - run: npx tsc --noEmit
+        working-directory: examples/expo-demo
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --no-banner --redact -v .
+
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Every commit has a Signed-off-by line
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git log -1 --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
+              echo "::error::Commit $(git log -1 --format='%h %s' "$sha") is missing a Signed-off-by line."
+              missing=1
+            fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "Fix: git rebase --signoff $BASE && git push --force-with-lease"
+            echo "See https://github.com/kopees-org/kopees/blob/main/CONTRIBUTING.md#sign-your-commits-dco"
+            exit 1
+          fi
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target api -t kopees-api .
+      - run: docker build --target studio -t kopees-studio --build-arg VITE_API_URL=http://localhost:8787 .
+      - name: API container answers /health and serves the demo flow
+        run: |
+          docker run -d --name api -p 8787:8787 -e STUDIO_API_KEY=ci_key kopees-api
+          for i in $(seq 1 30); do curl -fs localhost:8787/health && break; sleep 1; done
+          curl -fs 'localhost:8787/v1/flows/main_onboarding?userId=ci' > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8787/v1/workspace)" = 401

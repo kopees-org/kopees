@@ -1,0 +1,116 @@
+<div align="center">
+
+# Kopees
+
+**Open-source, server-driven onboarding for React Native and Expo.**
+Design native onboarding flows visually, A/B test them, and ship changes over the air, with no App Store release.
+
+[Website](https://kopees.com) · [Studio](https://app.kopees.com) · [Docs](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/kopees-org/kopees/discussions)
+
+[![CI](https://github.com/kopees-org/kopees/actions/workflows/ci.yml/badge.svg)](https://github.com/kopees-org/kopees/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@kopees/react-native?label=%40kopees%2Freact-native)](https://www.npmjs.com/package/@kopees/react-native)
+[![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20AGPL--3.0-blue)](LICENSE)
+
+</div>
+
+<!-- TODO: add a Studio screenshot or GIF at docs/assets/studio.png and uncomment:
+<p align="center"><img src="docs/assets/studio.png" alt="Kopees Studio editing an onboarding flow" width="900"></p>
+-->
+
+## Why Kopees
+
+Onboarding is the screen sequence you change most and can ship least often. With Kopees, your app renders onboarding from JSON served by your Kopees API. Change copy, reorder screens, add a quiz, or launch an A/B test from Studio, and users get it on next launch.
+
+- **Native, not a WebView.** `@kopees/react-native` renders with real React Native components.
+- **Never blocks your app.** A 700 ms network budget, then the cached flow, then a bundled fallback. Every payload is schema-validated.
+- **Visual Studio.** A Figma-like editor with a live phone preview, a flow map with branching, themes, light and dark modes, and undo.
+- **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders, trial timelines and more.
+- **Experiments built in.** Weighted variants with deterministic per-user bucketing, plus funnel analytics per screen.
+- **AI-agent ready.** A built-in [MCP](https://modelcontextprotocol.io) server lets Claude, Cursor, Codex and others build and edit flows safely.
+- **Self-host or use the cloud.** Run it on Node, your own Cloudflare account, or use the hosted kopees.com.
+
+## Quick start
+
+### Try the whole stack locally (5 minutes)
+
+```bash
+git clone https://github.com/kopees-org/kopees.git
+cd kopees
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173** for Studio, which comes with a demo flow. The API runs at http://localhost:8787. No accounts or keys are needed.
+
+To see it on your phone, run `npm run dev:expo` and scan the QR code with Expo Go. See [examples/expo-demo](examples/expo-demo/README.md).
+
+### Add the SDK to your app
+
+```bash
+npm install @kopees/react-native @kopees/core
+```
+
+```tsx
+import { OnboardingFlow } from '@kopees/react-native';
+import { DEMO_FLOW } from '@kopees/core';
+
+<OnboardingFlow
+  apiUrl="https://api.kopees.com"   // or your self-hosted API
+  placement="main_onboarding"
+  userId={user.id}
+  fallback={DEMO_FLOW}
+  onComplete={({ answers }) => save(answers)}
+/>
+```
+
+## Connect an AI agent (MCP)
+
+Point any MCP client at your API's `/mcp` endpoint (Streamable HTTP), or run the stdio server:
+
+```bash
+npx -y @kopees/mcp --api-url http://localhost:8787
+```
+
+Studio's **MCP** tab (`/?page=mcp`) has one-click setup for Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Codex and Gemini CLI. Publishing to live apps always requires explicit confirmation.
+
+## Self-hosting
+
+Kopees runs fully without kopees.com. See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) for Node, Docker and your-own-Cloudflare setups.
+
+## How it works
+
+```text
+Studio / AI agents ──edit──► API ──publish──► GET /v1/flows/:placement ──► @kopees/react-native in your app
+                                                (ETag, A/B)                  (cache + fallback, native render)
+```
+
+| Package | What | License |
+|---|---|---|
+| [`packages/core`](packages/core) | Flow schema (Zod) and deterministic engine | Apache-2.0 |
+| [`packages/react-native`](packages/react-native) | React Native / Expo SDK | Apache-2.0 |
+| [`packages/mcp`](packages/mcp) | MCP server for AI agents | Apache-2.0 |
+| [`apps/api`](apps/api) | Hono API on Node or Cloudflare Workers | AGPL-3.0 |
+| [`apps/studio`](apps/studio) | Visual flow builder (Vite + React) | AGPL-3.0 |
+| [`examples/expo-demo`](examples/expo-demo) | Expo app running the SDK on a real device | Apache-2.0 |
+
+More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Contributing
+
+We'd love your help, and first-time contributors are very welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then pick a [`good first issue`](https://github.com/kopees-org/kopees/labels/good%20first%20issue). See the [Roadmap](ROADMAP.md) for where we're heading.
+
+## Community
+
+- [GitHub Discussions](https://github.com/kopees-org/kopees/discussions): questions and ideas
+- [Issues](https://github.com/kopees-org/kopees/issues): bugs and feature requests
+- Security: see [SECURITY.md](SECURITY.md)
+
+Everyone participating agrees to our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Kopees uses an open-core model like Supabase:
+- The SDK, core, MCP server and examples are [Apache-2.0](LICENSE-APACHE). You can use them in any app, commercial or not.
+- The API and Studio are [AGPL-3.0](LICENSE-AGPL). You can self-host them freely. If you offer a modified version as a service, you must share your changes.
+
+Your mobile app is not affected by the AGPL. See [LICENSE](LICENSE) for details.

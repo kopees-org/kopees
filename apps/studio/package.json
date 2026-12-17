@@ -1,0 +1,35 @@
+{
+  "name": "@kopees/studio",
+  "version": "0.1.0",
+  "description": "Kopees Studio: the visual onboarding flow builder.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/kopees-org/kopees/tree/main/apps/studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopees-org/kopees.git",
+    "directory": "apps/studio"
+  },
+  "bugs": {
+    "url": "https://github.com/kopees-org/kopees/issues"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@kopees/core": "^0.1.0",
+    "@kopees/mcp": "^0.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.2.0"
+  }
+}

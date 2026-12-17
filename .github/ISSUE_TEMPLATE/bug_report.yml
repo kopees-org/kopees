@@ -1,0 +1,34 @@
+name: Bug report
+description: Something isn't working as expected.
+labels: ["bug", "needs-triage"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [React Native SDK, Studio, API, MCP, Core schema/engine, Self-hosting, Docs, Not sure]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smaller the better. A flow JSON snippet helps a lot for SDK or Studio bugs.
+      placeholder: |
+        1. ...
+        2. ...
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "@kopees/react-native 0.1.0, Expo SDK 58, iOS 26 / Android 16, Node 22"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      render: text

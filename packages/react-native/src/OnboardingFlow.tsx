@@ -1,0 +1,1884 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Image,
+  Linking,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  useColorScheme,
+  type ImageSourcePropType,
+} from 'react-native';
+import {
+  advanceSession,
+  createFlowSession,
+  getBackgroundFillFallbackHex,
+  getFlowProgress,
+  getScreenById,
+  goBackSession,
+  inferThemeMode,
+  interpolateCopy,
+  isScreenValid,
+  resolveFlowTheme,
+  resolveScreenForMode,
+  type AnswerMap,
+  type Block,
+  type ColorMode,
+  type ElementAction,
+  type ElementAnimation,
+  type Flow,
+  type FlowSessionState,
+  type Theme,
+  type VectorIconName,
+  type VisualMedia,
+} from '@kopees/core';
+import { DEFAULT_API_URL, KopeesClient, type StorageAdapter } from './client.js';
+
+export type PermissionResult = 'granted' | 'denied';
+
+export interface CustomScreenProps {
+  answers: AnswerMap;
+  props?: Record<string, unknown>;
+  onNext: () => void;
+  onSetAnswer: (key: string, value: string | string[] | number | boolean) => void;
+}
+
+export interface LottieRenderProps {
+  source: { uri: string } | unknown;
+  loop: boolean;
+  speed: number;
+  height: number;
+}
+
+export interface OnboardingFlowProps {
+  /** Defaults to https://api.kopees.com */
+  apiUrl?: string;
+  placement: string;
+  userId: string;
+  fallback: Flow;
+  colorScheme?: 'light' | 'dark' | 'system';
+  timeoutMs?: number;
+  storage?: StorageAdapter;
+  nextImageBaseUrl?: string;
+  assetResolver?: Record<string, ImageSourcePropType | unknown>;
+  renderLottie?: (props: LottieRenderProps) => React.ReactNode;
+  userAttributes?: Record<string, string | number | boolean>;
+  customScreens?: Record<string, React.ComponentType<CustomScreenProps>>;
+  onRequestPermission?: (type: 'push' | 'att' | 'location') => Promise<PermissionResult>;
+  onColorModeChange?: (mode: ColorMode) => void;
+  onHaptic?: (kind: 'selection' | 'impact') => void;
+  onComplete: (result: {
+    answers: AnswerMap;
+    flowId: string;
+    variantId: string;
+  }) => void;
+  onDismiss?: () => void;
+}
+
+function buildImageUri(
+  url: string,
+  cacheWithNextImage: boolean,
+  nextImageBaseUrl?: string,
+  width = 640,
+): string {
+  if (!cacheWithNextImage || !nextImageBaseUrl) return url;
+  const origin = nextImageBaseUrl.replace(/\/+$/, '');
+  return `${origin}/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=80`;
+}
+
+export function OnboardingFlow({
+  apiUrl = DEFAULT_API_URL,
+  placement,
+  userId,
+  fallback,
+  colorScheme = 'system',
+  timeoutMs,
+  storage,
+  nextImageBaseUrl,
+  assetResolver = {},
+  renderLottie,
+  userAttributes = {},
+  customScreens = {},
+  onRequestPermission,
+  onColorModeChange,
+  onHaptic,
+  onComplete,
+  onDismiss,
+}: OnboardingFlowProps) {
+  const client = useMemo(
+    () => new KopeesClient({ baseUrl: apiUrl, userId, timeoutMs, storage }),
+    [apiUrl, userId, timeoutMs, storage],
+  );
+
+  const systemScheme = useColorScheme();
+  const [userColorMode, setUserColorMode] = useState<ColorMode | null>(null);
+  const [flow, setFlow] = useState<Flow | null>(null);
+  const [session, setSession] = useState<FlowSessionState | null>(null);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const translateX = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    let active = true;
+    void client.loadFlow(placement, fallback).then(({ flow: loaded }) => {
+      if (!active) return;
+      setFlow(loaded);
+      setSession(createFlowSession(loaded, userAttributes));
+      client.track({
+        event: 'flow_started',
+        flowId: loaded.id,
+        variantId: loaded.variantId,
+        placement: loaded.placement,
+      });
+    });
+    return () => {
+      active = false;
+      void client.flush();
+    };
+  }, [client, placement, fallback]);
+
+  const currentScreen = useMemo(
+    () => (flow && session ? getScreenById(flow, session.currentScreenId) : undefined),
+    [flow, session],
+  );
+
+  useEffect(() => {
+    if (!flow || !currentScreen) return;
+    client.track({
+      event: 'screen_viewed',
+      flowId: flow.id,
+      variantId: flow.variantId,
+      placement: flow.placement,
+      screenId: currentScreen.id,
+    });
+
+    const anim = currentScreen.animation ?? {
+      transition: 'slide_left',
+      durationMs: 260,
+      easing: 'ease_out',
+    };
+    if (anim.transition === 'none') {
+      fadeAnim.setValue(1);
+      translateX.setValue(0);
+      translateY.setValue(0);
+      scaleAnim.setValue(1);
+      return;
+    }
+
+    fadeAnim.setValue(0);
+    translateX.setValue(anim.transition === 'slide_left' ? 28 : 0);
+    translateY.setValue(anim.transition === 'slide_up' ? 24 : 0);
+    scaleAnim.setValue(anim.transition === 'scale' ? 0.94 : 1);
+
+    const run = (val: Animated.Value, toValue: number) =>
+      anim.easing === 'spring'
+        ? Animated.spring(val, { toValue, useNativeDriver: true, damping: 18, stiffness: 180 })
+        : Animated.timing(val, { toValue, duration: anim.durationMs, useNativeDriver: true });
+
+    Animated.parallel([
+      run(fadeAnim, 1),
+      run(translateX, 0),
+      run(translateY, 0),
+      run(scaleAnim, 1),
+    ]).start();
+  }, [flow, currentScreen?.id]);
+
+  if (!flow || !session || !currentScreen) {
+    return null;
+  }
+
+  const activeColorMode: ColorMode =
+    userColorMode ??
+    (colorScheme === 'light' || colorScheme === 'dark'
+      ? colorScheme
+      : systemScheme === 'light' || systemScheme === 'dark'
+        ? systemScheme
+        : inferThemeMode(flow.theme));
+
+  const theme = resolveFlowTheme(flow, activeColorMode);
+  const resolvedScreen = resolveScreenForMode(currentScreen, activeColorMode);
+  const headerBlocks = resolvedScreen.blocks.filter((b) => b.slot === 'header');
+  const bodyBlocks = resolvedScreen.blocks.filter((b) => !b.slot || b.slot === 'body');
+  const footerBlocks = resolvedScreen.blocks.filter((b) => b.slot === 'footer');
+
+  const getBlockHorizontalAlign = (block: Block): 'left' | 'center' | 'right' => {
+    if ('align' in block && block.align) return block.align;
+    return block.layout?.horizontalAlign ?? 'center';
+  };
+  const headerLeftBlocks = headerBlocks.filter((b) => getBlockHorizontalAlign(b) === 'left');
+  const headerCenterBlocks = headerBlocks.filter((b) => getBlockHorizontalAlign(b) === 'center');
+  const headerRightBlocks = headerBlocks.filter((b) => getBlockHorizontalAlign(b) === 'right');
+
+  const handleSetColorMode = (nextMode: ColorMode) => {
+    onHaptic?.('selection');
+    setUserColorMode(nextMode);
+    onColorModeChange?.(nextMode);
+  };
+
+  const handleElementAction = (
+    action: ElementAction,
+    opts?: { permissionType?: 'push' | 'att' | 'location'; url?: string },
+  ) => {
+    switch (action) {
+      case 'none':
+        return;
+      case 'back':
+        handleBack();
+        return;
+      case 'complete':
+        handleFinish(session.answers);
+        return;
+      case 'permission':
+        void handlePermission(opts?.permissionType ?? 'push');
+        return;
+      case 'toggle_theme':
+        handleSetColorMode(activeColorMode === 'dark' ? 'light' : 'dark');
+        return;
+      case 'set_light_mode':
+        handleSetColorMode('light');
+        return;
+      case 'set_dark_mode':
+        handleSetColorMode('dark');
+        return;
+      case 'open_url':
+        if (opts?.url) void Linking.openURL(opts.url);
+        return;
+      case 'skip':
+      case 'next':
+      default:
+        handleNext();
+    }
+  };
+  const progress = getFlowProgress(flow, session);
+  const canContinue = isScreenValid(resolvedScreen, session.answers);
+  const ctaStyle = resolvedScreen.ctaStyle;
+  const rootBgColor = getBackgroundFillFallbackHex(resolvedScreen.backgroundFill, theme.background);
+
+  const justifyContent =
+    resolvedScreen.contentAlign === 'top'
+      ? 'flex-start'
+      : resolvedScreen.contentAlign === 'bottom'
+        ? 'flex-end'
+        : 'center';
+
+  const ctaAlignSelf =
+    ctaStyle?.horizontalAlign === 'left'
+      ? 'flex-start'
+      : ctaStyle?.horizontalAlign === 'right'
+        ? 'flex-end'
+        : 'center';
+
+  const handleSetAnswer = (key: string, value: string | string[] | number | boolean) => {
+    onHaptic?.('selection');
+    setSession((prev) => {
+      if (!prev) return prev;
+      return { ...prev, answers: { ...prev.answers, [key]: value } };
+    });
+    client.track({
+      event: 'answer_selected',
+      flowId: flow.id,
+      variantId: flow.variantId,
+      placement: flow.placement,
+      screenId: currentScreen.id,
+      properties: { key, value },
+    });
+  };
+
+  const handleFinish = (answers: AnswerMap) => {
+    client.track({
+      event: 'flow_completed',
+      flowId: flow.id,
+      variantId: flow.variantId,
+      placement: flow.placement,
+    });
+    onComplete({
+      answers,
+      flowId: flow.id,
+      variantId: flow.variantId,
+    });
+  };
+
+  const handleNext = (overrideAnswers?: AnswerMap) => {
+    onHaptic?.('impact');
+    const nextInput = overrideAnswers ? { ...session, answers: overrideAnswers } : session;
+    const nextState = advanceSession(flow, nextInput);
+    setSession(nextState);
+
+    if (nextState.completed) {
+      handleFinish(nextState.answers);
+    }
+  };
+
+  const handleBack = () => {
+    onHaptic?.('selection');
+    setSession((prev) => (prev ? goBackSession(prev) : prev));
+  };
+
+  const handlePermission = async (type: 'push' | 'att' | 'location') => {
+    const res = onRequestPermission ? await onRequestPermission(type) : 'denied';
+    client.track({
+      event: 'permission_responded',
+      flowId: flow.id,
+      variantId: flow.variantId,
+      placement: flow.placement,
+      screenId: currentScreen.id,
+      properties: { type, result: res },
+    });
+    handleNext();
+  };
+
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: rootBgColor }]}>
+      {/* Optional Full-Screen Background Media Layer */}
+      {resolvedScreen.backgroundMedia && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {resolvedScreen.backgroundMedia.media.kind === 'image_url' && (
+            <Image
+              source={{
+                uri: buildImageUri(
+                  resolvedScreen.backgroundMedia.media.url,
+                  resolvedScreen.backgroundMedia.media.cacheWithNextImage,
+                  nextImageBaseUrl,
+                  1080,
+                ),
+              }}
+              blurRadius={resolvedScreen.backgroundMedia.blurPx}
+              resizeMode="cover"
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          {resolvedScreen.backgroundMedia.media.kind === 'device_asset' &&
+            assetResolver[resolvedScreen.backgroundMedia.media.assetKey] ? (
+              <Image
+                source={
+                  assetResolver[
+                    resolvedScreen.backgroundMedia.media.assetKey
+                  ] as ImageSourcePropType
+                }
+                blurRadius={resolvedScreen.backgroundMedia.blurPx}
+                resizeMode="cover"
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: `rgba(0, 0, 0, ${resolvedScreen.backgroundMedia.overlayOpacity / 100})`,
+              },
+            ]}
+          />
+        </View>
+      )}
+      <View style={styles.topBar}>
+        <View style={styles.topZone}>
+          {resolvedScreen.showBack && session.history.length > 1 ? (
+            <Pressable onPress={handleBack} style={styles.topBtn}>
+              <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>Back</Text>
+            </Pressable>
+          ) : headerLeftBlocks.length === 0 ? (
+            <View style={styles.topBtn} />
+          ) : null}
+          {headerLeftBlocks.map((block) => (
+            <BlockRenderer
+              key={block.id}
+              block={block}
+              theme={theme}
+              colorMode={activeColorMode}
+              inSlot="header"
+              answers={session.answers}
+              attributes={session.attributes}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+              customScreens={customScreens}
+              onSetAnswer={handleSetAnswer}
+              onNext={handleNext}
+              onBack={handleBack}
+              onCompleteNow={() => handleFinish(session.answers)}
+              onRequestPermission={handlePermission}
+              onAction={handleElementAction}
+            />
+          ))}
+        </View>
+
+        <View style={styles.topCenterZone}>
+          {resolvedScreen.showProgress ? (
+            <View style={[styles.progressTrack, { backgroundColor: theme.surface }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${Math.round(progress * 100)}%`, backgroundColor: theme.primary },
+                ]}
+              />
+            </View>
+          ) : null}
+          {headerCenterBlocks.map((block) => (
+            <BlockRenderer
+              key={block.id}
+              block={block}
+              theme={theme}
+              colorMode={activeColorMode}
+              inSlot="header"
+              answers={session.answers}
+              attributes={session.attributes}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+              customScreens={customScreens}
+              onSetAnswer={handleSetAnswer}
+              onNext={handleNext}
+              onBack={handleBack}
+              onCompleteNow={() => handleFinish(session.answers)}
+              onRequestPermission={handlePermission}
+              onAction={handleElementAction}
+            />
+          ))}
+        </View>
+
+        <View style={[styles.topZone, { justifyContent: 'flex-end' }]}>
+          {headerRightBlocks.map((block) => (
+            <BlockRenderer
+              key={block.id}
+              block={block}
+              theme={theme}
+              colorMode={activeColorMode}
+              inSlot="header"
+              answers={session.answers}
+              attributes={session.attributes}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+              customScreens={customScreens}
+              onSetAnswer={handleSetAnswer}
+              onNext={handleNext}
+              onBack={handleBack}
+              onCompleteNow={() => handleFinish(session.answers)}
+              onRequestPermission={handlePermission}
+              onAction={handleElementAction}
+            />
+          ))}
+          {resolvedScreen.skipAllowed ? (
+            <Pressable
+              onPress={() => handleNext()}
+              style={[styles.topBtn, { alignItems: 'flex-end' }]}
+            >
+              <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>Skip</Text>
+            </Pressable>
+          ) : onDismiss ? (
+            <Pressable
+              onPress={() => {
+                client.track({
+                  event: 'flow_dismissed',
+                  flowId: flow.id,
+                  variantId: flow.variantId,
+                  placement: flow.placement,
+                  screenId: resolvedScreen.id,
+                });
+                onDismiss();
+              }}
+              style={[styles.topBtn, { alignItems: 'flex-end' }]}
+            >
+              <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>✕</Text>
+            </Pressable>
+          ) : headerRightBlocks.length === 0 ? (
+            <View style={styles.topBtn} />
+          ) : null}
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Animated.View
+          style={{
+            flex: 1,
+            justifyContent,
+            opacity: fadeAnim,
+            transform: [{ translateX }, { translateY }, { scale: scaleAnim }],
+            gap: resolvedScreen.contentGap ?? 12,
+          }}
+        >
+          {bodyBlocks.map((block) => (
+            <BlockRenderer
+              key={block.id}
+              block={block}
+              theme={theme}
+              colorMode={activeColorMode}
+              inSlot="body"
+              answers={session.answers}
+              attributes={session.attributes}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+              customScreens={customScreens}
+              onSetAnswer={handleSetAnswer}
+              onNext={handleNext}
+              onBack={handleBack}
+              onCompleteNow={() => handleFinish(session.answers)}
+              onRequestPermission={handlePermission}
+              onAction={handleElementAction}
+            />
+          ))}
+        </Animated.View>
+      </ScrollView>
+
+      {(!resolvedScreen.hideCta || footerBlocks.length > 0) && (
+        <View style={[styles.footer, { gap: 10 }]}>
+          {!resolvedScreen.hideCta && (
+            <AnimatedElementWrapper
+              animation={ctaStyle?.animation}
+              triggerKey={resolvedScreen.id}
+            >
+              <Pressable
+                disabled={!canContinue}
+                onPress={() => handleNext()}
+                style={({ pressed }) => [
+                  styles.ctaButton,
+                  {
+                    backgroundColor: ctaStyle?.backgroundColor ?? theme.primary,
+                    borderRadius: ctaStyle?.cornerRadius ?? theme.radius,
+                    height: ctaStyle?.heightPx ?? 52,
+                    alignSelf: ctaAlignSelf,
+                    width:
+                      ctaStyle?.widthMode === 'fixed' && ctaStyle.widthPx
+                        ? ctaStyle.widthPx
+                        : ctaStyle?.widthMode === 'hug'
+                          ? undefined
+                          : '100%',
+                    paddingHorizontal: ctaStyle?.widthMode === 'hug' ? 28 : 16,
+                    transform: [
+                      { translateX: ctaStyle?.offsetX ?? 0 },
+                      { translateY: ctaStyle?.offsetY ?? 0 },
+                      ...(pressed &&
+                      (ctaStyle?.animation?.tapEffect === 'scale' ||
+                        ctaStyle?.animation?.tapEffect === 'bounce')
+                        ? [{ scale: ctaStyle.animation.tapEffect === 'bounce' ? 0.93 : 0.96 }]
+                        : []),
+                    ],
+                    opacity:
+                      ((ctaStyle?.opacity ?? 100) / 100) * (!canContinue ? 0.45 : pressed ? 0.88 : 1),
+                  },
+                ]}
+              >
+                <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
+                  {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes)}
+                </Text>
+              </Pressable>
+            </AnimatedElementWrapper>
+          )}
+          {footerBlocks.map((block) => (
+            <BlockRenderer
+              key={block.id}
+              block={block}
+              theme={theme}
+              colorMode={activeColorMode}
+              inSlot="footer"
+              answers={session.answers}
+              attributes={session.attributes}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+              customScreens={customScreens}
+              onSetAnswer={handleSetAnswer}
+              onNext={handleNext}
+              onBack={handleBack}
+              onCompleteNow={() => handleFinish(session.answers)}
+              onRequestPermission={handlePermission}
+              onAction={handleElementAction}
+            />
+          ))}
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const ICON3D_FALLBACK_EMOJI: Record<string, string> = {
+  rocket: '🚀',
+  shield: '🛡️',
+  sparkle: '✨',
+  trophy: '🏆',
+  bell: '🔔',
+  brain: '🧠',
+  flame: '🔥',
+  heart: '💚',
+  compass: '🧭',
+  crown: '👑',
+  chart: '📈',
+  lock: '🔒',
+};
+
+function NativeMediaView({
+  media,
+  theme,
+  nextImageBaseUrl,
+  assetResolver,
+  renderLottie,
+}: {
+  media?: VisualMedia;
+  theme: Theme;
+  nextImageBaseUrl?: string;
+  assetResolver: Record<string, ImageSourcePropType | unknown>;
+  renderLottie?: (props: LottieRenderProps) => React.ReactNode;
+}) {
+  if (!media) return null;
+
+  switch (media.kind) {
+    case 'emoji':
+      return <Text style={styles.heroEmoji}>{media.value}</Text>;
+
+    case 'icon3d':
+      return (
+        <View
+          style={[
+            styles.icon3dBadge,
+            {
+              width: media.size,
+              height: media.size,
+              borderRadius: Math.round(media.size * 0.28),
+              backgroundColor: theme.surfaceActive,
+              borderColor: theme.primary,
+            },
+          ]}
+        >
+          <Text style={{ fontSize: Math.round(media.size * 0.5) }}>
+            {ICON3D_FALLBACK_EMOJI[media.name] ?? '✨'}
+          </Text>
+        </View>
+      );
+
+    case 'illustration':
+      return (
+        <View
+          style={[
+            styles.illustrationBox,
+            {
+              height: media.height,
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: theme.radius,
+            },
+          ]}
+        >
+          <Text style={{ color: theme.accent, fontWeight: '600', fontSize: 13 }}>
+            ✦ {media.name.replace('_', ' ')}
+          </Text>
+        </View>
+      );
+
+    case 'image_url':
+      return (
+        <Image
+          source={{
+            uri: buildImageUri(
+              media.url,
+              media.cacheWithNextImage,
+              nextImageBaseUrl,
+              media.width * 2,
+            ),
+          }}
+          accessibilityLabel={media.alt}
+          resizeMode={media.fit}
+          style={{
+            width: media.width,
+            height: media.height,
+            borderRadius: theme.radius,
+          }}
+        />
+      );
+
+    case 'device_asset': {
+      const localSource = assetResolver[media.assetKey] as ImageSourcePropType | undefined;
+      if (!localSource) return null;
+      return (
+        <Image
+          source={localSource}
+          accessibilityLabel={media.alt}
+          resizeMode="contain"
+          style={{
+            width: media.width,
+            height: media.height,
+            borderRadius: theme.radius,
+          }}
+        />
+      );
+    }
+
+    case 'lottie_url':
+      return renderLottie ? (
+        <>
+          {renderLottie({
+            source: { uri: media.url },
+            loop: media.loop,
+            speed: media.speed,
+            height: media.height,
+          })}
+        </>
+      ) : null;
+
+    case 'lottie_asset': {
+      const localLottie = assetResolver[media.assetKey];
+      return renderLottie && localLottie ? (
+        <>
+          {renderLottie({
+            source: localLottie,
+            loop: media.loop,
+            speed: media.speed,
+            height: media.height,
+          })}
+        </>
+      ) : null;
+    }
+  }
+}
+
+const VECTOR_ICON_GLYPHS: Record<VectorIconName, string> = {
+  theme_auto: '☀',
+  sun: '☀',
+  moon: '☾',
+  arrow_right: '→',
+  arrow_left: '←',
+  chevron_right: '›',
+  chevron_left: '‹',
+  close: '✕',
+  check: '✓',
+  skip_forward: '⏭',
+  bell: '🔔',
+  sparkles: '✦',
+  star: '★',
+  heart: '♥',
+  shield: '🛡',
+  lock: '🔒',
+  settings: '⚙',
+  info: 'ⓘ',
+  help: '?',
+  user: '👤',
+  home: '⌂',
+  bolt: '⚡',
+  flame: '🔥',
+  globe: '🌐',
+  eye: '◉',
+  share: '↗',
+};
+
+function getNativeIconGlyph(name: VectorIconName, colorMode: ColorMode): string {
+  if (name === 'theme_auto') return colorMode === 'dark' ? '☀' : '☾';
+  return VECTOR_ICON_GLYPHS[name] ?? '✦';
+}
+
+interface BlockRendererProps {
+  block: Block;
+  theme: Theme;
+  colorMode: ColorMode;
+  inSlot: 'header' | 'body' | 'footer';
+  answers: AnswerMap;
+  attributes: Record<string, string | number | boolean>;
+  nextImageBaseUrl?: string;
+  assetResolver: Record<string, ImageSourcePropType | unknown>;
+  renderLottie?: (props: LottieRenderProps) => React.ReactNode;
+  customScreens: Record<string, React.ComponentType<CustomScreenProps>>;
+  onSetAnswer: (key: string, value: string | string[] | number | boolean) => void;
+  onNext: (overrideAnswers?: AnswerMap) => void;
+  onBack: () => void;
+  onCompleteNow: () => void;
+  onRequestPermission: (type: 'push' | 'att' | 'location') => Promise<void>;
+  onAction: (
+    action: ElementAction,
+    opts?: { permissionType?: 'push' | 'att' | 'location'; url?: string },
+  ) => void;
+}
+
+function BlockRenderer({
+  block,
+  theme,
+  colorMode,
+  inSlot,
+  answers,
+  attributes,
+  nextImageBaseUrl,
+  assetResolver,
+  renderLottie,
+  customScreens,
+  onSetAnswer,
+  onNext,
+  onBack,
+  onCompleteNow,
+  onRequestPermission,
+  onAction,
+}: BlockRendererProps) {
+  const t = (str: string) => interpolateCopy(str, answers, attributes);
+  const layout = block.layout;
+  const alignSelf =
+    layout?.horizontalAlign === 'left'
+      ? ('flex-start' as const)
+      : layout?.horizontalAlign === 'right'
+        ? ('flex-end' as const)
+        : ('center' as const);
+
+  const vAlign = inSlot === 'body' ? layout?.verticalAlign ?? 'flow' : 'flow';
+  const isPinned = vAlign !== 'flow';
+
+  const wrapperStyle = {
+    opacity: layout ? layout.opacity / 100 : 1,
+    paddingHorizontal: layout?.paddingX ?? 0,
+    paddingVertical: layout?.paddingY ?? 0,
+    ...(isPinned
+      ? {
+          position: 'absolute' as const,
+          left: 0,
+          right: 0,
+          zIndex: 10,
+          ...(vAlign === 'top'
+            ? { top: 0 }
+            : vAlign === 'bottom'
+              ? { bottom: 0 }
+              : { top: '45%' as const }),
+        }
+      : inSlot === 'header'
+        ? {
+            alignSelf: 'center' as const,
+          }
+        : {
+            alignSelf,
+            width:
+              layout?.widthMode === 'fixed' && layout.widthPx
+                ? layout.widthPx
+                : layout?.widthMode === 'hug'
+                  ? undefined
+                  : ('100%' as const),
+          }),
+    transform: layout
+      ? [{ translateX: layout.offsetX }, { translateY: layout.offsetY }]
+      : undefined,
+  };
+
+  const cardSurface = layout?.backgroundColor ?? theme.surface;
+  const cardBorder = layout?.borderColor ?? theme.border;
+  const elText = layout?.textColor ?? theme.textPrimary;
+  const elAccent = layout?.accentColor ?? theme.accent;
+
+  const content = (() => {
+    switch (block.type) {
+      case 'heading':
+        return (
+          <Text
+            style={{
+              fontSize: block.fontSize,
+              fontWeight: block.fontWeight,
+              textAlign: block.align,
+              color: block.textColor ?? elText,
+              lineHeight: Math.round(block.fontSize * block.lineHeight),
+            }}
+          >
+            {t(block.text)}
+          </Text>
+        );
+
+      case 'subtext':
+        return (
+          <Text
+            style={{
+              fontSize: block.fontSize,
+              fontWeight: block.fontWeight,
+              textAlign: block.align,
+              color: block.textColor ?? layout?.textColor ?? theme.textSecondary,
+              lineHeight: Math.round(block.fontSize * block.lineHeight),
+            }}
+          >
+            {t(block.text)}
+          </Text>
+        );
+
+      case 'badge': {
+        const badgeAlign =
+          block.align === 'left'
+            ? 'flex-start'
+            : block.align === 'right'
+              ? 'flex-end'
+              : 'center';
+        return (
+          <View
+            style={[
+              styles.badge,
+              {
+                alignSelf: badgeAlign,
+                backgroundColor: block.bgColor ?? cardSurface,
+                borderColor: block.borderColor ?? cardBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.badgeText, { color: block.textColor ?? elAccent }]}>
+              {t(block.text)}
+            </Text>
+          </View>
+        );
+      }
+
+      case 'media': {
+        const alignItems =
+          block.align === 'left'
+            ? 'flex-start'
+            : block.align === 'right'
+              ? 'flex-end'
+              : 'center';
+        return (
+          <View
+            style={{
+              alignItems,
+              marginHorizontal: block.fullBleed ? -22 : 0,
+            }}
+          >
+            <NativeMediaView
+              media={block.media}
+              theme={theme}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+            />
+          </View>
+        );
+      }
+
+      case 'icon': {
+        const iconAlign =
+          block.align === 'left'
+            ? 'flex-start'
+            : block.align === 'right'
+              ? 'flex-end'
+              : 'center';
+        const bg =
+          block.bgColor ??
+          (block.variant === 'filled'
+            ? theme.primary
+            : block.variant === 'tinted'
+              ? cardSurface
+              : 'transparent');
+        const fg =
+          block.iconColor ??
+          (block.variant === 'filled'
+            ? theme.primaryText
+            : block.variant === 'tinted'
+              ? elText
+              : elText);
+        const radius =
+          block.shape === 'circle'
+            ? 999
+            : block.shape === 'rounded'
+              ? Math.round(block.containerSize * 0.28)
+              : 4;
+        const glyph = getNativeIconGlyph(block.icon, colorMode);
+        return (
+          <View style={{ alignItems: inSlot === 'header' ? 'center' : iconAlign }}>
+            <Pressable
+              accessibilityLabel={block.label ?? block.icon}
+              onPress={() =>
+                onAction(block.action, { permissionType: block.permissionType, url: block.url })
+              }
+              style={{
+                minWidth: block.containerSize,
+                height: block.containerSize,
+                paddingHorizontal: block.showLabel && block.label ? 12 : 0,
+                borderRadius: radius,
+                backgroundColor: bg,
+                borderWidth: block.variant === 'outline' || block.variant === 'tinted' ? 1 : 0,
+                borderColor: block.borderColor ?? cardBorder,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <Text style={{ fontSize: block.size, color: fg }}>{glyph}</Text>
+              {block.showLabel && block.label ? (
+                <Text style={{ fontSize: 13, fontWeight: '600', color: fg }}>
+                  {t(block.label)}
+                </Text>
+              ) : null}
+            </Pressable>
+          </View>
+        );
+      }
+
+      case 'switch': {
+        const isThemeSwitch = block.action === 'toggle_theme';
+        const answerKey = block.answerKey ?? block.id;
+        const checked = isThemeSwitch
+          ? colorMode === 'dark'
+          : typeof answers[answerKey] === 'boolean'
+            ? (answers[answerKey] as boolean)
+            : block.defaultChecked;
+        const handleToggle = (nextVal: boolean) => {
+          if (isThemeSwitch) {
+            onAction(nextVal ? 'set_dark_mode' : 'set_light_mode');
+          } else if (block.action === 'permission') {
+            onSetAnswer(answerKey, nextVal);
+            if (nextVal) {
+              void onRequestPermission(block.permissionType ?? 'push');
+            }
+          } else {
+            onSetAnswer(answerKey, nextVal);
+          }
+        };
+        const isCompact = block.compact || inSlot === 'header';
+        if (isCompact) {
+          return (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: block.bgColor ?? cardSurface,
+                borderWidth: 1,
+                borderColor: cardBorder,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: block.textColor ?? elText }}>
+                {t(block.label)}
+              </Text>
+              <Switch
+                value={checked}
+                onValueChange={handleToggle}
+                trackColor={{
+                  false: block.inactiveTrackColor ?? cardBorder,
+                  true: block.activeTrackColor ?? theme.primary,
+                }}
+                thumbColor={block.thumbColor ?? '#FFFFFF'}
+              />
+            </View>
+          );
+        }
+        return (
+          <View
+            style={[
+              styles.optionCard,
+              {
+                backgroundColor: block.bgColor ?? cardSurface,
+                borderColor: cardBorder,
+                borderRadius: layout?.cornerRadius ?? theme.radius,
+                justifyContent: 'space-between',
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.optionLabel, { color: block.textColor ?? elText }]}>
+                {t(block.label)}
+              </Text>
+              {block.subtitle ? (
+                <Text style={[styles.optionSub, { color: theme.textSecondary }]}>
+                  {t(block.subtitle)}
+                </Text>
+              ) : null}
+            </View>
+            <Switch
+              value={checked}
+              onValueChange={handleToggle}
+              trackColor={{
+                false: block.inactiveTrackColor ?? cardBorder,
+                true: block.activeTrackColor ?? theme.primary,
+              }}
+              thumbColor={block.thumbColor ?? '#FFFFFF'}
+            />
+          </View>
+        );
+      }
+
+      case 'button': {
+        const bg =
+          block.bgColor ??
+          (block.variant === 'primary'
+            ? theme.primary
+            : block.variant === 'secondary'
+              ? cardSurface
+              : 'transparent');
+        const fg =
+          block.textColor ??
+          (block.variant === 'primary'
+            ? theme.primaryText
+            : block.variant === 'secondary'
+              ? elText
+              : theme.textSecondary);
+        const isSmall = block.size === 'sm' || inSlot === 'header';
+        const btnHeight = layout?.heightPx ?? (isSmall ? 34 : block.size === 'lg' ? 54 : 48);
+        return (
+          <Pressable
+            onPress={() =>
+              onAction(block.action, { permissionType: block.permissionType, url: block.url })
+            }
+            style={[
+              styles.ctaButton,
+              {
+                height: btnHeight,
+                paddingHorizontal: isSmall ? 12 : 18,
+                flexDirection: 'row',
+                gap: 6,
+                backgroundColor: bg,
+                borderRadius: layout?.cornerRadius ?? (isSmall ? 999 : theme.radius),
+                borderWidth: block.variant === 'secondary' ? 1 : 0,
+                borderColor: block.borderColor ?? cardBorder,
+              },
+            ]}
+          >
+            {block.icon ? (
+              <Text style={{ fontSize: isSmall ? 13 : 16, color: fg }}>
+                {getNativeIconGlyph(block.icon, colorMode)}
+              </Text>
+            ) : null}
+            <Text style={[styles.ctaText, { fontSize: isSmall ? 13 : 16, color: fg }]}>
+              {t(block.label)}
+            </Text>
+          </Pressable>
+        );
+      }
+
+      case 'spacer':
+        return (
+          <View style={{ height: block.heightPx, justifyContent: 'center' }}>
+            {block.showDivider && (
+              <View
+                style={{
+                  height: 1,
+                  backgroundColor: block.dividerColor ?? cardBorder,
+                  width: '100%',
+                }}
+              />
+            )}
+          </View>
+        );
+
+      case 'hero': {
+        const alignItems =
+          block.align === 'left'
+            ? 'flex-start'
+            : block.align === 'right'
+              ? 'flex-end'
+              : 'center';
+        return (
+          <View style={[styles.hero, { alignItems }]}>
+            {block.badge && (
+              <View
+                style={[styles.badge, { backgroundColor: cardSurface, borderColor: cardBorder }]}
+              >
+                <Text style={[styles.badgeText, { color: elAccent }]}>{t(block.badge)}</Text>
+              </View>
+            )}
+            {block.media ? (
+              <NativeMediaView
+                media={block.media}
+                theme={theme}
+                nextImageBaseUrl={nextImageBaseUrl}
+                assetResolver={assetResolver}
+                renderLottie={renderLottie}
+              />
+            ) : (
+              block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
+            )}
+            <Text style={[styles.title, { color: elText, textAlign: block.align }]}>
+              {t(block.title)}
+            </Text>
+            {block.subtitle && (
+              <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: block.align }]}>
+                {t(block.subtitle)}
+              </Text>
+            )}
+          </View>
+        );
+      }
+
+      case 'quiz_single': {
+        const selected = answers[block.answerKey];
+        return (
+          <View style={{ gap: 10 }}>
+            {block.question ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
+            ) : null}
+            {block.subtitle ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                {t(block.subtitle)}
+              </Text>
+            ) : null}
+            <View style={{ gap: 10 }}>
+              {block.options.map((opt) => {
+                const isSelected = selected === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => {
+                      onSetAnswer(block.answerKey, opt.id);
+                      if (block.autoAdvance) {
+                        onNext({ ...answers, [block.answerKey]: opt.id });
+                      }
+                    }}
+                    style={[
+                      styles.optionCard,
+                      {
+                        backgroundColor: isSelected ? theme.surfaceActive : cardSurface,
+                        borderColor: isSelected ? theme.primary : cardBorder,
+                        borderRadius: layout?.cornerRadius ?? theme.radius,
+                      },
+                    ]}
+                  >
+                    {opt.emoji && <Text style={styles.optionEmoji}>{opt.emoji}</Text>}
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.optionLabel, { color: elText }]}>
+                        {t(opt.label)}
+                      </Text>
+                      {opt.subtitle && (
+                        <Text style={[styles.optionSub, { color: theme.textSecondary }]}>
+                          {t(opt.subtitle)}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        );
+      }
+
+      case 'quiz_multi': {
+        const selectedList = Array.isArray(answers[block.answerKey])
+          ? (answers[block.answerKey] as string[])
+          : [];
+        const toggle = (id: string) => {
+          const exists = selectedList.includes(id);
+          const next = exists
+            ? selectedList.filter((item) => item !== id)
+            : [...selectedList, id];
+          onSetAnswer(block.answerKey, next);
+        };
+        return (
+          <View style={{ gap: 10 }}>
+            {block.question ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
+            ) : null}
+            {block.subtitle ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                {t(block.subtitle)}
+              </Text>
+            ) : null}
+            <View style={{ gap: 10 }}>
+              {block.options.map((opt) => {
+                const isSelected = selectedList.includes(opt.id);
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => toggle(opt.id)}
+                    style={[
+                      styles.optionCard,
+                      {
+                        backgroundColor: isSelected ? theme.surfaceActive : cardSurface,
+                        borderColor: isSelected ? theme.primary : cardBorder,
+                        borderRadius: layout?.cornerRadius ?? theme.radius,
+                      },
+                    ]}
+                  >
+                    {opt.emoji && <Text style={styles.optionEmoji}>{opt.emoji}</Text>}
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.optionLabel, { color: elText }]}>
+                        {t(opt.label)}
+                      </Text>
+                      {opt.subtitle && (
+                        <Text style={[styles.optionSub, { color: theme.textSecondary }]}>
+                          {t(opt.subtitle)}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={{ color: isSelected ? elAccent : theme.textSecondary }}>
+                      {isSelected ? '✓' : '○'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        );
+      }
+
+      case 'text_input':
+        return (
+          <View style={{ gap: 10 }}>
+            {block.label ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.label)}</Text>
+            ) : null}
+            {block.subtitle ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                {t(block.subtitle)}
+              </Text>
+            ) : null}
+            <TextInput
+              value={
+                typeof answers[block.answerKey] === 'string'
+                  ? (answers[block.answerKey] as string)
+                  : ''
+              }
+              onChangeText={(val) => onSetAnswer(block.answerKey, val)}
+              placeholder={block.placeholder}
+              placeholderTextColor={theme.textSecondary}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: cardSurface,
+                  borderColor: cardBorder,
+                  color: elText,
+                  borderRadius: layout?.cornerRadius ?? theme.radius,
+                },
+              ]}
+            />
+          </View>
+        );
+
+      case 'social_proof':
+        return (
+          <View style={{ gap: 12 }}>
+            <Text style={[styles.ratingText, { color: elAccent }]}>
+              {'★'.repeat(Math.round(block.rating))} {block.rating.toFixed(1)} ·{' '}
+              {block.ratingCountLabel}
+            </Text>
+            {block.headline ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+            ) : null}
+            {block.testimonials.map((item, idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.testimonialCard,
+                  {
+                    backgroundColor: cardSurface,
+                    borderColor: cardBorder,
+                    borderRadius: layout?.cornerRadius ?? theme.radius,
+                  },
+                ]}
+              >
+                <Text style={[styles.quoteText, { color: elText }]}>
+                  “{t(item.quote)}”
+                </Text>
+                <Text style={[styles.authorText, { color: theme.textSecondary }]}>
+                  — {item.author}
+                  {item.role ? `, ${item.role}` : ''}
+                </Text>
+              </View>
+            ))}
+          </View>
+        );
+
+      case 'loader':
+        return (
+          <LoaderBlockView
+            block={block}
+            theme={{
+              ...theme,
+              surface: cardSurface,
+              border: cardBorder,
+              textPrimary: elText,
+              accent: elAccent,
+            }}
+            t={t}
+            onComplete={() => onNext()}
+          />
+        );
+
+      case 'permission':
+        return (
+          <View style={[styles.hero, { alignItems: 'center', gap: 12 }]}>
+            {block.media ? (
+              <NativeMediaView
+                media={block.media}
+                theme={theme}
+                nextImageBaseUrl={nextImageBaseUrl}
+                assetResolver={assetResolver}
+                renderLottie={renderLottie}
+              />
+            ) : (
+              block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
+            )}
+            {block.title ? (
+              <Text style={[styles.title, { color: elText, textAlign: 'center' }]}>
+                {t(block.title)}
+              </Text>
+            ) : null}
+            {block.description ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: 'center' }]}>
+                {t(block.description)}
+              </Text>
+            ) : null}
+            <Pressable
+              onPress={() => void onRequestPermission(block.permissionType)}
+              style={[
+                styles.ctaButton,
+                { backgroundColor: layout?.backgroundColor ?? theme.primary, borderRadius: theme.radius, width: '100%' },
+              ]}
+            >
+              <Text style={[styles.ctaText, { color: layout?.textColor ?? theme.primaryText }]}>
+                {t(block.allowLabel)}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => onNext()} style={{ paddingVertical: 8 }}>
+              <Text style={{ color: theme.textSecondary, fontSize: 15 }}>{t(block.skipLabel)}</Text>
+            </Pressable>
+          </View>
+        );
+
+      case 'feature_list':
+        return (
+          <View style={{ gap: 12 }}>
+            {block.headline ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+            ) : null}
+            {block.subtitle ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                {t(block.subtitle)}
+              </Text>
+            ) : null}
+            <View style={{ gap: 10 }}>
+              {block.items.map((item) => (
+                <View
+                  key={item.id}
+                  style={[
+                    styles.optionCard,
+                    {
+                      backgroundColor: cardSurface,
+                      borderColor: cardBorder,
+                      borderRadius: layout?.cornerRadius ?? theme.radius,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 20, color: elAccent }}>{item.icon}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.optionLabel, { color: elText }]}>
+                      {t(item.title)}
+                    </Text>
+                    {item.description && (
+                      <Text style={[styles.optionSub, { color: theme.textSecondary }]}>
+                        {t(item.description)}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+
+      case 'media_showcase':
+        return (
+          <View style={[styles.hero, { alignItems: 'center' }]}>
+            <NativeMediaView
+              media={block.media}
+              theme={theme}
+              nextImageBaseUrl={nextImageBaseUrl}
+              assetResolver={assetResolver}
+              renderLottie={renderLottie}
+            />
+            {block.captionBadge && (
+              <View
+                style={[styles.badge, { backgroundColor: cardSurface, borderColor: cardBorder }]}
+              >
+                <Text style={[styles.badgeText, { color: elAccent }]}>
+                  {t(block.captionBadge)}
+                </Text>
+              </View>
+            )}
+            {block.title ? (
+              <Text style={[styles.title, { color: elText, textAlign: 'center' }]}>
+                {t(block.title)}
+              </Text>
+            ) : null}
+            {block.description ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: 'center' }]}>
+                {t(block.description)}
+              </Text>
+            ) : null}
+          </View>
+        );
+
+      case 'comparison':
+        return (
+          <View style={{ gap: 12 }}>
+            {block.headline ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+            ) : null}
+            <View style={{ gap: 8 }}>
+              {block.rows.map((row) => (
+                <View
+                  key={row.id}
+                  style={[
+                    styles.testimonialCard,
+                    {
+                      backgroundColor: cardSurface,
+                      borderColor: cardBorder,
+                      borderRadius: layout?.cornerRadius ?? theme.radius,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.optionLabel, { color: elText }]}>
+                    {t(row.metric)}
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      marginTop: 4,
+                    }}
+                  >
+                    <Text style={{ color: theme.textSecondary, fontSize: 13 }}>
+                      {block.beforeLabel}: {row.before}
+                    </Text>
+                    <Text style={{ color: elAccent, fontWeight: '700', fontSize: 13 }}>
+                      {block.afterLabel}: {row.after}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+
+      case 'paywall_handoff':
+        return (
+          <View style={{ gap: 12 }}>
+            {block.badge && (
+              <View
+                style={[
+                  styles.badge,
+                  {
+                    alignSelf: 'flex-start',
+                    backgroundColor: cardSurface,
+                    borderColor: cardBorder,
+                  },
+                ]}
+              >
+                <Text style={[styles.badgeText, { color: elAccent }]}>{t(block.badge)}</Text>
+              </View>
+            )}
+            {block.headline ? (
+              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+            ) : null}
+            <View style={{ gap: 10 }}>
+              {block.timeline.map((step) => (
+                <View
+                  key={step.id}
+                  style={[
+                    styles.optionCard,
+                    {
+                      backgroundColor: cardSurface,
+                      borderColor: cardBorder,
+                      borderRadius: layout?.cornerRadius ?? theme.radius,
+                    },
+                  ]}
+                >
+                  <View
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      backgroundColor: theme.surfaceActive,
+                    }}
+                  >
+                    <Text style={{ color: elAccent, fontWeight: '700', fontSize: 12 }}>
+                      {step.day}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.optionLabel, { color: elText }]}>
+                      {t(step.title)}
+                    </Text>
+                    <Text style={[styles.optionSub, { color: theme.textSecondary }]}>
+                      {t(step.subtitle)}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+
+      case 'custom': {
+        const Component = customScreens[block.componentName];
+        if (!Component) return null;
+        return (
+          <Component
+            answers={answers}
+            props={block.props}
+            onNext={() => onNext()}
+            onSetAnswer={onSetAnswer}
+          />
+        );
+      }
+    }
+  })();
+
+  return (
+    <View style={wrapperStyle}>
+      <AnimatedElementWrapper animation={layout?.animation} triggerKey={block.id}>
+        {content}
+      </AnimatedElementWrapper>
+    </View>
+  );
+}
+
+function AnimatedElementWrapper({
+  animation,
+  triggerKey,
+  children,
+}: {
+  animation?: ElementAnimation;
+  triggerKey: string;
+  children: React.ReactNode;
+}) {
+  const entrance = animation?.entrance ?? 'none';
+  const loop = animation?.loop ?? 'none';
+  const durationMs = animation?.durationMs ?? 380;
+  const delayMs = animation?.delayMs ?? 0;
+  const easing = animation?.easing ?? 'ease_out';
+
+  const opacity = useRef(new Animated.Value(entrance === 'none' ? 1 : 0)).current;
+  const tx = useRef(new Animated.Value(0)).current;
+  const ty = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(1)).current;
+  const loopVal = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (entrance === 'none') {
+      opacity.setValue(1);
+      tx.setValue(0);
+      ty.setValue(0);
+      scale.setValue(1);
+      return;
+    }
+
+    opacity.setValue(0);
+    tx.setValue(entrance === 'slide_left' ? 28 : entrance === 'slide_right' ? -28 : 0);
+    ty.setValue(entrance === 'slide_up' ? 22 : entrance === 'slide_down' ? -22 : 0);
+    scale.setValue(
+      entrance === 'pop' ? 0.72 : entrance === 'scale_in' || entrance === 'blur_in' ? 0.9 : 1,
+    );
+
+    const makeMotion = (val: Animated.Value, toValue: number) =>
+      easing === 'spring' || entrance === 'pop'
+        ? Animated.spring(val, {
+            toValue,
+            tension: 70,
+            friction: 8,
+            useNativeDriver: true,
+          })
+        : Animated.timing(val, {
+            toValue,
+            duration: durationMs,
+            useNativeDriver: true,
+          });
+
+    const anim = Animated.sequence([
+      ...(delayMs > 0 ? [Animated.delay(delayMs)] : []),
+      Animated.parallel([
+        Animated.timing(opacity, { toValue: 1, duration: Math.min(durationMs, 360), useNativeDriver: true }),
+        makeMotion(tx, 0),
+        makeMotion(ty, 0),
+        makeMotion(scale, 1),
+      ]),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [triggerKey, entrance, durationMs, delayMs, easing]);
+
+  useEffect(() => {
+    loopVal.setValue(0);
+    if (loop === 'none') return;
+    const cycleMs = loop === 'float' ? 1600 : loop === 'pulse' ? 1100 : loop === 'wiggle' ? 900 : 1400;
+    const running = Animated.loop(
+      Animated.sequence([
+        Animated.timing(loopVal, { toValue: 1, duration: cycleMs, useNativeDriver: true }),
+        Animated.timing(loopVal, { toValue: 0, duration: cycleMs, useNativeDriver: true }),
+      ]),
+    );
+    running.start();
+    return () => running.stop();
+  }, [loop]);
+
+  if (entrance === 'none' && loop === 'none') {
+    return <>{children}</>;
+  }
+
+  const loopTransforms: Array<Record<string, unknown>> = [];
+  let loopOpacity: Animated.AnimatedInterpolation<number> | undefined;
+
+  if (loop === 'float') {
+    loopTransforms.push({
+      translateY: loopVal.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }),
+    });
+  } else if (loop === 'pulse') {
+    loopTransforms.push({
+      scale: loopVal.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }),
+    });
+  } else if (loop === 'wiggle') {
+    loopTransforms.push({
+      rotate: loopVal.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-3deg', '3deg', '-3deg'] }),
+    });
+  } else if (loop === 'shimmer') {
+    loopOpacity = loopVal.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.65, 1] });
+  }
+
+  return (
+    <Animated.View
+      style={{
+        opacity: loopOpacity ? Animated.multiply(opacity, loopOpacity) : opacity,
+        transform: [
+          { translateX: tx },
+          { translateY: ty },
+          { scale },
+          ...(loopTransforms as never[]),
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function LoaderBlockView({
+  block,
+  theme,
+  t,
+  onComplete,
+}: {
+  block: Extract<Block, { type: 'loader' }>;
+  theme: Theme;
+  t: (s: string) => string;
+  onComplete: () => void;
+}) {
+  const [stepIndex, setStepIndex] = useState(0);
+
+  useEffect(() => {
+    const stepDuration = Math.max(400, Math.floor(block.durationMs / block.steps.length));
+    const interval = setInterval(() => {
+      setStepIndex((prev) => Math.min(prev + 1, block.steps.length));
+    }, stepDuration);
+
+    const doneTimer = setTimeout(() => {
+      if (block.autoAdvance) onComplete();
+    }, block.durationMs);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(doneTimer);
+    };
+  }, [block.id]);
+
+  return (
+    <View style={{ gap: 14 }}>
+      {block.title ? (
+        <Text style={[styles.title, { color: theme.textPrimary, textAlign: 'center' }]}>
+          {t(block.title)}
+        </Text>
+      ) : null}
+      <View style={{ gap: 10 }}>
+        {block.steps.map((step, idx) => {
+          const done = idx < stepIndex;
+          return (
+            <View
+              key={idx}
+              style={[
+                styles.optionCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: done ? theme.primary : theme.border,
+                  borderRadius: theme.radius,
+                },
+              ]}
+            >
+              <Text style={{ color: done ? theme.accent : theme.textSecondary }}>
+                {done ? '✓' : '•'}
+              </Text>
+              <Text style={[styles.optionLabel, { color: theme.textPrimary }]}>{t(step)}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  topZone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  topCenterZone: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  topBtn: { width: 52 },
+  topBtnText: { fontSize: 15, fontWeight: '500' },
+  progressTrack: { flex: 1, height: 6, borderRadius: 999, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 999 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 22, paddingVertical: 20 },
+  hero: { gap: 14 },
+  badge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
+  heroEmoji: { fontSize: 48 },
+  icon3dBadge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+  },
+  illustrationBox: {
+    width: '100%',
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 28, fontWeight: '700', lineHeight: 34 },
+  subtitle: { fontSize: 16, lineHeight: 23 },
+  optionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderWidth: 1.5,
+  },
+  optionEmoji: { fontSize: 22 },
+  optionLabel: { fontSize: 16, fontWeight: '600' },
+  optionSub: { fontSize: 13, marginTop: 2 },
+  input: {
+    borderWidth: 1.5,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+  },
+  ratingText: { fontSize: 14, fontWeight: '700' },
+  testimonialCard: { padding: 16, borderWidth: 1, gap: 8 },
+  quoteText: { fontSize: 15, lineHeight: 22 },
+  authorText: { fontSize: 13, fontWeight: '500' },
+  footer: { paddingHorizontal: 22, paddingBottom: 18, paddingTop: 10 },
+  ctaButton: { height: 52, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { fontSize: 16, fontWeight: '700' },
+});

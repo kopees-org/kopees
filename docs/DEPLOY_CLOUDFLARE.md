@@ -1,0 +1,89 @@
+# Deploying Kopees to Cloudflare (kopees.com)
+
+> **Maintainers only.** This is how the hosted kopees.com is deployed, using `wrangler.kopees.toml`. To run Kopees on your own infrastructure, see [SELF_HOSTING.md](SELF_HOSTING.md).
+
+| Piece | URL | Runs on |
+|---|---|---|
+| Studio (visual builder) | https://app.kopees.com | Static-assets Worker `kopees-studio` ([apps/studio/wrangler.kopees.toml](../apps/studio/wrangler.kopees.toml)) |
+| Edge API + MCP | https://api.kopees.com (MCP at `/mcp`) | Worker `kopees-api` + Durable Object `KopeesHub` + KV `FLOWS` |
+| Marketing (later) | https://kopees.com | reserved |
+
+## How the API runs on Workers
+
+- The whole Hono API runs inside **one Durable Object** (`KopeesHub`, named `default`). It owns the live workspace, the SSE subscribers, published placements and analytics. MCP edits therefore stream to every open Studio exactly as on the Node dev server.
+- State is saved in the Durable Object's SQLite storage and restored when it wakes. That covers the draft flow, revision, Studio view state, activity log, the last 20 undo steps, published placements and up to 50,000 analytics events.
+- Publishing writes the placement to **KV**. `GET /v1/flows/:placement`, the request every app install makes, is answered from KV at the edge without touching the Durable Object. KV is eventually consistent, so a new publish can take up to about 60 seconds to reach every region. That is in line with the flow's own `Cache-Control: max-age=30`.
+- **Auth:** everything except `/health`, `GET /v1/flows/:placement` and `POST /v1/events` requires the workspace key (`STUDIO_API_KEY`). Send it as `X-API-Key`, as `Authorization: Bearer`, or as `?key=` (the SSE stream only). If the secret is missing, the Worker returns 500 rather than falling back to a dev key.
+
+## One-time setup
+
+From the repo root (`npx wrangler login` first if you have not already):
+
+```bash
+# 1. KV namespace for edge flow delivery (already done: id is in apps/api/wrangler.kopees.toml).
+cd apps/api && npx wrangler kv namespace create FLOWS && cd ../..
+
+# 2. Workspace key. The current key is stored in ~/.config/kopees/studio_api_key (mode 600).
+#    To rotate it: generate a new one, upload it, then re-enter it in Studio and your MCP clients.
+(umask 077; openssl rand -base64 32 | tr -d '\n' > ~/.config/kopees/studio_api_key)
+cd apps/api && npx wrangler secret put STUDIO_API_KEY -c wrangler.kopees.toml < ~/.config/kopees/studio_api_key && cd ../..
+
+# 3. Deploy the API. Creates api.kopees.com (DNS record + certificate) automatically.
+npm run deploy:api
+
+# 4. Deploy the Studio (built with VITE_API_URL=https://api.kopees.com). Creates app.kopees.com.
+npm run deploy:studio
+```
+
+The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
+
+## Later deploys
+
+```bash
+npm run deploy          # API, then Studio
+npm run deploy:api      # API only
+npm run deploy:studio   # Studio only
+```
+
+## Check it
+
+```bash
+curl https://api.kopees.com/health
+curl "https://api.kopees.com/v1/flows/main_onboarding?userId=test"
+curl -i https://api.kopees.com/v1/workspace                                   # 401 without key
+curl -H "X-API-Key: $KOPEES_API_KEY" https://api.kopees.com/v1/workspace     # 200
+```
+
+Then open https://app.kopees.com. The Studio asks for the workspace key once and keeps it in the browser's localStorage. If a key is rejected, it asks again.
+
+## Connecting AI agents to production
+
+```bash
+claude mcp add --transport http kopees https://api.kopees.com/mcp \
+  --header "Authorization: Bearer $KOPEES_API_KEY"
+```
+
+When built for production, Studio's **MCP** tab shows the same setup for every client, with the auth header included. The stdio CLI reads `KOPEES_API_URL` and `KOPEES_API_KEY` (the old `ONBOARDKIT_*` names still work).
+
+## Mobile SDK
+
+Point the React Native SDK at the API:
+
+```tsx
+<OnboardingFlow apiUrl="https://api.kopees.com" placement="main_onboarding" ... />
+```
+
+## Test the Worker locally
+
+```bash
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+npm run dev:worker      # http://localhost:8787 inside workerd, with local DO + KV
+```
+
+`npm run dev:api` still runs the plain Node server (in-memory, no key required) for everyday Studio work.
+
+## Known limits
+
+- **One shared workspace and one key.** Everyone who has the key edits the same live draft and can publish. Per-user accounts or multiple workspaces would mean adding auth (for example Cloudflare Access in front of app.kopees.com) and one Durable Object per workspace (`idFromName(workspaceId)`).
+- **Analytics live in a single Durable Object.** That is fine at launch scale. For high event volume, move `/v1/events` to Workers Analytics Engine or Queues → D1.
+- **The key is stored in the browser's localStorage,** so anyone with access to that browser profile can read it. Rotate it with `wrangler secret put STUDIO_API_KEY`.

@@ -1,0 +1,64 @@
+# Deliverables & Acceptance Criteria Checklist
+
+## Deliverable 1: Composable Atomic Block Schema (`@kopees/core`)
+- [x] Add standalone atomic blocks: `heading`, `subtext`, `badge`, `media`, `button`, `spacer` (divider/gap).
+- [x] Add `TypographyStyleSchema` (`fontSize`, `fontWeight`, `textColor`, `align`, `lineHeight`) for text elements.
+- [x] Allow `quiz_single` and `quiz_multi` to omit inline `question`/`subtitle` when paired with standalone `heading` & `subtext` blocks, while keeping backward compatibility for existing payloads.
+- [x] Upgrade `DEMO_FLOW` and all 12 screen templates so screens are composed of editable, independently selectable atomic + interactive blocks (e.g., `heading` + `subtext` + `quiz_single`).
+- [x] Unit tests validate every atomic & compound block, typography, layout offsets, gradients, animations, and routing.
+
+## Deliverable 2: React Native SDK Parity (`@kopees/react-native`)
+- [x] Render all 6 new atomic blocks (`heading`, `subtext`, `badge`, `media`, `button`, `spacer`) with full typography, alignment, width/height, X/Y offset, padding, corner radius, and opacity support.
+- [x] Support inline `button` actions (`next`, `back`, `skip`, `complete`, `permission`).
+- [x] Maintain zero native module requirements (pure TypeScript RN/Expo) and clean `tsc` build.
+
+## Deliverable 3: Element-Level Layers Tree & "+ Add Element" Catalog (`apps/studio`)
+- [x] Left sidebar clearly shows **Screens** AND a dedicated **Layers** tree for the selected screen (`Header`, each individual `Block` in order, and `Footer CTA`).
+- [x] Users can **add any element** (`Heading`, `Subtext`, `Badge`, `Visual Media`, `Quiz Single`, `Quiz Multi`, `Text Input`, `Feature List`, `Social Proof`, `Comparison`, `Loader`, `Permission`, `Trial Timeline`, `Inline Button`, `Spacer / Divider`) onto **any** screen (templated or blank).
+- [x] Users can reorder elements (Up/Down), duplicate elements, and delete elements inside a screen with full Undo/Redo (`⌘Z` / `⌘⇧Z`).
+
+## Deliverable 4: Granular Tap-to-Edit, Drag/Arrow Nudge & Full Inspector (`apps/studio`)
+- [x] Tapping any individual block on the phone preview selects **only that block** (`block:<id>`), never forcing the whole screen stack to move together.
+- [x] Selected element shows Figma-style Forest Green bounding frame + element label + drag-to-nudge handle (`⋮⋮`) with clean Undo snapshots, and supports arrow-key nudging (`↑ ↓ ← →` 2px, `Shift+Arrow` 10px) + 1-click **Reset Position**.
+- [x] Right Inspector edits **every single field** of every block type:
+  - `heading` & `subtext`: text, font size, font weight, line height, alignment, custom text color + theme reset, layout X/Y/W/Pad/opacity/radius/effect.
+  - `quiz_single` & `quiz_multi`: optional inline title & **subtitle/subtext**, answerKey, required/autoAdvance, **full option editing** (emoji + 1-click emoji strip, label, **option subtitle**, add/remove).
+  - `social_proof`: rating, review count, **add/edit/remove testimonials** (author, role, quote).
+  - `feature_list`: **add/edit/remove feature items** (icon, title, description).
+  - `comparison`: before/after labels, **add/edit/remove comparison rows**.
+  - `loader`: duration, **add/edit/remove loader steps**.
+  - `paywall_handoff`: offering key, **add/edit/remove trial timeline steps**.
+  - `badge`, `media`, `button` (including `permissionType`), `spacer`, `text_input`, `permission`, `hero`, `media_showcase`, `custom`: 100% editable.
+
+## Deliverable 5: Production Verification & Autonomous Self-Review
+- [x] All 4 workspace packages compile with zero TypeScript errors (`npm run build`).
+- [x] All unit, Studio template/element, and API tests pass (`npm test` — 14/14 passing).
+- [x] Self-review pass completed and all 7 identified UX/polish issues fixed and verified.
+- [x] `progress.md` updated with complete iteration log and verification results.
+
+## Deliverable 6: Expo Device Demo & Claude Code Project Files (`examples/expo-demo`, `.claude/`)
+- [x] `examples/expo-demo`: an Expo app (SDK 58, RN 0.88) that consumes `@kopees/core` and `@kopees/react-native` from `packages/*/dist` via `metro.config.js`. It has a single React/RN/zod copy (verified with the bundle source map) and is isolated from the root workspace's React 19.3.1 / RN 0.89.
+- [x] It runs on physical iOS and Android devices through Expo Go. The **Local (LAN)** API target is derived automatically from Expo's `hostUri`. The Hosted, Custom and Offline targets also work.
+- [x] The debug panel has: health check, a flow probe (network / cache / fallback source + latency), clear cache, an A/B user-ID regenerator, color scheme and timeout controls, a live event log, and the last completion's answers with copy.
+- [x] Host integrations are injected through SDK props: AsyncStorage `storage`, `expo-haptics`, lazy-loaded permission handlers (push / location / ATT), `lottie-react-native`, and the `customScreens` example (`NativePromo`).
+- [x] Verified: `npx tsc --noEmit` is clean, `npx expo-doctor` passes 20/20, the `expo export` iOS + Android bundles build, the LAN API serves 200 and 304 (ETag), and the SDK client goes network, then cache, then fallback against the LAN API.
+- [ ] Manual device pass of `examples/expo-demo/TESTING.md` on iOS and Android (owner: user).
+- [x] Claude Code project files:
+  - root `CLAUDE.md`;
+  - `.claude/settings.json` (safe allowlist; deploys gated);
+  - 7 skills (`sdui-block-change`, `rn-sdk-change`, `run-expo-demo`, `publish-flow-ota`, `mcp-tool-change`, `verify-and-log`, `deploy-cloudflare`);
+  - the `sdui-parity-reviewer` agent;
+  - `examples/expo-demo/CLAUDE.md`.
+
+## Deliverable 7: Open-source foundations
+
+- [x] Renamed to the `@kopees/*` npm scope, with deprecated aliases for the old export names.
+- [x] Licenses: Apache-2.0 (`packages/*`, `examples/*`) and AGPL-3.0 (`apps/*`), plus root explainer and NOTICE.
+- [x] Contributor docs: README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, GOVERNANCE, ROADMAP, ARCHITECTURE, SELF_HOSTING, MAINTAINING.
+- [x] GitHub issue forms, PR template, CODEOWNERS and labels.
+- [x] CI (build, typecheck and tests on Node 20/22, Expo typecheck, gitleaks, DCO, Docker), Changesets release, CodeQL and Dependabot.
+- [x] `npm run dev` one-command stack, backward-compatibility fixtures and public API contract tests.
+- [x] Self-hostable: generic wrangler configs, `.env.example`, Docker and compose, startup key guard.
+- [ ] First commit with the maintainer's noreply identity (owner: user).
+- [ ] GitHub org, npm org, repo settings, labels, trusted publishing, and security@/conduct@ addresses. See `docs/MAINTAINING.md` (owner: user).
+- [ ] CI green on GitHub, including the Docker job; first `0.1.x` release; repo made public (owner: user).

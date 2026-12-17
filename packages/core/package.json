@@ -1,0 +1,53 @@
+{
+  "name": "@kopees/core",
+  "version": "0.1.0",
+  "description": "Kopees core: the Zod FlowSchema and deterministic flow engine for server-driven mobile onboarding.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/kopees-org/kopees/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopees-org/kopees.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/kopees-org/kopees/issues"
+  },
+  "keywords": [
+    "kopees",
+    "sdui",
+    "server-driven-ui",
+    "onboarding",
+    "schema",
+    "zod"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  }
+}

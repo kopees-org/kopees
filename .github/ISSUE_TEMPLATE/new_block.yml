@@ -1,0 +1,31 @@
+name: New block proposal
+description: Propose a new screen element (block) for onboarding flows.
+labels: ["enhancement", "area:core", "needs-parity"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A new block touches every layer: core schema → SDK → Studio → MCP. See [Making a full-stack change](https://github.com/kopees-org/kopees/blob/main/CONTRIBUTING.md#making-a-full-stack-change).
+  - type: input
+    id: name
+    attributes:
+      label: Block name
+      placeholder: "rating_stars"
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: What onboarding use case needs it?
+    validations: { required: true }
+  - type: textarea
+    id: fields
+    attributes:
+      label: Proposed fields, with defaults
+      render: ts
+      placeholder: |
+        { type: 'rating_stars', id: string, max: number (default 5), answerKey: string, required: boolean (default false) }
+  - type: textarea
+    id: native
+    attributes:
+      label: Does it need anything native (haptics, permissions, animation library)?
+      description: The SDK stays pure TypeScript, so native features must be injected by the host app through props.

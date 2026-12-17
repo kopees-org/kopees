@@ -1,0 +1,404 @@
+import type { Block, Condition, Flow, Screen } from './schema.js';
+
+export type AnswerValue = string | string[] | number | boolean | undefined;
+export type AnswerMap = Record<string, AnswerValue>;
+
+export interface FlowSessionState {
+  currentScreenId: string;
+  history: string[];
+  answers: AnswerMap;
+  attributes: Record<string, string | number | boolean>;
+  completed: boolean;
+}
+
+export const COMPLETE_TARGET = '__complete__';
+
+export interface OutgoingTransition {
+  target: string;
+  isConditional: boolean;
+  isImplicitLinear: boolean;
+  ruleIndex?: number;
+  label?: string;
+}
+
+export interface FlowGraphIssue {
+  code:
+    | 'disconnected_screen'
+    | 'unreachable_screen'
+    | 'no_completion_path'
+    | 'dead_end_screen'
+    | 'missing_target';
+  screenId?: string;
+  screenName?: string;
+  message: string;
+}
+
+/**
+ * Returns every effective outgoing transition for a screen, honoring explicit
+ * `screen.next` rules and suppressing implicit linear fallback when `screen.disconnected` is true.
+ */
+export function getScreenOutgoingTransitions(flow: Flow, screen: Screen): OutgoingTransition[] {
+  const result: OutgoingTransition[] = [];
+  let hasDefaultRule = false;
+
+  screen.next.forEach((rule, idx) => {
+    const isConditional = Boolean(rule.when);
+    if (!isConditional) hasDefaultRule = true;
+    const label = rule.when
+      ? `${rule.when.key} ${rule.when.op === 'eq' ? '=' : rule.when.op} ${String(rule.when.value ?? '')}`
+      : undefined;
+    result.push({
+      target: rule.target,
+      isConditional,
+      isImplicitLinear: false,
+      ruleIndex: idx,
+      label,
+    });
+  });
+
+  if (!hasDefaultRule && !screen.disconnected) {
+    const currentIndex = flow.screens.findIndex((s) => s.id === screen.id);
+    const nextScreen = currentIndex >= 0 ? flow.screens[currentIndex + 1] : undefined;
+    result.push({
+      target: nextScreen ? nextScreen.id : COMPLETE_TARGET,
+      isConditional: false,
+      isImplicitLinear: true,
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Validates flow connectivity & graph integrity before OTA publishing.
+ * Returns an empty array when the flow is fully connected and publish-safe.
+ */
+export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
+  const issues: FlowGraphIssue[] = [];
+  const screenById = new Map(flow.screens.map((s) => [s.id, s]));
+  const entryScreen = screenById.get(flow.entryScreenId);
+
+  if (!entryScreen) {
+    issues.push({
+      code: 'missing_target',
+      message: `Entry screen "${flow.entryScreenId}" does not exist in this flow.`,
+    });
+    return issues;
+  }
+
+  const outgoingMap = new Map<string, string[]>();
+  const reverseMap = new Map<string, Set<string>>();
+  const disconnectedIds = new Set<string>();
+
+  for (const screen of flow.screens) {
+    const transitions = getScreenOutgoingTransitions(flow, screen);
+    const hasDefaultRule = screen.next.some((r) => !r.when);
+    const validTargets: string[] = [];
+
+    if (screen.disconnected && !hasDefaultRule) {
+      disconnectedIds.add(screen.id);
+      issues.push({
+        code: 'disconnected_screen',
+        screenId: screen.id,
+        screenName: screen.name,
+        message: `“${screen.name}” has a broken outgoing connection. Connect its output port to another screen or Paywall Handoff.`,
+      });
+    }
+
+    for (const tr of transitions) {
+      if (tr.target !== COMPLETE_TARGET && !screenById.has(tr.target)) {
+        issues.push({
+          code: 'missing_target',
+          screenId: screen.id,
+          screenName: screen.name,
+          message: `“${screen.name}” points to missing screen "${tr.target}".`,
+        });
+        continue;
+      }
+      validTargets.push(tr.target);
+      let rev = reverseMap.get(tr.target);
+      if (!rev) {
+        rev = new Set<string>();
+        reverseMap.set(tr.target, rev);
+      }
+      rev.add(screen.id);
+    }
+
+    outgoingMap.set(screen.id, validTargets);
+  }
+
+  // Forward BFS from entryScreenId -> detect unreachable / orphan screens
+  const reachable = new Set<string>();
+  const fQueue = [flow.entryScreenId];
+  while (fQueue.length > 0) {
+    const id = fQueue.shift()!;
+    if (reachable.has(id)) continue;
+    reachable.add(id);
+    for (const nextId of outgoingMap.get(id) ?? []) {
+      if (nextId !== COMPLETE_TARGET && !reachable.has(nextId)) {
+        fQueue.push(nextId);
+      }
+    }
+  }
+
+  for (const screen of flow.screens) {
+    if (!reachable.has(screen.id)) {
+      issues.push({
+        code: 'unreachable_screen',
+        screenId: screen.id,
+        screenName: screen.name,
+        message: `“${screen.name}” is not connected to the flow and can never be reached from “${entryScreen.name}”.`,
+      });
+    }
+  }
+
+  // Reverse BFS from COMPLETE_TARGET -> verify paths can reach completion
+  const canComplete = new Set<string>();
+  const rQueue: string[] = Array.from(reverseMap.get(COMPLETE_TARGET) ?? []);
+  while (rQueue.length > 0) {
+    const id = rQueue.shift()!;
+    if (canComplete.has(id)) continue;
+    canComplete.add(id);
+    for (const prevId of reverseMap.get(id) ?? []) {
+      if (!canComplete.has(prevId)) {
+        rQueue.push(prevId);
+      }
+    }
+  }
+
+  if (!canComplete.has(flow.entryScreenId)) {
+    issues.push({
+      code: 'no_completion_path',
+      screenId: entryScreen.id,
+      screenName: entryScreen.name,
+      message: `No path from “${entryScreen.name}” reaches Paywall Handoff. Connect your final screen to Paywall Handoff.`,
+    });
+  } else {
+    for (const screen of flow.screens) {
+      if (reachable.has(screen.id) && !canComplete.has(screen.id) && !disconnectedIds.has(screen.id)) {
+        issues.push({
+          code: 'dead_end_screen',
+          screenId: screen.id,
+          screenName: screen.name,
+          message: `“${screen.name}” leads to a cycle or broken branch that never reaches Paywall Handoff.`,
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
+/**
+ * Deterministic 32-bit FNV-1a hash used for zero-drift A/B bucketing
+ * across Edge API, React Native SDK, and Web Studio.
+ */
+export function hashToBucket(seed: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % 100;
+}
+
+export function selectWeightedVariant<T extends { id: string; weight: number }>(
+  variants: T[],
+  userId: string,
+  salt: string,
+): T {
+  if (variants.length === 0) {
+    throw new Error('Cannot select variant from an empty list');
+  }
+  if (variants.length === 1) {
+    return variants[0]!;
+  }
+
+  const totalWeight = variants.reduce((sum, v) => sum + Math.max(0, v.weight), 0);
+  if (totalWeight <= 0) {
+    return variants[0]!;
+  }
+
+  const bucket = (hashToBucket(`${salt}:${userId}`) / 100) * totalWeight;
+  let cumulative = 0;
+  for (const variant of variants) {
+    cumulative += Math.max(0, variant.weight);
+    if (bucket < cumulative) {
+      return variant;
+    }
+  }
+  return variants[variants.length - 1]!;
+}
+
+/**
+ * Safely interpolates template tokens such as:
+ *   "Welcome, {{answers.name | friend}}!"
+ *   "Campaign: {{attr.utm_campaign | organic}}"
+ */
+export function interpolateCopy(
+  template: string,
+  answers: AnswerMap,
+  attributes: Record<string, string | number | boolean> = {},
+): string {
+  return template.replace(/\{\{\s*([^}|]+?)(?:\s*\|\s*([^}]+?))?\s*\}\}/g, (_match, rawPath, fallback) => {
+    const path = String(rawPath).trim();
+    const defaultVal = fallback !== undefined ? String(fallback).trim() : '';
+
+    let resolved: unknown;
+    if (path.startsWith('answers.')) {
+      resolved = answers[path.slice('answers.'.length)];
+    } else if (path.startsWith('attr.')) {
+      resolved = attributes[path.slice('attr.'.length)];
+    } else {
+      resolved = answers[path] ?? attributes[path];
+    }
+
+    if (resolved === undefined || resolved === null || resolved === '') {
+      return defaultVal;
+    }
+    if (Array.isArray(resolved)) {
+      return resolved.length > 0 ? resolved.join(', ') : defaultVal;
+    }
+    return String(resolved);
+  });
+}
+
+export function evaluateCondition(
+  condition: Condition,
+  answers: AnswerMap,
+  attributes: Record<string, string | number | boolean> = {},
+): boolean {
+  const actual = condition.key.startsWith('attr.')
+    ? attributes[condition.key.slice('attr.'.length)]
+    : answers[condition.key];
+
+  switch (condition.op) {
+    case 'exists':
+      if (Array.isArray(actual)) return actual.length > 0;
+      return actual !== undefined && actual !== null && actual !== '';
+    case 'eq':
+      return actual === condition.value;
+    case 'neq':
+      return actual !== condition.value;
+    case 'contains':
+      if (Array.isArray(actual)) {
+        return condition.value !== undefined && actual.includes(String(condition.value));
+      }
+      if (typeof actual === 'string' && condition.value !== undefined) {
+        return actual.includes(String(condition.value));
+      }
+      return false;
+    default:
+      return false;
+  }
+}
+
+export function createFlowSession(
+  flow: Flow,
+  attributes: Record<string, string | number | boolean> = {},
+): FlowSessionState {
+  return {
+    currentScreenId: flow.entryScreenId,
+    history: [flow.entryScreenId],
+    answers: {},
+    attributes,
+    completed: false,
+  };
+}
+
+export function getScreenById(flow: Flow, screenId: string): Screen | undefined {
+  return flow.screens.find((s) => s.id === screenId);
+}
+
+export function isBlockValid(block: Block, answers: AnswerMap): boolean {
+  if (block.type === 'quiz_single') {
+    if (!block.required) return true;
+    const value = answers[block.answerKey];
+    return typeof value === 'string' && value.length > 0;
+  }
+  if (block.type === 'quiz_multi') {
+    const value = answers[block.answerKey];
+    const count = Array.isArray(value) ? value.length : 0;
+    if (count < block.minSelect) return false;
+    if (block.maxSelect !== undefined && count > block.maxSelect) return false;
+    return true;
+  }
+  if (block.type === 'text_input') {
+    if (!block.required) return true;
+    const value = answers[block.answerKey];
+    return typeof value === 'string' && value.trim().length > 0;
+  }
+  return true;
+}
+
+export function isScreenValid(screen: Screen, answers: AnswerMap): boolean {
+  return screen.blocks.every((block) => isBlockValid(block, answers));
+}
+
+export function resolveNextScreenId(
+  flow: Flow,
+  currentScreen: Screen,
+  answers: AnswerMap,
+  attributes: Record<string, string | number | boolean> = {},
+): string {
+  // 1. Evaluate explicit conditional rules in order
+  for (const rule of currentScreen.next) {
+    if (!rule.when || evaluateCondition(rule.when, answers, attributes)) {
+      return rule.target;
+    }
+  }
+
+  // 2. If explicitly disconnected in Flow Map, do not implicitly fall back linearly
+  if (currentScreen.disconnected) {
+    return COMPLETE_TARGET;
+  }
+
+  // 3. Fall back to linear sequence in flow.screens
+  const currentIndex = flow.screens.findIndex((s) => s.id === currentScreen.id);
+  const nextScreen = flow.screens[currentIndex + 1];
+  return nextScreen ? nextScreen.id : COMPLETE_TARGET;
+}
+
+export function advanceSession(flow: Flow, state: FlowSessionState): FlowSessionState {
+  if (state.completed) return state;
+
+  const currentScreen = getScreenById(flow, state.currentScreenId);
+  if (!currentScreen) {
+    return { ...state, completed: true };
+  }
+
+  const target = resolveNextScreenId(flow, currentScreen, state.answers, state.attributes);
+  if (target === COMPLETE_TARGET || !getScreenById(flow, target)) {
+    return { ...state, completed: true };
+  }
+
+  // Guard against accidental cycles in custom rules
+  if (state.history.length >= flow.screens.length * 2) {
+    return { ...state, completed: true };
+  }
+
+  return {
+    ...state,
+    currentScreenId: target,
+    history: [...state.history, target],
+  };
+}
+
+export function goBackSession(state: FlowSessionState): FlowSessionState {
+  if (state.history.length <= 1) return state;
+  const nextHistory = state.history.slice(0, -1);
+  const prevScreenId = nextHistory[nextHistory.length - 1]!;
+  return {
+    ...state,
+    currentScreenId: prevScreenId,
+    history: nextHistory,
+    completed: false,
+  };
+}
+
+export function getFlowProgress(flow: Flow, state: FlowSessionState): number {
+  if (state.completed) return 1;
+  const index = flow.screens.findIndex((s) => s.id === state.currentScreenId);
+  if (index < 0 || flow.screens.length === 0) return 0;
+  return Math.min(1, (index + 1) / flow.screens.length);
+}

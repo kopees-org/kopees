@@ -1,0 +1,34 @@
+{
+  "name": "@kopees/api",
+  "version": "0.1.0",
+  "description": "Kopees API: flow delivery (ETag/A-B), events, MCP over HTTP. Runs on Node or Cloudflare Workers.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/kopees-org/kopees/tree/main/apps/api#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopees-org/kopees.git",
+    "directory": "apps/api"
+  },
+  "bugs": {
+    "url": "https://github.com/kopees-org/kopees/issues"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p worker/tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.8",
+    "@kopees/core": "^0.1.0",
+    "@kopees/mcp": "^0.1.0",
+    "hono": "^4.7.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "wrangler": "^4.175.0"
+  }
+}

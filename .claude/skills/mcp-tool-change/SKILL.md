@@ -1,0 +1,22 @@
+---
+name: mcp-tool-change
+description: Use when adding, changing or debugging a Kopees MCP tool, resource or prompt in packages/mcp, or the /mcp HTTP transport in apps/api.
+---
+
+# MCP tool changes
+
+## Where things live
+- `packages/mcp/src/engine.ts`: `MCP_TOOL_DEFINITIONS`. Each tool has a name, a description, a Zod input shape and a handler that works on the `WorkspaceAdapter`. Edits must validate atomically against `FlowSchema` and push an undo snapshot.
+- `packages/mcp/src/catalog.ts`: theme presets, screen templates, the element catalog, and the `createMcpBlockByKind` / `createMcpScreenFromTemplate` factories.
+- `packages/mcp/src/server.ts`: tool, resource and prompt registration for the MCP SDK.
+- `packages/mcp/src/bridge.ts`: the HTTP bridge to the live API workspace. `cli.ts` is the stdio entry (`--api-url`).
+- `apps/api/src/app.ts`: `/mcp` Streamable HTTP, plus `/v1/mcp/tools` and `/v1/mcp/execute`.
+- The Studio MCP page (`apps/studio/src/McpPage.tsx`) lists the tool count and setup snippets. Update it if the counts change.
+
+## Rules
+- Tools that change live apps (`publish_flow_ota`) must require `confirm: true`.
+- Write tool descriptions for agents: say what the tool does, its key args, and its safety notes.
+- Update the README and McpPage tool counts if they change.
+
+## Verify
+`npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && npx vitest run packages/mcp`. Then `npm run dev:api` and try the tool from the Studio MCP playground.

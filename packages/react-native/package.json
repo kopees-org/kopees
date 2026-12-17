@@ -1,0 +1,59 @@
+{
+  "name": "@kopees/react-native",
+  "version": "0.1.0",
+  "description": "Kopees React Native / Expo SDK: render server-driven onboarding flows natively, updated over the air.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/kopees-org/kopees/tree/main/packages/react-native#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopees-org/kopees.git",
+    "directory": "packages/react-native"
+  },
+  "bugs": {
+    "url": "https://github.com/kopees-org/kopees/issues"
+  },
+  "keywords": [
+    "kopees",
+    "react-native",
+    "expo",
+    "onboarding",
+    "sdui",
+    "server-driven-ui",
+    "ota"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@kopees/core": "^0.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.72.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.10",
+    "@types/react-native": "^0.73.0"
+  }
+}

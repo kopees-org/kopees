@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Kopees Demo",
+    "slug": "kopees-expo-demo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kopees.expodemo",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Kopees Demo asks for location to test the onboarding permission block.",
+        "NSLocalNetworkUsageDescription": "Kopees Demo connects to your local Kopees API on this network during development."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.kopees.expodemo",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Kopees Demo asks for tracking permission to test the onboarding ATT block."
+        }
+      ],
+      "expo-location",
+      "expo-notifications"
+    ]
+  }
+}

@@ -1,0 +1,453 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { describe, expect, it } from 'vitest';
+import {
+  InMemoryWorkspaceAdapter,
+  MCP_TOOL_CATALOG,
+  createKopeesMcpServer,
+  executeMcpTool,
+} from './index.js';
+
+describe('@kopees/mcp safe action engine', () => {
+  it('exposes 35 well-typed tools across all Kopees domains', () => {
+    expect(MCP_TOOL_CATALOG.length).toBe(35);
+    const names = new Set(MCP_TOOL_CATALOG.map((t) => t.name));
+    expect(names.size).toBe(MCP_TOOL_CATALOG.length);
+  });
+
+  it('supports full screen, layer, design, theme, prototype, sticky note, and code workflows with undo/redo', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+
+    // 1. Read flow overview
+    const overview = await executeMcpTool('get_flow_overview', {}, adapter);
+    expect(overview.ok).toBe(true);
+
+    // 2. Apply Theme Preset + Update Tokens + Set Radial Gradient
+    const presetRes = await executeMcpTool('apply_theme_preset', { preset: 'framer_spotlight' }, adapter);
+    expect(presetRes.ok).toBe(true);
+    expect(presetRes.flow?.theme.accent).toBe('#0099FF');
+
+    const tokenRes = await executeMcpTool(
+      'update_theme_tokens',
+      { radius: 22, cardEffect: 'glass', primary: '#FFFFFF' },
+      adapter,
+    );
+    expect(tokenRes.ok).toBe(true);
+    expect(tokenRes.flow?.theme.radius).toBe(22);
+
+    const fillRes = await executeMcpTool(
+      'set_theme_background_fill',
+      {
+        fill: {
+          kind: 'linear',
+          angle: 145,
+          stops: [
+            { id: 'a', color: '#111111', position: 0, opacity: 100 },
+            { id: 'b', color: '#1E1B4B', position: 100, opacity: 100 },
+          ],
+        },
+      },
+      adapter,
+    );
+    expect(fillRes.ok).toBe(true);
+    expect(fillRes.flow?.theme.backgroundFill?.kind).toBe('linear');
+
+    // 3. Add, Update, Duplicate, Reorder & Remove Screen
+    const addScreen = await executeMcpTool(
+      'add_screen',
+      { template: 'comparison', id: 'cmp_custom', name: 'Impact Comparison' },
+      adapter,
+    );
+    expect(addScreen.ok).toBe(true);
+    expect(addScreen.flow?.screens.some((s) => s.id === 'cmp_custom')).toBe(true);
+
+    const updateScreen = await executeMcpTool(
+      'update_screen',
+      { screenId: 'cmp_custom', ctaLabel: 'Unlock Pro →', contentGap: 16 },
+      adapter,
+    );
+    expect(updateScreen.ok).toBe(true);
+    expect(updateScreen.flow?.screens.find((s) => s.id === 'cmp_custom')?.ctaLabel).toBe('Unlock Pro →');
+
+    // 4. Add, Update, Layout, Reorder, Duplicate & Remove Composable Elements
+    const addEl = await executeMcpTool(
+      'add_element',
+      {
+        screenId: 'cmp_custom',
+        kind: 'badge',
+        insertAtIndex: 0,
+        props: { id: 'agent_badge', text: 'VERIFIED BY MCP', align: 'center' },
+      },
+      adapter,
+    );
+    expect(addEl.ok).toBe(true);
+
+    const updateEl = await executeMcpTool(
+      'update_element',
+      {
+        screenId: 'cmp_custom',
+        blockId: 'agent_badge',
+        updates: { text: 'UPDATED BADGE', textColor: '#FFFFFF', bgColor: '#0099FF' },
+      },
+      adapter,
+    );
+    expect(updateEl.ok).toBe(true);
+
+    const layoutEl = await executeMcpTool(
+      'update_element_layout',
+      {
+        screenId: 'cmp_custom',
+        blockId: 'agent_badge',
+        layout: { verticalAlign: 'top', offsetY: 6, opacity: 95 },
+      },
+      adapter,
+    );
+    expect(layoutEl.ok).toBe(true);
+
+    const dupEl = await executeMcpTool(
+      'duplicate_layer',
+      { screenId: 'cmp_custom', blockId: 'agent_badge' },
+      adapter,
+    );
+    expect(dupEl.ok).toBe(true);
+
+    const remEl = await executeMcpTool(
+      'remove_layer',
+      { screenId: 'cmp_custom', blockId: 'agent_badge' },
+      adapter,
+    );
+    expect(remEl.ok).toBe(true);
+
+    // 5. Prototype Branching, Animation & Deterministic Simulation
+    const animRes = await executeMcpTool(
+      'set_screen_animation',
+      {
+        screenId: 'cmp_custom',
+        animation: { transition: 'scale', durationMs: 300, easing: 'spring' },
+      },
+      adapter,
+    );
+    expect(animRes.ok).toBe(true);
+
+    const transRes = await executeMcpTool(
+      'set_screen_transitions',
+      {
+        screenId: 'goal_quiz',
+        transitions: [
+          { when: { key: 'goal', op: 'eq', value: 'calm' }, target: 'cmp_custom' },
+          { target: '__complete__' },
+        ],
+      },
+      adapter,
+    );
+    expect(transRes.ok).toBe(true);
+
+    const simRes = await executeMcpTool(
+      'simulate_prototype_flow',
+      { answers: { goal: 'calm', name: 'Nadia' } },
+      adapter,
+    );
+    expect(simRes.ok).toBe(true);
+    const simData = simRes.data as { completed: boolean; path: string[] };
+    expect(simData.completed).toBe(true);
+    expect(simData.path).toContain('cmp_custom');
+
+    // 6. Sticky Notes & Flow Map Auto-Layout
+    const addNote = await executeMcpTool(
+      'add_sticky_note',
+      { text: 'Review copy contrast on light devices', color: 'yellow' },
+      adapter,
+    );
+    expect(addNote.ok).toBe(true);
+    const noteId = (addNote.data as { note: { id: string } }).note.id;
+
+    const updNote = await executeMcpTool(
+      'update_sticky_note',
+      { noteId, color: 'green', text: 'Contrast verified!' },
+      adapter,
+    );
+    expect(updNote.ok).toBe(true);
+
+    const remNote = await executeMcpTool('remove_sticky_note', { noteId }, adapter);
+    expect(remNote.ok).toBe(true);
+
+    const autoLayout = await executeMcpTool('auto_layout_flow_map', {}, adapter);
+    expect(autoLayout.ok).toBe(true);
+
+    // 7. Code Generation & Studio UI View
+    const codeRes = await executeMcpTool('generate_sdk_code', { format: 'both' }, adapter);
+    expect(codeRes.ok).toBe(true);
+    expect((codeRes.data as { reactNativeCode: string }).reactNativeCode).toContain('<OnboardingFlow');
+
+    const viewRes = await executeMcpTool(
+      'set_studio_view',
+      { canvasView: 'map', inspectorTab: 'prototype', platform: 'android' },
+      adapter,
+    );
+    expect(viewRes.ok).toBe(true);
+    expect(viewRes.studioState?.canvasView).toBe('map');
+
+    // 8. Undo / Redo & Dangling Transition Cleanup on Remove Screen
+    const remScreen = await executeMcpTool('remove_screen', { screenId: 'cmp_custom' }, adapter);
+    expect(remScreen.ok).toBe(true);
+    expect((remScreen.data as { cleanedTransitions: number }).cleanedTransitions).toBe(1);
+
+    const undoRes = await executeMcpTool('undo_last_change', {}, adapter);
+    expect(undoRes.ok).toBe(true);
+    expect(undoRes.flow?.screens.some((s) => s.id === 'cmp_custom')).toBe(true);
+
+    const redoRes = await executeMcpTool('redo_last_change', {}, adapter);
+    expect(redoRes.ok).toBe(true);
+    expect(redoRes.flow?.screens.some((s) => s.id === 'cmp_custom')).toBe(false);
+  });
+
+  it('enforces all agent safety guardrails (last screen, last layer, unsafe URLs, unconfirmed OTA publish)', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+
+    // Load 1-screen blank flow
+    const loaded = await executeMcpTool('load_flow_template', { template: 'blank' }, adapter);
+    expect(loaded.ok).toBe(true);
+    const onlyScreenId = loaded.flow!.screens[0]!.id;
+
+    // 1. Refuse deleting last screen
+    const delLastScreen = await executeMcpTool('remove_screen', { screenId: onlyScreenId }, adapter);
+    expect(delLastScreen.ok).toBe(false);
+    expect(delLastScreen.error).toContain('last remaining screen');
+
+    // 2. Refuse deleting last layer
+    const screen = loaded.flow!.screens[0]!;
+    for (const block of screen.blocks.slice(1)) {
+      const r = await executeMcpTool('remove_layer', { screenId: onlyScreenId, blockId: block.id }, adapter);
+      expect(r.ok).toBe(true);
+    }
+    const delLastLayer = await executeMcpTool(
+      'remove_layer',
+      { screenId: onlyScreenId, blockId: screen.blocks[0]!.id },
+      adapter,
+    );
+    expect(delLastLayer.ok).toBe(false);
+    expect(delLastLayer.error).toContain('last remaining block layer');
+
+    // 3. Refuse dangerous javascript: URL in media element
+    const unsafeMedia = await executeMcpTool(
+      'add_element',
+      {
+        screenId: onlyScreenId,
+        kind: 'media',
+        props: {
+          media: {
+            kind: 'image_url',
+            url: 'javascript:alert(1)',
+          },
+        },
+      },
+      adapter,
+    );
+    expect(unsafeMedia.ok).toBe(false);
+    expect(unsafeMedia.error).toContain('Blocked unsafe URL protocol');
+
+    // 4. Refuse unconfirmed OTA publish, allow confirmed OTA publish
+    const unconfirmed = await executeMcpTool('publish_flow_ota', { confirm: false }, adapter);
+    expect(unconfirmed.ok).toBe(false);
+    expect(unconfirmed.error).toContain('confirm: true');
+
+    const confirmed = await executeMcpTool('publish_flow_ota', { confirm: true }, adapter);
+    expect(confirmed.ok).toBe(true);
+    expect((confirmed.data as { publishedVersion: number }).publishedVersion).toBeGreaterThanOrEqual(2);
+  });
+
+  it('speaks full MCP protocol over InMemoryTransport (tools, resources, prompts)', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    const server = createKopeesMcpServer({ adapter, actorName: 'vitest-mcp-client' });
+    const client = new Client({ name: 'vitest-client', version: '1.0.0' });
+
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const tools = await client.listTools();
+      expect(tools.tools.length).toBe(35);
+      expect(tools.tools.some((t) => t.name === 'apply_theme_preset')).toBe(true);
+
+      const callRes = await client.callTool({
+        name: 'apply_theme_preset',
+        arguments: { preset: 'emerald_aurora' },
+      });
+      expect(callRes.isError).toBeFalsy();
+      const firstContent = (callRes.content as Array<{ type: string; text: string }>)[0]!;
+      expect(firstContent.text).toContain('Emerald Aurora');
+
+      const resources = await client.listResources();
+      expect(resources.resources.length).toBe(7);
+
+      const flowRes = await client.readResource({ uri: 'kopees://flow/current' });
+      const text = (flowRes.contents[0] as { text: string }).text;
+      expect(JSON.parse(text).theme.primary).toBe('#34A863');
+
+      const prompts = await client.listPrompts();
+      expect(prompts.prompts.length).toBe(4);
+
+      const promptRes = await client.getPrompt({
+        name: 'create-onboarding-flow',
+        arguments: { appDescription: 'AI habit coach for runners' },
+      });
+      expect(promptRes.messages[0]?.content).toBeTruthy();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('supports Light Mode and Dark Mode editing via MCP tools and enforces URL safety inside mode overrides', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+
+    // Update Light theme independently of Dark theme
+    const lightThemeRes = await executeMcpTool(
+      'update_theme_tokens',
+      { colorMode: 'light', background: '#FFFDF7', primary: '#111827' },
+      adapter,
+    );
+    expect(lightThemeRes.ok).toBe(true);
+    expect(lightThemeRes.flow?.themes?.light?.background).toBe('#FFFDF7');
+    expect(lightThemeRes.flow?.themes?.dark?.background).toBe('#1E2220');
+
+    // Update screen backgroundFill and ctaLabel specifically in Light Mode
+    const lightScreenRes = await executeMcpTool(
+      'update_screen',
+      {
+        screenId: 'welcome',
+        colorMode: 'light',
+        ctaLabel: 'Start in Light Mode',
+        backgroundFill: { kind: 'solid', color: '#F8FAFC' },
+      },
+      adapter,
+    );
+    expect(lightScreenRes.ok).toBe(true);
+    const welcome = lightScreenRes.flow?.screens.find((s) => s.id === 'welcome');
+    expect(welcome?.ctaLabel).toBe('Get Started');
+    expect(welcome?.modes?.light?.ctaLabel).toBe('Start in Light Mode');
+    expect(welcome?.modes?.light?.backgroundFill).toEqual({ kind: 'solid', color: '#F8FAFC' });
+
+    // Update element textColor in Dark Mode without affecting Light Mode
+    const darkElRes = await executeMcpTool(
+      'update_element',
+      {
+        screenId: 'welcome',
+        blockId: 'welcome_title',
+        colorMode: 'dark',
+        updates: { textColor: '#F8FAFC' },
+      },
+      adapter,
+    );
+    expect(darkElRes.ok).toBe(true);
+    const titleBlock = darkElRes.flow?.screens
+      .find((s) => s.id === 'welcome')
+      ?.blocks.find((b) => b.id === 'welcome_title');
+    expect(titleBlock?.modes?.dark && 'textColor' in titleBlock.modes.dark ? titleBlock.modes.dark.textColor : '').toBe('#F8FAFC');
+    expect(titleBlock?.modes?.light).toBeUndefined();
+
+    // Reject unsafe javascript: URL inside Light Mode override
+    const unsafeModeRes = await executeMcpTool(
+      'update_element',
+      {
+        screenId: 'welcome',
+        blockId: 'welcome_media',
+        colorMode: 'light',
+        updates: {
+          media: { kind: 'image_url', url: 'javascript:alert(1)' },
+        },
+      },
+      adapter,
+    );
+    expect(unsafeModeRes.ok).toBe(false);
+    expect(unsafeModeRes.error).toContain('Blocked unsafe URL protocol');
+  });
+
+  it('supports adding header icon, toggle switch, upgraded button with slots via MCP and blocks unsafe open_url', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+
+    // Add a Theme Toggle Icon directly into the Header slot
+    const iconRes = await executeMcpTool(
+      'add_element',
+      {
+        screenId: 'welcome',
+        kind: 'icon',
+        props: {
+          slot: 'header',
+          icon: 'theme_auto',
+          action: 'toggle_theme',
+          align: 'right',
+        },
+      },
+      adapter,
+    );
+    expect(iconRes.ok).toBe(true);
+    const iconId = (iconRes.data as { block: { id: string; slot?: string } }).block.id;
+    expect((iconRes.data as { block: { slot?: string } }).block.slot).toBe('header');
+
+    // Add a Toggle Switch into the body slot
+    const switchRes = await executeMcpTool(
+      'add_element',
+      {
+        screenId: 'welcome',
+        kind: 'switch',
+        props: {
+          slot: 'body',
+          label: 'Dark Mode',
+          action: 'toggle_theme',
+        },
+      },
+      adapter,
+    );
+    expect(switchRes.ok).toBe(true);
+
+    // list_layers reports each block's slot
+    const layersRes = await executeMcpTool('list_layers', { screenId: 'welcome' }, adapter);
+    expect(layersRes.ok).toBe(true);
+    const layers = (layersRes.data as { layers: Array<{ id: string; slot?: string }> }).layers;
+    expect(layers.find((l) => l.id === iconId)?.slot).toBe('header');
+
+    // Block unsafe javascript: URL on icon open_url action
+    const unsafeIcon = await executeMcpTool(
+      'add_element',
+      {
+        screenId: 'welcome',
+        kind: 'icon',
+        props: {
+          slot: 'footer',
+          icon: 'globe',
+          action: 'open_url',
+          url: 'javascript:alert(1)',
+        },
+      },
+      adapter,
+    );
+    expect(unsafeIcon.ok).toBe(false);
+    expect(unsafeIcon.error).toContain('Blocked unsafe URL protocol');
+
+    // Configure per-element animation via update_element_layout
+    const animRes = await executeMcpTool(
+      'update_element_layout',
+      {
+        screenId: 'welcome',
+        blockId: iconId,
+        layout: {
+          animation: {
+            entrance: 'pop',
+            durationMs: 420,
+            delayMs: 100,
+            easing: 'spring',
+            loop: 'wiggle',
+            tapEffect: 'bounce',
+          },
+        },
+      },
+      adapter,
+    );
+    expect(animRes.ok).toBe(true);
+    const updatedLayout = (animRes.data as { layout: { animation?: { entrance: string; loop: string; tapEffect: string } } }).layout;
+    expect(updatedLayout.animation?.entrance).toBe('pop');
+    expect(updatedLayout.animation?.loop).toBe('wiggle');
+    expect(updatedLayout.animation?.tapEffect).toBe('bounce');
+  });
+});

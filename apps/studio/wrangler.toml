@@ -1,0 +1,14 @@
+# Kopees Studio on Cloudflare Workers (static assets): self-hosting config.
+# Build with your API's URL, then deploy (see docs/SELF_HOSTING.md):
+#   VITE_API_URL=https://kopees-api.<your-subdomain>.workers.dev npm run build   (repo root)
+#   cd apps/studio && npx wrangler deploy
+# (The kopees.com production config is wrangler.kopees.toml; you don't need it.)
+name = "kopees-studio"
+compatibility_date = "2026-12-01"
+
+# Served at https://kopees-studio.<your-subdomain>.workers.dev by default.
+# routes = [{ pattern = "studio.example.com", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

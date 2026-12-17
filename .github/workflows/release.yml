@@ -1,0 +1,43 @@
+# Publishes @kopees/* packages to npm.
+# How it works:
+#   1. PRs add changeset files (npx changeset).
+#   2. On main, this workflow opens or updates a "Version Packages" PR that bumps
+#      versions and writes CHANGELOG.md files.
+#   3. When a maintainer merges that PR, this workflow publishes to npm with provenance.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency: release-${{ github.ref }}
+
+permissions:
+  contents: write        # create tags and releases
+  pull-requests: write   # open the Version Packages PR
+  id-token: write        # npm provenance / trusted publishing
+
+jobs:
+  release:
+    if: github.repository == 'kopees-org/kopees'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm test
+      - uses: changesets/action@v1
+        with:
+          version: npm run version-packages
+          publish: npm run release
+          title: "chore: version packages"
+          commit: "chore: version packages"
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

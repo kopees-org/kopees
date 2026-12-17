@@ -1,0 +1,33 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+*.log
+
+# Secrets: never commit these. Copy the *.example files instead.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+
+# Tooling state
+.wrangler/
+.expo/
+.export-check/
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code: shared skills/agents/settings are committed, personal settings are not
+.claude/settings.local.json

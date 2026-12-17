@@ -1,0 +1,35 @@
+# Roadmap
+
+This is the direction Kopees is heading. It's a plan, not a promise, and it changes with feedback. Want to influence it? Open a discussion or a Proposal issue. Want to help build it? Items marked 🙋 are good places for contributors to start.
+
+## Now: open-source foundations
+
+- [x] Apache-2.0 SDK, core and MCP; AGPL-3.0 API and Studio
+- [x] Contributor guide, code of conduct, security policy, governance
+- [ ] CI on every PR (build, typecheck, tests, DCO, secret scan)
+- [ ] Automated npm releases of `@kopees/*` with Changesets
+- [ ] One-command local stack (`npm run dev`)
+- [ ] Self-hosting guide: Node, your own Cloudflare account, and Docker
+- [ ] Contract tests for the public API, plus old-flow fixtures that must always parse
+
+## Next: make it easy to adopt
+
+- [ ] Documentation site (docs.kopees.com): quick start, block reference, SDK props, self-hosting, MCP 🙋
+- [ ] More blocks: rating, date picker, slider, video, carousel 🙋
+- [ ] Studio accessibility and keyboard-shortcut polish 🙋
+- [ ] Smaller type output for `@kopees/core` (Zod-inferred `.d.ts` is large) 🙋
+- [ ] Persistent storage for the Node server (SQLite / Postgres adapter) for self-hosters
+- [ ] Example apps: bare React Native, Expo Router 🙋
+
+## Later: grow the platform
+
+- [ ] Kopees Cloud: teams, multiple workspaces and per-workspace keys on kopees.com
+- [ ] Richer experiments: targeting rules, statistical significance in analytics
+- [ ] Native SDKs: Swift (iOS), Kotlin (Android), Flutter 🙋
+- [ ] Web SDK
+- [ ] Localization of flow copy
+- [ ] Plugin points for custom blocks published as npm packages
+
+## Not planned
+
+- Billing or paywall processing inside Kopees. Kopees hands off to your billing provider (`paywall_handoff`), so it stays billing-agnostic.

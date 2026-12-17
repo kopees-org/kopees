@@ -1,0 +1,7 @@
+# Secret-scanner config (used locally and in CI). Extends the default rules.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public local-development key documented for contributors; not a secret"
+regexes = ['''dev_studio_key''', '''test_secret''']

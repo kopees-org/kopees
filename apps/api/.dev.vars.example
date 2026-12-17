@@ -1,0 +1,3 @@
+# Secrets for `wrangler dev` (Cloudflare local runtime). Copy to .dev.vars. Never commit .dev.vars.
+# In a deployed Worker, set it with: npx wrangler secret put STUDIO_API_KEY
+STUDIO_API_KEY=dev_studio_key

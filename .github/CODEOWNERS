@@ -1,0 +1,6 @@
+# Maintainers who review changes. The team lives in the "kopees-org" GitHub org.
+# https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+*                       @kopees-org/maintainers
+
+# The flow schema is the contract with every shipped app. Changes need extra care.
+/packages/core/src/schema.ts    @kopees-org/maintainers

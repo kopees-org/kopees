@@ -1,0 +1,44 @@
+{
+  "name": "kopees",
+  "version": "0.1.0",
+  "description": "Kopees: open-source, server-driven UI for mobile onboarding flows",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://kopees.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopees-org/kopees.git"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && concurrently --kill-others-on-fail -n api,studio -c blue,magenta \"npm:dev:api\" \"npm:dev:studio\"",
+    "dev:api": "npm run dev --workspace=@kopees/api",
+    "dev:studio": "npm run dev --workspace=@kopees/studio",
+    "dev:mcp": "npm run dev --workspace=@kopees/mcp",
+    "build": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && npm run build --workspace=@kopees/react-native && npm run build --workspace=@kopees/api && npm run build --workspace=@kopees/studio",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev:worker": "npm run build && cd apps/api && wrangler dev",
+    "deploy:api": "npm run build && cd apps/api && wrangler deploy -c wrangler.kopees.toml",
+    "deploy:studio": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && VITE_API_URL=https://api.kopees.com npm run build --workspace=@kopees/studio && cd apps/studio && wrangler deploy -c wrangler.kopees.toml",
+    "deploy": "npm run deploy:api && npm run deploy:studio",
+    "dev:expo": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/react-native && cd examples/expo-demo && npx expo start",
+    "changeset": "changeset",
+    "version-packages": "changeset version && npm install --package-lock-only",
+    "release": "npm run build && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/changelog-github": "^0.7.0",
+    "@changesets/cli": "^2.31.1",
+    "concurrently": "^9.2.5",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ]
+}

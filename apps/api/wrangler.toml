@@ -1,0 +1,33 @@
+# Kopees API on Cloudflare Workers: self-hosting config.
+# Step-by-step guide: docs/SELF_HOSTING.md (the "Your own Cloudflare account" section).
+#
+#   1. npx wrangler kv namespace create FLOWS   → paste the printed id below
+#   2. npx wrangler secret put STUDIO_API_KEY   → your workspace key (keep it private)
+#   3. npm run build (repo root), then: cd apps/api && npx wrangler deploy
+#
+# (The kopees.com production config is wrangler.kopees.toml; you don't need it.)
+name = "kopees-api"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+# The MCP SDK uses a few Node built-ins.
+compatibility_flags = ["nodejs_compat"]
+
+# Served at https://kopees-api.<your-subdomain>.workers.dev by default.
+# To use your own domain, uncomment and edit:
+# routes = [{ pattern = "api.example.com", custom_domain = true }]
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "KopeesHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["KopeesHub"]
+
+# Edge cache of published placements for GET /v1/flows/:placement.
+[[kv_namespaces]]
+binding = "FLOWS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

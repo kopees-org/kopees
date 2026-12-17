@@ -1,0 +1,2172 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { API_REQUIRES_KEY, apiFetch, workspaceEventsUrl } from './apiConfig';
+import {
+  COMPLETE_TARGET,
+  DEMO_FLOW,
+  FlowSchema,
+  applyScreenDiffToMode,
+  clearBlockModeOverride,
+  clearScreenModeOverride,
+  copyBlockModeOverrides,
+  copyScreenModeOverrides,
+  deriveOppositeTheme,
+  hasBlockModeOverrides,
+  hasScreenModeOverrides,
+  inferThemeMode,
+  resolveFlowTheme,
+  resolveScreenForMode,
+  updateFlowThemeForMode,
+  validateFlowGraph,
+  type Block,
+  type ColorMode,
+  type CtaStyle,
+  type ElementLayout,
+  type Flow,
+  type Screen,
+  type StickyNote,
+  type Theme,
+} from '@kopees/core';
+import {
+  AddElementModal,
+  getBlockDisplayName,
+  getPlacementLabel,
+  type ElementPlacementPreset,
+} from './AddElementModal';
+import { ElementIcon } from './ElementIcons';
+import {
+  AddScreenModal,
+  createScreenFromTemplate,
+  type ScreenTemplateKind,
+} from './AddScreenModal';
+import type { AppOnboardingTemplate } from './appTemplates';
+import {
+  executeMcpTool,
+  type AgentActivityEntry,
+  type McpToolExecutionResult,
+  type StudioViewState,
+  type WorkspaceAdapter,
+  type WorkspaceSnapshot,
+} from '@kopees/mcp/engine';
+import { BrandIconMcp } from './BrandIcons';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { McpPage } from './McpPage';
+import { PublishErrorModal } from './PublishErrorModal';
+import { TemplatesPage } from './TemplatesPage';
+import {
+  DEFAULT_DEVICE_BY_PLATFORM,
+  DEVICE_PRESETS,
+  getDevicePreset,
+  type PreviewPlatform,
+} from './devices';
+import { FlowCanvas, type FlowMapEdgeContext } from './FlowCanvas';
+import {
+  IconAlert,
+  IconAndroid,
+  IconApple,
+  IconBranch,
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconCopy,
+  IconEdit,
+  IconFlowMap,
+  IconMoon,
+  IconPhone,
+  IconPlay,
+  IconPlus,
+  IconRedo,
+  IconRotate,
+  IconSun,
+  IconTrash,
+  IconUndo,
+  IconZoomIn,
+  IconZoomOut,
+} from './icons';
+import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
+import { PhonePreview, type SelectionTarget } from './PhonePreview';
+
+type CanvasView = 'single' | 'map';
+type StudioPage = 'templates' | 'studio' | 'mcp';
+type StudioAppearance = 'dark' | 'light';
+
+interface ToastState {
+  kind: 'idle' | 'ok' | 'err' | 'undo';
+  msg: string;
+}
+
+const DEFAULT_LAYOUT: ElementLayout = {
+  horizontalAlign: 'center',
+  verticalAlign: 'flow',
+  offsetX: 0,
+  offsetY: 0,
+  widthMode: 'fill',
+  paddingX: 0,
+  paddingY: 0,
+  opacity: 100,
+  effect: 'none',
+};
+
+const DEFAULT_CTA: CtaStyle = {
+  horizontalAlign: 'center',
+  offsetX: 0,
+  offsetY: 0,
+  widthMode: 'fill',
+  heightPx: 52,
+  opacity: 100,
+  effect: 'drop_shadow',
+};
+
+function readInitialQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const platform: PreviewPlatform = params.get('platform') === 'android' ? 'android' : 'ios';
+  const deviceParam = params.get('device');
+  const validDevice = DEVICE_PRESETS.find((d) => d.id === deviceParam);
+  const deviceId = validDevice ? validDevice.id : DEFAULT_DEVICE_BY_PLATFORM[platform];
+  const tabParam = params.get('tab');
+  const tab: InspectorTab =
+    tabParam === 'prototype' || tabParam === 'theme' || tabParam === 'code' ? tabParam : 'design';
+  const interactive = params.get('mode') === 'preview';
+  const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
+  const pageParam = params.get('page');
+  const page: StudioPage =
+    pageParam === 'studio' ? 'studio' : pageParam === 'mcp' ? 'mcp' : 'templates';
+  const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
+  const appearanceParam = params.get('appearance');
+  const appearance: ColorMode =
+    appearanceParam === 'light' || appearanceParam === 'dark'
+      ? appearanceParam
+      : inferThemeMode(DEMO_FLOW.theme);
+  const screenId = params.get('screen') ?? DEMO_FLOW.entryScreenId;
+
+  return {
+    platform,
+    deviceId,
+    tab,
+    interactive,
+    canvasView,
+    page,
+    studioTheme,
+    appearance,
+    screenId,
+  };
+}
+
+export function App() {
+  const initial = useMemo(() => readInitialQuery(), []);
+
+  const [history, setHistory] = useState<{ past: Flow[]; present: Flow; future: Flow[] }>({
+    past: [],
+    present: DEMO_FLOW,
+    future: [],
+  });
+  const flow = history.present;
+
+  const [selectedScreenId, setSelectedScreenId] = useState<string>(() =>
+    DEMO_FLOW.screens.some((s) => s.id === initial.screenId)
+      ? initial.screenId
+      : DEMO_FLOW.entryScreenId,
+  );
+  const [selection, setSelection] = useState<SelectionTarget>(() => {
+    const first =
+      DEMO_FLOW.screens.find((s) => s.id === initial.screenId) ?? DEMO_FLOW.screens[0]!;
+    return first.blocks[0] ? { kind: 'block', blockId: first.blocks[0].id } : { kind: 'frame' };
+  });
+
+  const [interactive, setInteractive] = useState<boolean>(initial.interactive);
+  const [page, setPage] = useState<StudioPage>(initial.page);
+  const [canvasView, setCanvasView] = useState<CanvasView>(initial.canvasView);
+  const [studioTheme, setStudioTheme] = useState<StudioAppearance>(initial.studioTheme);
+  const [previewColorMode, setPreviewColorMode] = useState<ColorMode>(initial.appearance);
+  const [editModeScope, setEditModeScope] = useState<EditModeScope>('both');
+  const [tab, setTab] = useState<InspectorTab>(initial.tab);
+  const [platform, setPlatform] = useState<PreviewPlatform>(initial.platform);
+  const [deviceId, setDeviceId] = useState<string>(initial.deviceId);
+  const [zoom, setZoom] = useState<number>(0.64);
+  const [resetSignal, setResetSignal] = useState<number>(0);
+  const [animationReplayKey, setAnimationReplayKey] = useState<number>(0);
+  const singleStageRef = useRef<HTMLDivElement>(null);
+
+  // Mouse wheel / trackpad pinch zoom on Single Device stage
+  useEffect(() => {
+    if (canvasView !== 'single') return;
+    const el = singleStageRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom((prev) => {
+        const delta = e.deltaY < 0 ? 0.05 : -0.05;
+        return Math.max(0.4, Math.min(1.15, Number((prev + delta).toFixed(2))));
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [canvasView]);
+
+  const [addScreenModalOpen, setAddScreenModalOpen] = useState<boolean>(false);
+  const [pendingInsertEdge, setPendingInsertEdge] = useState<FlowMapEdgeContext | null>(null);
+  const [addElementModalOpen, setAddElementModalOpen] = useState<boolean>(false);
+  const [addElementDefaultPlacement, setAddElementDefaultPlacement] =
+    useState<ElementPlacementPreset>('body_flow');
+  const [pendingDelete, setPendingDelete] = useState<Screen | null>(null);
+  const [publishErrorOpen, setPublishErrorOpen] = useState<boolean>(false);
+  const [isDirty, setIsDirty] = useState<boolean>(false);
+  const [publishing, setPublishing] = useState<boolean>(false);
+  const [toast, setToast] = useState<ToastState>({ kind: 'idle', msg: '' });
+  const [mcpLiveConnected, setMcpLiveConnected] = useState<boolean>(false);
+  const [mcpActivity, setMcpActivity] = useState<AgentActivityEntry[]>([]);
+
+  const suppressOutboundRef = useRef<boolean>(false);
+  const flowRef = useRef<Flow>(flow);
+  flowRef.current = flow;
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const studioStateRef = useRef<StudioViewState>({
+    page,
+    canvasView,
+    interactive,
+    selectedScreenId,
+    selection,
+    inspectorTab: tab,
+    platform,
+    deviceId,
+    studioTheme,
+    previewColorMode,
+  });
+  studioStateRef.current = {
+    page,
+    canvasView,
+    interactive,
+    selectedScreenId,
+    selection,
+    inspectorTab: tab,
+    platform,
+    deviceId,
+    studioTheme,
+    previewColorMode,
+  };
+  const activityRef = useRef<AgentActivityEntry[]>(mcpActivity);
+  activityRef.current = mcpActivity;
+
+  const device = useMemo(() => getDevicePreset(deviceId), [deviceId]);
+  const platformDevices = useMemo(
+    () => DEVICE_PRESETS.filter((d) => d.platform === platform),
+    [platform],
+  );
+  const validation = useMemo(() => FlowSchema.safeParse(flow), [flow]);
+  const graphIssues = useMemo(() => validateFlowGraph(flow), [flow]);
+  const schemaErrors = useMemo(
+    () =>
+      validation.success
+        ? []
+        : validation.error.issues.map(
+            (i) => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`,
+          ),
+    [validation],
+  );
+  const isFlowPublishable = validation.success && graphIssues.length === 0;
+  const totalPublishIssues = graphIssues.length + schemaErrors.length;
+
+  const selectedScreen = useMemo(
+    () => flow.screens.find((s) => s.id === selectedScreenId) ?? flow.screens[0]!,
+    [flow, selectedScreenId],
+  );
+
+  const commitFlow = useCallback((updater: (prev: Flow) => Flow) => {
+    setHistory((h) => ({
+      past: [...h.past.slice(-49), h.present],
+      present: updater(h.present),
+      future: [],
+    }));
+    setIsDirty(true);
+  }, []);
+
+  const pushHistorySnapshot = useCallback(() => {
+    setHistory((h) => ({
+      past: [...h.past.slice(-49), h.present],
+      present: h.present,
+      future: [],
+    }));
+  }, []);
+
+  /** Smooth drag update without flooding undo history on every pointer move */
+  const updateFlowLive = useCallback((updater: (prev: Flow) => Flow) => {
+    setHistory((h) => ({
+      ...h,
+      present: updater(h.present),
+    }));
+    setIsDirty(true);
+  }, []);
+
+  const undo = useCallback(() => {
+    setHistory((h) => {
+      if (h.past.length === 0) return h;
+      const previous = h.past[h.past.length - 1]!;
+      return {
+        past: h.past.slice(0, -1),
+        present: previous,
+        future: [h.present, ...h.future],
+      };
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    setHistory((h) => {
+      if (h.future.length === 0) return h;
+      const next = h.future[0]!;
+      return {
+        past: [...h.past, h.present],
+        present: next,
+        future: h.future.slice(1),
+      };
+    });
+  }, []);
+
+  const applyRemoteStudioPatch = useCallback(
+    (patch: Partial<StudioViewState>, targetFlow: Flow, allowPageSwitch = false) => {
+      if (allowPageSwitch && patch.page) setPage(patch.page);
+      if (patch.canvasView) setCanvasView(patch.canvasView);
+      if (patch.interactive !== undefined) setInteractive(patch.interactive);
+      if (patch.inspectorTab) setTab(patch.inspectorTab);
+      if (patch.platform) setPlatform(patch.platform);
+      if (patch.deviceId && DEVICE_PRESETS.some((d) => d.id === patch.deviceId)) {
+        setDeviceId(patch.deviceId);
+      }
+      if (patch.studioTheme) setStudioTheme(patch.studioTheme);
+      if (patch.previewColorMode) setPreviewColorMode(patch.previewColorMode);
+      if (patch.selectedScreenId && targetFlow.screens.some((s) => s.id === patch.selectedScreenId)) {
+        setSelectedScreenId(patch.selectedScreenId);
+      }
+      if (patch.selection) {
+        setSelection(patch.selection);
+      }
+    },
+    [],
+  );
+
+  // Live SSE Bridge to Edge API / MCP Server (auto-syncs external agent edits into Studio!)
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const eventsUrl = workspaceEventsUrl();
+    if (!eventsUrl) return; // Hosted API and no key entered: Studio keeps working offline.
+    const es = new EventSource(eventsUrl);
+
+    es.onopen = () => {
+      setMcpLiveConnected(true);
+    };
+
+    es.addEventListener('workspace_snapshot', (ev) => {
+      setMcpLiveConnected(true);
+      try {
+        const snap = JSON.parse((ev as MessageEvent<string>).data) as WorkspaceSnapshot;
+        if (snap.activity) setMcpActivity(snap.activity);
+        // Only adopt remote snapshot on connect if server already has newer revisions
+        if (snap.revision > 1 && snap.flow) {
+          suppressOutboundRef.current = true;
+          setHistory((h) => ({ ...h, present: snap.flow }));
+          if (snap.studioState?.selectedScreenId) {
+            setSelectedScreenId(snap.studioState.selectedScreenId);
+          }
+          setTimeout(() => {
+            suppressOutboundRef.current = false;
+          }, 80);
+        }
+      } catch {
+        // Ignore malformed SSE event
+      }
+    });
+
+    es.addEventListener('workspace_updated', (ev) => {
+      try {
+        const payload = JSON.parse((ev as MessageEvent<string>).data) as {
+          source: 'studio' | 'mcp';
+          actor: string;
+          summary: string;
+          snapshot: WorkspaceSnapshot;
+        };
+        if (payload.source !== 'mcp' || !payload.snapshot?.flow) return;
+        suppressOutboundRef.current = true;
+        setHistory((h) => ({
+          past: [...h.past.slice(-49), h.present],
+          present: payload.snapshot.flow,
+          future: [],
+        }));
+        if (payload.snapshot.activity) {
+          setMcpActivity(payload.snapshot.activity);
+        }
+        applyRemoteStudioPatch(
+          payload.snapshot.studioState ?? {},
+          payload.snapshot.flow,
+          payload.summary.startsWith('Updated Studio view'),
+        );
+        setIsDirty(true);
+        setToast({
+          kind: 'undo',
+          msg: `MCP (${payload.actor}): ${payload.summary}`,
+        });
+        setTimeout(() => {
+          suppressOutboundRef.current = false;
+        }, 120);
+      } catch {
+        // Ignore malformed SSE event
+      }
+    });
+
+    es.addEventListener('agent_activity', (ev) => {
+      try {
+        const payload = JSON.parse((ev as MessageEvent<string>).data) as {
+          entry: AgentActivityEntry;
+        };
+        if (payload.entry) {
+          setMcpActivity((prev) => [payload.entry, ...prev.filter((e) => e.id !== payload.entry.id)].slice(0, 60));
+        }
+      } catch {
+        // Ignore malformed SSE event
+      }
+    });
+
+    es.onerror = () => {
+      setMcpLiveConnected(false);
+    };
+
+    return () => {
+      es.close();
+    };
+  }, [applyRemoteStudioPatch]);
+
+  // Debounced outbound Studio → Edge API workspace sync so external agents see latest edits
+  useEffect(() => {
+    if (!mcpLiveConnected || suppressOutboundRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (suppressOutboundRef.current) return;
+      void apiFetch('/v1/workspace', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          flow,
+          source: 'studio',
+          actor: 'studio',
+          summary: 'Studio canvas edit',
+          studioState: studioStateRef.current,
+          pushHistory: false,
+        }),
+      }).catch(() => {
+        // API may have stopped; SSE error handler updates status
+      });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [flow, mcpLiveConnected]);
+
+  // Execute MCP tools from the Showcase Playground (live API when online, seamless local adapter when offline)
+  const handleExecuteMcpTool = useCallback(
+    async (tool: string, args: Record<string, unknown>): Promise<McpToolExecutionResult> => {
+      if (mcpLiveConnected) {
+        try {
+          const res = await apiFetch('/v1/mcp/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tool, args, actor: 'studio-playground' }),
+          });
+          const data = (await res.json()) as McpToolExecutionResult;
+          if (data.activityEntry) {
+            setMcpActivity((prev) =>
+              [data.activityEntry!, ...prev.filter((e) => e.id !== data.activityEntry!.id)].slice(0, 60),
+            );
+          }
+          return data;
+        } catch {
+          // Fall through to local browser execution
+        }
+      }
+
+      const localAdapter: WorkspaceAdapter = {
+        getSnapshot: async () => ({
+          flow: structuredClone(flowRef.current),
+          revision: historyRef.current.past.length + 1,
+          studioState: structuredClone(studioStateRef.current),
+          canUndo: historyRef.current.past.length > 0,
+          canRedo: historyRef.current.future.length > 0,
+          historyDepth: historyRef.current.past.length,
+          activity: [...activityRef.current],
+        }),
+        commitFlow: async (nextFlow, meta) => {
+          commitFlow(() => nextFlow);
+          flowRef.current = nextFlow;
+          if (meta.studioPatch) {
+            applyRemoteStudioPatch(meta.studioPatch, nextFlow, false);
+          }
+          return {
+            flow: structuredClone(nextFlow),
+            revision: historyRef.current.past.length + 2,
+            studioState: { ...studioStateRef.current, ...(meta.studioPatch ?? {}) },
+            canUndo: true,
+            canRedo: false,
+            historyDepth: historyRef.current.past.length + 1,
+            activity: [...activityRef.current],
+          };
+        },
+        updateStudioState: async (patch) => {
+          applyRemoteStudioPatch(patch, flowRef.current, true);
+          studioStateRef.current = { ...studioStateRef.current, ...patch };
+          return {
+            flow: structuredClone(flowRef.current),
+            revision: historyRef.current.past.length + 1,
+            studioState: structuredClone(studioStateRef.current),
+            canUndo: historyRef.current.past.length > 0,
+            canRedo: historyRef.current.future.length > 0,
+            historyDepth: historyRef.current.past.length,
+            activity: [...activityRef.current],
+          };
+        },
+        undo: async () => {
+          const changed = historyRef.current.past.length > 0;
+          if (changed) undo();
+          return { changed, snapshot: await localAdapter.getSnapshot() };
+        },
+        redo: async () => {
+          const changed = historyRef.current.future.length > 0;
+          if (changed) redo();
+          return { changed, snapshot: await localAdapter.getSnapshot() };
+        },
+        publishOta: async (nextFlow, placement) => {
+          const res = await apiFetch(`/v1/studio/placements/${encodeURIComponent(placement)}/publish`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(nextFlow),
+          });
+          if (!res.ok) {
+            throw new Error(
+              API_REQUIRES_KEY
+                ? `Publish failed (HTTP ${res.status}). Check your workspace key and connection.`
+                : 'Edge API unreachable. Start it with `npm run dev:api` to publish OTA.',
+            );
+          }
+          return {
+            publishedVersion: nextFlow.version + 1,
+            placement,
+            variantId: nextFlow.variantId,
+            updatedAt: new Date().toISOString(),
+          };
+        },
+        getAnalytics: async () => [
+          {
+            variantId: flowRef.current.variantId,
+            starts: 0,
+            completions: 0,
+            completionRate: 0,
+            steps: flowRef.current.screens.map((s) => ({
+              screenId: s.id,
+              views: 0,
+              conversionFromStart: 0,
+            })),
+          },
+        ],
+        listPlacements: async () => [
+          {
+            placement: flowRef.current.placement,
+            variants: [
+              {
+                id: flowRef.current.variantId,
+                weight: 100,
+                flowId: flowRef.current.id,
+                name: flowRef.current.name,
+                version: flowRef.current.version,
+                screenCount: flowRef.current.screens.length,
+                updatedAt: flowRef.current.updatedAt,
+              },
+            ],
+          },
+        ],
+        recordActivity: async (entry) => {
+          setMcpActivity((prev) => [entry, ...prev].slice(0, 60));
+        },
+      };
+
+      const result = await executeMcpTool(tool, args, localAdapter, { actor: 'studio-playground' });
+      if (result.ok) {
+        setToast({ kind: 'undo', msg: `MCP: ${result.summary}` });
+      }
+      return result;
+    },
+    [mcpLiveConnected, commitFlow, undo, redo, applyRemoteStudioPatch],
+  );
+
+  // Sync URL query params
+  useEffect(() => {
+    const params = new URLSearchParams();
+    params.set('page', page);
+    params.set('screen', selectedScreen.id);
+    params.set('tab', tab);
+    params.set('platform', platform);
+    params.set('device', deviceId);
+    params.set('view', canvasView);
+    params.set('mode', interactive ? 'preview' : 'edit');
+    params.set('ui', studioTheme);
+    params.set('appearance', previewColorMode);
+    window.history.replaceState(null, '', `?${params.toString()}`);
+  }, [
+    page,
+    selectedScreen.id,
+    tab,
+    platform,
+    deviceId,
+    canvasView,
+    interactive,
+    studioTheme,
+    previewColorMode,
+  ]);
+
+  // Keep color-scheme & theme-color synced
+  useEffect(() => {
+    document.documentElement.dataset.studioTheme = studioTheme;
+    document.documentElement.style.colorScheme = studioTheme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', studioTheme === 'dark' ? '#090909' : '#FFFFFF');
+    }
+  }, [studioTheme]);
+
+  // Warn before navigating away with unsaved changes
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
+  const updateRawSelectedScreen = useCallback(
+    (updater: (s: Screen) => Screen) => {
+      commitFlow((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => (s.id === selectedScreen.id ? updater(s) : s)),
+      }));
+    },
+    [commitFlow, selectedScreen.id],
+  );
+
+  const updateSelectedScreen = useCallback(
+    (updater: (s: Screen) => Screen) => {
+      commitFlow((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          if (s.id !== selectedScreen.id) return s;
+          if (editModeScope === 'both') return updater(s);
+          const prevResolved = resolveScreenForMode(s, editModeScope);
+          const nextResolved = updater(prevResolved);
+          return applyScreenDiffToMode(s, prevResolved, nextResolved, editModeScope);
+        }),
+      }));
+    },
+    [commitFlow, selectedScreen.id, editModeScope],
+  );
+
+  const handleChangeEditModeScope = useCallback((nextScope: EditModeScope) => {
+    setEditModeScope(nextScope);
+    if (nextScope === 'light' || nextScope === 'dark') {
+      setPreviewColorMode(nextScope);
+    }
+  }, []);
+
+  const handleToolbarColorModeChange = useCallback(
+    (nextMode: ColorMode) => {
+      setPreviewColorMode(nextMode);
+      if (!interactive) {
+        setEditModeScope(nextMode);
+      }
+    },
+    [interactive],
+  );
+
+  const handleThemeColorModeChange = useCallback((nextMode: ColorMode) => {
+    setPreviewColorMode(nextMode);
+    setEditModeScope((prev) => (prev === 'both' ? 'both' : nextMode));
+  }, []);
+
+  const handleUpdateTheme = useCallback(
+    (updater: (t: Theme) => Theme) => {
+      commitFlow((prev) => updateFlowThemeForMode(prev, previewColorMode, updater));
+    },
+    [commitFlow, previewColorMode],
+  );
+
+  const handleAutoDeriveOppositeTheme = useCallback(
+    (targetMode: ColorMode) => {
+      const sourceMode: ColorMode = targetMode === 'light' ? 'dark' : 'light';
+      commitFlow((prev) => {
+        const sourceTheme = resolveFlowTheme(prev, sourceMode);
+        const derived = deriveOppositeTheme(sourceTheme, targetMode);
+        return updateFlowThemeForMode(prev, targetMode, () => derived);
+      });
+      setToast({
+        kind: 'undo',
+        msg: `Generated ${targetMode === 'light' ? 'Light' : 'Dark'} Mode theme from ${
+          sourceMode === 'light' ? 'Light' : 'Dark'
+        } Mode.`,
+      });
+    },
+    [commitFlow],
+  );
+
+  const handleResetModeOverrides = useCallback(
+    (target: SelectionTarget, mode: ColorMode, fieldPath?: string) => {
+      updateRawSelectedScreen((s) => {
+        if (target.kind === 'block') {
+          return {
+            ...s,
+            blocks: s.blocks.map((b) =>
+              b.id === target.blockId ? clearBlockModeOverride(b, mode, fieldPath) : b,
+            ),
+          };
+        }
+        const scopePath =
+          fieldPath ??
+          (target.kind === 'header' ? 'header' : target.kind === 'cta' ? 'cta' : 'frame');
+        return clearScreenModeOverride(s, mode, scopePath);
+      });
+      setToast({
+        kind: 'undo',
+        msg: fieldPath
+          ? `Reset ${mode === 'light' ? 'Light' : 'Dark'} Mode override back to Both.`
+          : `Reset all ${mode === 'light' ? 'Light' : 'Dark'} Mode overrides on selection.`,
+      });
+    },
+    [updateRawSelectedScreen],
+  );
+
+  const handleCopyModeOverrides = useCallback(
+    (target: SelectionTarget, fromMode: ColorMode, toMode: ColorMode) => {
+      updateRawSelectedScreen((s) => {
+        if (target.kind === 'block') {
+          return {
+            ...s,
+            blocks: s.blocks.map((b) =>
+              b.id === target.blockId ? copyBlockModeOverrides(b, fromMode, toMode) : b,
+            ),
+          };
+        }
+        const scope =
+          target.kind === 'header' ? 'header' : target.kind === 'cta' ? 'cta' : 'frame';
+        return copyScreenModeOverrides(s, fromMode, toMode, scope);
+      });
+      setToast({
+        kind: 'undo',
+        msg: `Copied ${fromMode === 'light' ? 'Light' : 'Dark'} Mode overrides into ${
+          toMode === 'light' ? 'Light' : 'Dark'
+        } Mode.`,
+      });
+    },
+    [updateRawSelectedScreen],
+  );
+
+  // Global keyboard shortcuts: Undo/Redo + Arrow-key nudging for selected layer/CTA
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingField =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT');
+      if (isEditingField) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+
+      if (
+        !interactive &&
+        canvasView === 'single' &&
+        (selection.kind === 'block' || selection.kind === 'cta') &&
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 2;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+
+        if (selection.kind === 'cta') {
+          updateSelectedScreen((s) => {
+            const c = s.ctaStyle ?? DEFAULT_CTA;
+            return {
+              ...s,
+              ctaStyle: {
+                ...c,
+                offsetX: Math.max(-140, Math.min(140, c.offsetX + dx)),
+                offsetY: Math.max(-140, Math.min(140, c.offsetY + dy)),
+              },
+            };
+          });
+        } else {
+          const bid = selection.blockId;
+          updateSelectedScreen((s) => ({
+            ...s,
+            blocks: s.blocks.map((b) => {
+              if (b.id !== bid) return b;
+              const l = b.layout ?? DEFAULT_LAYOUT;
+              return {
+                ...b,
+                layout: {
+                  ...l,
+                  offsetX: Math.max(-180, Math.min(180, l.offsetX + dx)),
+                  offsetY: Math.max(-180, Math.min(180, l.offsetY + dy)),
+                },
+              };
+            }),
+          }));
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undo, redo, interactive, canvasView, selection, updateSelectedScreen]);
+
+  const handleDragOffset = useCallback(
+    (target: SelectionTarget, offsetX: number, offsetY: number) => {
+      const applyOffset = (s: Screen): Screen => {
+        if (target.kind === 'cta') {
+          return { ...s, ctaStyle: { ...(s.ctaStyle ?? DEFAULT_CTA), offsetX, offsetY } };
+        }
+        if (target.kind === 'block') {
+          return {
+            ...s,
+            blocks: s.blocks.map((b) =>
+              b.id === target.blockId
+                ? { ...b, layout: { ...(b.layout ?? DEFAULT_LAYOUT), offsetX, offsetY } }
+                : b,
+            ),
+          };
+        }
+        return s;
+      };
+
+      updateFlowLive((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          if (s.id !== selectedScreen.id) return s;
+          if (editModeScope === 'both') return applyOffset(s);
+          const prevResolved = resolveScreenForMode(s, editModeScope);
+          const nextResolved = applyOffset(prevResolved);
+          return applyScreenDiffToMode(s, prevResolved, nextResolved, editModeScope);
+        }),
+      }));
+    },
+    [selectedScreen.id, updateFlowLive, editModeScope],
+  );
+
+  const handleMoveFlowNodes = useCallback(
+    (
+      screenUpdates: Array<{ screenId: string; x: number; y: number }>,
+      noteUpdates?: Array<{ noteId: string; x: number; y: number }>,
+    ) => {
+      const screenPosMap = new Map(screenUpdates.map((u) => [u.screenId, { x: u.x, y: u.y }]));
+      const notePosMap = noteUpdates
+        ? new Map(noteUpdates.map((u) => [u.noteId, { x: u.x, y: u.y }]))
+        : null;
+
+      updateFlowLive((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          const pos = screenPosMap.get(s.id);
+          return pos ? { ...s, canvasPos: pos } : s;
+        }),
+        ...(notePosMap && prev.notes
+          ? {
+              notes: prev.notes.map((n) => {
+                const pos = notePosMap.get(n.id);
+                return pos ? { ...n, x: pos.x, y: pos.y } : n;
+              }),
+            }
+          : {}),
+      }));
+    },
+    [updateFlowLive],
+  );
+
+  const handleDuplicateScreenFromMap = useCallback(
+    (screen: Screen, canvasPos: { x: number; y: number }) => {
+      const suffix = `${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 4)}`;
+      const copy: Screen = {
+        ...structuredClone(screen),
+        id: `${screen.id}_copy_${suffix}`,
+        name: `${screen.name} Copy`,
+        canvasPos,
+        next: [],
+        disconnected: true,
+        blocks: screen.blocks.map((b, i) => ({
+          ...structuredClone(b),
+          id: `${b.type}_${suffix}_${i}`,
+        })),
+      };
+      const idx = flow.screens.findIndex((s) => s.id === screen.id);
+      commitFlow((prev) => {
+        const screens = [...prev.screens];
+        screens.splice(idx + 1, 0, copy);
+        return { ...prev, screens };
+      });
+      setSelectedScreenId(copy.id);
+      setSelection({ kind: 'frame' });
+      setToast({
+        kind: 'undo',
+        msg: `Duplicated “${screen.name}”. Connect its ports in the Flow Map before publishing.`,
+      });
+    },
+    [flow.screens, commitFlow],
+  );
+
+  const handleBreakEdge = useCallback(
+    (edge: FlowMapEdgeContext) => {
+      const srcScreen = flow.screens.find((s) => s.id === edge.sourceScreenId);
+      const tgtName =
+        edge.targetId === COMPLETE_TARGET
+          ? 'Paywall Handoff'
+          : flow.screens.find((s) => s.id === edge.targetId)?.name ?? edge.targetId;
+
+      commitFlow((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          if (s.id !== edge.sourceScreenId) return s;
+          if (!edge.isImplicitLinear && edge.ruleIndex !== undefined) {
+            const removed = s.next[edge.ruleIndex];
+            const remaining = s.next.filter((_, idx) => idx !== edge.ruleIndex);
+            const brokeDefault = !removed?.when || remaining.length === 0;
+            return {
+              ...s,
+              next: remaining,
+              disconnected: brokeDefault ? true : s.disconnected,
+            };
+          }
+          return {
+            ...s,
+            disconnected: true,
+          };
+        }),
+      }));
+
+      setToast({
+        kind: 'undo',
+        msg: `Disconnected “${srcScreen?.name ?? edge.sourceScreenId}” → “${tgtName}”. Drag output port to reconnect.`,
+      });
+    },
+    [flow.screens, commitFlow],
+  );
+
+  const handleConnectEdge = useCallback(
+    (sourceScreenId: string, targetId: string) => {
+      if (sourceScreenId === targetId) return;
+      const srcScreen = flow.screens.find((s) => s.id === sourceScreenId);
+      const tgtName =
+        targetId === COMPLETE_TARGET
+          ? 'Paywall Handoff'
+          : flow.screens.find((s) => s.id === targetId)?.name ?? targetId;
+
+      commitFlow((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          if (s.id !== sourceScreenId) return s;
+          const conditionalRules = s.next.filter((r) => Boolean(r.when));
+          const { disconnected: _cleared, ...rest } = s;
+          return {
+            ...rest,
+            next: [...conditionalRules, { target: targetId }],
+          };
+        }),
+      }));
+
+      setToast({
+        kind: 'ok',
+        msg: `Connected “${srcScreen?.name ?? sourceScreenId}” → “${tgtName}”.`,
+      });
+    },
+    [flow.screens, commitFlow],
+  );
+
+  const handleInsertScreenOnEdge = useCallback((edge: FlowMapEdgeContext) => {
+    setPendingInsertEdge(edge);
+    setAddScreenModalOpen(true);
+  }, []);
+
+  const handleResetFlowLayout = useCallback(() => {
+    commitFlow((prev) => ({
+      ...prev,
+      screens: prev.screens.map((s) => ({ ...s, canvasPos: undefined })),
+    }));
+  }, [commitFlow]);
+
+  const handleAddStickyNote = useCallback(
+    (note: StickyNote) => {
+      commitFlow((prev) => ({
+        ...prev,
+        notes: [...(prev.notes ?? []), note],
+      }));
+    },
+    [commitFlow],
+  );
+
+  const handleUpdateStickyNote = useCallback(
+    (noteId: string, updater: (n: StickyNote) => StickyNote) => {
+      updateFlowLive((prev) => ({
+        ...prev,
+        notes: (prev.notes ?? []).map((n) => (n.id === noteId ? updater(n) : n)),
+      }));
+    },
+    [updateFlowLive],
+  );
+
+  const handleMoveStickyNote = useCallback(
+    (noteId: string, x: number, y: number) => {
+      updateFlowLive((prev) => ({
+        ...prev,
+        notes: (prev.notes ?? []).map((n) => (n.id === noteId ? { ...n, x, y } : n)),
+      }));
+    },
+    [updateFlowLive],
+  );
+
+  const handleResizeStickyNote = useCallback(
+    (noteId: string, width: number, height: number) => {
+      updateFlowLive((prev) => ({
+        ...prev,
+        notes: (prev.notes ?? []).map((n) => (n.id === noteId ? { ...n, width, height } : n)),
+      }));
+    },
+    [updateFlowLive],
+  );
+
+  const handleUseAppTemplate = (tpl: AppOnboardingTemplate) => {
+    const cloned = structuredClone(tpl.flow);
+    commitFlow(() => cloned);
+    setSelectedScreenId(cloned.entryScreenId);
+    const entry = cloned.screens.find((s) => s.id === cloned.entryScreenId) ?? cloned.screens[0];
+    setSelection(entry?.blocks[0] ? { kind: 'block', blockId: entry.blocks[0].id } : { kind: 'frame' });
+    setPreviewColorMode(inferThemeMode(cloned.theme));
+    setEditModeScope('both');
+    setInteractive(false);
+    setCanvasView('single');
+    setTab('design');
+    setPage('studio');
+    setToast({ kind: 'ok', msg: `Loaded “${tpl.appName}” template (${cloned.screens.length} screens).` });
+  };
+
+  const handleStartBlankFlow = () => {
+    const blankScreen = createScreenFromTemplate('blank');
+    const blankFlow: Flow = {
+      ...structuredClone(DEMO_FLOW),
+      id: `flow_custom_${Date.now().toString(36).slice(-4)}`,
+      name: 'Untitled Onboarding Flow',
+      entryScreenId: blankScreen.id,
+      screens: [blankScreen],
+      notes: [],
+    };
+    commitFlow(() => blankFlow);
+    setSelectedScreenId(blankScreen.id);
+    setSelection(blankScreen.blocks[0] ? { kind: 'block', blockId: blankScreen.blocks[0].id } : { kind: 'frame' });
+    setPreviewColorMode(inferThemeMode(blankFlow.theme));
+    setEditModeScope('both');
+    setInteractive(false);
+    setCanvasView('single');
+    setTab('design');
+    setPage('studio');
+  };
+
+  const handleDeleteStickyNote = useCallback(
+    (noteId: string) => {
+      commitFlow((prev) => ({
+        ...prev,
+        notes: (prev.notes ?? []).filter((n) => n.id !== noteId),
+      }));
+    },
+    [commitFlow],
+  );
+
+  const handlePlatformChange = (nextPlatform: PreviewPlatform) => {
+    setPlatform(nextPlatform);
+    setDeviceId(DEFAULT_DEVICE_BY_PLATFORM[nextPlatform]);
+  };
+
+  const handleSelectTarget = (target: SelectionTarget) => {
+    setSelection(target);
+    setTab((prev) => (prev === 'prototype' ? 'prototype' : 'design'));
+  };
+
+  const handleAddScreen = (kind: ScreenTemplateKind) => {
+    const newScreen = createScreenFromTemplate(kind);
+
+    if (pendingInsertEdge) {
+      const edge = pendingInsertEdge;
+      const positionedNew: Screen = {
+        ...newScreen,
+        canvasPos: {
+          x: Math.round(edge.midX - 115),
+          y: Math.round(edge.midY - 240),
+        },
+        next: [{ target: edge.targetId }],
+      };
+
+      const srcName = flow.screens.find((s) => s.id === edge.sourceScreenId)?.name ?? 'Screen';
+      const tgtName =
+        edge.targetId === COMPLETE_TARGET
+          ? 'Paywall Handoff'
+          : flow.screens.find((s) => s.id === edge.targetId)?.name ?? 'Next Screen';
+
+      commitFlow((prev) => {
+        const srcIdx = prev.screens.findIndex((s) => s.id === edge.sourceScreenId);
+        const updatedScreens = prev.screens.map((s) => {
+          if (s.id !== edge.sourceScreenId) return s;
+          if (!edge.isImplicitLinear && edge.ruleIndex !== undefined) {
+            return {
+              ...s,
+              next: s.next.map((rule, idx) =>
+                idx === edge.ruleIndex ? { ...rule, target: positionedNew.id } : rule,
+              ),
+            };
+          }
+          const { disconnected: _cleared, ...rest } = s;
+          return {
+            ...rest,
+            next: [...s.next, { target: positionedNew.id }],
+          };
+        });
+        const insertAt = srcIdx >= 0 ? srcIdx + 1 : updatedScreens.length;
+        updatedScreens.splice(insertAt, 0, positionedNew);
+        return { ...prev, screens: updatedScreens };
+      });
+
+      setPendingInsertEdge(null);
+      setSelectedScreenId(positionedNew.id);
+      setSelection(
+        positionedNew.blocks[0]
+          ? { kind: 'block', blockId: positionedNew.blocks[0].id }
+          : { kind: 'frame' },
+      );
+      setToast({
+        kind: 'undo',
+        msg: `Inserted “${positionedNew.name}” between “${srcName}” and “${tgtName}”.`,
+      });
+      return;
+    }
+
+    commitFlow((prev) => {
+      const nextScreens = [...prev.screens];
+      const last = nextScreens[nextScreens.length - 1];
+      if (last && !last.disconnected) {
+        const completeRuleIdx = last.next.findIndex((r) => !r.when && r.target === COMPLETE_TARGET);
+        if (completeRuleIdx >= 0) {
+          nextScreens[nextScreens.length - 1] = {
+            ...last,
+            next: last.next.map((r, i) =>
+              i === completeRuleIdx ? { ...r, target: newScreen.id } : r,
+            ),
+          };
+        }
+      }
+      return {
+        ...prev,
+        screens: [...nextScreens, { ...newScreen, next: [{ target: COMPLETE_TARGET }] }],
+      };
+    });
+    setSelectedScreenId(newScreen.id);
+    setSelection(
+      newScreen.blocks[0] ? { kind: 'block', blockId: newScreen.blocks[0].id } : { kind: 'frame' },
+    );
+    setInteractive(false);
+    setTab('design');
+  };
+
+  const openAddElementModal = useCallback(
+    (explicitPlacement?: ElementPlacementPreset) => {
+      if (explicitPlacement) {
+        setAddElementDefaultPlacement(explicitPlacement);
+      } else if (selection.kind === 'header') {
+        setAddElementDefaultPlacement('header');
+      } else if (selection.kind === 'cta') {
+        setAddElementDefaultPlacement('footer');
+      } else if (selection.kind === 'block') {
+        const currentBlock = selectedScreen.blocks.find((b) => b.id === selection.blockId);
+        if (currentBlock?.slot === 'header') {
+          setAddElementDefaultPlacement('header');
+        } else if (currentBlock?.slot === 'footer') {
+          setAddElementDefaultPlacement('footer');
+        } else if (currentBlock?.layout?.verticalAlign === 'top') {
+          setAddElementDefaultPlacement('body_top');
+        } else if (currentBlock?.layout?.verticalAlign === 'center') {
+          setAddElementDefaultPlacement('body_center');
+        } else if (currentBlock?.layout?.verticalAlign === 'bottom') {
+          setAddElementDefaultPlacement('body_bottom');
+        } else {
+          setAddElementDefaultPlacement('body_flow');
+        }
+      } else {
+        setAddElementDefaultPlacement('body_flow');
+      }
+      setAddElementModalOpen(true);
+    },
+    [selection, selectedScreen.blocks],
+  );
+
+  const handleAddElement = (newBlock: Block, placement: ElementPlacementPreset) => {
+    updateRawSelectedScreen((s) => ({
+      ...s,
+      blocks: [...s.blocks, newBlock],
+    }));
+    setSelection({ kind: 'block', blockId: newBlock.id });
+    setTab('design');
+    setInteractive(false);
+    setToast({
+      kind: 'ok',
+      msg: `Added “${getBlockDisplayName(newBlock)}” to ${getPlacementLabel(placement)} on ${selectedScreen.name}.`,
+    });
+  };
+
+  const moveBlock = (blockId: string, dir: -1 | 1) => {
+    updateRawSelectedScreen((s) => {
+      const idx = s.blocks.findIndex((b) => b.id === blockId);
+      const targetIdx = idx + dir;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= s.blocks.length) return s;
+      const next = [...s.blocks];
+      const [item] = next.splice(idx, 1);
+      next.splice(targetIdx, 0, item!);
+      return { ...s, blocks: next };
+    });
+  };
+
+  const duplicateBlock = (blockId: string) => {
+    const src = selectedScreen.blocks.find((b) => b.id === blockId);
+    if (!src) return;
+    const copy: Block = {
+      ...structuredClone(src),
+      id: `${src.type}_${Date.now().toString(36).slice(-4)}`,
+    };
+    const idx = selectedScreen.blocks.findIndex((b) => b.id === blockId);
+    updateRawSelectedScreen((s) => {
+      const next = [...s.blocks];
+      next.splice(idx + 1, 0, copy);
+      return { ...s, blocks: next };
+    });
+    setSelection({ kind: 'block', blockId: copy.id });
+  };
+
+  const deleteBlock = (blockId: string) => {
+    if (selectedScreen.blocks.length <= 1) return;
+    const removed = selectedScreen.blocks.find((b) => b.id === blockId);
+    updateRawSelectedScreen((s) => ({
+      ...s,
+      blocks: s.blocks.filter((b) => b.id !== blockId),
+    }));
+    const remaining = selectedScreen.blocks.find((b) => b.id !== blockId);
+    setSelection(remaining ? { kind: 'block', blockId: remaining.id } : { kind: 'frame' });
+    if (removed) {
+      setToast({ kind: 'undo', msg: `Removed layer “${getBlockDisplayName(removed)}”.` });
+    }
+  };
+
+  const duplicateScreen = (screen: Screen) => {
+    const suffix = `${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 4)}`;
+    const copy: Screen = {
+      ...structuredClone(screen),
+      id: `${screen.id}_copy_${suffix}`,
+      name: `${screen.name} Copy`,
+      canvasPos: screen.canvasPos
+        ? { x: screen.canvasPos.x + 36, y: screen.canvasPos.y + 44 }
+        : undefined,
+      next: [],
+      disconnected: true,
+      blocks: screen.blocks.map((b, i) => ({
+        ...structuredClone(b),
+        id: `${b.type}_${suffix}_${i}`,
+      })),
+    };
+    const idx = flow.screens.findIndex((s) => s.id === screen.id);
+    commitFlow((prev) => {
+      const screens = [...prev.screens];
+      screens.splice(idx + 1, 0, copy);
+      return { ...prev, screens };
+    });
+    setSelectedScreenId(copy.id);
+    setSelection({ kind: 'frame' });
+  };
+
+  const moveScreen = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= flow.screens.length) return;
+    commitFlow((prev) => {
+      const screens = [...prev.screens];
+      const [item] = screens.splice(index, 1);
+      screens.splice(targetIndex, 0, item!);
+      return { ...prev, screens };
+    });
+  };
+
+  const confirmDeleteScreen = () => {
+    if (!pendingDelete || flow.screens.length <= 1) return;
+    const screen = pendingDelete;
+    commitFlow((prev) => {
+      const remaining = prev.screens
+        .filter((s) => s.id !== screen.id)
+        .map((s) => ({
+          ...s,
+          next: s.next.filter((r) => r.target !== screen.id),
+        }));
+      const nextEntry = prev.entryScreenId === screen.id ? remaining[0]!.id : prev.entryScreenId;
+      return { ...prev, entryScreenId: nextEntry, screens: remaining };
+    });
+    if (selectedScreenId === screen.id) {
+      const fallback = flow.screens.find((s) => s.id !== screen.id);
+      if (fallback) {
+        setSelectedScreenId(fallback.id);
+        setSelection({ kind: 'frame' });
+      }
+    }
+    setPendingDelete(null);
+    setToast({ kind: 'undo', msg: `Deleted screen “${screen.name}”.` });
+  };
+
+  const referencingCount = useMemo(() => {
+    if (!pendingDelete) return 0;
+    return flow.screens.reduce(
+      (count, s) => count + s.next.filter((r) => r.target === pendingDelete.id).length,
+      0,
+    );
+  }, [flow.screens, pendingDelete]);
+
+  const publishOta = async () => {
+    if (!isFlowPublishable) {
+      setPublishErrorOpen(true);
+      return;
+    }
+    setPublishing(true);
+    setToast({ kind: 'idle', msg: '' });
+    try {
+      const res = await apiFetch(`/v1/studio/placements/${encodeURIComponent(flow.placement)}/publish`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(flow),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? 'Publish failed — verify the Edge API is running.');
+      }
+      const data = (await res.json()) as {
+        placement: { variants: Array<{ flow: Flow }> };
+      };
+      const published = data.placement.variants.find(
+        (v) => v.flow.variantId === flow.variantId,
+      )?.flow;
+      if (published) {
+        setHistory((h) => ({ ...h, present: published }));
+      }
+      setIsDirty(false);
+      setToast({
+        kind: 'ok',
+        msg: `Published v${published?.version ?? flow.version + 1} OTA to “${flow.placement}”.`,
+      });
+    } catch (err) {
+      setToast({
+        kind: 'err',
+        msg:
+          err instanceof Error
+            ? API_REQUIRES_KEY
+              ? err.message
+              : `${err.message} Start the API with “npm run dev:api”.`
+            : API_REQUIRES_KEY
+              ? 'Could not reach the Kopees API. Check your connection and retry.'
+              : 'Could not reach the Edge API. Run “npm run dev:api” and retry.',
+      });
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  return (
+    <div className="studio-root" data-studio-theme={studioTheme}>
+      <a href="#studio-main" className="skip-link">
+        Skip to Workspace
+      </a>
+
+      {/* Top Navigation Bar */}
+      <header className="topbar">
+        <div className="topbar-left">
+          <div className="brand" translate="no">
+            <span className="brand-mark" aria-hidden="true" />
+            <h1 className="brand-title">Kopees</h1>
+          </div>
+          <span className="divider" aria-hidden="true" />
+          <div className="topbar-seg" role="tablist" aria-label="Main Pages">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={page === 'templates'}
+              className={`seg-btn ${page === 'templates' ? 'active' : ''}`}
+              onClick={() => setPage('templates')}
+            >
+              Templates
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={page === 'studio'}
+              className={`seg-btn ${page === 'studio' ? 'active' : ''}`}
+              onClick={() => setPage('studio')}
+            >
+              Studio
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={page === 'mcp'}
+              className={`seg-btn mcp-nav-tab ${page === 'mcp' ? 'active' : ''}`}
+              onClick={() => setPage('mcp')}
+            >
+              <BrandIconMcp size={13} />
+              <span>MCP</span>
+              {mcpLiveConnected && <span className="mcp-nav-dot" aria-label="Live connected" />}
+            </button>
+          </div>
+          {page === 'studio' && (
+            <>
+              <span className="meta-pill tabular" translate="no">
+                {flow.placement}
+              </span>
+              <span className="meta-pill subtle tabular" translate="no">
+                v{flow.version}
+                {isDirty ? ' · Unsaved' : ''}
+              </span>
+            </>
+          )}
+        </div>
+
+        {page === 'studio' ? (
+          <div className="topbar-center-wrap">
+            <div className="topbar-seg" role="group" aria-label="Canvas Layout">
+              <button
+                type="button"
+                className={`seg-btn ${canvasView === 'single' ? 'active' : ''}`}
+                aria-pressed={canvasView === 'single'}
+                onClick={() => setCanvasView('single')}
+              >
+                <IconPhone size={13} />
+                <span>Single Device</span>
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${canvasView === 'map' ? 'active' : ''}`}
+                aria-pressed={canvasView === 'map'}
+                onClick={() => {
+                  setCanvasView('map');
+                  setInteractive(false);
+                }}
+              >
+                <IconFlowMap size={13} />
+                <span>Flow Map</span>
+              </button>
+            </div>
+
+            {canvasView === 'single' && (
+              <div className="topbar-seg" role="group" aria-label="Interaction Mode">
+                <button
+                  type="button"
+                  className={`seg-btn ${!interactive ? 'active' : ''}`}
+                  aria-pressed={!interactive}
+                  onClick={() => setInteractive(false)}
+                >
+                  <IconEdit size={13} />
+                  <span>Edit</span>
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${interactive ? 'active' : ''}`}
+                  aria-pressed={interactive}
+                  onClick={() => setInteractive(true)}
+                >
+                  <IconPlay size={13} />
+                  <span>Preview</span>
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div className="topbar-right">
+          <div className="history-group" role="group" aria-label="History & Theme">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Undo (⌘Z)"
+              title="Undo (⌘Z)"
+              disabled={history.past.length === 0}
+              onClick={undo}
+            >
+              <IconUndo size={14} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Redo (⌘⇧Z)"
+              title="Redo (⌘⇧Z)"
+              disabled={history.future.length === 0}
+              onClick={redo}
+            >
+              <IconRedo size={14} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Studio UI: Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Chrome`}
+              title={`Studio UI: Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Chrome`}
+              onClick={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            >
+              {studioTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
+            </button>
+          </div>
+
+          {isFlowPublishable ? (
+            <span className="valid-pill ok" role="status" aria-live="polite">
+              <IconCheck size={13} />
+              <span>Valid</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="valid-pill err clickable"
+              role="status"
+              aria-live="polite"
+              title="Click to view flow errors blocking publish"
+              onClick={() => setPublishErrorOpen(true)}
+            >
+              <IconAlert size={13} />
+              <span className="tabular">
+                Broken ({totalPublishIssues})
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="primary-btn"
+            disabled={publishing}
+            onClick={() => void publishOta()}
+          >
+            {publishing ? 'Publishing…' : 'Publish OTA'}
+          </button>
+        </div>
+      </header>
+
+      {/* Live Toast Region */}
+      <div className="toast-slot" aria-live="polite" aria-atomic="true">
+        {toast.msg && (
+          <div className={`toast ${toast.kind}`} role="status">
+            <span>{toast.msg}</span>
+            <div className="toast-actions">
+              {toast.kind === 'undo' && (
+                <button
+                  type="button"
+                  className="toast-undo-btn"
+                  onClick={() => {
+                    undo();
+                    setToast({ kind: 'idle', msg: '' });
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+              <button
+                type="button"
+                className="toast-close-btn"
+                aria-label="Dismiss notification"
+                onClick={() => setToast({ kind: 'idle', msg: '' })}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
+      {page === 'templates' ? (
+        <TemplatesPage
+          activeFlowId={flow.id}
+          onUseTemplate={handleUseAppTemplate}
+          onStartBlank={handleStartBlankFlow}
+          onContinueEditing={() => setPage('studio')}
+        />
+      ) : page === 'mcp' ? (
+        <McpPage
+          flow={flow}
+          selectedScreenId={selectedScreen.id}
+          colorMode={previewColorMode}
+          mcpLiveConnected={mcpLiveConnected}
+          activity={mcpActivity}
+          canUndo={history.past.length > 0}
+          onSelectScreen={(id) => {
+            setSelectedScreenId(id);
+            const target = flow.screens.find((s) => s.id === id);
+            setSelection(
+              target?.blocks[0] ? { kind: 'block', blockId: target.blocks[0].id } : { kind: 'frame' },
+            );
+          }}
+          onExecuteTool={handleExecuteMcpTool}
+          onUndo={undo}
+          onOpenStudio={() => setPage('studio')}
+        />
+      ) : (
+      <main id="studio-main" className="workspace">
+        {/* Left Pane: Screens (Top) + Screen Layers Tree (Bottom) */}
+        <nav className="pane left-pane" aria-label="Screens and Layers">
+          {/* Screens Section */}
+          <div className="left-split-top">
+            <div className="pane-header">
+              <h2 className="pane-title">
+                Screens <span className="count-badge tabular">{flow.screens.length}</span>
+              </h2>
+              <button
+                type="button"
+                className="add-header-btn"
+                onClick={() => setAddScreenModalOpen(true)}
+              >
+                <IconPlus size={12} />
+                <span>Screen</span>
+              </button>
+            </div>
+
+            <ul className="screen-list">
+              {flow.screens.map((s, index) => {
+                const isSelected = s.id === selectedScreen.id;
+                const hasBranch = s.next.some((r) => Boolean(r.when));
+                const hasLightOv = hasScreenModeOverrides(s, 'light');
+                const hasDarkOv = hasScreenModeOverrides(s, 'dark');
+                return (
+                  <li key={s.id} className={`screen-row ${isSelected ? 'selected' : ''}`}>
+                    <button
+                      type="button"
+                      className="screen-select-btn"
+                      aria-current={isSelected ? 'true' : undefined}
+                      onClick={() => {
+                        setInteractive(false);
+                        setSelectedScreenId(s.id);
+                        setSelection(
+                          s.blocks[0]
+                            ? { kind: 'block', blockId: s.blocks[0].id }
+                            : { kind: 'frame' },
+                        );
+                      }}
+                    >
+                      <span className="screen-idx tabular">{index + 1}</span>
+                      <span className="screen-info">
+                        <span className="screen-name">{s.name}</span>
+                        <span className="screen-meta">
+                          <span>{s.blocks.length} layers</span>
+                          {hasBranch && (
+                            <span className="branch-pill">
+                              <IconBranch size={11} /> Branch
+                            </span>
+                          )}
+                          {(hasLightOv || hasDarkOv) && (
+                            <span
+                              className="sidebar-mode-badges"
+                              title={`Mode overrides: ${[hasLightOv && 'Light', hasDarkOv && 'Dark'].filter(Boolean).join(' & ')}`}
+                            >
+                              {hasLightOv && <span className="sidebar-mode-badge light">☀</span>}
+                              {hasDarkOv && <span className="sidebar-mode-badge dark">☾</span>}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+
+                    <div className="screen-row-actions">
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        aria-label={`Move ${s.name} up`}
+                        disabled={index === 0}
+                        onClick={() => moveScreen(index, -1)}
+                      >
+                        <IconChevronUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        aria-label={`Move ${s.name} down`}
+                        disabled={index === flow.screens.length - 1}
+                        onClick={() => moveScreen(index, 1)}
+                      >
+                        <IconChevronDown size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        aria-label={`Duplicate ${s.name}`}
+                        onClick={() => duplicateScreen(s)}
+                      >
+                        <IconCopy size={12} />
+                      </button>
+                      {flow.screens.length > 1 && (
+                        <button
+                          type="button"
+                          className="mini-icon-btn danger"
+                          aria-label={`Delete ${s.name}`}
+                          onClick={() => setPendingDelete(s)}
+                        >
+                          <IconTrash size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Per-Screen Layers Tree Grouped by Screen Region (Header / Page / Footer) */}
+          <div className="left-split-bottom">
+            <div className="pane-header">
+              <h2 className="pane-title">
+                Layers <span className="count-badge tabular">{selectedScreen.blocks.length}</span>
+              </h2>
+              <button
+                type="button"
+                className="add-header-btn accent"
+                onClick={() => openAddElementModal()}
+              >
+                <IconPlus size={12} />
+                <span>Element</span>
+              </button>
+            </div>
+
+            {(() => {
+              const indexedBlocks = selectedScreen.blocks.map((block, idx) => ({ block, idx }));
+              const headerLayers = indexedBlocks.filter(({ block }) => block.slot === 'header');
+              const bodyLayers = indexedBlocks.filter(
+                ({ block }) => !block.slot || block.slot === 'body',
+              );
+              const footerLayers = indexedBlocks.filter(({ block }) => block.slot === 'footer');
+
+              const renderBlockRow = ({ block, idx }: { block: Block; idx: number }) => {
+                const isSelected =
+                  selection.kind === 'block' && selection.blockId === block.id;
+                const hasLightOv = hasBlockModeOverrides(block, 'light');
+                const hasDarkOv = hasBlockModeOverrides(block, 'dark');
+                const pinTag =
+                  (!block.slot || block.slot === 'body') &&
+                  block.layout?.verticalAlign &&
+                  block.layout.verticalAlign !== 'flow'
+                    ? block.layout.verticalAlign
+                    : null;
+                return (
+                  <li key={block.id} className={`layer-row ${isSelected ? 'selected' : ''}`}>
+                    <button
+                      type="button"
+                      className="layer-item"
+                      onClick={() => handleSelectTarget({ kind: 'block', blockId: block.id })}
+                    >
+                      <span className="layer-icon-wrap">
+                        <ElementIcon kind={block.type} size={18} />
+                      </span>
+                      <span className="layer-label">{getBlockDisplayName(block)}</span>
+                      {pinTag && (
+                        <span className="layer-pin-tag" title={`Pinned to page ${pinTag}`}>
+                          {pinTag}
+                        </span>
+                      )}
+                      {(hasLightOv || hasDarkOv) && (
+                        <span
+                          className="sidebar-mode-badges"
+                          title={`Mode overrides: ${[hasLightOv && 'Light', hasDarkOv && 'Dark'].filter(Boolean).join(' & ')}`}
+                        >
+                          {hasLightOv && <span className="sidebar-mode-badge light">☀</span>}
+                          {hasDarkOv && <span className="sidebar-mode-badge dark">☾</span>}
+                        </span>
+                      )}
+                    </button>
+                    <div className="layer-mini-btns">
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        aria-label={`Move layer ${idx + 1} up`}
+                        disabled={idx === 0}
+                        onClick={() => moveBlock(block.id, -1)}
+                      >
+                        <IconChevronUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        aria-label={`Move layer ${idx + 1} down`}
+                        disabled={idx === selectedScreen.blocks.length - 1}
+                        onClick={() => moveBlock(block.id, 1)}
+                      >
+                        <IconChevronDown size={12} />
+                      </button>
+                      {selectedScreen.blocks.length > 1 && (
+                        <button
+                          type="button"
+                          className="mini-icon-btn danger"
+                          aria-label={`Delete layer ${idx + 1}`}
+                          onClick={() => deleteBlock(block.id)}
+                        >
+                          <IconTrash size={11} />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              };
+
+              return (
+                <ul className="layer-list" aria-label={`Layers on ${selectedScreen.name}`}>
+                  {/* HEADER REGION */}
+                  <li className="layer-region-header">
+                    <span>Header</span>
+                    <button
+                      type="button"
+                      className="layer-region-add-btn"
+                      title="Add element to Header Bar"
+                      aria-label="Add element to Header"
+                      onClick={() => openAddElementModal('header')}
+                    >
+                      <IconPlus size={11} />
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      className={`layer-item ${selection.kind === 'header' ? 'selected' : ''}`}
+                      onClick={() => handleSelectTarget({ kind: 'header' })}
+                    >
+                      <span className="layer-icon-wrap">
+                        <ElementIcon kind="header" size={18} />
+                      </span>
+                      <span className="layer-label">Header &amp; Progress</span>
+                    </button>
+                  </li>
+                  {headerLayers.map(renderBlockRow)}
+
+                  {/* PAGE CONTENT REGION */}
+                  <li className="layer-region-header">
+                    <span>Page Content</span>
+                    <button
+                      type="button"
+                      className="layer-region-add-btn"
+                      title="Add element to Page Content"
+                      aria-label="Add element to Page Content"
+                      onClick={() => openAddElementModal('body_flow')}
+                    >
+                      <IconPlus size={11} />
+                    </button>
+                  </li>
+                  {bodyLayers.map(renderBlockRow)}
+
+                  {/* FOOTER REGION */}
+                  <li className="layer-region-header">
+                    <span>Footer</span>
+                    <button
+                      type="button"
+                      className="layer-region-add-btn"
+                      title="Add element to Footer Dock"
+                      aria-label="Add element to Footer"
+                      onClick={() => openAddElementModal('footer')}
+                    >
+                      <IconPlus size={11} />
+                    </button>
+                  </li>
+                  {footerLayers.map(renderBlockRow)}
+                  {!selectedScreen.hideCta && (
+                    <li>
+                      <button
+                        type="button"
+                        className={`layer-item ${selection.kind === 'cta' ? 'selected' : ''}`}
+                        onClick={() => handleSelectTarget({ kind: 'cta' })}
+                      >
+                        <span className="layer-icon-wrap">
+                          <ElementIcon kind="cta" size={18} />
+                        </span>
+                        <span className="layer-label">Footer CTA · {selectedScreen.ctaLabel}</span>
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              );
+            })()}
+
+            <div className="add-screen-footer">
+              <button
+                type="button"
+                className="add-gallery-cta"
+                onClick={() => openAddElementModal()}
+              >
+                <IconPlus size={13} />
+                <span>Add Element to Screen…</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        {/* Center Pane */}
+        <section className="center-column" aria-label="Interactive Canvas">
+          <div className="canvas-toolbar" role="toolbar" aria-label="Device & Zoom Controls">
+            <div className="toolbar-group" role="group" aria-label="Operating System">
+              <button
+                type="button"
+                className={`tool-btn ${platform === 'ios' ? 'active' : ''}`}
+                aria-pressed={platform === 'ios'}
+                onClick={() => handlePlatformChange('ios')}
+              >
+                <IconApple size={13} />
+                <span>iOS</span>
+              </button>
+              <button
+                type="button"
+                className={`tool-btn ${platform === 'android' ? 'active' : ''}`}
+                aria-pressed={platform === 'android'}
+                onClick={() => handlePlatformChange('android')}
+              >
+                <IconAndroid size={13} />
+                <span>Android</span>
+              </button>
+            </div>
+
+            <div className="device-select-wrap">
+              <label htmlFor="device-preset" className="sr-only">
+                Device Size
+              </label>
+              <select
+                id="device-preset"
+                className="device-select"
+                value={device.id}
+                onChange={(e) => setDeviceId(e.target.value)}
+              >
+                {platformDevices.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label} ({preset.width} × {preset.height})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div
+              className="toolbar-group mode-toolbar-group"
+              role="group"
+              aria-label="Mobile App Light or Dark Mode"
+            >
+              <button
+                type="button"
+                className={`tool-btn ${previewColorMode === 'light' ? 'active mode-light' : ''}`}
+                aria-pressed={previewColorMode === 'light'}
+                title="Preview & edit values for Light Mode"
+                onClick={() => handleToolbarColorModeChange('light')}
+              >
+                <IconSun size={13} />
+                <span>Light</span>
+              </button>
+              <button
+                type="button"
+                className={`tool-btn ${previewColorMode === 'dark' ? 'active mode-dark' : ''}`}
+                aria-pressed={previewColorMode === 'dark'}
+                title="Preview & edit values for Dark Mode"
+                onClick={() => handleToolbarColorModeChange('dark')}
+              >
+                <IconMoon size={13} />
+                <span>Dark</span>
+              </button>
+            </div>
+
+            {canvasView === 'single' && (
+              <>
+                <div className="toolbar-group" role="group" aria-label="Canvas Zoom">
+                  <button
+                    type="button"
+                    className="tool-icon-btn"
+                    aria-label="Zoom out"
+                    disabled={zoom <= 0.45}
+                    onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.08).toFixed(2))))}
+                  >
+                    <IconZoomOut size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="tool-btn tabular"
+                    aria-label="Reset zoom to fit"
+                    onClick={() => setZoom(0.64)}
+                  >
+                    {Math.round(zoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    className="tool-icon-btn"
+                    aria-label="Zoom in"
+                    disabled={zoom >= 1.0}
+                    onClick={() => setZoom((z) => Math.min(1.0, Number((z + 0.08).toFixed(2))))}
+                  >
+                    <IconZoomIn size={14} />
+                  </button>
+                </div>
+
+                {!interactive ? (
+                  <button
+                    type="button"
+                    className="tool-btn accent-inline-btn"
+                    onClick={() => openAddElementModal()}
+                  >
+                    <IconPlus size={13} />
+                    <span>Add Element</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="tool-btn"
+                    onClick={() => setResetSignal((n) => n + 1)}
+                  >
+                    <IconRotate size={13} />
+                    <span>Restart</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {canvasView === 'single' ? (
+            <div ref={singleStageRef} className="center-stage">
+              <PhonePreview
+                flow={flow}
+                device={device}
+                scale={zoom}
+                colorMode={previewColorMode}
+                onColorModeChange={setPreviewColorMode}
+                editModeScope={editModeScope}
+                selectedScreenId={selectedScreen.id}
+                interactive={interactive}
+                resetSignal={resetSignal}
+                animationReplayKey={animationReplayKey}
+                selection={selection}
+                onSelectTarget={handleSelectTarget}
+                onDragStart={pushHistorySnapshot}
+                onDragOffset={handleDragOffset}
+                onSelectScreen={setSelectedScreenId}
+              />
+            </div>
+          ) : (
+            <FlowCanvas
+              flow={flow}
+              device={device}
+              colorMode={previewColorMode}
+              selectedScreenId={selectedScreen.id}
+              graphIssues={graphIssues}
+              onSelectScreen={(id) => {
+                setSelectedScreenId(id);
+                setSelection({ kind: 'frame' });
+              }}
+              onOpenSingleView={(id) => {
+                setSelectedScreenId(id);
+                setSelection({ kind: 'frame' });
+                setCanvasView('single');
+              }}
+              onMoveNodesStart={pushHistorySnapshot}
+              onMoveScreenNodes={handleMoveFlowNodes}
+              onResetLayout={handleResetFlowLayout}
+              onDuplicateScreen={handleDuplicateScreenFromMap}
+              onInsertScreenOnEdge={handleInsertScreenOnEdge}
+              onBreakEdge={handleBreakEdge}
+              onConnectEdge={handleConnectEdge}
+              onShowIssues={() => setPublishErrorOpen(true)}
+              onAddNote={handleAddStickyNote}
+              onUpdateNote={handleUpdateStickyNote}
+              onMoveNoteStart={pushHistorySnapshot}
+              onMoveNote={handleMoveStickyNote}
+              onResizeNote={handleResizeStickyNote}
+              onDeleteNote={handleDeleteStickyNote}
+            />
+          )}
+        </section>
+
+        {/* Right Pane: Figma-Style Inspector */}
+        <Inspector
+          flow={flow}
+          screen={selectedScreen}
+          tab={tab}
+          selection={selection}
+          colorMode={previewColorMode}
+          editModeScope={editModeScope}
+          onChangeColorMode={handleThemeColorModeChange}
+          onChangeEditModeScope={handleChangeEditModeScope}
+          onSelectTarget={handleSelectTarget}
+          onChangeTab={setTab}
+          onUpdateScreen={updateSelectedScreen}
+          onResetModeOverrides={handleResetModeOverrides}
+          onCopyModeOverrides={handleCopyModeOverrides}
+          onUpdateTheme={handleUpdateTheme}
+          onAutoDeriveOppositeTheme={handleAutoDeriveOppositeTheme}
+          onMoveBlock={moveBlock}
+          onDuplicateBlock={duplicateBlock}
+          onDeleteBlock={deleteBlock}
+          onOpenAddElement={openAddElementModal}
+          onReplayAnimations={() => setAnimationReplayKey((n) => n + 1)}
+        />
+      </main>
+      )}
+
+      {/* Modals */}
+      <AddScreenModal
+        open={addScreenModalOpen}
+        contextHint={
+          pendingInsertEdge
+            ? `Inserting between “${
+                flow.screens.find((s) => s.id === pendingInsertEdge.sourceScreenId)?.name ?? 'Screen'
+              }” → “${
+                pendingInsertEdge.targetId === COMPLETE_TARGET
+                  ? 'Paywall Handoff'
+                  : flow.screens.find((s) => s.id === pendingInsertEdge.targetId)?.name ?? 'Screen'
+              }”.`
+            : undefined
+        }
+        onClose={() => {
+          setAddScreenModalOpen(false);
+          setPendingInsertEdge(null);
+        }}
+        onSelect={handleAddScreen}
+      />
+
+      <AddElementModal
+        open={addElementModalOpen}
+        defaultPlacement={addElementDefaultPlacement}
+        onClose={() => setAddElementModalOpen(false)}
+        onSelect={handleAddElement}
+      />
+
+      <ConfirmDeleteModal
+        screen={pendingDelete}
+        referencingCount={referencingCount}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDeleteScreen}
+      />
+
+      <PublishErrorModal
+        open={publishErrorOpen}
+        graphIssues={graphIssues}
+        schemaErrors={schemaErrors}
+        isFlowMapOpen={page === 'studio' && canvasView === 'map'}
+        onClose={() => setPublishErrorOpen(false)}
+        onOpenFlowMap={() => {
+          setPage('studio');
+          setCanvasView('map');
+          setInteractive(false);
+        }}
+        onFocusScreen={(screenId) => {
+          setPage('studio');
+          setCanvasView('map');
+          setInteractive(false);
+          setSelectedScreenId(screenId);
+          setSelection({ kind: 'frame' });
+        }}
+      />
+    </div>
+  );
+}

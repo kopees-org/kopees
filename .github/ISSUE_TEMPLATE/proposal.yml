@@ -1,0 +1,35 @@
+name: Proposal (RFC)
+description: Required before significant changes such as API endpoints, schema version bumps, storage, auth, SDK dependencies or big redesigns.
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Agreeing on the design before code saves everyone time. A maintainer will discuss it with you and record the decision here.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+    validations: { required: true }
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: Who needs this, and why?
+    validations: { required: true }
+  - type: textarea
+    id: design
+    attributes:
+      label: Design
+      description: API shapes, schema changes, data flow, and which packages and apps change.
+    validations: { required: true }
+  - type: textarea
+    id: compat
+    attributes:
+      label: Backward compatibility and migration
+      description: What happens to apps already shipping older SDKs, and to flows already stored?
+    validations: { required: true }
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

@@ -1,0 +1,16 @@
+# Labels for the repo. Create them with: gh label create <name> --color <hex> --description <text>
+# (docs/MAINTAINING.md has a one-line script that creates them all)
+- { name: "good first issue", color: "7057ff", description: "Small, well-described task for newcomers" }
+- { name: "help wanted",      color: "008672", description: "Maintainers would welcome a PR" }
+- { name: "bug",              color: "d73a4a", description: "Something isn't working" }
+- { name: "enhancement",      color: "a2eeef", description: "New feature or improvement" }
+- { name: "proposal",         color: "fbca04", description: "Design discussion before code (RFC)" }
+- { name: "needs-triage",     color: "ededed", description: "Waiting for a maintainer to look" }
+- { name: "needs-parity",     color: "e99695", description: "Must land in core, SDK, Studio and MCP" }
+- { name: "needs-migration",  color: "b60205", description: "Changes stored data shape; needs migration" }
+- { name: "area:core",        color: "1d76db", description: "packages/core" }
+- { name: "area:sdk",         color: "1d76db", description: "packages/react-native" }
+- { name: "area:studio",      color: "1d76db", description: "apps/studio" }
+- { name: "area:api",         color: "1d76db", description: "apps/api" }
+- { name: "area:mcp",         color: "1d76db", description: "packages/mcp" }
+- { name: "area:docs",        color: "1d76db", description: "Documentation" }

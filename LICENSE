@@ -1,0 +1,25 @@
+Kopees is open source. Different parts of this repository use different licenses.
+
+  Path                      License       Why
+  ------------------------  ------------  ----------------------------------------------
+  packages/core             Apache-2.0    Embedded in your app. Use it anywhere, freely.
+  packages/react-native     Apache-2.0    Embedded in your app. Use it anywhere, freely.
+  packages/mcp              Apache-2.0    Runs alongside your tools and agents.
+  examples/*                Apache-2.0    Meant to be copied into your own projects.
+  apps/api                  AGPL-3.0      The server. Self-host it freely; if you offer a
+  apps/studio               AGPL-3.0      modified version as a network service, you must
+                                          publish your changes under the same license.
+  Everything else           Apache-2.0    Docs, tooling, and configuration.
+
+The full license text is in the LICENSE file inside each package or app directory.
+The Apache-2.0 text is also in LICENSE-APACHE and the AGPL-3.0 text in LICENSE-AGPL
+at the repository root.
+
+Your mobile app that uses @kopees/react-native and @kopees/core is NOT affected by
+the AGPL. The AGPL only covers the server and Studio code itself.
+
+Copyright 2026 The Kopees Authors.
+"The Kopees Authors" means the contributors listed in the git history of this repository.
+
+The "Kopees" name and logo are trademarks of the project maintainers and are not
+covered by these licenses. You may fork the code, but please give a fork its own name.

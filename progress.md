@@ -1,0 +1,158 @@
+# OnboardKit Studio — Autonomous Build & Iteration Progress
+
+## Baseline (Before Composable Refactor)
+- Monorepo established: `@onboardkit/core`, `@onboardkit/api`, `@onboardkit/react-native`, `@onboardkit/studio`.
+- Figma grey dark mode, light mode, forest green accent, multi-device iOS/Android preview, Flow Map branching canvas, Screen Gallery modal, Delete Confirmation modal, Media Picker (3D/Art/Emoji/URL/Device/Lottie), and Gradient Editor implemented.
+- **User-Identified Gaps to Solve Now:**
+  1. Selecting content on a screen selected the entire monolithic block instead of individual Title, Subtext, Media, or Options.
+  2. Subtext / subtitle editing and option/item sub-editors were missing on several blocks (e.g. `quiz_single`).
+  3. Users could not add new elements (Heading, Subtext, Media, Badge, Button, Spacer, etc.) into an existing/templated screen or manage per-screen layers.
+
+---
+
+## Iteration Log
+
+### Iteration 0 — Planning, Specs & Playbook
+- **Status:** Completed
+- Created `docs/GOALS_AND_OBJECTIVES.md`, `docs/DELIVERABLES_AND_ACCEPTANCE.md`, `docs/STUDIO_SKILLS.md`, and `progress.md`.
+- Next: Loop 1 — Upgrade `@onboardkit/core` schema & composable demo/template flows.
+
+### Iteration 1 — Atomic Composable Schema (`@onboardkit/core`)
+- **Status:** Completed & Verified (`npm run build --workspace=@onboardkit/core`, 11/11 tests passing)
+- Added 6 first-class atomic blocks: `heading`, `subtext`, `badge`, `media`, `button`, `spacer` (divider/gap), each with independent `layout`, alignment, dimensions, and typography (`fontSize`, `fontWeight`, `align`, `textColor`, `lineHeight`).
+- Made inline titles/subtitles optional on compound blocks (`quiz_single`, `quiz_multi`, `social_proof`, `loader`, `permission`, `feature_list`, `comparison`, `paywall_handoff`) while preserving full backward compatibility.
+- Upgraded `DEMO_FLOW` so every screen is composed of independently selectable layers (e.g. `goal_quiz` now has separate `heading`, `subtext`, and `quiz_single` layers).
+- **Self-Review:** Clean, zero breaking changes, Zod validation catches invalid screens and transitions.
+
+### Iteration 2 — React Native SDK Parity (`@onboardkit/react-native`)
+- **Status:** Completed & Verified (`npm run build --workspace=@onboardkit/react-native` passed with zero errors)
+- Implemented native rendering for all 6 atomic blocks (`heading`, `subtext`, `badge`, `media`, `button`, `spacer`) with full typography, alignment, width/height, X/Y offset, padding, opacity, and inline button actions (`next`, `back`, `skip`, `complete`, `permission`).
+- Made compound block headings/subtitles optional to pair cleanly with standalone `heading` and `subtext` layers.
+
+### Iteration 3 & 4 — Composable Layers Tree, Add Element Catalog, Tap-to-Edit & Drag Nudge
+- **Status:** Completed & Verified (`npm run build` + 11/11 tests passing)
+- Replaced monolithic `blocks[0]` editing with per-`blockId` `SelectionTarget` (`frame | header | cta | block:<id>`).
+- Added Figma-style **Layers** tree in the left sidebar showing Header, every Block layer (with Up/Down/Delete controls), and Footer CTA.
+- Created `AddElementModal.tsx` with 15 composable elements users can drop onto ANY screen (templated or blank).
+- Upgraded all 12 screen templates in `AddScreenModal.tsx` (including a new **Blank Custom Canvas**) to compose independent `heading`, `subtext`, `badge`, `media`, and interactive layers.
+- Added direct drag-to-nudge (`⋮⋮` handle on selected layer/CTA) + keyboard arrow-key nudging (`2px` / `Shift+Arrow 10px`) + 1-click Reset Position.
+- Added full Typography controls (`fontSize`, `fontWeight`, `align`, custom `textColor`) for Heading & Subtext, plus option subtext editing on Quiz blocks and full editors for Social Proof, Feature List, Comparison, Loader, Permission, and Trial Timeline.
+
+### Iteration 5 — Autonomous Self-Review & Polish Fixes
+- **Self-Review Findings Identified:**
+  1. Dragging an element updated live state without pushing a pre-drag snapshot to Undo history (`⌘Z` wouldn't revert the drag).
+  2. Delete buttons were missing on `social_proof` testimonials, `comparison` rows, and `paywall_handoff` timeline steps.
+  3. Inline `button` block with `action="permission"` lacked the `permissionType` selector (`push` / `att` / `location`).
+  4. `heading`/`subtext` lacked a Line Height control; `badge` lacked background color + theme reset.
+  5. Quiz option emoji lacked a 1-click quick-pick emoji strip.
+  6. First block's `⋮⋮` drag pill (`top: -22px`) could clip slightly when `contentAlign === 'top'` due to `.phone-body` top padding (`18px`).
+  7. Needed automated test validating all 12 screen templates and all 15 composable element creators against `FlowSchema`.
+- **Applying all 7 fixes now…**
+- **All 7 Fixes Verified (`npm run build && npm test`):**
+  1. Added `onDragStart` pre-drag undo snapshot (`pushHistorySnapshot`) so `⌘Z` cleanly reverts visual drags.
+  2. Added Delete buttons (`aria-label`) on `social_proof` testimonials, `comparison` rows, and `paywall_handoff` timeline steps.
+  3. Added `permissionType` selector (`push` / `att` / `location`) when inline `button.action === 'permission'`.
+  4. Added Line Height slider on `heading` / `subtext` and Pill Fill + Theme Reset on `badge`.
+  5. Added 1-click quick emoji strip on Quiz option cards alongside custom emoji input.
+  6. Increased `.phone-body` top padding to `26px` so the first layer's `⋮⋮` drag handle never clips in Top-aligned layouts.
+  7. Added `apps/studio/src/templates.test.ts` validating all 12 screen templates, all 15 composable elements, and multi-block composition against `FlowSchema`.
+
+## Final Status — Studio Production-Ready
+- **Build:** `npm run build` — 4/4 workspace packages compiled cleanly (`apps/studio` built in 400ms).
+- **Tests:** `npm test` — **14/14 passing** across `@onboardkit/core` (8), `@onboardkit/studio` (3), and `@onboardkit/api` (3).
+- **Acceptance Criteria:** 100% checked off in `docs/DELIVERABLES_AND_ACCEPTANCE.md`.
+
+### Iteration 6 — Per-Element Independent Vertical Alignment Fix
+- **Bug Fixed:** Vertical alignment buttons (`Top` / `Middle` / `Bottom`) when editing an individual element were previously updating `screen.contentAlign`, which shifted every element on the screen together.
+- **Solution:**
+  - Added `'flow'` as the default for `ElementLayoutSchema.verticalAlign` (`'flow' | 'top' | 'center' | 'bottom'`).
+  - Vertical alignment buttons in the Inspector now pin **only the selected element** to Top, Middle, or Bottom without moving any sibling layers (clicking the active pin again or clicking **Reset** returns it cleanly to natural flex flow).
+  - Whole-screen stack alignment remains cleanly isolated on **Frame → Vertical Stack**.
+  - Synced identical pinning behavior into `@onboardkit/react-native` (`OnboardingFlow.tsx`).
+
+### Iteration 7 — Custom Illustrative Element & Layer Iconography
+- Created `apps/studio/src/ElementIcons.tsx` with custom mini-UI SVG illustrations for every element type:
+  - Chip/pill tag icon for `badge`, radio-button cards for `quiz_single`, checked checkbox cards for `quiz_multi`, cursor input box for `text_input`, headline + accent bar for `heading`, paragraph lines for `subtext`, framed horizon + sparkle for `media`, pill button with arrow for `button`/`cta`, split before/after columns for `comparison`, star-rating quote card for `social_proof`, progress ring for `loader`, bell + badge dot for `permission`, vertical node path for `paywall_handoff`, and progress bar for `header`.
+- Applied across both the **Add Element** modal cards (`46×46` illustrated icon tiles) and the **Layers** tree in the left sidebar (`22×22` crisp icons).
+
+### Iteration 8 — Flow Map Dragging, Mouse Zoom, Sticky Notes & Uniform Form Controls
+- **Uniform Inspector Field Sizing (`36px`):** Standardized `.field select`, `.field input`, `.fig-num-input`, and `.rule-cond-grid` controls to a uniform `36px` height with custom dropdown chevrons (`appearance: none`) so macOS selects never look thinner than adjacent numeric inputs.
+- **Mouse-Wheel Zoom & Draggable Flow Map Nodes:**
+  - Added cursor-centered mouse wheel / trackpad zoom (`0.35x`–`1.8x`) on the Flow Map canvas (and `Ctrl/Cmd + Wheel` zoom on the Single Device stage).
+  - Made every phone node and the Paywall Handoff node freely draggable on the Flow Map with live 60fps SVG Bezier connector updates, persisted in `ScreenSchema.canvasPos`, plus a 1-click **Auto-Layout** button and Undo support (`⌘Z`).
+- **Sticky Notes on Flow Map:** Added `StickyNoteSchema` to `@onboardkit/core` and a **+ Sticky Note** button in the Flow Map HUD with draggable, resizable, 4-color pastel notes (`Yellow`, `Mint`, `Sky Blue`, `Rose Pink`) and inline editing.
+
+### Iteration 9 — Templates Hub Main Page, Top App Templates, Full-Screen Media & Resizable Sticky Notes
+- **Resizable Sticky Notes:** Persisted `width` & `height` on `StickyNoteSchema` and added a zoom-aware bottom-right corner resize grip (`sticky-resize-handle`) so sticky notes resize smoothly at any Flow Map zoom level.
+- **Full-Screen Background Visuals & Full-Bleed Media:**
+  - Added `ScreenBackgroundMediaSchema` (`media`, `overlayOpacity`, `blurPx`) and `MediaBlockSchema.fullBleed` across `@onboardkit/core`, `@onboardkit/react-native`, `PhonePreview.tsx`, and `Inspector.tsx`.
+  - Users can now set full-screen photography, illustrations, device assets, or Lottie visuals with adjustable dark scrim & blur on any screen, or toggle **Full-Bleed (Edge-to-Edge)** on any `media` layer.
+- **Templates Hub Main Page (`TemplatesPage.tsx`) + Real-World App Playbooks (`appTemplates.ts`):**
+  - Researched and built faithful, composable multi-screen templates for **Cal AI**, **ReciMe**, **Headway**, **PhotoRoom**, **Linear**, and **FocusFlow**.
+  - Made **Templates** the clean landing hub with category filters, search, live dual-phone previews, **Use Template**, and **Start Blank Flow**, plus a 1-click **Templates | Studio** switcher in the top bar.
+
+### Iteration 10: Expo Device Demo & Claude Code Project Files
+- **Claude Code setup:**
+  - Added a root `CLAUDE.md` covering the monorepo map, commands, invariants (parity, `block.id`, the never-block SDK, pure-TS SDK, schema versioning, OTA confirmation), conventions and auth.
+  - Added `.claude/settings.json`, 7 workflow skills under `.claude/skills/`, and the read-only `sdui-parity-reviewer` agent.
+- **`examples/expo-demo`:**
+  - A new Expo SDK 58 app for real-device testing.
+  - `metro.config.js` maps the SDK to `packages/*/dist` and pins `react`/`react-native`/`zod` to the app. The root hoists RN 0.89 / React 19.3.1, while Expo 58 needs RN 0.88.2 / React 19.3.0.
+  - `tsconfig.json` `paths` mirrors that for types.
+  - The debug panel covers API target, health, flow probe, cache, A/B user ID, scheme and timeout, the event log, and answers.
+  - Haptics, permissions, Lottie, AsyncStorage and custom-screen integrations are injected through props.
+- **Root:** added the `npm run dev:expo` script.
+- **Self-review:**
+  - TypeScript 6 deprecates `baseUrl`, so I removed it.
+  - Directory-style `paths` skipped RN's `exports`-based types, so they now point at concrete `.d.ts` files.
+  - Fixed the `sdk:watch` script's working directory.
+  - Permission modules are imported lazily so Expo Go platform limits can't crash startup.
+- **Verification:**
+  - `npx tsc --noEmit` is clean and `npx expo-doctor` passes 20/20.
+  - `expo export` builds the iOS and Android bundles (723 modules). The source map shows no modules from the root `node_modules`, and the SDK comes from `packages/*/dist`.
+  - LAN API: `/health` returns 200, the flow returns 200 with ETag `W/"main_onboarding-control-v1"`, and a request with `If-None-Match` returns 304.
+  - SDK client end to end: network, then cache (ETag), then cache while offline, then fallback.
+  - The manual device checklist (`examples/expo-demo/TESTING.md`) is still pending with the user.
+
+### Iteration 11: Open-source foundations (Supabase-style open core)
+- **Status:** Completed and verified. Not yet committed: the first commit is waiting on the maintainer's GitHub noreply identity.
+- **What changed:**
+  - **Rename:** `@onboardkit/*` → `@kopees/*` across 62 files.
+    - `KopeesClient` and `createKopeesMcpServer` replace the old names, which stay exported as deprecated aliases.
+    - MCP resource URIs changed from `onboardkit://` to `kopees://`, and the binary from `onboardkit-mcp` to `kopees-mcp`.
+    - `ONBOARDKIT_*` env vars are still honored.
+  - **Licenses:** Apache-2.0 for `packages/*` and `examples/*`; AGPL-3.0 for `apps/*`. The root `LICENSE` explains the split, alongside `LICENSE-APACHE`, `LICENSE-AGPL` and `NOTICE`.
+  - **Publish metadata** on every package: `files`, `publishConfig` with provenance, `repository`, keywords, and internal dependencies pinned to `^0.1.0`. npm READMEs were added for core, react-native and mcp.
+  - **Git:** initialized on `main`. The nested template `.git` in `examples/expo-demo` was moved out (backup in the session scratchpad). `.gitignore` was hardened, `.gitleaks.toml` allowlists the public dev key, and the staged tree scans clean.
+  - **Community files:**
+    - Root: `README` (rewritten), `CONTRIBUTING`, `CODE_OF_CONDUCT` (Contributor Covenant 2.1), `SECURITY`, `GOVERNANCE`, `ROADMAP`.
+    - Docs: `docs/ARCHITECTURE.md`, `docs/SELF_HOSTING.md`, `docs/MAINTAINING.md`.
+    - `.github/`: issue forms (bug, feature, new block, proposal), PR template, CODEOWNERS, labels.
+    - `CLAUDE.md` gained an "Open source" section.
+  - **Automation:**
+    - CI: Node 20/22 build, typecheck and tests; Expo demo typecheck; gitleaks; DCO check; Docker build and smoke test.
+    - Changesets release with npm provenance, CodeQL, and Dependabot.
+  - **Contributor workflow:**
+    - `npm run dev` runs the API and Studio together.
+    - Backward-compatibility fixtures in `packages/core/test/fixtures/flows` are checked by `compat.test.ts`.
+    - Public API contract tests cover the ETag/cache headers, public access, sticky A/B, the 426 schema gate, 404, and the events 202/400 responses.
+  - **Self-hosting:**
+    - Generic `wrangler.toml` files. The kopees.com production config moved, unchanged, to `wrangler.kopees.toml`, and the deploy scripts pass `-c`.
+    - Studio's production `VITE_API_URL` moved from a committed `.env.production` into the `deploy:studio` script.
+    - Added `.env.example`, `.dev.vars.example`, a `Dockerfile` (api and studio targets), `docker-compose.yml` and an nginx config.
+    - The Node server now refuses to start with `REQUIRE_AUTH=1` and a missing or placeholder key.
+- **Self-review findings and fixes:**
+  - A duplicate `bin` key after the rename: fixed.
+  - Built test files would have shipped to npm: excluded via `files`.
+  - The gitleaks fingerprint ignore wouldn't match in CI history mode: replaced with a config allowlist.
+  - A self-hosted Node server could fall back to the public dev key: now guarded.
+  - A self-hosted Studio would silently target api.kopees.com: fixed by removing `.env.production`.
+- **Verification:**
+  - `npm run build` ✅; `npm run typecheck` ✅; `npm test` 47/47 ✅ (38 before, plus 9 new).
+  - Expo demo `tsc` ✅ and `expo export --platform ios` ✅.
+  - `npm pack --dry-run` ships only `dist`, README and LICENSE ✅.
+  - `wrangler deploy --dry-run`: the production config is unchanged (kopees-api, KopeesHub DO, same KV) ✅.
+  - `npm run dev` serves the API and Studio ✅; the compiled Node API with auth returns 200/401 as expected ✅.
+  - The license scan of dependencies found no copyleft in published packages ✅.
+  - No relative doc links are broken ✅.
+  - Docker images are not built locally (Docker isn't installed); the CI `docker` job verifies them.

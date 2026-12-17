@@ -1,0 +1,31 @@
+# Kopees Edge API: PRODUCTION config for api.kopees.com (maintainers only).
+# Deploy:  npm run deploy:api   (from the repo root; uses this file via -c)
+# Self-hosting? Use wrangler.toml instead. See docs/SELF_HOSTING.md.
+name = "kopees-api"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+# The MCP SDK uses a few Node built-ins.
+compatibility_flags = ["nodejs_compat"]
+
+# Custom domain: Cloudflare creates the api.kopees.com DNS record and certificate on deploy.
+routes = [{ pattern = "api.kopees.com", custom_domain = true }]
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "KopeesHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["KopeesHub"]
+
+# Edge cache of published placements for GET /v1/flows/:placement.
+# Create it once with:  npx wrangler kv namespace create FLOWS
+# then paste the printed id below.
+[[kv_namespaces]]
+binding = "FLOWS"
+id = "096ba20f1611446bb1c79ad19eafad80"
+
+# Secret (never commit): npx wrangler secret put STUDIO_API_KEY

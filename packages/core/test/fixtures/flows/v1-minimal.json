@@ -1,0 +1,19 @@
+{
+  "id": "fixture_min",
+  "placement": "main_onboarding",
+  "name": "Minimal flow",
+  "entryScreenId": "welcome",
+  "screens": [
+    {
+      "id": "welcome",
+      "name": "Welcome",
+      "blocks": [
+        {
+          "id": "h1",
+          "type": "heading",
+          "text": "Welcome"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+# Self-hosting Kopees
+
+You can run Kopees yourself, without kopees.com. You need two parts:
+- the **API**, which your app and Studio talk to, and
+- **Studio**, a static web app.
+
+Pick a setup:
+
+| Option | Best for | Data persistence |
+|---|---|---|
+| [A. Node](#a-node) | Trying it out, internal tools | ⚠️ In memory. Lost on restart. |
+| [B. Docker](#b-docker) | Running on your own server or VM | ⚠️ In memory. Lost on restart. |
+| [C. Your own Cloudflare account](#c-your-own-cloudflare-account) | Production. Same stack as kopees.com. | ✅ Durable Object storage + KV at the edge |
+
+> A persistent storage adapter for the Node server (SQLite/Postgres) is on the [roadmap](../ROADMAP.md). It's a great contribution if you need it. Until then, use option C for production.
+
+## Before you start: the workspace key
+
+Private API routes (editing, publishing, `/mcp`) are protected by one **workspace key**. Generate a long random one:
+
+```bash
+openssl rand -hex 32
+```
+
+Keep it secret. Anyone with it can change what your apps show. You'll enter it in Studio once, and Studio stores it in that browser.
+
+Your mobile apps **don't** need the key: `GET /v1/flows/*` and `POST /v1/events` are public.
+
+## A. Node
+
+Requires Node.js 20+.
+
+```bash
+git clone https://github.com/kopees-org/kopees.git && cd kopees
+npm install
+
+# API: build, then run with auth on
+VITE_API_URL=https://api.example.com npm run build
+PORT=8787 REQUIRE_AUTH=1 STUDIO_API_KEY=<your-key> node apps/api/dist/server.js
+```
+
+Studio is now static files in `apps/studio/dist`. Serve them with any static host (nginx, Caddy, S3, Netlify, and so on) using single-page-app fallback to `index.html`. `VITE_API_URL` is baked in at build time and must be the URL your **browser** uses to reach the API.
+
+Run the Node process under a process manager (systemd, pm2) and put HTTPS in front of it (Caddy or nginx).
+
+## B. Docker
+
+Requires Docker with Compose.
+
+```bash
+git clone https://github.com/kopees-org/kopees.git && cd kopees
+cp .env.example .env          # set STUDIO_API_KEY
+docker compose up --build
+```
+
+- API: http://localhost:8787
+- Studio: http://localhost:8080. Enter your key when asked.
+
+On a server, set `VITE_API_URL` to your public API URL before building, for example `VITE_API_URL=https://api.example.com docker compose up --build`. You can also build the images separately:
+
+```bash
+docker build --target api    -t kopees-api .
+docker build --target studio -t kopees-studio --build-arg VITE_API_URL=https://api.example.com .
+```
+
+## C. Your own Cloudflare account
+
+This is how kopees.com runs:
+- **The API** is a Worker plus one Durable Object, which holds the live workspace, publishing and analytics, saved durably.
+- **KV** serves published flows at the edge.
+- **Studio** is a static-assets Worker.
+
+The Workers free plan is enough to start.
+
+```bash
+git clone https://github.com/kopees-org/kopees.git && cd kopees
+npm install
+npx wrangler login
+
+# 1. Create the KV namespace, then paste the printed id into apps/api/wrangler.toml
+cd apps/api && npx wrangler kv namespace create FLOWS
+
+# 2. Set your workspace key as a secret
+npx wrangler secret put STUDIO_API_KEY
+cd ../..
+
+# 3. Build and deploy the API. It prints a URL like https://kopees-api.<you>.workers.dev
+npm run build && (cd apps/api && npx wrangler deploy)
+
+# 4. Build Studio against that URL, then deploy it
+VITE_API_URL=https://kopees-api.<you>.workers.dev npm run build --workspace=@kopees/studio
+(cd apps/studio && npx wrangler deploy)
+```
+
+**Custom domains:** uncomment `routes` in `apps/api/wrangler.toml` and `apps/studio/wrangler.toml`. Use a domain that's on your Cloudflare account.
+
+> `wrangler.kopees.toml` files are the kopees.com production configs. Self-hosters can ignore them.
+
+## Point your app at your API
+
+```tsx
+<OnboardingFlow apiUrl="https://api.example.com" placement="main_onboarding" userId={user.id} fallback={MY_FLOW} onComplete={...} />
+```
+
+For AI agents, use `https://api.example.com/mcp` with the header `Authorization: Bearer <your-key>`, or run:
+
+```bash
+npx -y @kopees/mcp --api-url https://api.example.com --api-key <your-key>
+```
+
+## Configuration reference
+
+| Variable | Used by | Default | Notes |
+|---|---|---|---|
+| `STUDIO_API_KEY` | API | `dev_studio_key` | **Always set it in production.** On Cloudflare, it's a Worker secret. |
+| `REQUIRE_AUTH` | API (Node) | off | Set to `1` whenever the API is reachable from the internet. The Cloudflare Worker always requires the key. |
+| `PORT` | API (Node) | `8787` | |
+| `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |
+| `KOPEES_API_URL`, `KOPEES_API_KEY` | MCP CLI | `localhost:8787`, dev key | |
+
+See [`.env.example`](../.env.example).
+
+## Upgrading
+
+Pull the latest release, rebuild and redeploy. Kopees keeps flows backward compatible: new SDK versions read old flows, and old SDKs fall back safely if a flow needs a newer schema. Read the `CHANGELOG.md` files for anything marked as a breaking change.
+
+## Getting help
+
+Ask in [GitHub Discussions](https://github.com/kopees-org/kopees/discussions). If self-hosting docs are unclear or wrong, please open an issue or PR. It helps everyone.
