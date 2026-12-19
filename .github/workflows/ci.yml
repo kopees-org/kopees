@@ -79,6 +79,11 @@ jobs:
         run: |
           missing=0
           for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            # Skip bot commits: github-actions[bot] writes the Changesets "Version Packages"
+            # commit without a sign-off. Bot accounts use "<id>+<name>[bot]@users.noreply.github.com".
+            if git log -1 --format=%ae "$sha" | grep -qE '\[bot\]@users\.noreply\.github\.com$'; then
+              continue
+            fi
             if ! git log -1 --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
               echo "::error::Commit $(git log -1 --format='%h %s' "$sha") is missing a Signed-off-by line."
               missing=1
