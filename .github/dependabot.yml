@@ -6,6 +6,9 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     groups:
+      # @vitejs/plugin-react pins a vite major as a peer; upgrade them together.
+      vite:
+        patterns: ["vite", "@vitejs/*"]
       dev-dependencies:
         dependency-type: development
         update-types: [minor, patch]
@@ -30,6 +33,9 @@ updates:
         update-types: ["version-update:semver-major"]
       # Keep in step with the zod major used by @kopees/core.
       - dependency-name: "zod"
+        update-types: ["version-update:semver-major"]
+      # Expo pins the supported TypeScript; `npx expo install --fix` picks the version.
+      - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
