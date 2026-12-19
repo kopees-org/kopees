@@ -32,11 +32,11 @@ jobs:
       - run: npm test
       - uses: changesets/action@v2
         with:
-          version: npm run version-packages
-          publish: npm run release
-          title: "chore: version packages"
-          commit: "chore: version packages"
-          createGithubReleases: true
+          version-script: npm run version-packages
+          publish-script: npm run release
+          pr-title: "chore: version packages"
+          commit-message: "chore: version packages"
+          create-github-releases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
