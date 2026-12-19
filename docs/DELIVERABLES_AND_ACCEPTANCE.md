@@ -59,6 +59,9 @@
 - [x] CI (build, typecheck and tests on Node 20/22, Expo typecheck, gitleaks, DCO, Docker), Changesets release, CodeQL and Dependabot.
 - [x] `npm run dev` one-command stack, backward-compatibility fixtures and public API contract tests.
 - [x] Self-hostable: generic wrangler configs, `.env.example`, Docker and compose, startup key guard.
-- [ ] First commit with the maintainer's noreply identity (owner: user).
-- [ ] GitHub org, npm org, repo settings, labels, trusted publishing, and security@/conduct@ addresses. See `docs/MAINTAINING.md` (owner: user).
-- [ ] CI green on GitHub, including the Docker job; first `0.1.x` release; repo made public (owner: user).
+- [x] Commits use the project identity `Team Kopees <team@kopees.com>`, not a personal one.
+- [x] GitHub org `kopees-org` with kopees.com verified. The `protect-main` ruleset requires PRs, signed commits and the 7 CI/CodeQL checks. team@, security@ and conduct@ are live through Cloudflare Email Routing.
+- [x] Repo public at github.com/kopees-org/kopees. CI is green on GitHub, including the Docker job.
+- [ ] npm org `@kopees` and trusted publishing or `NPM_TOKEN`. See `docs/MAINTAINING.md` (owner: user).
+- [ ] A GitHub App token for the Changesets release PR, so CI runs on it (owner: user creates the app).
+- [ ] First npm release: the Version Packages PR proposes `0.2.0` (owner: user).
