@@ -27,6 +27,8 @@ npm run dev:expo     # Expo dev server for examples/expo-demo (scan the QR code 
 npm run deploy       # Cloudflare: api.kopees.com + app.kopees.com. Ask before running.
 ```
 
+**Standalone Android APK** (no `expo start`; JS is bundled; the demo defaults to the Hosted target, api.kopees.com). Needs JDK 17 and the Android SDK, with `JAVA_HOME` and `ANDROID_HOME` set. Run `npx expo prebuild --platform android --no-install` in `examples/expo-demo`, then revert the `android`/`ios` scripts that prebuild rewrites in its `package.json`. Then run `cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`. The output is `android/app/build/outputs/apk/release/app-release.apk`, signed with the debug key: fine for sideloading, not for the Play Store. `android/` is gitignored.
+
 After you edit `packages/core` or `packages/react-native`, rebuild them (`npm run build --workspace=@kopees/core`, then the RN one). The API, Studio, MCP and the Expo demo all read `dist/`.
 
 ## Invariants (do not break)
@@ -54,6 +56,8 @@ Kopees is open source in the Supabase model: free self-hostable code, with kopee
 - **No secrets, nothing kopees.com-only in code.** Production values live in env, Wrangler secrets or `wrangler.kopees.toml` (maintainer deploy config) or deploy scripts. A fresh clone must run with zero config (`npm install && npm run dev`).
 - **Public API = promise.** The flow schema, SDK props, `GET /v1/flows`, `POST /v1/events` and MCP tool names follow semver and the invariants above. Breaking changes need a Proposal issue.
 - **Every PR:** tests, a changeset (`npx changeset`) if a published `@kopees/*` package changes, docs if setup or behavior changes, and DCO sign-off (`git commit -s`).
+- **Project contacts:** team@kopees.com (general), security@kopees.com (`SECURITY.md`) and conduct@kopees.com (`CODE_OF_CONDUCT.md`). They are live through Cloudflare Email Routing on kopees.com, receive-only, and forward to the maintainer's inbox. Never write the personal inbox into the repo.
+- **Maintainer commit identity:** `Team Kopees <team@kopees.com>`, set in the repo-local git config. Never use a personal name, username or email.
 - Contributor docs: `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `docs/SELF_HOSTING.md`, `ROADMAP.md`, `GOVERNANCE.md`, `SECURITY.md`.
 
 ## Auth and environments
