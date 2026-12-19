@@ -9,6 +9,13 @@ updates:
       dev-dependencies:
         dependency-type: development
         update-types: [minor, patch]
+    ignore:
+      # Major upgrades of these need a deliberate migration PR, not a bot bump.
+      # zod is the FlowSchema contract with shipped apps (see CLAUDE.md invariants).
+      - dependency-name: "zod"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /examples/expo-demo
     schedule: { interval: monthly }
@@ -18,6 +25,12 @@ updates:
       - dependency-name: "expo*"
       - dependency-name: "react"
       - dependency-name: "react-native"
+      # Native modules must match the Expo SDK; `npx expo install --fix` picks the version.
+      - dependency-name: "@react-native-async-storage/async-storage"
+        update-types: ["version-update:semver-major"]
+      # Keep in step with the zod major used by @kopees/core.
+      - dependency-name: "zod"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
