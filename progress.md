@@ -156,3 +156,29 @@
   - The license scan of dependencies found no copyleft in published packages ✅.
   - No relative doc links are broken ✅.
   - Docker images are not built locally (Docker isn't installed); the CI `docker` job verifies them.
+
+### Iteration 12: GitHub launch, branch protection and the release pipeline
+- **Status:** Completed. Two items are waiting on the maintainer.
+- **Repo:**
+  - Published at github.com/kopees-org/kopees (public). kopees.com is verified on the `kopees-org` org.
+  - Commits use `Team Kopees <team@kopees.com>` and are SSH-signed.
+- **Protecting main:**
+  - A single repo ruleset, `protect-main`: PR required (admins can bypass the single approval), signed commits, resolved threads, no force push or deletion.
+  - 7 required checks, with the branch up to date: Node 20 and 22 build/typecheck/test, Expo demo typecheck, Secret scan, DCO sign-off, Docker images build, and CodeQL `analyze`.
+  - Repo settings: merge commits off; branches deleted after merge.
+- **CI and release fixes:**
+  - #12: the DCO check skips `[bot]` commits, because the Changesets "Version Packages" commit has no sign-off.
+  - #14: changelogs use `@changesets/cli/changelog`, so they no longer credit personal GitHub accounts. Dependabot ignores majors of zod (the FlowSchema contract), typescript and Expo-managed async-storage.
+  - #18: Dependabot groups `vite` with `@vitejs/*` and ignores TypeScript majors in the Expo demo.
+  - #23: `release.yml` moved to the `changesets/action` v2 input names. The v1→v2 bump (#1) passed PR CI but broke Release on main, because PR CI never runs `release.yml`.
+  - Actions may now open PRs (repo and org), with the default token kept read-only. Release opens #13 "chore: version packages" (0.2.0).
+- **Dependencies:**
+  - Merged: changesets/action 2, checkout 7, setup-node 7, codeql-action 4, vitest 5, @changesets/cli 3, hono 5.
+  - Closed: zod 4 (root and demo), TypeScript 7 (root and demo), async-storage 3, changelog-github, and plugin-react 6 without vite 8.
+- **Verification:** every merge was checked first: the branch was up to date and all 7 required checks passed on its exact head commit. CI and Release are green on main.
+- **Open:**
+  - A GitHub App token for the release PR. PRs opened by GITHUB_TOKEN don't trigger CI.
+  - The `@kopees` npm scope, and `NPM_TOKEN` or trusted publishing. Don't merge #13 before both are done; merging it publishes.
+  - Triage the Dependabot majors #19–#22.
+  - Hono 5 has not been deployed to the Worker yet.
+  - The `@kopees-org/maintainers` team that CODEOWNERS points at doesn't appear to exist.

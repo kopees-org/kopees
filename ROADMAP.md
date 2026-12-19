@@ -6,7 +6,7 @@ This is the direction Kopees is heading. It's a plan, not a promise, and it chan
 
 - [x] Apache-2.0 SDK, core and MCP; AGPL-3.0 API and Studio
 - [x] Contributor guide, code of conduct, security policy, governance
-- [ ] CI on every PR (build, typecheck, tests, DCO, secret scan)
+- [x] CI on every PR (build, typecheck, tests, DCO, secret scan)
 - [ ] Automated npm releases of `@kopees/*` with Changesets
 - [ ] One-command local stack (`npm run dev`)
 - [ ] Self-hosting guide: Node, your own Cloudflare account, and Docker
