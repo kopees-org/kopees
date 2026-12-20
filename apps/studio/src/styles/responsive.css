@@ -1,0 +1,42 @@
+/* Reduced motion and narrow-window layout. */
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Responsive */
+@media (max-width: 1080px) {
+  .workspace {
+    grid-template-columns: 224px minmax(0, 1fr) 296px;
+  }
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .studio-root {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .left-pane,
+  .right-pane {
+    border: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .gallery-grid {
+    grid-template-columns: 1fr;
+  }
+}

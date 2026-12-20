@@ -1,0 +1,242 @@
+/* Element entrance, ambient loop and tap animations. */
+
+/* ==========================================================================
+   Per-Element Entrance, Ambient Loop & Tap Animations
+   ========================================================================== */
+
+.el-anim-shell,
+.el-loop-shell {
+  width: 100%;
+}
+
+@keyframes elEnterFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes elEnterSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes elEnterSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes elEnterSlideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes elEnterSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes elEnterScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes elEnterPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes elEnterBlurIn {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.el-enter-fade {
+  animation-name: elEnterFade;
+  animation-fill-mode: both;
+}
+
+.el-enter-slide_up {
+  animation-name: elEnterSlideUp;
+  animation-fill-mode: both;
+}
+
+.el-enter-slide_down {
+  animation-name: elEnterSlideDown;
+  animation-fill-mode: both;
+}
+
+.el-enter-slide_left {
+  animation-name: elEnterSlideLeft;
+  animation-fill-mode: both;
+}
+
+.el-enter-slide_right {
+  animation-name: elEnterSlideRight;
+  animation-fill-mode: both;
+}
+
+.el-enter-scale_in {
+  animation-name: elEnterScaleIn;
+  animation-fill-mode: both;
+}
+
+.el-enter-pop {
+  animation-name: elEnterPop;
+  animation-fill-mode: both;
+}
+
+.el-enter-blur_in {
+  animation-name: elEnterBlurIn;
+  animation-fill-mode: both;
+}
+
+@keyframes elLoopFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes elLoopPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+@keyframes elLoopShimmer {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.64;
+  }
+}
+
+@keyframes elLoopWiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-3.5deg);
+  }
+  40% {
+    transform: rotate(3.5deg);
+  }
+  60% {
+    transform: rotate(-2deg);
+  }
+  80% {
+    transform: rotate(1.5deg);
+  }
+}
+
+.el-loop-float {
+  animation: elLoopFloat 3.1s ease-in-out infinite;
+}
+
+.el-loop-pulse {
+  animation: elLoopPulse 2.1s ease-in-out infinite;
+}
+
+.el-loop-shimmer {
+  animation: elLoopShimmer 2.3s ease-in-out infinite;
+}
+
+.el-loop-wiggle {
+  animation: elLoopWiggle 2.4s ease-in-out infinite;
+}
+
+/* Interactive Press / Tap Feedback */
+.el-tap-scale {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.el-tap-scale:active {
+  transform: scale(0.95);
+}
+
+.el-tap-bounce {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.el-tap-bounce:hover {
+  transform: translateY(-1px) scale(1.015);
+}
+
+.el-tap-bounce:active {
+  transform: scale(0.92);
+}
+
+.el-tap-glow {
+  border-radius: 14px;
+  transition: filter 0.16s ease, transform 0.14s ease;
+}
+
+.el-tap-glow:hover {
+  filter: drop-shadow(0 0 10px rgba(0, 153, 255, 0.36));
+}
+
+.el-tap-glow:active {
+  transform: scale(0.97);
+  filter: drop-shadow(0 0 14px rgba(0, 153, 255, 0.55));
+}

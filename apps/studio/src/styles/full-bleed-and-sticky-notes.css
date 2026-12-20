@@ -1,0 +1,90 @@
+/* Full-screen background media, full-bleed blocks, resizable sticky notes. */
+
+/* ==========================================================================
+   Full-Screen Background Media, Full-Bleed Blocks, Resizable Sticky Notes
+   & Top App Templates Hub Page
+   ========================================================================== */
+
+.phone-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.phone-bg-media-wrap {
+  position: absolute;
+  inset: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.phone-bg-vector-fill {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1.4);
+}
+
+.phone-bg-scrim {
+  position: absolute;
+  inset: 0;
+}
+
+.phone-screen > .os-statusbar,
+.phone-screen > .phone-topbar,
+.phone-screen > .phone-body,
+.phone-screen > .phone-footer,
+.phone-screen > .os-bottom-bar,
+.phone-screen > .phone-complete {
+  position: relative;
+  z-index: 2;
+}
+
+.media-fullbleed-wrap {
+  margin-inline: -22px;
+  width: calc(100% + 44px);
+}
+
+.media-fullbleed-wrap .media-img-wrap,
+.media-fullbleed-wrap img,
+.media-fullbleed-wrap .illustration-svg {
+  width: 100% !important;
+  border-radius: 0 !important;
+}
+
+/* Sticky Note Interactive Corner Resize Handle */
+.sticky-textarea {
+  resize: none;
+  overflow-y: auto;
+  min-height: 64px;
+}
+
+.sticky-resize-handle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.38) 1.3px, transparent 1.3px);
+  background-size: 5px 5px;
+  background-position: bottom right;
+  opacity: 0.7;
+  border-bottom-right-radius: 8px;
+}
+
+.sticky-resize-handle:hover {
+  opacity: 1;
+}

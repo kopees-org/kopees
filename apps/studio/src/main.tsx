@@ -5,7 +5,7 @@ import { LazyBoundary } from './shell/LazyBoundary';
 // Self-hosted variable fonts (SIL OFL 1.1): no third-party requests, cached with the app.
 import '@fontsource-variable/inter/opsz.css';
 import '@fontsource-variable/mona-sans/wght.css';
-import './styles.css';
+import './styles/index.css';
 import './shell/tokens.css';
 import './shell/shell.css';
 

@@ -560,3 +560,20 @@ User feedback: show official logos wherever the app names a platform, and make t
   - the lazy chunks load on idle;
   - the Templates and MCP pages open;
   - a 404 on the Templates chunk shows the reload message, with the top bar still working.
+
+### Iteration 31: Studio styles split by component (Phase 2 step 2.5)
+
+**What changed**
+- `apps/studio/src/styles.css` (6,578 lines) is split along its existing section markers into 19 files in `apps/studio/src/styles/`:
+  - `theme.css`: color tokens;
+  - `base.css`, `workspace.css`, `inspector.css`, `phone.css`, `mcp-page.css`, `templates-page.css` and the rest, one per component.
+- `styles/index.css` imports them in the original order, with a note to keep the cascade order. `main.tsx` imports `styles/index.css`.
+- References updated: `auth.css`, `connectPage.css`, `shell/tokens.css`, `shell/shell.css`, `DESIGN.md`.
+
+**Self-review**
+- Rule order is unchanged, so the cascade is unchanged.
+- The Templates and MCP page CSS still ships with the first load. Moving it into their lazy chunks would change cascade order, so that needs a selector audit first; left for later.
+
+**Verification**
+- The built CSS (`index-*.css`, `App-*.css`) is byte-identical before and after, with the same content hashes.
+- build, size (81.2 / 165.8 kB), typecheck and test: 161 pass.

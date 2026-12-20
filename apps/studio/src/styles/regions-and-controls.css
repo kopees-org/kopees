@@ -1,0 +1,381 @@
+/* Header, page and footer regions; icon buttons, toggles, icon picker, grouped layers. */
+
+/* ==========================================================================
+   Screen Region Slots (Header / Page / Footer), Icon Buttons, Toggle Switches
+   & Placement Picker
+   ========================================================================== */
+
+.phone-topbar {
+  min-height: 40px;
+  justify-content: space-between;
+}
+
+.phone-topbar-left,
+.phone-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 36px;
+  flex-shrink: 0;
+}
+
+.phone-topbar-left {
+  justify-content: flex-start;
+}
+
+.phone-topbar-right {
+  justify-content: flex-end;
+}
+
+.phone-topbar-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.phone-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phone-footer-cta-row {
+  display: flex;
+  width: 100%;
+}
+
+.zone-pill-bar.zone-pill-below {
+  top: calc(100% + 4px);
+}
+
+/* Action Button with optional VectorIcon */
+.blk-action-btn {
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.blk-action-btn.size-sm {
+  font-weight: 600;
+}
+
+/* Icon Button Element */
+.blk-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 0;
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1;
+  transition: transform 0.12s ease, opacity 0.14s ease, background-color 0.14s ease;
+}
+
+.blk-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.blk-icon-label {
+  white-space: nowrap;
+}
+
+/* Toggle Switch Element (Card Row & Compact Header Pill) */
+.blk-switch-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.blk-switch-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.blk-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 7px 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.blk-switch-pill-label {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.blk-switch-track {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  transition: background-color 0.18s ease;
+}
+
+.blk-switch-track.compact {
+  width: 32px;
+  height: 19px;
+  padding: 2px;
+}
+
+.blk-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  transform: translateX(0);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.blk-switch-track.on .blk-switch-thumb {
+  transform: translateX(18px);
+}
+
+.blk-switch-track.compact .blk-switch-thumb {
+  width: 15px;
+  height: 15px;
+}
+
+.blk-switch-track.compact.on .blk-switch-thumb {
+  transform: translateX(13px);
+}
+
+/* Add Element Modal: Region Placement Selector & Quick Controls */
+.placement-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--panel-elevated);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.placement-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.placement-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text);
+}
+
+.placement-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.placement-pills {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.placement-pill {
+  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.placement-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.placement-pill.active {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+
+.quick-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.quick-preset-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+
+.quick-preset-chip:hover {
+  border-color: var(--accent);
+  background: var(--panel-hover);
+  transform: translateY(-1px);
+}
+
+.quick-preset-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-ring);
+  color: var(--accent-bright);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.quick-preset-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.quick-preset-copy strong {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-preset-copy span {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 720px) {
+  .placement-pills {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .quick-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Inspector Visual Icon Picker Grid */
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.icon-pick-btn {
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.icon-pick-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.icon-pick-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-bright);
+}
+
+/* Left Sidebar Grouped Layers Region Headers */
+.layer-region-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 6px 3px;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.layer-region-header:first-child {
+  padding-top: 2px;
+  margin-top: 0;
+}
+
+.layer-region-add-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.layer-region-add-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-bright);
+}
+
+.layer-pin-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-tint);
+  color: var(--accent-bright);
+  flex-shrink: 0;
+}

@@ -1,0 +1,325 @@
+/* Screen gallery, wireframe thumbnails, delete confirmation. */
+
+/* ==========================================================================
+   Modals: Screen Gallery & Delete Confirmation
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modal-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
+  color: var(--text);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gallery-modal {
+  width: min(920px, 100%);
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.modal-sub {
+  margin: 5px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.gallery-body {
+  padding: 20px 24px 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.gallery-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gallery-cat-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.gallery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.14s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gallery-card:hover {
+  border-color: var(--accent);
+  background: var(--panel-hover);
+  box-shadow: 0 0 0 1px var(--accent-ring);
+  transform: translateY(-2px);
+}
+
+.gallery-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gallery-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.gallery-tag {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.gallery-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Wireframe Mini-Thumbnails */
+.wf-thumb {
+  height: 86px;
+  border-radius: var(--radius-md);
+  background: var(--canvas-bg);
+  border: 1px solid var(--border-soft);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wf-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.wf-circle.accent {
+  background: var(--accent);
+}
+
+.wf-line {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--text-secondary);
+  opacity: 0.55;
+}
+
+.wf-line.muted {
+  opacity: 0.25;
+}
+
+.wf-line.w-80 {
+  width: 80%;
+}
+.wf-line.w-75 {
+  width: 75%;
+}
+.wf-line.w-70 {
+  width: 70%;
+}
+.wf-line.w-65 {
+  width: 65%;
+}
+.wf-line.w-60 {
+  width: 60%;
+}
+.wf-line.w-50 {
+  width: 50%;
+}
+.wf-line.w-35 {
+  width: 35%;
+}
+
+.wf-btn {
+  width: 70%;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  margin-top: 2px;
+}
+
+.wf-media-box {
+  width: 72%;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--grad-violet), var(--grad-magenta));
+  opacity: 0.9;
+}
+
+.wf-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.wf-dot.accent {
+  background: var(--accent-bright);
+}
+
+.wf-card {
+  width: 100%;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.wf-card.active {
+  border-color: var(--accent-bright);
+  background: var(--accent-tint);
+}
+
+.wf-card.tall {
+  height: 22px;
+}
+
+.wf-input {
+  width: 100%;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+}
+
+.wf-stars {
+  font-size: 10px;
+  color: var(--accent-bright);
+  letter-spacing: 2px;
+}
+
+.wf-cols {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.wf-col {
+  height: 36px;
+  border-radius: 5px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.wf-col.accent {
+  border-color: var(--accent-bright);
+  background: var(--accent-tint);
+}
+
+.wf-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent-bright);
+}
+
+/* Delete Confirmation Modal */
+.confirm-modal {
+  width: min(410px, 100%);
+  padding: 24px;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.confirm-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: var(--err-bg);
+  color: var(--err);
+  font-weight: 700;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.confirm-modal h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.confirm-actions {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

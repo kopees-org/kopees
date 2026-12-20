@@ -1,0 +1,511 @@
+/* Phone frame, tap-to-edit zones, screen transitions, OS chrome. */
+
+/* ==========================================================================
+   Phone Frame, Tap-to-Edit Zones & Screen Animations
+   ========================================================================== */
+
+.phone-stage-box {
+  position: relative;
+  flex-shrink: 0;
+  margin: auto 0;
+}
+
+.phone-shell {
+  padding: 12px;
+  background: #0e0e10;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 28px 72px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(0, 0, 0, 0.7);
+  display: flex;
+  transition: transform 0.18s ease, border-radius 0.2s ease;
+}
+
+.phone-screen {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* Direct Tap-to-Edit Selection Outlines */
+.selectable-zone {
+  position: relative;
+  border-radius: 12px;
+  outline: 1.5px solid transparent;
+  outline-offset: 3px;
+  cursor: pointer;
+  transition: outline-color 0.12s ease;
+}
+
+.selectable-zone:hover {
+  outline: 1.5px dashed var(--accent-bright);
+}
+
+.selectable-zone.zone-selected {
+  outline: 2px solid var(--accent-bright);
+}
+
+.zone-pill {
+  position: absolute;
+  top: -18px;
+  left: 0;
+  z-index: 15;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Screen Transition Keyframes */
+@keyframes enterSlideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes enterSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes enterFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes enterScale {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.anim-slide_left {
+  animation: enterSlideLeft 260ms ease-out both;
+}
+
+.anim-slide_up {
+  animation: enterSlideUp 260ms ease-out both;
+}
+
+.anim-fade {
+  animation: enterFade 260ms ease-out both;
+}
+
+.anim-scale {
+  animation: enterScale 260ms ease-out both;
+}
+
+/* OS Chrome */
+.os-statusbar {
+  height: 44px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.os-island {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  width: 108px;
+  height: 26px;
+  background: #000;
+  border-radius: 999px;
+}
+
+.os-punchhole {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  background: #000;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.os-indicators {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.os-signal {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.os-battery {
+  width: 22px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  padding: 1.5px;
+  display: flex;
+  opacity: 0.85;
+}
+
+.os-battery-fill {
+  width: 78%;
+  height: 100%;
+  background: currentColor;
+  border-radius: 1px;
+}
+
+.os-bottom-bar {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.os-home-pill {
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.28;
+}
+
+.os-home-pill.ios {
+  width: 124px;
+}
+
+.os-home-pill.android {
+  width: 96px;
+}
+
+.phone-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 14px;
+  padding: 4px 6px;
+  flex-shrink: 0;
+}
+
+.phone-ghost-btn {
+  background: none;
+  border: none;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 6px;
+}
+
+.phone-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.phone-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.phone-body {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 26px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.phone-footer {
+  padding: 10px 22px 14px;
+  flex-shrink: 0;
+}
+
+.cta-wrap {
+  display: flex;
+}
+
+.phone-cta {
+  width: 100%;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.phone-cta:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.phone-emoji {
+  font-size: 46px;
+  line-height: 1;
+}
+
+.icon3d-svg {
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.32));
+}
+
+.illustration-svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.media-zone {
+  display: inline-flex;
+  justify-content: center;
+  padding: 4px;
+}
+
+.media-img-wrap {
+  position: relative;
+}
+
+.media-chip {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+}
+
+.media-asset-card,
+.media-lottie-card {
+  width: 100%;
+  padding: 14px;
+  border: 1.5px dashed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.media-asset-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.media-asset-path {
+  font-size: 11px;
+  word-break: break-all;
+  opacity: 0.9;
+}
+
+.media-asset-hint {
+  font-size: 11px;
+}
+
+@keyframes lottiePulse {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.lottie-orb {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  animation: lottiePulse 1.8s ease-in-out infinite;
+}
+
+.lottie-orb-inner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.blk-hero,
+.blk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.blk-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid;
+}
+
+.blk-title {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.blk-subtitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+.blk-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.blk-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1.5px solid;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.blk-opt-emoji {
+  font-size: 21px;
+}
+
+.blk-opt-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.blk-opt-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.blk-opt-sub {
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.blk-input {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1.5px solid;
+  font-size: 15px;
+}
+
+.blk-rating {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.blk-testimonial {
+  padding: 13px 15px;
+  border: 1px solid;
+  font-size: 14px;
+}
+
+.blk-testimonial p {
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+
+.cmp-pair {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.timeline-day {
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.phone-complete {
+  flex: 1;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.phone-complete-title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.phone-complete-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.answers-dump {
+  width: 100%;
+  max-height: 190px;
+  overflow: auto;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
