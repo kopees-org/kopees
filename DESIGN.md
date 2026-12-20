@@ -564,7 +564,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
 └──────────────┴───────────────────────────────────────────────┴───────────────┘
 ```
 
-- **Tools stay in a fixed top bar.** Figma's UI3 moved its toolbar to a floating bar at the bottom, and its forum feedback was largely negative: the bar covers the canvas and pulls attention away from the design. The top bar keeps the canvas clear.
+- **Tools stay in a fixed top bar.** Figma's UI3 moved its toolbar to a floating bar at the bottom, and its forum feedback was largely negative: the bar covers the canvas and pulls attention away from the design. Insert and editing tools stay in the top bar. Studio UX v2 adds only a small floating bar for *view* controls (select, hand, light/dark preview, zoom); see below.
 - **The left panel** stacks **Screens** above **Layers**, like Figma's Pages above Layers:
   - Screens: the flow's screens in order. The section sizes to its content, up to 45% of the panel.
   - Layers: the block tree of the selected screen, grouped by Header, Page content and Footer.
@@ -572,7 +572,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
   Row actions (move, duplicate, delete) appear on hover or keyboard focus.
 - **The canvas** shows every screen as a phone artboard, with its name above the frame and flow arrows between frames. Click an artboard to select its screen; click a block inside it to select the block.
 - **The right panel** shows the properties of the selection, grouped in collapsible sections with the most-used controls first. A header row holds actions for the selection (duplicate, delete, move). It doesn't jump around between selections of the same kind.
-- **Studio's other pages** (Templates, Connect app, MCP & agents) open from the **Studio menu** (top left, the brand and the current page) and later the command palette, instead of top-level tabs. A green dot on the menu shows that an app or an MCP client is live.
+- **Studio's other pages** (A/B tests, Analytics, Connect app, Settings, Templates, MCP & agents) open from the **Studio menu** (top left, the brand and the current page) and later the command palette, instead of top-level tabs. A green dot on the menu shows that an app or an MCP client is live.
 - **The canvas has two views** in the top bar: **Device**, one phone at a time with Edit and Preview, and **Canvas**, every screen as an artboard on the flow map.
 
 ## Density
@@ -585,7 +585,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
 | `--ui-radius` | 6px | controls inside the chrome |
 | `--ui-gap-*` | 4px grid | all spacing in the chrome |
 
-White pill CTAs stay for **Publish** and primary dialog actions only. Inside the chrome, buttons are 28px, quiet and ghost-styled.
+**Publish** is the one blue-filled button (`--accent`), because it changes live apps (Studio UX v2). White pill CTAs stay for primary dialog actions. Inside the chrome, buttons are 28px, quiet and ghost-styled.
 
 ## Selection and focus
 
@@ -619,6 +619,120 @@ Shortcuts never fire while typing in an input, and every action also has a visib
 - Fonts are self-hosted (Inter and Mona Sans variable woff2, SIL OFL 1.1), and Studio makes no third-party requests to render.
 - Heavy pages (Templates, MCP, Connect, media picker) load on demand. Long lists (layers, templates) only render rows on screen.
 - Edits apply locally first and sync in one debounced save. The canvas never waits on the network.
+
+## Studio UX v2 (Phase 2b)
+
+The maintainer signed off the clickable mockup on 2026-12-21. It borrows interaction patterns from pro design tools, but nothing that is theirs: no names, logos or assets. Everything above in this part still applies. Where they differ, this section wins. Steps U.2–U.11 in `docs/DELIVERABLES_AND_ACCEPTANCE.md` (Deliverable 11) build it.
+
+**Scope: onboarding only.** Kopees renders onboarding flows. It does not configure paywalls, prices or purchases, and Studio copy, sample data, metrics and templates never talk about them. A flow ends by returning control to the host app. What the app shows next is its own business.
+
+### Shell
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ ◩ Editor ▾ │ + ▢ T │      Focus app onboarding · ● main_onboarding · A/B running     │ KS ▷ Share [Publish] │
+├────────────────┬────────────────────────────────────────────────────┬────────────────┤
+│ Screens Layers │  ▷ Welcome  iPhone 16 · 393  +                     │ Agent  Style   │
+│ Assets         │  ┌────────┐   ┌────────┐   ┌────────┐               │                │
+│ [Search…]      │  │ phone  │   │ phone  │   │ phone  │               │                │
+│ Flow        +  │  └────────┘   └────────┘   └────────┘               │                │
+│ 1 Welcome      │          ┌──────────────────────────┐              │                │
+│ 2 Goal quiz    │          │ ↖  ✋  ☾ │ 64% ⌄          │              │                │
+│                │          └──────────────────────────┘              │                │
+└────────────────┴────────────────────────────────────────────────────┴────────────────┘
+```
+
+- **Top bar (52px):**
+  - Left: the Studio menu button (logo and the current mode, ▾), then the insert tools: screen, element, text.
+  - Centre: the flow name, its placement pill (a green dot when live) and, if an A/B test is running, a "Editing variant A · A/B test running" pill that links to the test.
+  - Right: collaborators, Preview on device, Share, and Publish. Publish is the only blue fill.
+- **Studio menu:** a search field and these modes:
+
+  | Mode | Keys |
+  |---|---|
+  | Editor | `⌥1` |
+  | A/B tests | `⌥2` |
+  | Analytics | `⌥3` |
+  | Connect app | `⌥4` |
+  | Settings | `⌥5` |
+
+  Below the modes: Go to workspace, Quick actions (`⌘K`), Templates, MCP & agents, then the File, Edit, View and Help submenus.
+- **Left panel (260px, resizable, width remembered):** Screens, Layers and Assets tabs; a search field; titled sections with a "+".
+- **Right panel (300px, resizable, width remembered):** Agent and Style tabs.
+  - Style starts with a row of alignment icons. Below it are the selection's name and its Region (Header, Page, Footer), Size (Fixed, Fill, Fit) and Position (live X and Y), then Appearance. Sections such as Effects, Motion and Visibility stay empty until "+" adds a property.
+  - Agent is hidden when no AI key is configured. Phase 3 fills it: a chat picker, "new chat", tool steps, "Undo all", a "Publish?" button that still asks for confirmation, and the daily quota ("12 of 50 today").
+- **Floating canvas bar (48px, centred 18px above the bottom):** select (`V`), hand (`H`), light/dark preview and zoom, with nothing else. A 14px radius, `#161616`, a 1px border and a soft shadow.
+
+### Moving elements on the phone
+
+Dragging is the core editing gesture, so it has to feel immediate and calm.
+
+- **Drag:**
+  - Pointer events with pointer capture, so the drag survives leaving the element.
+  - Position is written as `transform: translate3d()` once per animation frame. No layout properties change during a drag.
+  - No transition while dragging. On drop the element settles with `transform 160ms cubic-bezier(.2,.8,.2,1)`, or with no animation under `prefers-reduced-motion`.
+- **Lift:** the dragged element scales to 1.03, shows a soft shadow and a `grabbing` cursor, and keeps the 1.5px accent outline.
+- **Snapping:**
+  - The element's centre snaps to the screen's vertical centre within 6px.
+  - It snaps to another element's horizontal centre line within 5px.
+  - A 1px `#ff5577` guide shows only while a snap is active.
+  - Elements are clamped to the screen's safe area, clear of the status bar and the footer.
+- **Feedback:** a small accent label under the element shows `x  y` while dragging. The Style panel follows the selection and shows the same numbers live.
+- **Keyboard:** arrow keys nudge the focused element by 1px, or 10px with `⇧`. Elements are real `<button>`s with an `aria-label` ("Move Heading (arrow keys nudge)").
+- **Undo:** one drag, or one run of nudges, is one undo snapshot.
+- **Schema:** stored positions need a schema change. That goes through the `sdui-block-change` parity checklist in U.6, and old flows keep their stacked layout through a `.default(...)`.
+
+### A/B tests (mode `⌥2`)
+
+Built on the existing experiment config (1–5 weighted variants per placement, bucketed by `userId` in `GET /v1/flows`).
+
+- **Left:** "Tests on this flow" with status chips (Running, Draft, Ended) and "New test".
+- **Setup tab:**
+  - Variant cards (A is the control), each with "Edit" that opens it in the Editor.
+  - A traffic split slider (drag or arrow keys, shows each variant's percentage).
+  - Platform chips (iOS, Android) and a "New installs only" switch.
+  - Goal (Completed onboarding, Notification opt-in, or reaching a chosen screen) and a stop rule.
+  - Pause, and a blue "Save and publish", which confirms first (invariant 6).
+- **Results tab:**
+  - A one-line verdict callout ("B is ahead: +4.1 points on completing onboarding, with a 93% chance to beat A"), followed by how many more users are needed.
+  - Four KPIs, a cumulative chart per variant and the chance to beat control.
+  - "Keep running", and a blue "Promote B to everyone" that confirms first.
+
+### Analytics (mode `⌥3`)
+
+The layout follows a product-analytics pattern: pick a chart type on the left, read one big chart on the right.
+
+- **Left:**
+  - a platform switch (All, iOS, Android);
+  - "Chart types" grouped as below;
+  - saved questions for the Ask bar.
+
+  | Group | Charts |
+  |---|---|
+  | Flow | Flow starts, Completion rate, Screen funnel, Time to complete, Completed flows |
+  | Engagement | Quiz answers, Notification opt-in, Skips and back taps |
+  | Delivery | Flow fetches, Fetch latency p95, Fallback rate |
+
+- **Chart card:**
+  - Header: title, a one-sentence description, and the total with its change against the previous period.
+  - Controls: Daily, Weekly or Monthly; a date range; Filter (app version, new installs); Breakdown (None, Variant, Platform); Annotations.
+  - Body: an area chart, or a stacked area when broken down. Annotation lines mark publishes and test starts. Hovering shows a tooltip with the date and each series.
+  - The funnel is horizontal bars per screen with the drop-off between screens. The biggest drop is tinted.
+- **Ask bar:** a floating input at the bottom for questions in plain words ("Which variant completes more?"). Phase 3 answers it.
+- **Dataviz rules:** blue `#0099ff` is the first series and violet `#a78bfa` the second. Gridlines are quiet, numbers use `tabular-nums`, and the chart says "Sample data" until real events arrive.
+
+### Popovers and pages
+
+- **Publish:** placement; live version, age and author; how many installs it reaches; warnings that open the issues; a note that apps pick it up on next launch and can be rolled back; "Copy preview link"; a blue "Publish v8".
+- **Share:** an email invite with a role, then the members with their role and presence. Email invites need a provider, which the maintainer chooses in U.7.
+- **Color picker:**
+  - Solid, Linear and Radial tabs, a saturation square and a hue slider.
+  - HEX and alpha fields and an eyedropper.
+  - The flow's colors as saved styles, and "New color style".
+- **Workspace home:** a sidebar with folders, and a grid of flow cards (thumbnail, name, placement, last edit, status).
+- **Settings:**
+  - Account; General (logo, name, data and AI); Members; API keys; Usage; Danger zone.
+  - Grouped rows, with the label and description on the left and the control on the right.
 
 ## Third-party logos
 

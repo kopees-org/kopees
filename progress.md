@@ -618,3 +618,17 @@ User feedback: show official logos wherever the app names a platform, and make t
   - publish and share popovers;
   - settings page.
 - U.1–U.4 come before Phase 3, because the AI agent lives in the right panel's Agent tab. The screenshots stay outside the repo, and we copy no third-party branding.
+
+### Iteration 34: Studio UX v2 spec signed off (Phase 2b step U.1)
+
+- A clickable mockup covering editor, workspace home, settings, A/B tests and analytics was signed off by the maintainer on 2026-12-21. The mockup is private to the maintainer and not part of the repo.
+- `DESIGN.md` gained a "Studio UX v2" section with these parts:
+  - shell (top bar, Studio menu with ⌥1–5, resizable panels, floating view bar);
+  - drag-to-move on the phone, covering pointer capture, `translate3d` per frame, a 160ms settle, centre snapping with guides, arrow-key nudge and one undo per drag;
+  - the A/B tests page;
+  - the Analytics page, with a chart-type list, breakdowns, annotations, tooltips and a funnel;
+  - popovers and pages.
+- The section reconciles two earlier rules. Publish is now the one blue fill, and the floating bar holds view controls only, while insert tools stay in the top bar.
+- Scope decision: Kopees is onboarding only. There are no paywall features, and no paywall wording appears in copy, metrics, samples or templates.
+- Deliverable 11 changes: U.1 ticked, U.2 and U.6 detailed, and U.10 (A/B tests page) and U.11 (Analytics page) added.
+- Verification: docs only, so there is no build impact.

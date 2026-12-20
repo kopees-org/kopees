@@ -102,15 +102,17 @@
 
 Interaction patterns from reference screenshots of a pro web-design editor; the Kopees look stays as in `DESIGN.md`. No third-party branding or assets.
 
-- [ ] U.1 "Studio UX v2" spec in `DESIGN.md`; mockups signed off by the maintainer.
-- [ ] U.2 Top bar v2, app menu with mode shortcuts (⌥1–5), floating canvas toolbar.
+- [x] U.1 "Studio UX v2" spec in `DESIGN.md`; mockups signed off by the maintainer (2026-12-21). Scope note: onboarding only, no paywall features or copy.
+- [ ] U.2 Top bar v2 (blue Publish), app menu with mode shortcuts (Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5), floating canvas view bar.
 - [ ] U.3 Left panel tabs (Screens, Layers, Assets) with search; resizable panels, widths remembered.
 - [ ] U.4 Right panel tabs (Agent, Style); Style as collapsible "+" sections.
 - [ ] U.5 Color picker v2 (solid and gradients, eyedropper, saved color styles) and Selection colors.
-- [ ] U.6 Device frame headers and snapping guides on the canvas, at 60 fps.
+- [ ] U.6 Device frame headers; drag-to-move elements on the phone (pointer capture, `translate3d` per frame, 160ms settle, centre snapping with guides, arrow-key nudge, one undo per drag) at 60 fps; positions through the `sdui-block-change` checklist.
 - [ ] U.7 Publish popover (last published, warnings, confirm) and Share popover.
 - [ ] U.8 Workspace home: flow cards grid.
 - [ ] U.9 Settings page: Account, General, Members, API keys, Usage, Danger zone.
+- [ ] U.10 A/B tests page per flow: tests list, Setup (variants, traffic split, platforms, new installs only, goal, stop rule) and Results (verdict, KPIs, cumulative chart, chance to beat control, promote). Saving or promoting confirms first (invariant 6).
+- [ ] U.11 Analytics page: chart types (Flow, Engagement, Delivery), platform switch, grain and range, Filter, Breakdown by variant or platform, annotations, hover tooltips, screen funnel; Ask bar wired in Phase 3. Built on `POST /v1/events` and `/v1/studio/analytics`.
 
 ## Deliverable 10: Regional data and latency (launch plan, Phase 1b)
 
