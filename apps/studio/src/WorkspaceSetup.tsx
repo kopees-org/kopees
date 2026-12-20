@@ -1,5 +1,15 @@
 import React, { useId, useState } from 'react';
 import {
+  BrandIconAndroid,
+  BrandIconExpo,
+  BrandIconFlutter,
+  BrandIconReact,
+  BrandIconSwift,
+  BrandIconWeb,
+  type BrandIconProps,
+} from './BrandIcons';
+import { IconCheck } from './icons';
+import {
   updateWorkspace,
   type AppPlatform,
   type UseCase,
@@ -8,13 +18,18 @@ import {
 
 export type SetupDestination = 'templates' | 'studio' | 'connect';
 
-const PLATFORM_OPTIONS: Array<{ id: AppPlatform; label: string; note?: string }> = [
-  { id: 'expo', label: 'Expo' },
-  { id: 'react-native', label: 'React Native' },
-  { id: 'ios', label: 'iOS (Swift)', note: 'SDK coming soon' },
-  { id: 'android', label: 'Android (Kotlin)', note: 'SDK coming soon' },
-  { id: 'flutter', label: 'Flutter', note: 'Not yet supported' },
-  { id: 'web', label: 'Web', note: 'Not yet supported' },
+const PLATFORM_OPTIONS: Array<{
+  id: AppPlatform;
+  label: string;
+  Logo: React.FC<BrandIconProps>;
+  badge?: string;
+}> = [
+  { id: 'expo', label: 'Expo', Logo: BrandIconExpo },
+  { id: 'react-native', label: 'React Native', Logo: BrandIconReact },
+  { id: 'ios', label: 'iOS · Swift', Logo: BrandIconSwift, badge: 'Coming soon' },
+  { id: 'android', label: 'Android · Kotlin', Logo: BrandIconAndroid, badge: 'Planned' },
+  { id: 'flutter', label: 'Flutter', Logo: BrandIconFlutter, badge: 'Planned' },
+  { id: 'web', label: 'Web', Logo: BrandIconWeb, badge: 'Planned' },
 ];
 
 const USE_CASE_OPTIONS: Array<{ id: UseCase; label: string; hint: string }> = [
@@ -139,20 +154,31 @@ export function WorkspaceSetup({ workspaceId, initialName, userName, onDone, sav
 
               <fieldset className="setup-fieldset">
                 <legend className="setup-label">Built with</legend>
-                <div className="setup-chips">
-                  {PLATFORM_OPTIONS.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      className="setup-chip"
-                      aria-pressed={platforms.includes(option.id)}
-                      title={option.note}
-                      onClick={() => togglePlatform(option.id)}
-                    >
-                      {option.label}
-                      {option.note && <span className="setup-chip-note">{option.note}</span>}
-                    </button>
-                  ))}
+                <p className="setup-hint setup-hint-top">Pick all that apply. Expo and React Native work today.</p>
+                <div className="platform-grid">
+                  {PLATFORM_OPTIONS.map(({ id, label, Logo, badge }) => {
+                    const selected = platforms.includes(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`platform-card${badge ? ' is-upcoming' : ''}`}
+                        aria-pressed={selected}
+                        onClick={() => togglePlatform(id)}
+                      >
+                        <span className="platform-check" aria-hidden="true">
+                          {selected && <IconCheck size={11} />}
+                        </span>
+                        <Logo size={28} className="platform-logo" />
+                        <span className="platform-name">{label}</span>
+                        {badge ? (
+                          <span className="platform-badge">{badge}</span>
+                        ) : (
+                          <span className="platform-badge is-ready">Supported</span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </fieldset>
 

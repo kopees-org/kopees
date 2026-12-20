@@ -467,3 +467,35 @@
     animation: none;
   }
 }
+
+.connect-works-with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connect-works-with li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.connect-works-with li.is-soon {
+  color: var(--text-secondary);
+}
+
+.connect-works-with li span {
+  font-size: 10px;
+  color: var(--text-secondary);
+}

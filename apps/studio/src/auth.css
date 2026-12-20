@@ -454,7 +454,7 @@
 /* ── First-run workspace setup ───────────────────────────────────────────── */
 
 .setup-card {
-  width: min(480px, 100%);
+  width: min(520px, 100%);
   align-items: stretch;
   text-align: left;
   padding: 28px 28px 20px;
@@ -528,43 +528,6 @@
   padding: 0;
   border: 0;
   min-width: 0;
-}
-
-.setup-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.setup-chip {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--panel-elevated);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.setup-chip:hover {
-  background: var(--panel-hover);
-}
-
-.setup-chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-tint);
-}
-
-.setup-chip-note {
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--text-secondary);
 }
 
 .setup-options {
@@ -655,8 +618,7 @@
 }
 
 .setup-back:focus-visible,
-.setup-next:focus-visible,
-.setup-chip:focus-visible {
+.setup-next:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
 }
@@ -676,4 +638,97 @@
 
 .setup-card .auth-sub + .setup-fieldset {
   margin-top: 0;
+}
+
+/* Platform choice: large logo cards (an important decision, so it stands out). */
+.setup-hint-top {
+  margin: -2px 0 10px;
+}
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.platform-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 104px;
+  padding: 14px 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.platform-card:hover {
+  background: var(--panel-hover);
+  border-color: var(--border-strong);
+}
+
+.platform-card:active {
+  transform: scale(0.98);
+}
+
+.platform-card:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.platform-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.platform-card.is-upcoming .platform-logo {
+  opacity: 0.85;
+}
+
+.platform-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.platform-badge {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.platform-badge.is-ready {
+  color: var(--ok);
+}
+
+.platform-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  color: var(--accent-text);
+}
+
+.platform-card[aria-pressed='true'] .platform-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (max-width: 420px) {
+  .platform-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
