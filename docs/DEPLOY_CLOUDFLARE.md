@@ -104,6 +104,23 @@ At that point `/health` and every non-flow route went through a Durable Object, 
 
 Apps check their key against a copy in KV (`apikey:<prefix>` → workspace, kind and the key's SHA-256 hash; never the key itself), so they don't wait on the D1 primary. The first request for a key reads D1 and fills KV; every 5 minutes per key, D1 is asked again in the background to update "last used" and drop keys revoked elsewhere. Revoking a key deletes its KV entry. Other locations may still accept it for up to about 90 seconds (their local KV copy, then the 30 s in-memory cache).
 
+### D1 read replicas
+
+The edge Worker reads sessions and API keys through the D1 Sessions API (`withSession('first-unconstrained')`), so each read goes to the nearest read replica. Writes and the Durable Objects always use the primary. A replica can lag a write by a moment, so when a replica has no session, membership or key, the Worker asks the primary once more before it turns the caller away. A brand-new sign-in, workspace or key therefore works on the very first request. Things that were just deleted can last a bit longer: a session ended at sign-out, or a key revoked a moment ago, may still be accepted for as long as the replica lags (usually under a second).
+
+Until read replication is turned on for the database, every one of these queries goes to the primary, exactly as before. Turning it on is a database setting, not a code change:
+
+```bash
+# Dashboard: Storage & Databases → D1 → kopees → Settings → Read replication → Enable.
+# Or the API (a token with D1 Edit):
+curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID" \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+  --data '{"read_replication": {"mode": "auto"}}'
+# To turn it off again: {"read_replication": {"mode": "disabled"}}
+```
+
+Self-hosting on Node uses one SQLite file and has no replicas, so nothing changes there.
+
 ## Connecting AI agents to production
 
 ```bash
