@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { IconCheck } from '../icons';
+import { formatShortcut } from './shortcuts';
 
 export type ShellPage = 'templates' | 'studio' | 'mcp' | 'connect';
 
@@ -10,7 +11,16 @@ export const SHELL_PAGE_LABELS: Record<ShellPage, string> = {
   mcp: 'MCP & agents',
 };
 
-const PAGE_ORDER: ShellPage[] = ['studio', 'templates', 'connect', 'mcp'];
+const PAGE_ORDER: ShellPage[] = ['studio', 'connect', 'templates', 'mcp'];
+
+/**
+ * Mode shortcuts (DESIGN.md → Studio UX v2): Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4,
+ * Settings ⌥5. The numbers are fixed now so muscle memory survives as the other modes ship.
+ */
+export const PAGE_SHORTCUTS: Partial<Record<ShellPage, string>> = {
+  studio: 'alt+1',
+  connect: 'alt+4',
+};
 
 export interface StudioMenuProps {
   page: ShellPage;
@@ -19,13 +29,15 @@ export interface StudioMenuProps {
   live: Partial<Record<ShellPage, boolean>>;
   studioTheme: 'dark' | 'light';
   onToggleTheme: () => void;
+  /** Opens the command palette ("Quick actions"). */
+  onOpenPalette?: () => void;
 }
 
 /**
  * The Studio menu (top-left): the brand, the current page, and a popover to move between
  * pages. It replaces the row of page tabs so the editor's top bar holds only editor tools.
  */
-export function StudioMenu({ page, onNavigate, live, studioTheme, onToggleTheme }: StudioMenuProps) {
+export function StudioMenu({ page, onNavigate, live, studioTheme, onToggleTheme, onOpenPalette }: StudioMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -103,14 +115,34 @@ export function StudioMenu({ page, onNavigate, live, studioTheme, onToggleTheme 
                   {target === page && <IconCheck size={12} />}
                 </span>
                 <span className="account-item-label">{SHELL_PAGE_LABELS[target]}</span>
-                {live[target] ? (
-                  <span className="live-dot" aria-label="Live" />
-                ) : (
-                  <span aria-hidden="true" />
-                )}
+                <span className="studio-menu-meta">
+                  {live[target] && <span className="live-dot" aria-label="Live" />}
+                  {PAGE_SHORTCUTS[target] && (
+                    <kbd className="studio-menu-kbd">{formatShortcut(PAGE_SHORTCUTS[target]!)}</kbd>
+                  )}
+                </span>
               </button>
             ))}
           </div>
+          {onOpenPalette && (
+            <div className="account-group">
+              <button
+                type="button"
+                role="menuitem"
+                className="account-item"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenPalette();
+                }}
+              >
+                <span className="account-check" aria-hidden="true" />
+                <span className="account-item-label">Quick actions</span>
+                <span className="studio-menu-meta">
+                  <kbd className="studio-menu-kbd">{formatShortcut('mod+k')}</kbd>
+                </span>
+              </button>
+            </div>
+          )}
           <div className="account-group">
             <button
               type="button"

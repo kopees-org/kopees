@@ -225,3 +225,25 @@ export const IconUnlink = ({ size = 13, className }: IconProps) => (
     <line x1="19" y1="16" x2="22" y2="16" />
   </svg>
 );
+
+/** Top bar insert tools (Studio UX v2). */
+export const IconInsertScreen = ({ size = 15, className }: IconProps) => (
+  <svg {...baseProps(size, className)}>
+    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+    <line x1="12" y1="9" x2="12" y2="15" />
+    <line x1="9" y1="12" x2="15" y2="12" />
+  </svg>
+);
+
+export const IconInsertElement = ({ size = 15, className }: IconProps) => (
+  <svg {...baseProps(size, className)}>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+  </svg>
+);
+
+export const IconInsertText = ({ size = 15, className }: IconProps) => (
+  <svg {...baseProps(size, className)}>
+    <line x1="5" y1="5" x2="19" y2="5" />
+    <line x1="12" y1="5" x2="12" y2="20" />
+  </svg>
+);

@@ -642,10 +642,11 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
 └────────────────┴────────────────────────────────────────────────────┴────────────────┘
 ```
 
-- **Top bar (52px):**
+- **Top bar (48px, `--shell-topbar-h`):**
   - Left: the Studio menu button (logo and the current mode, ▾), then the insert tools: screen, element, text.
   - Centre: the flow name, its placement pill (a green dot when live) and, if an A/B test is running, a "Editing variant A · A/B test running" pill that links to the test.
-  - Right: collaborators, Preview on device, Share, and Publish. Publish is the only blue fill.
+  - Right: search (`⌘K`), the account, undo and redo, an issue count when the flow can't be published, Preview (`⌘↵`), Share (U.7) and Publish.
+  - Publish is the only blue fill. It uses `#0074e0` rather than the brand `#0099ff`, because white text on `#0099ff` is only 3.0:1; `#0074e0` gives 4.6:1 (WCAG AA).
 - **Studio menu:** a search field and these modes:
 
   | Mode | Keys |
@@ -656,12 +657,12 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   | Connect app | `⌥4` |
   | Settings | `⌥5` |
 
-  Below the modes: Go to workspace, Quick actions (`⌘K`), Templates, MCP & agents, then the File, Edit, View and Help submenus.
+  Below the modes: Go to workspace, Quick actions (`⌘K`), Templates, MCP & agents, then the File, Edit, View and Help submenus. Modes appear as their pages ship, and their numbers never change. Mode shortcuts work on every page, but not while typing.
 - **Left panel (260px, resizable, width remembered):** Screens, Layers and Assets tabs; a search field; titled sections with a "+".
 - **Right panel (300px, resizable, width remembered):** Agent and Style tabs.
   - Style starts with a row of alignment icons. Below it are the selection's name and its Region (Header, Page, Footer), Size (Fixed, Fill, Fit) and Position (live X and Y), then Appearance. Sections such as Effects, Motion and Visibility stay empty until "+" adds a property.
   - Agent is hidden when no AI key is configured. Phase 3 fills it: a chat picker, "new chat", tool steps, "Undo all", a "Publish?" button that still asks for confirmation, and the daily quota ("12 of 50 today").
-- **Floating canvas bar (48px, centred 18px above the bottom):** select (`V`), hand (`H`), light/dark preview and zoom, with nothing else. A 14px radius, `#161616`, a 1px border and a soft shadow.
+- **Floating view bar (44px, centred 18px above the bottom):** Device / Canvas, light/dark preview and, in Device view, zoom. In Canvas view, select (`V`) and hand (`H`) stay in the flow map's own toolbar. A 14px radius, the elevated panel color, a 1px border and a soft shadow. It holds view controls only.
 
 ### Moving elements on the phone
 

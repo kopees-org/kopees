@@ -4,24 +4,6 @@
    Light Mode / Dark Mode Per-Screen & Per-Element Editing Controls
    ========================================================================== */
 
-.mode-toolbar-group .tool-btn.active.mode-light {
-  background: rgba(245, 158, 11, 0.16);
-  color: #fbbf24;
-  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.36);
-}
-
-[data-studio-theme='light'] .mode-toolbar-group .tool-btn.active.mode-light {
-  background: rgba(245, 158, 11, 0.18);
-  color: #b45309;
-  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.4);
-}
-
-.mode-toolbar-group .tool-btn.active.mode-dark {
-  background: var(--accent-tint);
-  color: var(--accent-bright);
-  box-shadow: inset 0 0 0 1px var(--accent-ring);
-}
-
 .mode-scope-card {
   display: flex;
   flex-direction: column;

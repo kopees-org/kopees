@@ -653,3 +653,18 @@ User feedback: show official logos wherever the app names a platform, and make t
   - The ROADMAP non-goal was rewritten.
 - New tests: the catalogs and Add menus don't offer the block, and the starter flows, demo flow and app templates are valid with no paywall or trial copy.
 - Verification: build, typecheck and 172 tests pass. Bundle size: initial 81.0 kB, editor 165.5 kB gzip.
+
+### Iteration 36: Top bar v2, Studio menu shortcuts, floating view bar (Phase 2b step U.2)
+
+- **Top bar:** a three-column grid:
+  - left: the Studio menu, then the insert tools (Add screen, Add element, Add text). Add text inserts a heading in one undo step.
+  - centre: the flow name, the placement pill and the version (with "Unsaved").
+  - right: search, the account, undo and redo, an issue count (only when publishing is blocked), Preview (toggle) and Publish.
+- **Publish** is the one blue fill, `#0074e0`. The brand `#0099ff` gives white text only 3.0:1 contrast; `#0074e0` gives 4.6:1.
+- **Studio menu:** mode shortcuts with fixed numbers, Editor ⌥1 and Connect app ⌥4. ⌥2, ⌥3 and ⌥5 are reserved for A/B tests, Analytics and Settings. A Quick actions (⌘K) entry was added. The shortcuts work on every page but not while typing, match the physical key (on macOS ⌥1 types "¡") and appear in the command palette.
+- **`CanvasViewBar`:** a floating bar at the bottom of the canvas with Device/Canvas, light/dark preview and zoom (Device view). The canvas toolbar keeps only platform, device and Restart. The Edit/Preview segment became the Preview button.
+- Removed the CSS for the old top-bar segments, file meta, inline Add Element button and light/dark toolbar.
+- **Verification:**
+  - build, typecheck and Studio tests pass (50), including the new view bar and shortcut tests;
+  - Playwright against local dev: ⌥4 opens Connect, ⌥1 returns to the Editor, Add text adds one layer and ⌘Z removes it, and Preview toggles `aria-pressed`;
+  - screenshots checked in Device view, Canvas view and with the menu open.

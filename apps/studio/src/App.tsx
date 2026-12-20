@@ -1,7 +1,8 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import { AccountMenu } from './AccountMenu';
-import { StudioMenu, SHELL_PAGE_LABELS } from './shell/StudioMenu';
+import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
+import { CanvasViewBar } from './shell/CanvasViewBar';
 import { CommandPalette } from './shell/CommandPalette';
 import { LazyBoundary } from './shell/LazyBoundary';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
@@ -35,6 +36,7 @@ import {
 } from '@kopees/core';
 import {
   AddElementModal,
+  createBlockByKind,
   getBlockDisplayName,
   getPlacementLabel,
   type ElementPlacementPreset,
@@ -67,23 +69,18 @@ import {
   IconAndroid,
   IconApple,
   IconBranch,
-  IconCheck,
   IconChevronDown,
   IconChevronUp,
   IconCopy,
-  IconEdit,
-  IconFlowMap,
-  IconMoon,
-  IconPhone,
+  IconInsertElement,
+  IconInsertScreen,
+  IconInsertText,
   IconPlay,
   IconPlus,
   IconRedo,
   IconRotate,
-  IconSun,
   IconTrash,
   IconUndo,
-  IconZoomIn,
-  IconZoomOut,
 } from './icons';
 import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
@@ -1435,6 +1432,7 @@ export function App() {
         title: `Go to ${SHELL_PAGE_LABELS[target]}`,
         group: 'Navigate',
         keywords: 'page open switch',
+        shortcut: PAGE_SHORTCUTS[target],
         disabled: page === target,
         run: () => setPage(target),
       }),
@@ -1511,6 +1509,17 @@ export function App() {
         e.preventDefault();
         setPaletteOpen((v) => !v);
         return;
+      }
+      // Mode shortcuts (⌥1 Editor, ⌥4 Connect…) work on every page, but never while typing.
+      if (!isTypingTarget(e.target)) {
+        for (const [target, spec] of Object.entries(PAGE_SHORTCUTS) as Array<[StudioPage, string]>) {
+          if (matchShortcut(e, spec)) {
+            e.preventDefault();
+            setPaletteOpen(false);
+            setPage(target);
+            return;
+          }
+        }
       }
       if (paletteOpen || page !== 'studio') return;
       const actions = shortcutActions.current;
@@ -1605,7 +1614,7 @@ export function App() {
         Skip to Workspace
       </a>
 
-      {/* Top Navigation Bar */}
+      {/* Top bar (DESIGN.md → Studio UX v2 → Shell) */}
       <header className="topbar">
         <div className="topbar-left">
           <StudioMenu
@@ -1614,66 +1623,62 @@ export function App() {
             live={{ connect: sdkLive, mcp: mcpLiveConnected }}
             studioTheme={studioTheme}
             onToggleTheme={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onOpenPalette={() => setPaletteOpen(true)}
           />
           {page === 'studio' && (
-            <div className="file-meta" translate="no">
-              <span className="file-name">{flow.placement}</span>
-              <span className="file-version tabular">
-                v{flow.version}
-                {isDirty ? ' · Unsaved' : ''}
-              </span>
+            <div className="insert-tools" role="group" aria-label="Insert">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Add screen"
+                title="Add screen"
+                onClick={() => setAddScreenModalOpen(true)}
+              >
+                <IconInsertScreen />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Add element"
+                title="Add element"
+                onClick={() => {
+                  goToEditor('single');
+                  setInteractive(false);
+                  openAddElementModal();
+                }}
+              >
+                <IconInsertElement />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Add text"
+                title="Add text"
+                onClick={() => {
+                  goToEditor('single');
+                  handleAddElement(createBlockByKind('heading'), 'body_flow');
+                }}
+              >
+                <IconInsertText />
+              </button>
             </div>
           )}
         </div>
 
         {page === 'studio' ? (
-          <div className="topbar-center-wrap">
-            <div className="topbar-seg" role="group" aria-label="Canvas Layout">
-              <button
-                type="button"
-                className={`seg-btn ${canvasView === 'single' ? 'active' : ''}`}
-                aria-pressed={canvasView === 'single'}
-                onClick={() => setCanvasView('single')}
-              >
-                <IconPhone size={13} />
-                <span>Device</span>
-              </button>
-              <button
-                type="button"
-                className={`seg-btn ${canvasView === 'map' ? 'active' : ''}`}
-                aria-pressed={canvasView === 'map'}
-                onClick={() => {
-                  setCanvasView('map');
-                  setInteractive(false);
-                }}
-              >
-                <IconFlowMap size={13} />
-                <span>Canvas</span>
-              </button>
-            </div>
-
-            {canvasView === 'single' && (
-              <div className="topbar-seg" role="group" aria-label="Interaction Mode">
-                <button
-                  type="button"
-                  className={`seg-btn ${!interactive ? 'active' : ''}`}
-                  aria-pressed={!interactive}
-                  onClick={() => setInteractive(false)}
-                >
-                  <IconEdit size={13} />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn ${interactive ? 'active' : ''}`}
-                  aria-pressed={interactive}
-                  onClick={() => setInteractive(true)}
-                >
-                  <IconPlay size={13} />
-                  <span>Preview</span>
-                </button>
-              </div>
-            )}
+          <div className="topbar-title" translate="no">
+            <span className="topbar-flow-name">{flow.name}</span>
+            <span className="topbar-dot" aria-hidden="true">
+              ·
+            </span>
+            <span className="placement-pill" title="Placement your app requests">
+              <span className="placement-pill-dot" aria-hidden="true" />
+              {flow.placement}
+            </span>
+            <span className="file-version tabular">
+              v{flow.version}
+              {isDirty ? ' · Unsaved' : ''}
+            </span>
           </div>
         ) : (
           <div />
@@ -1694,57 +1699,65 @@ export function App() {
             <kbd className="palette-kbd">{formatShortcut('mod+k')}</kbd>
           </button>
           <AccountMenu onOpenKeys={() => setKeysOpen(true)} />
-          <div className="history-group" role="group" aria-label="History">
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Undo (⌘Z)"
-              title="Undo (⌘Z)"
-              disabled={history.past.length === 0}
-              onClick={undo}
-            >
-              <IconUndo size={14} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Redo (⌘⇧Z)"
-              title="Redo (⌘⇧Z)"
-              disabled={history.future.length === 0}
-              onClick={redo}
-            >
-              <IconRedo size={14} />
-            </button>
-          </div>
+          {page === 'studio' && (
+            <>
+              <div className="history-group" role="group" aria-label="History">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`Undo (${formatShortcut('mod+z')})`}
+                  title={`Undo (${formatShortcut('mod+z')})`}
+                  disabled={history.past.length === 0}
+                  onClick={undo}
+                >
+                  <IconUndo size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`Redo (${formatShortcut('mod+shift+z')})`}
+                  title={`Redo (${formatShortcut('mod+shift+z')})`}
+                  disabled={history.future.length === 0}
+                  onClick={redo}
+                >
+                  <IconRedo size={14} />
+                </button>
+              </div>
 
-          {isFlowPublishable ? (
-            <span className="valid-pill ok" role="status" aria-live="polite">
-              <IconCheck size={13} />
-              <span>Valid</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="valid-pill err clickable"
-              role="status"
-              aria-live="polite"
-              title="Click to view flow errors blocking publish"
-              onClick={() => setPublishErrorOpen(true)}
-            >
-              <IconAlert size={13} />
-              <span className="tabular">
-                Broken ({totalPublishIssues})
-              </span>
-            </button>
+              {!isFlowPublishable && (
+                <button
+                  type="button"
+                  className="valid-pill err clickable"
+                  title="Show the issues that block publishing"
+                  onClick={() => setPublishErrorOpen(true)}
+                >
+                  <IconAlert size={13} />
+                  <span className="tabular">
+                    {totalPublishIssues} {totalPublishIssues === 1 ? 'issue' : 'issues'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="icon-btn preview-btn"
+                aria-pressed={interactive}
+                aria-label={interactive ? `Stop preview (${formatShortcut('mod+enter')})` : `Preview flow (${formatShortcut('mod+enter')})`}
+                title={interactive ? 'Stop preview' : 'Preview flow'}
+                onClick={togglePreview}
+              >
+                <IconPlay size={13} />
+              </button>
+            </>
           )}
 
           <button
             type="button"
-            className="primary-btn"
+            className="publish-btn"
             disabled={publishing}
             onClick={() => void publishOta()}
           >
-            {publishing ? 'Publishing…' : 'Publish OTA'}
+            {publishing ? 'Publishing…' : 'Publish'}
           </button>
         </div>
       </header>
@@ -2154,86 +2167,32 @@ export function App() {
               </select>
             </div>
 
-            <div
-              className="toolbar-group mode-toolbar-group"
-              role="group"
-              aria-label="Mobile App Light or Dark Mode"
-            >
+            {canvasView === 'single' && interactive && (
               <button
                 type="button"
-                className={`tool-btn ${previewColorMode === 'light' ? 'active mode-light' : ''}`}
-                aria-pressed={previewColorMode === 'light'}
-                title="Preview & edit values for Light Mode"
-                onClick={() => handleToolbarColorModeChange('light')}
+                className="tool-btn"
+                onClick={() => setResetSignal((n) => n + 1)}
               >
-                <IconSun size={13} />
-                <span>Light</span>
+                <IconRotate size={13} />
+                <span>Restart</span>
               </button>
-              <button
-                type="button"
-                className={`tool-btn ${previewColorMode === 'dark' ? 'active mode-dark' : ''}`}
-                aria-pressed={previewColorMode === 'dark'}
-                title="Preview & edit values for Dark Mode"
-                onClick={() => handleToolbarColorModeChange('dark')}
-              >
-                <IconMoon size={13} />
-                <span>Dark</span>
-              </button>
-            </div>
-
-            {canvasView === 'single' && (
-              <>
-                <div className="toolbar-group" role="group" aria-label="Canvas Zoom">
-                  <button
-                    type="button"
-                    className="tool-icon-btn"
-                    aria-label="Zoom out"
-                    disabled={zoom <= 0.45}
-                    onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.08).toFixed(2))))}
-                  >
-                    <IconZoomOut size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="tool-btn tabular"
-                    aria-label={`${Math.round(zoom * 100)}%, reset zoom to fit`}
-                    onClick={() => setZoom(0.64)}
-                  >
-                    {Math.round(zoom * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    className="tool-icon-btn"
-                    aria-label="Zoom in"
-                    disabled={zoom >= 1.0}
-                    onClick={() => setZoom((z) => Math.min(1.0, Number((z + 0.08).toFixed(2))))}
-                  >
-                    <IconZoomIn size={14} />
-                  </button>
-                </div>
-
-                {!interactive ? (
-                  <button
-                    type="button"
-                    className="tool-btn accent-inline-btn"
-                    onClick={() => openAddElementModal()}
-                  >
-                    <IconPlus size={13} />
-                    <span>Add Element</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="tool-btn"
-                    onClick={() => setResetSignal((n) => n + 1)}
-                  >
-                    <IconRotate size={13} />
-                    <span>Restart</span>
-                  </button>
-                )}
-              </>
             )}
           </div>
+
+          <CanvasViewBar
+            canvasView={canvasView}
+            onCanvasViewChange={(view) => {
+              setCanvasView(view);
+              if (view === 'map') setInteractive(false);
+            }}
+            colorMode={previewColorMode}
+            onColorModeChange={handleToolbarColorModeChange}
+            zoom={zoom}
+            zoomMin={ZOOM_MIN}
+            zoomMax={ZOOM_MAX}
+            onZoomBy={zoomBy}
+            onZoomReset={() => setZoom(ZOOM_FIT)}
+          />
 
           {canvasView === 'single' ? (
             <div ref={singleStageRef} className="center-stage">
