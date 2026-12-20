@@ -119,6 +119,8 @@ curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_I
 # To turn it off again: {"read_replication": {"mode": "disabled"}}
 ```
 
+kopees.com has had read replication on since 2026-12-20 (`npx wrangler d1 info kopees -c wrangler.kopees.toml` shows `read_replication.mode`). The latency script's checks don't read D1 (health is answered at the edge, flows come from KV, and keys are cached in KV), so they don't show this change. It speeds up Studio session checks and first-time key checks far from the primary in APAC.
+
 Self-hosting on Node uses one SQLite file and has no replicas, so nothing changes there.
 
 ## Connecting AI agents to production
