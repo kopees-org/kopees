@@ -973,3 +973,88 @@ body.is-resizing-panel {
     display: none;
   }
 }
+
+/* ── Collapsible Inspector sections (Studio UX v2, U.4) ──────────────────── */
+.fig-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+  min-height: 24px;
+}
+
+.fig-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fig-toggle:hover {
+  background: var(--panel-hover);
+}
+
+.fig-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.fig-caret {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  transition: transform var(--ui-dur-fast) var(--ui-ease);
+}
+
+.fig-section.is-collapsed .fig-caret {
+  transform: rotate(-90deg);
+}
+
+.fig-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-2);
+}
+
+.fig-section-body[hidden] {
+  display: none;
+}
+
+.fig-section.is-collapsed,
+.fig-section.is-empty {
+  padding-bottom: var(--ui-gap-2);
+}
+
+.fig-add-btn {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fig-add-btn:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.fig-add-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* Line an empty section's title up with the titles that have a caret. */
+.fig-section.is-empty .fig-title {
+  padding-left: 16px;
+}

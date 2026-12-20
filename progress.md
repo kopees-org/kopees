@@ -679,3 +679,15 @@ User feedback: show official logos wherever the app names a platform, and make t
   - build, typecheck and Studio tests pass (57), including width clamping and storage, search matching and asset collection;
   - Playwright on local dev: the "quiz" search shows 2 screens, double-click opens Layers, and a left drag of +80px gives 328px (`aria-valuenow` agrees);
   - Shift+← on the right handle gives 320px, both widths and the tab survive a reload, and a double-click resets to 248px.
+
+### Iteration 38: Collapsible Style sections (Phase 2b step U.4)
+
+- The Inspector's "Design" tab is now "Style" (the internal id stays `design`).
+- `shell/FigSection.tsx` is a collapsible section: a caret button with `aria-expanded`/`aria-controls`, header actions shown while open, and collapsed state kept in localStorage with storage errors ignored. An optional `empty` state shows only the title and a labelled "+".
+- All 17 Inspector sections across Style, Prototype, Theme and Code were converted mechanically (same titles, actions and bodies). The diff is limited to section wrappers, without reformatting the rest of the file.
+- Element Animation on the Style tab is a "+" until the element has an entrance or loop animation. It resets per selection.
+- The Agent tab is deferred to Phase 3. It would be hidden without an AI key anyway, so a placeholder would show nothing.
+- **Verification:**
+  - build, typecheck and tests pass, including new FigSection tests;
+  - Playwright: the tabs read Style/Prototype/Theme/Code, collapsing Position & Alignment survives a reload, and "Add element animation" reveals the presets;
+  - screenshots checked.

@@ -663,7 +663,8 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   - Layers: the selected screen's layers by region (Header, Page content, Footer).
   - Assets: the media the flow uses (click to select where it's used) and the theme colors for the previewed mode (click to copy the hex).
 - **Resizing:** both side panels resize from their inner edge (`role="separator"`). Dragging writes the width once per frame without re-rendering the editor. Arrow keys resize by 8px (`⇧` 32px), and Home or a double-click resets. Widths are remembered per browser, and the right panel goes from 260 to 460px (288px by default).
-- **Right panel:** Agent and Style tabs.
+- **Right panel:** Style, Prototype, Theme and Code tabs today. The Agent tab comes first once Phase 3 ships, and only when an AI key is configured.
+  - Every section is collapsible (a caret button with `aria-expanded`), and its state is remembered per browser (`shell/FigSection.tsx`). Optional sections with nothing set show only their title and a "+": Element Animation does this today, and Effects and Visibility will when they become their own sections.
   - Style starts with a row of alignment icons. Below it are the selection's name and its Region (Header, Page, Footer), Size (Fixed, Fill, Fit) and Position (live X and Y), then Appearance. Sections such as Effects, Motion and Visibility stay empty until "+" adds a property.
   - Agent is hidden when no AI key is configured. Phase 3 fills it: a chat picker, "new chat", tool steps, "Undo all", a "Publish?" button that still asks for confirmation, and the daily quota ("12 of 50 today").
 - **Floating view bar (44px, centred 18px above the bottom):** Device / Canvas, light/dark preview and, in Device view, zoom. In Canvas view, select (`V`) and hand (`H`) stay in the flow map's own toolbar. A 14px radius, the elevated panel color, a 1px border and a soft shadow. It holds view controls only.
