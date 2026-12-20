@@ -28,7 +28,7 @@ Your mobile apps **don't** need the key: `GET /v1/flows/*` and `POST /v1/events`
 
 ## A. Node
 
-Requires Node.js 20+.
+Requires Node.js 22+.
 
 ```bash
 git clone https://github.com/kopees-org/kopees.git && cd kopees

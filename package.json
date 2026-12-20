@@ -10,7 +10,7 @@
   },
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && concurrently --kill-others-on-fail -n api,studio -c blue,magenta \"npm:dev:api\" \"npm:dev:studio\"",
