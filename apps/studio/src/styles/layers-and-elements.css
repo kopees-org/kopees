@@ -4,23 +4,6 @@
    Composable Layers Panel, Drag Handle, Atomic Blocks & Element Modal
    ========================================================================== */
 
-.left-split-top {
-  flex: 1;
-  min-height: 160px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.left-split-bottom {
-  flex: 1.05;
-  min-height: 200px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 .add-header-btn.accent {
   background: var(--primary);
   border-color: var(--primary);

@@ -474,17 +474,6 @@
 }
 
 /* Screens size to their content (up to 45% of the panel); Layers take the rest. */
-.left-split-top {
-  flex: 0 1 auto;
-  max-height: 45%;
-  min-height: 120px;
-}
-
-.left-split-bottom {
-  flex: 1 1 0;
-  min-height: 160px;
-}
-
 /* White pills are for Publish only; other add actions are quiet. */
 .add-header-btn.accent {
   background: none;
@@ -745,3 +734,242 @@
   text-align: center;
 }
 
+
+/* ── Left panel tabs and search (Studio UX v2, U.3) ──────────────────────── */
+.left-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 8px 0;
+  flex-shrink: 0;
+}
+
+.left-tab {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-label);
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.left-tab:hover {
+  color: var(--text);
+}
+
+.left-tab[aria-selected='true'] {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.left-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.left-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 8px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: var(--panel-hover);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.left-search:focus-within {
+  border-color: var(--accent);
+}
+
+.left-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  outline: none;
+}
+
+.left-tabpanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.left-section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.left-section .screen-list,
+.left-section .layer-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.left-section-screen {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  display: inline-block;
+}
+
+.left-empty,
+.assets-empty {
+  margin: 8px 12px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+}
+
+/* Assets tab */
+.assets-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.assets-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 12px 4px;
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-title);
+}
+
+.assets-mode {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.assets-list {
+  margin: 0;
+  padding: 0 6px;
+  list-style: none;
+}
+
+.asset-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--ui-row-h);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.asset-row:hover {
+  background: var(--panel-hover);
+}
+
+.asset-row:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.asset-kind {
+  min-width: 64px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}
+
+.asset-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset-where {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}
+
+.asset-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+/* ── Panel resizers (drag the inner edge; widths remembered) ─────────────── */
+.workspace {
+  position: relative;
+}
+
+.panel-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 30;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.panel-resizer.left {
+  left: calc(var(--shell-left-w) - 3px);
+}
+
+.panel-resizer.right {
+  right: calc(var(--shell-right-w) - 4px);
+}
+
+.panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.panel-resizer:hover::after,
+.panel-resizer:focus-visible::after,
+.is-resizing-panel .panel-resizer::after {
+  background: var(--accent);
+}
+
+.panel-resizer:focus-visible {
+  outline: none;
+}
+
+body.is-resizing-panel {
+  cursor: col-resize;
+  user-select: none;
+}
+
+@media (max-width: 860px) {
+  .panel-resizer {
+    display: none;
+  }
+}

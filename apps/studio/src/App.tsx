@@ -3,6 +3,17 @@ import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from 
 import { AccountMenu } from './AccountMenu';
 import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
 import { CanvasViewBar } from './shell/CanvasViewBar';
+import { AssetsPanel } from './shell/AssetsPanel';
+import { PanelResizer } from './shell/PanelResizer';
+import {
+  loadLeftTab,
+  loadPanelWidth,
+  matchesQuery,
+  saveLeftTab,
+  savePanelWidth,
+  type LeftTab,
+  type PanelSide,
+} from './shell/panelLayout';
 import { CommandPalette } from './shell/CommandPalette';
 import { LazyBoundary } from './shell/LazyBoundary';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
@@ -197,6 +208,22 @@ export function App() {
   const [zoom, setZoom] = useState<number>(0.64);
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
   const [panelsHidden, setPanelsHidden] = useState<boolean>(false);
+  // Left panel tabs and side panel widths, remembered per browser (DESIGN.md → Studio UX v2).
+  const [leftTab, setLeftTabState] = useState<LeftTab>(loadLeftTab);
+  const [leftQuery, setLeftQuery] = useState<string>('');
+  const [panelWidths, setPanelWidths] = useState<Record<PanelSide, number>>(() => ({
+    left: loadPanelWidth('left'),
+    right: loadPanelWidth('right'),
+  }));
+  const workspaceRef = useRef<HTMLElement>(null);
+  const setLeftTab = (tab: LeftTab) => {
+    setLeftTabState(tab);
+    saveLeftTab(tab);
+  };
+  const commitPanelWidth = (side: PanelSide, width: number) => {
+    setPanelWidths((w) => ({ ...w, [side]: width }));
+    savePanelWidth(side, width);
+  };
   const [resetSignal, setResetSignal] = useState<number>(0);
   const [animationReplayKey, setAnimationReplayKey] = useState<number>(0);
   const singleStageRef = useRef<HTMLDivElement>(null);
@@ -1833,14 +1860,91 @@ export function App() {
         />
         </LazyBoundary>
       ) : (
-      <main id="studio-main" className={`workspace${panelsHidden ? ' panels-hidden' : ''}`}>
-        {/* Left Pane: Screens (Top) + Screen Layers Tree (Bottom) */}
-        <nav className="pane left-pane" aria-label="Screens and Layers">
-          {/* Screens Section */}
-          <div className="left-split-top">
+      <main
+        id="studio-main"
+        ref={workspaceRef}
+        className={`workspace${panelsHidden ? ' panels-hidden' : ''}`}
+        style={
+          {
+            '--shell-left-w': `${panelWidths.left}px`,
+            '--shell-right-w': `${panelWidths.right}px`,
+          } as React.CSSProperties
+        }
+      >
+        {!panelsHidden && (
+          <>
+            <PanelResizer
+              side="left"
+              width={panelWidths.left}
+              targetRef={workspaceRef}
+              onCommit={(w) => commitPanelWidth('left', w)}
+            />
+            <PanelResizer
+              side="right"
+              width={panelWidths.right}
+              targetRef={workspaceRef}
+              onCommit={(w) => commitPanelWidth('right', w)}
+            />
+          </>
+        )}
+        {/* Left panel: Screens / Layers / Assets tabs with search (DESIGN.md → Studio UX v2) */}
+        <nav className="pane left-pane" aria-label="Screens, layers and assets">
+          <div
+            className="left-tabs"
+            role="tablist"
+            aria-label="Left panel"
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              const order: LeftTab[] = ['screens', 'layers', 'assets'];
+              const next = order[(order.indexOf(leftTab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]!;
+              setLeftTab(next);
+              document.getElementById(`left-tab-${next}`)?.focus();
+            }}
+          >
+            {(['screens', 'layers', 'assets'] as const).map((tab) => (
+              <button
+                key={tab}
+                id={`left-tab-${tab}`}
+                type="button"
+                role="tab"
+                aria-selected={leftTab === tab}
+                aria-controls="left-tabpanel"
+                tabIndex={leftTab === tab ? 0 : -1}
+                className="left-tab"
+                onClick={() => setLeftTab(tab)}
+              >
+                {tab === 'screens' ? 'Screens' : tab === 'layers' ? 'Layers' : 'Assets'}
+              </button>
+            ))}
+          </div>
+          <label className="left-search">
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <input
+              type="search"
+              value={leftQuery}
+              placeholder={`Search ${leftTab}…`}
+              aria-label={`Search ${leftTab}`}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setLeftQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && leftQuery) {
+                  e.stopPropagation();
+                  setLeftQuery('');
+                }
+              }}
+            />
+          </label>
+
+          <div id="left-tabpanel" className="left-tabpanel" role="tabpanel" aria-labelledby={`left-tab-${leftTab}`}>
+          {leftTab === 'screens' && (
+          <div className="left-section">
             <div className="pane-header">
               <h2 className="pane-title">
-                Screens <span className="count-badge tabular">{flow.screens.length}</span>
+                Flow <span className="count-badge tabular">{flow.screens.length}</span>
               </h2>
               <button
                 type="button"
@@ -1852,8 +1956,12 @@ export function App() {
               </button>
             </div>
 
+            {leftQuery && !flow.screens.some((s) => matchesQuery(s.name, leftQuery)) && (
+              <p className="left-empty">No screens match “{leftQuery}”.</p>
+            )}
             <ul className="screen-list">
               {flow.screens.map((s, index) => {
+                if (leftQuery && !matchesQuery(s.name, leftQuery)) return null;
                 const isSelected = s.id === selectedScreen.id;
                 const hasBranch = s.next.some((r) => Boolean(r.when));
                 const hasLightOv = hasScreenModeOverrides(s, 'light');
@@ -1864,6 +1972,8 @@ export function App() {
                       type="button"
                       className="screen-select-btn"
                       aria-current={isSelected ? 'true' : undefined}
+                      title="Double-click to see its layers"
+                      onDoubleClick={() => setLeftTab('layers')}
                       onClick={() => {
                         setInteractive(false);
                         setSelectedScreenId(s.id);
@@ -1941,11 +2051,15 @@ export function App() {
             </ul>
           </div>
 
-          {/* Per-Screen Layers Tree Grouped by Screen Region (Header / Page / Footer) */}
-          <div className="left-split-bottom">
+          )}
+
+          {/* Layers of the selected screen, grouped by region (Header / Page / Footer) */}
+          {leftTab === 'layers' && (
+          <div className="left-section">
             <div className="pane-header">
               <h2 className="pane-title">
-                Layers <span className="count-badge tabular">{selectedScreen.blocks.length}</span>
+                <span className="left-section-screen">{selectedScreen.name}</span>{' '}
+                <span className="count-badge tabular">{selectedScreen.blocks.length}</span>
               </h2>
               <button
                 type="button"
@@ -1958,7 +2072,11 @@ export function App() {
             </div>
 
             {(() => {
-              const indexedBlocks = selectedScreen.blocks.map((block, idx) => ({ block, idx }));
+              const indexedBlocks = selectedScreen.blocks
+                .map((block, idx) => ({ block, idx }))
+                .filter(({ block }) => !leftQuery || matchesQuery(getBlockDisplayName(block), leftQuery));
+              const showHeaderRow = !leftQuery || matchesQuery('Header & Progress', leftQuery);
+              const showCtaRow = !leftQuery || matchesQuery(`Footer CTA ${selectedScreen.ctaLabel}`, leftQuery);
               const headerLayers = indexedBlocks.filter(({ block }) => block.slot === 'header');
               const bodyLayers = indexedBlocks.filter(
                 ({ block }) => !block.slot || block.slot === 'body',
@@ -2051,6 +2169,7 @@ export function App() {
                       <IconPlus size={11} />
                     </button>
                   </li>
+                  {showHeaderRow && (
                   <li>
                     <button
                       type="button"
@@ -2063,6 +2182,7 @@ export function App() {
                       <span className="layer-label">Header &amp; Progress</span>
                     </button>
                   </li>
+                  )}
                   {headerLayers.map(renderBlockRow)}
 
                   {/* PAGE CONTENT REGION */}
@@ -2094,7 +2214,7 @@ export function App() {
                     </button>
                   </li>
                   {footerLayers.map(renderBlockRow)}
-                  {!selectedScreen.hideCta && (
+                  {!selectedScreen.hideCta && showCtaRow && (
                     <li>
                       <button
                         type="button"
@@ -2122,6 +2242,32 @@ export function App() {
                 <span>Add Element to Screen…</span>
               </button>
             </div>
+          </div>
+          )}
+
+          {leftTab === 'assets' && (
+            <AssetsPanel
+              flow={flow}
+              colorMode={previewColorMode}
+              query={leftQuery}
+              onSelectMedia={(asset) => {
+                setInteractive(false);
+                setCanvasView('single');
+                setSelectedScreenId(asset.screenId);
+                setSelection(asset.blockId ? { kind: 'block', blockId: asset.blockId } : { kind: 'frame' });
+              }}
+              onCopyColor={(label, value) => {
+                if (!navigator.clipboard) {
+                  setToast({ kind: 'err', msg: `Couldn’t copy. ${label} is ${value}.` });
+                  return;
+                }
+                void navigator.clipboard
+                  .writeText(value)
+                  .then(() => setToast({ kind: 'ok', msg: `Copied ${label} ${value}.` }))
+                  .catch(() => setToast({ kind: 'err', msg: `Couldn’t copy. ${label} is ${value}.` }));
+              }}
+            />
+          )}
           </div>
         </nav>
 
