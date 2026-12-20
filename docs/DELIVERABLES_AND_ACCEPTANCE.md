@@ -84,7 +84,9 @@
 - [x] 2.1 Editor spec in `DESIGN.md` ("Studio editor": layout, density, selection, shortcuts, motion), shell tokens (`src/shell/tokens.css`), self-hosted Inter and Mona Sans variable fonts, and Google Fonts removed from the page and the CSP.
 - [x] 2.2 Shell layout: a Studio menu replaces the page tabs (with a live dot); 48px top bar with Device/Canvas and Edit/Preview; compact density layer (`src/shell/shell.css`: 32px rows, 28px controls, 11–13px type); Screens size to content above Layers; quiet add buttons (white pill for Publish only). Checked with headless Chromium screenshots in dark, light, Device and Canvas views.
 - [x] 2.3 Keyboard shortcuts and the ⌘K command palette (`src/shell/shortcuts.ts`, `CommandPalette.tsx`): navigation, edit, view, zoom and screen commands; ⌘D, ⌫, ⌘±, ⇧0/⇧1, ⌘\, ⌘↵, Esc; platform-aware key labels; typing and modal guards. Also fixed screen rows not taking clicks under the hover actions.
-- [ ] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
+- [x] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
+  - Initial JS 81 kB gzip (was 200 kB in one file); editor 166 kB. CI enforces 250 kB for both (`npm run size`).
+  - Virtualized lists deferred: the longest lists are capped (MCP activity 60, SDK installs 200) or short (35 MCP tools, ~40 elements). Revisit if a list grows unbounded.
 - [ ] 2.5 Split `styles.css` into tokens and per-component files.
 - [ ] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
 
@@ -98,6 +100,7 @@ Goal: every request is fast wherever the app's users and the Studio's editors ar
   - [x] Code: the edge reads sessions and keys through `withSession('first-unconstrained')`, and a miss is checked again on the primary.
   - [x] `read_replication` is `auto` on the prod `kopees` database (2026-12-20). The latency script shows no regression.
 - [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.
+  - Folded into R.5 (decided 2026-12-20). Cloudflare already creates a new workspace's object near its first request, which is the creator's own Studio session: sign-in never contacts the new object. So the hint would rarely change placement. The region column lands with R.5 residency, where it is needed. Existing objects, including Kopees Demo in APAC, can't move without a data copy.
 - [ ] R.5 Data residency: region choice (Asia-Pacific, EU, US) at setup; per-jurisdiction D1 and Durable Objects; a global workspace → region directory. A Proposal issue first, covering the edge flow cache (KV is global).
 - [ ] R.6 Docs: regions in SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
 

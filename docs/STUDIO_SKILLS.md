@@ -20,3 +20,9 @@ Use these rules during every build and self-review loop:
 - Explicit CSS transitions (never `transition: all`); honor `@media (prefers-reduced-motion: reduce)`.
 - Confirmation modal on destructive screen deletion + full Undo/Redo (`⌘Z` / `⌘⇧Z`) across all edits.
 - Dual appearance: neutral graphite grey Dark Mode (`#1E1E1E` / `#2C2C2C`) and clean Light Mode (`#E8E8E8` / `#FFFFFF`) with Forest Green (`#2E7D4F`) accent.
+
+## 4. Load Speed Skill
+- **Budget:** at most 250 kB of gzipped JS before the sign-in screen, and 250 kB before the editor appears. CI runs `npm run size --workspace=@kopees/studio` after the build and fails over budget.
+- **Load on demand:** pages and panels most sessions never open load with `React.lazy`, wrapped in `<LazyBoundary label="…">` (`src/shell/LazyBoundary.tsx`). It shows a loading state and, if the chunk fails (offline, or a new deploy), a Reload button instead of a blank page.
+- **Preload on idle:** add new lazy loaders to `preloadLazyPages()` in `App.tsx`, so opening them stays instant.
+- **Heavy libraries only when used:** load them inside the handler with `await import(...)`, as `executeMcpTool` does.

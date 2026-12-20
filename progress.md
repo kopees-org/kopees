@@ -533,3 +533,30 @@ User feedback: show official logos wherever the app names a platform, and make t
   - Dhaka (DAC): health 16 ms, flow 23 ms (kv 3).
   - US (DFW, GitHub runners): health 21 ms, flow 23 ms (kv 4).
 - These checks don't read D1, so they can't show the replica gain. The gain is on Studio session lookups and first-time key checks outside APAC.
+
+### Iteration 30: Studio loads on demand (Phase 2 step 2.4)
+
+**What changed**
+- `main.tsx`: the editor (`App`) is its own chunk. Its download starts at once, alongside the session check, so the sign-in screen paints without it and a signed-in user doesn't wait twice.
+- `App.tsx`: the Templates and MCP pages use `React.lazy`. The MCP engine is imported only when a tool runs. `preloadLazyPages()` fetches all three in an idle callback after the editor paints.
+- `shell/LazyBoundary.tsx`: Suspense plus an error boundary. If a chunk fails (offline, or a deploy replaced it), it shows "Reload Studio" instead of a blank page.
+- `scripts/check-bundle-size.mjs` (`npm run size`): a 250 kB gzip budget for initial JS and for the editor; CI runs it after the build.
+- `docs/STUDIO_SKILLS.md` §4 Load Speed Skill.
+- R.4 decision recorded (folded into R.5; see the deliverables).
+
+**Numbers (gzip)**
+- Before: one 200.6 kB file.
+- After: initial 81.2 kB, editor chunk 84.6 kB, MCP engine 18.5 kB, Templates 9.0 kB, MCP page 7.2 kB.
+
+**Self-review**
+- Not split: the add-screen and add-element modals. They export helpers the editor and Inspector use eagerly, so splitting them means moving code between files. That's for a later step.
+- Virtualized lists deferred: no list is long enough (see the deliverables).
+- The error state reuses `.primary-btn`, with `role="alert"` for the error and `role="status"` while loading.
+
+**Verification**
+- build, size, typecheck, test: 161 pass.
+- Headless Chromium against `vite preview` (my own API on 8788 and preview on 5174):
+  - the editor renders;
+  - the lazy chunks load on idle;
+  - the Templates and MCP pages open;
+  - a 404 on the Templates chunk shows the reload message, with the top bar still working.
