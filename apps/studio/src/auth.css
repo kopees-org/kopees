@@ -688,8 +688,16 @@
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-.platform-card.is-upcoming .platform-logo {
-  opacity: 0.85;
+.platform-card.is-upcoming,
+.platform-card.is-upcoming:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--panel-elevated);
+  border-color: var(--border);
+}
+
+.platform-card.is-upcoming:active {
+  transform: none;
 }
 
 .platform-name {
@@ -703,10 +711,6 @@
   font-size: 10px;
   font-weight: 500;
   color: var(--text-secondary);
-}
-
-.platform-badge.is-ready {
-  color: var(--ok);
 }
 
 .platform-check {

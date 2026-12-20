@@ -154,28 +154,29 @@ export function WorkspaceSetup({ workspaceId, initialName, userName, onDone, sav
 
               <fieldset className="setup-fieldset">
                 <legend className="setup-label">Built with</legend>
-                <p className="setup-hint setup-hint-top">Pick all that apply. Expo and React Native work today.</p>
+                <p className="setup-hint setup-hint-top">Pick all that apply. More platforms are on the way.</p>
                 <div className="platform-grid">
                   {PLATFORM_OPTIONS.map(({ id, label, Logo, badge }) => {
                     const selected = platforms.includes(id);
+                    const upcoming = Boolean(badge);
                     return (
                       <button
                         key={id}
                         type="button"
-                        className={`platform-card${badge ? ' is-upcoming' : ''}`}
-                        aria-pressed={selected}
+                        className={`platform-card${upcoming ? ' is-upcoming' : ''}`}
+                        aria-pressed={upcoming ? undefined : selected}
+                        disabled={upcoming}
+                        aria-label={upcoming ? `${label}, ${badge}` : label}
                         onClick={() => togglePlatform(id)}
                       >
-                        <span className="platform-check" aria-hidden="true">
-                          {selected && <IconCheck size={11} />}
-                        </span>
+                        {!upcoming && (
+                          <span className="platform-check" aria-hidden="true">
+                            {selected && <IconCheck size={11} />}
+                          </span>
+                        )}
                         <Logo size={28} className="platform-logo" />
                         <span className="platform-name">{label}</span>
-                        {badge ? (
-                          <span className="platform-badge">{badge}</span>
-                        ) : (
-                          <span className="platform-badge is-ready">Supported</span>
-                        )}
+                        {upcoming && <span className="platform-badge">{badge}</span>}
                       </button>
                     );
                   })}
