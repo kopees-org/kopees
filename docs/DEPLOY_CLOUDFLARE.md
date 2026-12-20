@@ -35,6 +35,22 @@ npm run deploy:api
 npm run deploy:studio
 ```
 
+### Accounts database (D1)
+
+Production keeps users, sessions, workspaces and API keys in the D1 database `kopees` (binding `DB` in `apps/api/wrangler.kopees.toml`). The `default` workspace (named "Kopees Demo") holds everything that existed before accounts, so existing apps and `STUDIO_API_KEY` keep working.
+
+```bash
+cd apps/api
+# Once: npx wrangler d1 create kopees   (then put the id in wrangler.kopees.toml)
+# After adding a file to migrations/, apply it BEFORE deploying code that needs it:
+npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml
+
+# Sign-in: client IDs are [vars] in wrangler.kopees.toml; secrets are Worker secrets.
+# A provider turns on when both its ID and secret are set.
+npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
+npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
+```
+
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
 ## Later deploys
@@ -84,6 +100,6 @@ npm run dev:worker      # http://localhost:8787 inside workerd, with local DO + 
 
 ## Known limits
 
-- **Accounts are coming.** Per-workspace Durable Objects and API keys are built, and turn on with the D1 binding (launch plan step 1.7). Sign-in (step 1.4) is next. Until then, everyone with `STUDIO_API_KEY` edits the `default` workspace.
+- **Sign-in needs OAuth secrets.** Until a provider's secret is set, Studio stays in key mode and everyone with `STUDIO_API_KEY` edits the `default` workspace.
 - **Analytics live in each workspace's Durable Object.** That is fine at launch scale. For high event volume, move `/v1/events` to Workers Analytics Engine or Queues → D1.
 - **The key is stored in the browser's localStorage,** so anyone with access to that browser profile can read it. Rotate it with `wrangler secret put STUDIO_API_KEY`.

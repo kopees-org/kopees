@@ -28,4 +28,21 @@ new_sqlite_classes = ["KopeesHub"]
 binding = "FLOWS"
 id = "096ba20f1611446bb1c79ad19eafad80"
 
+# Accounts: users, sessions, workspaces and API keys (see migrations/).
+# Apply migrations with:  npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml
+[[d1_databases]]
+binding = "DB"
+database_name = "kopees"
+database_id = "bc3bac30-bd02-4420-9b3f-064dc3aa6028"
+migrations_dir = "migrations"
+
+[vars]
+STUDIO_URL = "https://app.kopees.com"
+AUTH_BASE_URL = "https://api.kopees.com"
+# OAuth client IDs are public. Their secrets are Worker secrets:
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
+#   npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
+GOOGLE_CLIENT_ID = "994101787021-f47q6at890gpti4lb7l430228c0nior3.apps.googleusercontent.com"
+# GITHUB_CLIENT_ID = ""   # production GitHub OAuth app (callback https://api.kopees.com/v1/auth/github/callback)
+
 # Secret (never commit): npx wrangler secret put STUDIO_API_KEY
