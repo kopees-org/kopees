@@ -355,3 +355,25 @@
 **Verification**
 - Studio tests 29 passed (CSP test now asserts no Google Fonts).
 - `tsc` ok, and the build emits woff2 per script. Browsers load only the Latin subsets via `unicode-range`.
+
+### Iteration 21: Studio shell layout (Phase 2 step 2.2)
+
+**What changed**
+- `src/shell/StudioMenu.tsx`: the brand and the current page as a menu button (Editor, Templates, Connect app, MCP & agents, light/dark interface). It shows a green dot when an app or an MCP client is live, and has arrow-key navigation and Esc. It replaces the four page tabs and the theme button.
+- Top bar: 48px; quiet file name and version; segmented controls labelled "Device" and "Canvas" that never wrap.
+- `src/shell/shell.css`, loaded after `styles.css`, is a density layer from the 2.1 tokens covering:
+  - the top bar and panel headers;
+  - one-line screen rows with hover/focus actions, and 28px layer rows;
+  - a compact canvas toolbar and flow-map HUD;
+  - 28px Inspector controls with 11px labels.
+
+  White pills remain only for Publish.
+- `vite.config.ts`: `KOPEES_API_PROXY` points the dev proxy at another API port (useful when 8787 is taken), and `__dirname` is replaced by `import.meta.dirname`.
+- `DESIGN.md`: the editor layout now matches what's built (Screens above Layers, like Figma's Pages above Layers).
+
+**Self-review**
+- The Studio is visually checked with headless Chromium: the editor at 1440 and 1280px, the menu open, Templates, the Canvas view, and light mode. No page errors.
+- Known, pre-existing: switching views can mark the flow "Unsaved". Left for the edit/sync work.
+
+**Verification**
+- `npm run build` ✅, `npm run typecheck` ✅, `npm test`: 134 passed (2 new Studio menu tests).

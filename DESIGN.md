@@ -553,27 +553,27 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Top bar (48px): logo · file name ▾ │ tools (V H T + ▢) │ zoom ▾ · ▶ Preview · Publish │
+│ Top bar (48px): ◩ Editor ▾ · file v1 │ Device | Canvas · Edit | Preview │ ↶ ↷ ✓ Publish │
 ├──────────────┬───────────────────────────────────────────────┬───────────────┤
 │ Left (248px) │ Canvas (infinite, dotted)                     │ Right (288px) │
-│ [Screens]    │   ┌──────┐  ┌──────┐  ┌──────┐                │ Properties of │
-│ [Layers]     │   │phone │→ │phone │→ │phone │  artboards     │ the selection │
-│ [Assets]     │   └──────┘  └──────┘  └──────┘                │ in sections   │
+│ Screens      │   ┌──────┐  ┌──────┐  ┌──────┐                │ Properties of │
+│ ──────────── │   │phone │→ │phone │→ │phone │  artboards     │ the selection │
+│ Layers       │   └──────┘  └──────┘  └──────┘                │ in sections   │
 │              │                                               │ (Design/Flow/ │
 │              │                                               │  Data tabs)   │
 └──────────────┴───────────────────────────────────────────────┴───────────────┘
 ```
 
 - **Tools stay in a fixed top bar.** Figma's UI3 moved its toolbar to a floating bar at the bottom, and its forum feedback was largely negative: the bar covers the canvas and pulls attention away from the design. The top bar keeps the canvas clear.
-- **The left panel has tabs:**
-  - **Screens:** the flow's screens in order. This is the equivalent of Figma's Pages and Framer's page list.
-  - **Layers:** the block tree of the selected screen.
-  - **Assets:** media, icons and templates.
+- **The left panel** stacks **Screens** above **Layers**, like Figma's Pages above Layers:
+  - Screens: the flow's screens in order. The section sizes to its content, up to 45% of the panel.
+  - Layers: the block tree of the selected screen, grouped by Header, Page content and Footer.
 
-  The panel can be resized (200–420px) and collapsed (`⌘\`).
+  Row actions (move, duplicate, delete) appear on hover or keyboard focus.
 - **The canvas** shows every screen as a phone artboard, with its name above the frame and flow arrows between frames. Click an artboard to select its screen; click a block inside it to select the block.
 - **The right panel** shows the properties of the selection, grouped in collapsible sections with the most-used controls first. A header row holds actions for the selection (duplicate, delete, move). It doesn't jump around between selections of the same kind.
-- **Studio's other pages** (Templates, Connect, MCP) open from the file menu and the command palette instead of top-level tabs, so the editor keeps its full height.
+- **Studio's other pages** (Templates, Connect app, MCP & agents) open from the **Studio menu** (top left, the brand and the current page) and later the command palette, instead of top-level tabs. A green dot on the menu shows that an app or an MCP client is live.
+- **The canvas has two views** in the top bar: **Device**, one phone at a time with Edit and Preview, and **Canvas**, every screen as an artboard on the flow map.
 
 ## Density
 

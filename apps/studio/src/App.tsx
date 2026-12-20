@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import { AccountMenu } from './AccountMenu';
+import { StudioMenu } from './shell/StudioMenu';
 import { KeysDialog } from './KeysDialog';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
 import {
@@ -50,7 +51,6 @@ import {
   type WorkspaceAdapter,
   type WorkspaceSnapshot,
 } from '@kopees/mcp/engine';
-import { BrandIconMcp } from './BrandIcons';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { McpPage } from './McpPage';
 import { PublishErrorModal } from './PublishErrorModal';
@@ -1439,62 +1439,21 @@ export function App() {
       {/* Top Navigation Bar */}
       <header className="topbar">
         <div className="topbar-left">
-          <div className="brand" translate="no">
-            <span className="brand-mark" aria-hidden="true" />
-            <h1 className="brand-title">Kopees</h1>
-          </div>
-          <span className="divider" aria-hidden="true" />
-          <div className="topbar-seg" role="tablist" aria-label="Main Pages">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={page === 'templates'}
-              className={`seg-btn ${page === 'templates' ? 'active' : ''}`}
-              onClick={() => setPage('templates')}
-            >
-              Templates
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={page === 'studio'}
-              className={`seg-btn ${page === 'studio' ? 'active' : ''}`}
-              onClick={() => setPage('studio')}
-            >
-              Studio
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={page === 'mcp'}
-              className={`seg-btn mcp-nav-tab ${page === 'mcp' ? 'active' : ''}`}
-              onClick={() => setPage('mcp')}
-            >
-              <BrandIconMcp size={13} />
-              <span>MCP</span>
-              {mcpLiveConnected && <span className="mcp-nav-dot" aria-label="Live connected" />}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={page === 'connect'}
-              className={`seg-btn mcp-nav-tab ${page === 'connect' ? 'active' : ''}`}
-              onClick={() => setPage('connect')}
-            >
-              <span>Connect app</span>
-              {sdkLive && <span className="mcp-nav-dot" aria-label="An app is live" />}
-            </button>
-          </div>
+          <StudioMenu
+            page={page}
+            onNavigate={setPage}
+            live={{ connect: sdkLive, mcp: mcpLiveConnected }}
+            studioTheme={studioTheme}
+            onToggleTheme={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          />
           {page === 'studio' && (
-            <>
-              <span className="meta-pill tabular" translate="no">
-                {flow.placement}
-              </span>
-              <span className="meta-pill subtle tabular" translate="no">
+            <div className="file-meta" translate="no">
+              <span className="file-name">{flow.placement}</span>
+              <span className="file-version tabular">
                 v{flow.version}
                 {isDirty ? ' · Unsaved' : ''}
               </span>
-            </>
+            </div>
           )}
         </div>
 
@@ -1508,7 +1467,7 @@ export function App() {
                 onClick={() => setCanvasView('single')}
               >
                 <IconPhone size={13} />
-                <span>Single Device</span>
+                <span>Device</span>
               </button>
               <button
                 type="button"
@@ -1520,7 +1479,7 @@ export function App() {
                 }}
               >
                 <IconFlowMap size={13} />
-                <span>Flow Map</span>
+                <span>Canvas</span>
               </button>
             </div>
 
@@ -1553,7 +1512,7 @@ export function App() {
 
         <div className="topbar-right">
           <AccountMenu onOpenKeys={() => setKeysOpen(true)} />
-          <div className="history-group" role="group" aria-label="History & Theme">
+          <div className="history-group" role="group" aria-label="History">
             <button
               type="button"
               className="icon-btn"
@@ -1573,15 +1532,6 @@ export function App() {
               onClick={redo}
             >
               <IconRedo size={14} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={`Studio UI: Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Chrome`}
-              title={`Studio UI: Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Chrome`}
-              onClick={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            >
-              {studioTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
             </button>
           </div>
 

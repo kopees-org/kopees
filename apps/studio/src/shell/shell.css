@@ -1,0 +1,440 @@
+/* ==========================================================================
+   Studio editor shell (DESIGN.md → "Studio editor").
+   Loaded after styles.css: compact, pro-tool density for the chrome around
+   the canvas. Phone previews and modals keep their own sizes.
+   ========================================================================== */
+
+/* ── Top bar ─────────────────────────────────────────────────────────────── */
+.topbar {
+  height: var(--shell-topbar-h);
+  padding: 0 10px 0 6px;
+  gap: var(--ui-gap-3);
+}
+
+.topbar-left,
+.topbar-right {
+  gap: var(--ui-gap-2);
+}
+
+.topbar-seg {
+  padding: 2px;
+}
+
+.topbar .seg-btn {
+  height: calc(var(--ui-control-h) - 4px);
+  padding: 0 10px;
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+
+.topbar .icon-btn {
+  width: var(--ui-control-h);
+  height: var(--ui-control-h);
+}
+
+.topbar .primary-btn {
+  height: var(--ui-control-h);
+  padding: 0 14px;
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+
+.topbar .valid-pill {
+  height: var(--ui-control-h);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+
+.topbar .account-trigger {
+  height: var(--ui-control-h);
+}
+
+/* Studio menu: brand + current page */
+.studio-menu {
+  position: relative;
+}
+
+.studio-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  height: 32px;
+  padding: 0 8px 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-title);
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.studio-menu-trigger:hover,
+.studio-menu-trigger[aria-expanded='true'] {
+  background: var(--panel-hover);
+}
+
+.studio-menu-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.studio-menu-page {
+  white-space: nowrap;
+}
+
+.studio-menu-caret {
+  color: var(--text-secondary);
+}
+
+.studio-menu-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  width: 220px;
+  padding: 6px;
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 25%, transparent);
+}
+
+/* File name and version, Figma-style quiet text */
+.file-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-gap-2);
+  min-width: 0;
+  padding-left: var(--ui-gap-2);
+  border-left: 1px solid var(--border);
+  font-size: var(--ui-text-sm);
+}
+
+.file-name {
+  color: var(--text);
+  font-weight: var(--ui-weight-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-version {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ── Panels ──────────────────────────────────────────────────────────────── */
+.workspace {
+  grid-template-columns: var(--shell-left-w) minmax(0, 1fr) var(--shell-right-w);
+}
+
+.pane-header {
+  height: 40px;
+  padding: 0 8px 0 12px;
+}
+
+.pane-title {
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-title);
+}
+
+.add-header-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}
+
+.add-header-btn:hover {
+  background: var(--panel-hover);
+  border-color: transparent;
+  color: var(--text);
+}
+
+/* Screens: one compact row each; row actions appear on hover, focus or selection */
+.screen-list {
+  padding: 4px 6px;
+  gap: 1px;
+}
+
+.screen-row {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  min-height: var(--ui-row-h);
+  padding: 0 4px;
+  border-radius: var(--ui-radius);
+  border: 0;
+}
+
+.screen-row:hover {
+  background: var(--ui-hover-row);
+}
+
+.screen-row.selected {
+  background: var(--ui-selection-tint);
+  box-shadow: none;
+}
+
+.screen-select-btn {
+  align-items: center;
+  min-width: 0;
+  padding: 4px 2px;
+}
+
+.screen-idx {
+  width: 18px;
+  height: 18px;
+  margin-top: 0;
+  border: 0;
+  background: none;
+  font-size: var(--ui-text-xs);
+}
+
+.screen-row.selected .screen-idx {
+  background: none;
+  color: var(--ui-selection);
+}
+
+.screen-info {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--ui-gap-2);
+}
+
+.screen-name {
+  font-size: var(--ui-text-sm);
+  min-width: 0;
+}
+
+.screen-meta {
+  font-size: var(--ui-text-xs);
+  white-space: nowrap;
+}
+
+.screen-row-actions {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  padding-left: 12px;
+  background: linear-gradient(90deg, transparent, var(--panel) 12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ui-dur-fast) var(--ui-ease);
+}
+
+.screen-row:hover .screen-row-actions,
+.screen-row:focus-within .screen-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.screen-row:hover .screen-row-actions {
+  background: linear-gradient(90deg, transparent, var(--ui-hover-row) 12px);
+}
+
+/* Layers */
+.layer-row {
+  border-radius: var(--ui-radius);
+  border: 0;
+  min-height: 28px;
+}
+
+.layer-item {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  font-size: var(--ui-text-sm);
+}
+
+/* ── Canvas toolbar ──────────────────────────────────────────────────────── */
+.canvas-toolbar {
+  min-height: 40px;
+  padding: 4px 10px;
+  gap: var(--ui-gap-2);
+}
+
+.canvas-toolbar .tool-btn,
+.canvas-toolbar .tool-icon-btn,
+.canvas-toolbar .device-select {
+  height: var(--ui-control-h);
+  font-size: var(--ui-text-sm);
+}
+
+/* ── Inspector ───────────────────────────────────────────────────────────── */
+.tabs {
+  height: 40px;
+}
+
+.fig-section {
+  gap: var(--ui-gap-2);
+  padding-bottom: var(--ui-gap-3);
+}
+
+.fig-title {
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-title);
+}
+
+.field {
+  gap: var(--ui-gap-1);
+}
+
+.field label {
+  font-size: var(--ui-text-xs);
+}
+
+.field input,
+.field select,
+.option-edit-row input,
+.rule-cond-grid input,
+.rule-cond-grid select,
+.stop-pct-input,
+.fig-num-input {
+  height: var(--ui-control-h);
+  border-radius: var(--ui-radius);
+  font-size: var(--ui-text-sm);
+}
+
+.fig-num-input {
+  padding: 0 8px;
+}
+
+.fig-num-input input {
+  font-size: var(--ui-text-sm);
+}
+
+.field input,
+.field select {
+  padding: 0 8px;
+}
+
+/* Screens size to their content (up to 45% of the panel); Layers take the rest. */
+.left-split-top {
+  flex: 0 1 auto;
+  max-height: 45%;
+  min-height: 120px;
+}
+
+.left-split-bottom {
+  flex: 1 1 0;
+  min-height: 160px;
+}
+
+/* White pills are for Publish only; other add actions are quiet. */
+.add-header-btn.accent {
+  background: none;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.add-header-btn.accent:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.canvas-toolbar .toolbar-group {
+  padding: 2px;
+  border-radius: var(--ui-radius);
+  background: none;
+  border-color: var(--border);
+}
+
+.canvas-toolbar .tool-btn {
+  height: calc(var(--ui-control-h) - 4px);
+  padding: 0 8px;
+  border-radius: var(--ui-radius-sm);
+}
+
+.canvas-toolbar .tool-icon-btn {
+  width: calc(var(--ui-control-h) - 4px);
+  height: calc(var(--ui-control-h) - 4px);
+  border-radius: var(--ui-radius-sm);
+}
+
+.canvas-toolbar .accent-inline-btn {
+  height: var(--ui-control-h);
+  padding: 0 10px;
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.canvas-toolbar .accent-inline-btn:hover {
+  background: var(--panel-hover);
+}
+
+.canvas-toolbar .device-select {
+  border-radius: var(--ui-radius);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Top-bar segmented controls read as tool groups, not pills. */
+.topbar .topbar-seg {
+  border-radius: var(--ui-radius);
+  background: none;
+  border-color: var(--border);
+}
+
+.topbar .seg-btn {
+  border-radius: var(--ui-radius-sm);
+}
+
+/* ── Canvas (flow map) HUD ───────────────────────────────────────────────── */
+.flowmap-hud {
+  top: 8px;
+  left: 8px;
+  right: 8px;
+}
+
+.flowmap-hud-btns {
+  padding: 2px;
+  border-radius: var(--ui-radius);
+  border-color: var(--border);
+}
+
+.flowmap-hud .tool-btn {
+  height: calc(var(--ui-control-h) - 4px);
+  padding: 0 8px;
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+
+.hud-action-btn,
+.hud-action-btn.primary {
+  height: var(--ui-control-h);
+  padding: 0 10px;
+  border-radius: var(--ui-radius);
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
+
+.hud-action-btn:hover {
+  background: var(--panel-hover);
+}
+
+.flowmap-hint {
+  padding: 4px 8px;
+  border-radius: var(--ui-radius);
+  font-size: var(--ui-text-xs);
+}

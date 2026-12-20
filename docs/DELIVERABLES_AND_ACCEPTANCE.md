@@ -81,7 +81,7 @@
 ## Deliverable 9: Studio shell in the style of Figma and Framer (launch plan, Phase 2)
 
 - [x] 2.1 Editor spec in `DESIGN.md` ("Studio editor": layout, density, selection, shortcuts, motion), shell tokens (`src/shell/tokens.css`), self-hosted Inter and Mona Sans variable fonts, and Google Fonts removed from the page and the CSP.
-- [ ] 2.2 Shell layout: top bar with tools, left panel (Screens, Layers, Assets), canvas of phone artboards, right properties panel.
+- [x] 2.2 Shell layout: a Studio menu replaces the page tabs (with a live dot); 48px top bar with Device/Canvas and Edit/Preview; compact density layer (`src/shell/shell.css`: 32px rows, 28px controls, 11–13px type); Screens size to content above Layers; quiet add buttons (white pill for Publish only). Checked with headless Chromium screenshots in dark, light, Device and Canvas views.
 - [ ] 2.3 Keyboard shortcuts and the ⌘K command palette.
 - [ ] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
 - [ ] 2.5 Split `styles.css` into tokens and per-component files.

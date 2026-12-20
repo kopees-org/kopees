@@ -14,22 +14,25 @@ function securityHeaders(apiUrl: string | undefined): Plugin {
   };
 }
 
+const apiProxy = process.env.KOPEES_API_PROXY ?? 'http://localhost:8787';
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), securityHeaders(process.env.VITE_API_URL ?? loadEnv(mode, __dirname, 'VITE_').VITE_API_URL)],
+  plugins: [react(), securityHeaders(process.env.VITE_API_URL ?? loadEnv(mode, import.meta.dirname, 'VITE_').VITE_API_URL)],
   resolve: {
     alias: {
-      '@kopees/core': path.resolve(__dirname, '../../packages/core/src/index.ts'),
-      '@kopees/mcp/engine': path.resolve(__dirname, '../../packages/mcp/src/engine.ts'),
+      '@kopees/core': path.resolve(import.meta.dirname, '../../packages/core/src/index.ts'),
+      '@kopees/mcp/engine': path.resolve(import.meta.dirname, '../../packages/mcp/src/engine.ts'),
     },
   },
   server: {
     port: 5173,
     // Keep the browser's Host header (localhost:5173), so the API builds sign-in redirect
     // URLs and cookies for the origin Studio actually runs on.
+    // KOPEES_API_PROXY points the dev proxy at an API on another port.
     proxy: {
-      '/v1': { target: 'http://localhost:8787', changeOrigin: false },
-      '/mcp': { target: 'http://localhost:8787', changeOrigin: false },
-      '/health': { target: 'http://localhost:8787', changeOrigin: false },
+      '/v1': { target: apiProxy, changeOrigin: false },
+      '/mcp': { target: apiProxy, changeOrigin: false },
+      '/health': { target: apiProxy, changeOrigin: false },
     },
   },
 }));
