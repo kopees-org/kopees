@@ -608,3 +608,18 @@
   border: 0;
   box-shadow: none;
 }
+
+/* Placeholder while a code-split page loads (shell/LazyBoundary.tsx). */
+.page-loading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-gap-3);
+  min-height: 240px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-md);
+  text-align: center;
+}
+

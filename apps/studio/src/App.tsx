@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import { AccountMenu } from './AccountMenu';
 import { StudioMenu, SHELL_PAGE_LABELS } from './shell/StudioMenu';
 import { CommandPalette } from './shell/CommandPalette';
+import { LazyBoundary } from './shell/LazyBoundary';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
 import { KeysDialog } from './KeysDialog';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
@@ -45,18 +46,15 @@ import {
   type ScreenTemplateKind,
 } from './AddScreenModal';
 import type { AppOnboardingTemplate } from './appTemplates';
-import {
-  executeMcpTool,
-  type AgentActivityEntry,
-  type McpToolExecutionResult,
-  type StudioViewState,
-  type WorkspaceAdapter,
-  type WorkspaceSnapshot,
+import type {
+  AgentActivityEntry,
+  McpToolExecutionResult,
+  StudioViewState,
+  WorkspaceAdapter,
+  WorkspaceSnapshot,
 } from '@kopees/mcp/engine';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
-import { McpPage } from './McpPage';
 import { PublishErrorModal } from './PublishErrorModal';
-import { TemplatesPage } from './TemplatesPage';
 import {
   DEFAULT_DEVICE_BY_PLATFORM,
   DEVICE_PRESETS,
@@ -156,6 +154,19 @@ function readInitialQuery() {
   };
 }
 
+// Pages most sessions never open load on demand, then are preloaded once the browser is
+// idle so switching to them is still instant (docs/DELIVERABLES_AND_ACCEPTANCE.md, 2.4).
+const loadTemplatesPage = () => import('./TemplatesPage');
+const loadMcpPage = () => import('./McpPage');
+const loadMcpEngine = () => import('@kopees/mcp/engine');
+const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
+const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
+
+function preloadLazyPages(): void {
+  // A failed preload is retried by React.lazy when the page is opened.
+  for (const load of [loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
+}
+
 export function App() {
   const initial = useMemo(() => readInitialQuery(), []);
 
@@ -194,6 +205,14 @@ export function App() {
   const singleStageRef = useRef<HTMLDivElement>(null);
 
   // Mouse wheel / trackpad pinch zoom on Single Device stage
+  // Fetch the on-demand pages in the background after the editor has painted.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const handle = idle(preloadLazyPages);
+    return () => cancel(handle);
+  }, []);
+
   useEffect(() => {
     if (canvasView !== 'single') return;
     const el = singleStageRef.current;
@@ -633,6 +652,7 @@ export function App() {
         },
       };
 
+      const { executeMcpTool } = await loadMcpEngine();
       const result = await executeMcpTool(tool, args, localAdapter, { actor: 'studio-playground' });
       if (result.ok) {
         setToast({ kind: 'undo', msg: `MCP: ${result.summary}` });
@@ -1762,12 +1782,14 @@ export function App() {
 
       {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
       {page === 'templates' ? (
+        <LazyBoundary label="Templates">
         <TemplatesPage
           activeFlowId={flow.id}
           onUseTemplate={handleUseAppTemplate}
           onStartBlank={handleStartBlankFlow}
           onContinueEditing={() => setPage('studio')}
         />
+        </LazyBoundary>
       ) : page === 'connect' ? (
         <ConnectPage
           placement={flow.placement}
@@ -1777,6 +1799,7 @@ export function App() {
           onRefresh={refreshSdkStatus}
         />
       ) : page === 'mcp' ? (
+        <LazyBoundary label="MCP">
         <McpPage
           flow={flow}
           selectedScreenId={selectedScreen.id}
@@ -1795,6 +1818,7 @@ export function App() {
           onUndo={undo}
           onOpenStudio={() => setPage('studio')}
         />
+        </LazyBoundary>
       ) : (
       <main id="studio-main" className={`workspace${panelsHidden ? ' panels-hidden' : ''}`}>
         {/* Left Pane: Screens (Top) + Screen Layers Tree (Bottom) */}

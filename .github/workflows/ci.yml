@@ -30,6 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run size --workspace=@kopees/studio
       - run: npm run typecheck
       - run: npm test
 
