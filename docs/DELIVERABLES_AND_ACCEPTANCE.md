@@ -95,7 +95,22 @@
     - Editor, mobile: Performance 92, Accessibility 96.
     - Editor, desktop: Performance 100, Accessibility 100.
     - Production sign-in measured 85 / 100 before these fixes; re-measure after the deploy.
-  - [ ] Walkthrough with the maintainer.
+  - [x] Walkthrough with the maintainer (2026-12-21: "its fast"; Phase 2 closed).
+  - [x] Production after deploy: sign-in Performance 90 (median of 89, 92 and 90), Accessibility 100, Best Practices 93.
+
+## Deliverable 11: Studio UX v2, modelled on pro design tools (launch plan, Phase 2b)
+
+Interaction patterns from reference screenshots of a pro web-design editor; the Kopees look stays as in `DESIGN.md`. No third-party branding or assets.
+
+- [ ] U.1 "Studio UX v2" spec in `DESIGN.md`; mockups signed off by the maintainer.
+- [ ] U.2 Top bar v2, app menu with mode shortcuts (⌥1–5), floating canvas toolbar.
+- [ ] U.3 Left panel tabs (Screens, Layers, Assets) with search; resizable panels, widths remembered.
+- [ ] U.4 Right panel tabs (Agent, Style); Style as collapsible "+" sections.
+- [ ] U.5 Color picker v2 (solid and gradients, eyedropper, saved color styles) and Selection colors.
+- [ ] U.6 Device frame headers and snapping guides on the canvas, at 60 fps.
+- [ ] U.7 Publish popover (last published, warnings, confirm) and Share popover.
+- [ ] U.8 Workspace home: flow cards grid.
+- [ ] U.9 Settings page: Account, General, Members, API keys, Usage, Danger zone.
 
 ## Deliverable 10: Regional data and latency (launch plan, Phase 1b)
 
