@@ -219,39 +219,72 @@ const SESSION_CACHE_MAX = 1_000;
 /** Header Studio sends to pick one of the signed-in user's workspaces. */
 export const WORKSPACE_SELECT_HEADER = 'X-Kopees-Workspace';
 
-export class SessionResolver {
-  private cache = new Map<string, { at: number; session: SessionRecord | null }>();
+interface CachedSession {
+  at: number;
+  session: SessionRecord | null;
+  /** True when the primary answered, so a miss is final until the entry expires. */
+  fromPrimary: boolean;
+}
 
-  constructor(private readonly store: AuthStore) {}
+/**
+ * Turns a session cookie into a caller, with a short per-isolate cache.
+ *
+ * `store` may read from a database replica (Cloudflare D1 read replication). A replica can
+ * lag a write by a moment, so a session or membership created just now might be missing
+ * there. Pass `primary` and every miss is checked once more on the primary before the
+ * caller is turned away. Hits are trusted: a replica that still has a session deleted a
+ * moment ago at sign-out accepts it for at most that lag.
+ */
+export class SessionResolver {
+  private cache = new Map<string, CachedSession>();
+
+  constructor(
+    private readonly store: AuthStore,
+    private readonly primary?: AuthStore,
+  ) {}
 
   async session(token: string): Promise<SessionRecord | null> {
-    if (!token) return null;
-    const hash = await hashKey(token);
-    const now = Date.now();
-    const hit = this.cache.get(hash);
-    if (hit && now - hit.at < SESSION_CACHE_TTL_MS) {
-      return hit.session && Date.parse(hit.session.expiresAt) > now ? hit.session : null;
-    }
-    const session = await this.store.getSession(hash);
-    if (this.cache.size >= SESSION_CACHE_MAX) this.cache.clear();
-    this.cache.set(hash, { at: now, session });
-    return session;
+    return (await this.lookup(token))?.session ?? null;
   }
 
   /** The workspace a session request acts on: the requested one if the user belongs to it, else their first. */
   async resolve(token: string, requestedWorkspace: string | undefined): Promise<SessionCaller> {
-    const session = await this.session(token);
-    if (!session) return { status: 'none' };
-    const membership = requestedWorkspace
-      ? session.memberships.find((m) => m.workspaceId === requestedWorkspace)
-      : session.memberships[0];
-    if (!membership) return { status: requestedWorkspace ? 'forbidden' : 'none' };
-    return { status: 'ok', userId: session.user.id, workspaceId: membership.workspaceId };
+    const entry = await this.lookup(token);
+    const caller = callerOf(entry?.session ?? null, requestedWorkspace);
+    if (caller.status === 'ok' || !entry || entry.fromPrimary || !this.primary) return caller;
+    const confirmed = await this.load(await hashKey(token), this.primary, true);
+    return callerOf(confirmed.session, requestedWorkspace);
   }
 
   async forget(token: string): Promise<void> {
     this.cache.delete(await hashKey(token));
   }
+
+  private async lookup(token: string): Promise<CachedSession | null> {
+    if (!token) return null;
+    const hash = await hashKey(token);
+    const hit = this.cache.get(hash);
+    const entry =
+      hit && Date.now() - hit.at < SESSION_CACHE_TTL_MS ? hit : await this.load(hash, this.store, !this.primary);
+    const live = entry.session && Date.parse(entry.session.expiresAt) > Date.now() ? entry.session : null;
+    return { ...entry, session: live };
+  }
+
+  private async load(hash: string, store: AuthStore, fromPrimary: boolean): Promise<CachedSession> {
+    const entry = { at: Date.now(), session: await store.getSession(hash), fromPrimary };
+    if (this.cache.size >= SESSION_CACHE_MAX) this.cache.clear();
+    this.cache.set(hash, entry);
+    return entry;
+  }
+}
+
+function callerOf(session: SessionRecord | null, requestedWorkspace: string | undefined): SessionCaller {
+  if (!session) return { status: 'none' };
+  const membership = requestedWorkspace
+    ? session.memberships.find((m) => m.workspaceId === requestedWorkspace)
+    : session.memberships[0];
+  if (!membership) return { status: requestedWorkspace ? 'forbidden' : 'none' };
+  return { status: 'ok', userId: session.user.id, workspaceId: membership.workspaceId };
 }
 
 // ── Cookies ──────────────────────────────────────────────────────────────────

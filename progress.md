@@ -496,3 +496,27 @@ User feedback: show official logos wherever the app names a platform, and make t
   - edge `/health` reports the data centre, and `?deep=1` reaches the object;
   - a new publishable key gets 200 and appears in KV as `apikey:…`;
   - revoking it removes the entry, and the key gets 401 after the isolate cache expires.
+
+### Iteration 28: D1 read replicas for edge reads (Phase 1b step R.3, code)
+
+**What changed**
+- Worker: `replicaReadsOf(env.DB)` sends each read statement through `withSession('first-unconstrained')`, which goes to the nearest D1 read replica. Writes through it throw. If the runtime has no `withSession`, it uses the database directly.
+- `SessionResolver` takes an optional `primary` store. A miss on the replica is checked once on the primary before the caller is turned away: a missing session, or a requested workspace the replica doesn't list yet. A cache entry the primary answered is not checked again until it expires. A side effect: a workspace created moments ago no longer gets a 403 for up to 30 s from a stale isolate cache.
+- `SqlKeyStore(db, reads = db)`: `verify` looks the key up on `reads`, then on `db` if it's missing there. `last_used_at` and all other writes go to `db`. A revoked row on the replica is final.
+- The edge session resolver and edge key store use the replica. The Durable Objects stay on the primary.
+- `docs/DEPLOY_CLOUDFLARE.md`: how replica reads work, the lag trade-off, and how to turn replication on or off (dashboard or REST API).
+
+**Self-review**
+- Read-your-writes: anything new (sign-in, workspace, key) falls back to the primary, so it works on the first request.
+- Anything deleted moments ago (a signed-out session, a revoked key) can be accepted for as long as the replica lags, usually under a second. That's well inside the existing ~90 s KV revocation window, and it's documented.
+- A bogus token costs one replica read plus one primary read, then the answer is cached. Before this change it cost one primary read.
+- Self-hosting is unchanged: Node passes one database, so `reads === db`.
+- Until replication is turned on, D1 sends every query to the primary, so it's safe to deploy first.
+
+**Verification**
+- `npm run build`, `npm run typecheck` (including the Worker tsconfig) and `npm test`: 161 tests pass. 8 are new in `apps/api/src/replicaReads.test.ts`, which uses an empty second SQLite database as the worst-case lagging replica.
+- `wrangler deploy --dry-run` bundles.
+- `wrangler dev` with a local D1:
+  - a session cookie gets 200 on a Studio route, both with and without a workspace header;
+  - a workspace the user doesn't belong to gets 403, and no cookie gets 401;
+  - a brand-new publishable key is accepted at the edge, and a forged key gets 401.

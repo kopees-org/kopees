@@ -30,9 +30,18 @@ interface KeyRow {
 /** Two keys generated at once could share a lookup prefix: retry on the UNIQUE index. */
 const CREATE_ATTEMPTS = 3;
 
-/** Workspaces and API keys on SQL (Cloudflare D1 in production, SQLite on Node). */
+/**
+ * Workspaces and API keys on SQL (Cloudflare D1 in production, SQLite on Node).
+ *
+ * `reads` optionally serves `verify` from a nearby read replica (Cloudflare D1 read
+ * replication). A key created a moment ago may not have reached the replica yet, so a miss
+ * there is checked once more on the primary `db`. Every write goes to `db`.
+ */
 export class SqlKeyStore implements KeyStore {
-  constructor(private readonly db: SqlDatabase) {}
+  constructor(
+    private readonly db: SqlDatabase,
+    private readonly reads: SqlDatabase = db,
+  ) {}
 
   async createWorkspace(name: string, actor = 'system'): Promise<WorkspaceRecord> {
     const record = { id: newId('ws'), name, slug: slugify(name) };
@@ -107,12 +116,15 @@ export class SqlKeyStore implements KeyStore {
 
   async verify(key: string): Promise<VerifiedKey | null> {
     if (!looksLikeKopeesKey(key)) return null;
-    const row = await this.db
-      .prepare(
-        'SELECT id, workspace_id, kind, prefix, key_hash, last_used_at, revoked_at FROM api_keys WHERE prefix = ?',
-      )
-      .bind(lookupPrefix(key))
-      .first<KeyRow & { key_hash: string }>();
+    const find = (db: SqlDatabase) =>
+      db
+        .prepare(
+          'SELECT id, workspace_id, kind, prefix, key_hash, last_used_at, revoked_at FROM api_keys WHERE prefix = ?',
+        )
+        .bind(lookupPrefix(key))
+        .first<KeyRow & { key_hash: string }>();
+    // Revocation is final, so a revoked row on the replica needs no second look.
+    const row = (await find(this.reads)) ?? (this.reads === this.db ? null : await find(this.db));
     if (!row || row.revoked_at) return null;
     if (!timingSafeEqual(row.key_hash, await hashKey(key))) return null;
 

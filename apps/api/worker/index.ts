@@ -102,6 +102,25 @@ function asSqlDatabase(db: D1Database): SqlDatabase {
   return db as unknown as SqlDatabase;
 }
 
+/**
+ * Read-only access through the nearest D1 read replica. Each statement opens its own
+ * `first-unconstrained` session, so it runs wherever is closest. Until read replication is
+ * turned on for the database (see docs/DEPLOY_CLOUDFLARE.md), every query goes to the
+ * primary as before. Callers check misses on the primary themselves: a replica can lag a
+ * write by a moment.
+ */
+function replicaReadsOf(db: D1Database): SqlDatabase {
+  if (typeof db.withSession !== 'function') return asSqlDatabase(db);
+  const readOnly = (): never => {
+    throw new Error('Replica reads are read-only: write through the primary database');
+  };
+  return {
+    prepare: (sql) => (db.withSession('first-unconstrained') as unknown as SqlDatabase).prepare(sql),
+    batch: async () => readOnly(),
+    exec: async () => readOnly(),
+  };
+}
+
 interface RepoHooks {
   onSave(config: PlacementConfig): void;
   onEvents(events: AnalyticsEvent[]): void;
@@ -264,7 +283,8 @@ export class KopeesHub extends DurableObject<Env> {
 
 /**
  * Verified keys: cached per isolate (30 s), and behind that in KV (replicated to every
- * Cloudflare location), so app traffic doesn't wait on the D1 primary.
+ * Cloudflare location), so app traffic doesn't wait on the D1 primary. KV misses and the
+ * periodic re-check read from the nearest D1 replica, as do session lookups.
  */
 let edgeCallers: {
   resolver: CallerResolver;
@@ -277,7 +297,8 @@ let edgeSessions: { resolver: SessionResolver; db: D1Database } | null = null;
 function sessionsFor(env: Env): SessionResolver | undefined {
   if (!env.DB) return undefined;
   if (!edgeSessions || edgeSessions.db !== env.DB) {
-    edgeSessions = { resolver: new SessionResolver(new SqlAuthStore(asSqlDatabase(env.DB))), db: env.DB };
+    const primary = new SqlAuthStore(asSqlDatabase(env.DB));
+    edgeSessions = { resolver: new SessionResolver(new SqlAuthStore(replicaReadsOf(env.DB)), primary), db: env.DB };
   }
   return edgeSessions.resolver;
 }
@@ -285,7 +306,9 @@ function sessionsFor(env: Env): SessionResolver | undefined {
 function callersFor(env: Env): CallerResolver {
   const legacy = env.STUDIO_API_KEY ?? '';
   if (!edgeCallers || edgeCallers.db !== env.DB || edgeCallers.legacy !== legacy) {
-    const keys = env.DB ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(env.DB)), env.FLOWS) : undefined;
+    const keys = env.DB
+      ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(env.DB), replicaReadsOf(env.DB)), env.FLOWS)
+      : undefined;
     edgeCallers = {
       resolver: new CallerResolver(keys, legacy),
       keys,
