@@ -75,5 +75,5 @@
 - [x] 1.4 GitHub and Google sign-in with sessions: OAuth code flow (PKCE for Google), verified emails only, personal workspace on first sign-in, hashed session tokens in `__Host-` HttpOnly cookies, CSRF Origin guard, cookie CORS for Studio only, edge session routing on Cloudflare. Tested with mocked providers on SQL and in memory.
 - [ ] 1.4 Real sign-in check with the user's OAuth apps. GitHub local app created, and its credentials verified against GitHub; the browser sign-in and the Google client are next (owner: user).
 - [x] 1.5 Studio sign-in screen (configured providers, error messages, workspace-key escape hatch), session mode (cookie plus `X-Kopees-Workspace`, SSE via `?workspace=`), account menu with workspace switcher and sign-out, API keys dialog (create with show-once, list by prefix, revoke with confirmation). Key mode is unchanged when the server has no sign-in.
-- [ ] 1.6 Security baseline: rate limits, CORS, CSP, audit coverage.
+- [x] 1.6 Security baseline: in-memory rate limits on sign-in, events, keys, publish and writes (`429` + `Retry-After`); a 256 KB events body limit; Studio `_headers` with a strict CSP, HSTS and frame-ancestors; CORS locked to the Studio origin (1.4); audit entries for publish, keys, workspaces and sign-in.
 - [ ] 1.7 Production migration to D1 and a "Kopees Demo" workspace (needs user approval).

@@ -298,3 +298,31 @@
 **Verification**
 - `npm test`: Studio 26 tests, including sign-in screen, workspace choice, account menu, keys table and session-mode headers. Build and typecheck ✅.
 - Your GitHub local OAuth app: credentials checked against GitHub's token endpoint (`bad_verification_code` for a dummy code, meaning the ID and secret are valid). Through the dev servers: providers `["github"]`, `/me` 401, and `start` → GitHub login with `redirect_uri=http://localhost:5173/v1/auth/github/callback`.
+
+### Iteration 18: Security baseline (Phase 1 step 1.6)
+
+**What changed**
+- `apps/api/src/rateLimit.ts`: a fixed-window `MemoryRateLimiter` (capped at 20k keys) and a `rateLimit` middleware that answers `429` with `Retry-After`. Per-minute rules:
+  - sign-in start and callback: 30 per IP;
+  - `POST /v1/events`: 300 per IP;
+  - key create and revoke: 20 per caller;
+  - publish: 30 per caller;
+  - other writes (`/v1/workspace`, `/mcp`, `/v1/mcp/execute`): 600 per caller.
+
+  Flow delivery isn't limited. On Cloudflare the counters live in each workspace's Durable Object.
+- `POST /v1/events` has a 256 KB body limit; other routes keep 2 MB.
+- Node: `TRUST_PROXY=1` takes the client IP from `X-Forwarded-For`; otherwise the socket address is used.
+- Studio: `src/securityHeaders.ts` and a Vite plugin write `dist/_headers`. It contains:
+  - a CSP with `script-src 'self'` that allows the `VITE_API_URL` origin;
+  - HSTS, `frame-ancestors 'none'`/`X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy and COOP;
+  - immutable caching for `/assets/*`.
+- Docs: a "Security defaults" section in SELF_HOSTING, `TRUST_PROXY` in the configuration reference and `.env.example`.
+
+**Self-review**
+- There are two Hono copies (5.x in apps/api, 4.x under `@hono/node-server`), so `getConnInfo` needs a type cast in `server.ts`. Behavior is the same.
+- The built `index.html` has one external module script and no inline script. The bundle has no `eval` or `new Function`, so a strict CSP is safe.
+- Already in place from earlier steps: CORS locked to `STUDIO_URL` and audit entries for publish, keys, workspaces and sign-in.
+
+**Verification**
+- `npm run build` ✅, `npm run typecheck` ✅, `npm test`: 132 passed. This includes new rate-limit tests (per IP, per caller, window reset, 413 on large batches) and CSP tests.
+- `wrangler dev` on the built Studio serves the CSP, HSTS and X-Frame-Options on `/` and `immutable` on `/assets/*`.
