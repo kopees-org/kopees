@@ -21,8 +21,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.13.8",
-    "@kopees/core": "^0.1.0",
-    "@kopees/mcp": "^0.1.0",
+    "@kopees/core": "^0.2.0",
+    "@kopees/mcp": "^0.2.0",
     "hono": "^5.0.3"
   },
   "devDependencies": {
