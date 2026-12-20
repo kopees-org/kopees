@@ -231,7 +231,7 @@ export function createApiApp(options: ApiOptions = {}) {
         SDK_HEADERS.appVersion,
         WORKSPACE_SELECT_HEADER,
       ],
-      exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant', 'Mcp-Session-Id', 'MCP-Protocol-Version'],
+      exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant', 'Mcp-Session-Id', 'MCP-Protocol-Version', 'Server-Timing'],
     }),
   );
 

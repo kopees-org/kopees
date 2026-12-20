@@ -92,7 +92,7 @@
 
 Goal: every request is fast wherever the app's users and the Studio's editors are, and workspaces can choose where their data lives.
 
-- [ ] R.1 Measure: `Server-Timing` on flows, events, me and workspace; a multi-region latency script; baseline in `docs/DEPLOY_CLOUDFLARE.md`.
+- [x] R.1 Measure: `Server-Timing` (auth, kv, do, edge with data centre) on every Worker response; `scripts/latency.mjs`; a manual **Latency** workflow for a second region (GitHub runners); baseline in `docs/DEPLOY_CLOUDFLARE.md`. The edge also resolves the workspace once per request (KV misses no longer look the key up twice).
 - [ ] R.2 Edge key cache in KV (written on create, purged on revoke), so app traffic never waits on D1.
 - [ ] R.3 D1 global read replication with the Sessions API for reads.
 - [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.

@@ -1,0 +1,43 @@
+# Measures API latency from GitHub's runners (a second region next to wherever you run
+# scripts/latency.mjs yourself). Run it from the Actions tab; results land in the job summary.
+name: Latency
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: API to measure
+        default: https://api.kopees.com
+        required: true
+      runs:
+        description: Requests per check
+        default: '20'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Measure from GitHub runners
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Measure
+        env:
+          API_URL: ${{ inputs.api_url }}
+          RUNS: ${{ inputs.runs }}
+          # Optional: a publishable key adds the "flow (publishable key)" check.
+          KOPEES_PUBLISHABLE_KEY: ${{ secrets.KOPEES_LATENCY_PUBLISHABLE_KEY }}
+        run: |
+          node scripts/latency.mjs "$API_URL" --runs "$RUNS" | tee latency.txt
+          {
+            echo '### API latency from GitHub Actions'
+            echo '```'
+            cat latency.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
