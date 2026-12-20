@@ -1,5 +1,11 @@
 # @kopees/mcp
 
+## 0.4.0
+
+### Minor Changes
+
+- 7038ca4: `set_studio_view` can open Studio's new `connect` page (SDK setup and live app status).
+
 ## 0.3.0
 
 ### Minor Changes

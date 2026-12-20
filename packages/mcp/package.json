@@ -1,6 +1,6 @@
 {
   "name": "@kopees/mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Kopees MCP server: let AI agents design, validate and publish onboarding flows safely.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/kopees-org/kopees/tree/main/packages/mcp#readme",
