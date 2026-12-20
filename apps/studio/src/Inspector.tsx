@@ -435,7 +435,7 @@ const ELEMENT_ACTION_OPTIONS: Array<{ value: ElementAction; label: string }> = [
   { value: 'next', label: 'Next Screen' },
   { value: 'skip', label: 'Skip Screen' },
   { value: 'back', label: 'Go Back' },
-  { value: 'complete', label: 'Finish → Paywall' },
+  { value: 'complete', label: 'Finish flow' },
   { value: 'permission', label: 'OS Permission' },
   { value: 'open_url', label: 'Open URL' },
   { value: 'none', label: 'Decorative (No Action)' },
@@ -653,7 +653,7 @@ export function Inspector({
   const sdkSnippet = `import { OnboardingFlow } from '@kopees/react-native';
 import fallbackFlow from './onboarding.fallback.json';
 
-export function OnboardingScreen() {
+export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
   return (
     <OnboardingFlow
       apiUrl="${PUBLIC_API_URL}"
@@ -669,7 +669,7 @@ export function OnboardingScreen() {
       renderLottie={({ source, loop, speed, height }) => (
         <LottieView source={source} autoPlay loop={loop} speed={speed} style={{ height }} />
       )}
-      onComplete={({ answers }) => presentPaywall({ offering: answers.goal })}
+      onComplete={() => onFinished()}
     />
   );
 }`;
@@ -4150,9 +4150,12 @@ export function OnboardingScreen() {
                   </>
                 )}
 
-                {/* PAYWALL TIMELINE (FULL STEP CRUD) */}
+                {/* Legacy trial timeline: still editable so older flows keep working; no longer offered in Add menus */}
                 {selectedBlock.type === 'paywall_handoff' && (
                   <>
+                    <p className="mode-scope-hint">
+                      Legacy element. Older flows keep it, but new flows can&apos;t add it.
+                    </p>
                     <div className="field">
                       <label htmlFor="pw-off">Offering / Placement Key</label>
                       <input
@@ -4610,7 +4613,7 @@ export function OnboardingScreen() {
                               {t.name}
                             </option>
                           ))}
-                        <option value={COMPLETE_TARGET}>Complete → Paywall</option>
+                        <option value={COMPLETE_TARGET}>Finish</option>
                       </select>
                     </div>
                   </div>

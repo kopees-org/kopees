@@ -13,6 +13,7 @@ export type ScreenTemplateKind =
   | 'comparison'
   | 'loader'
   | 'permission'
+  // Legacy: kept so the type matches older code paths; not offered in the Add Screen menu.
   | 'paywall_handoff';
 
 interface ScreenTemplateDef {
@@ -100,13 +101,6 @@ export const SCREEN_TEMPLATES: ScreenTemplateDef[] = [
     title: 'System Permission',
     description: '3D Bell + Heading + Subtext + native Push / ATT / Location prompt.',
     tag: 'OS Native',
-  },
-  {
-    kind: 'paywall_handoff',
-    category: 'System & Handoff',
-    title: 'Trial Timeline Handoff',
-    description: 'Transparent 7-day trial timeline that triggers RevenueCat or Superwall.',
-    tag: 'Paywall',
   },
 ];
 
@@ -443,7 +437,7 @@ export function createScreenFromTemplate(kind: ScreenTemplateKind): Screen {
     contentAlign: 'center',
     contentGap: 12,
     animation: { transition: 'slide_left', durationMs: 260, easing: 'ease_out' },
-    ctaLabel: kind === 'paywall_handoff' ? 'Start Free Trial' : 'Continue',
+    ctaLabel: 'Continue',
     hideCta: kind === 'permission' || kind === 'loader',
     blocks: blocksMap[kind],
     next: [],

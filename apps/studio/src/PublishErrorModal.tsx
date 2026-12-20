@@ -15,7 +15,7 @@ interface PublishErrorModalProps {
 const ISSUE_LABELS: Record<FlowGraphIssue['code'], string> = {
   disconnected_screen: 'Disconnected',
   unreachable_screen: 'Unreachable',
-  no_completion_path: 'No Paywall Path',
+  no_completion_path: 'No Path to Finish',
   dead_end_screen: 'Dead End',
   missing_target: 'Missing Target',
 };

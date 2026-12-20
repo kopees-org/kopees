@@ -53,7 +53,7 @@ export interface MembershipRecord {
 
 export const APP_PLATFORMS = ['react-native', 'expo', 'ios', 'android', 'flutter', 'web'] as const;
 export type AppPlatform = (typeof APP_PLATFORMS)[number];
-export const USE_CASES = ['onboarding', 'paywall', 'feature-tour', 'survey', 'other'] as const;
+export const USE_CASES = ['onboarding', 'feature-tour', 'survey', 'other'] as const;
 export type UseCase = (typeof USE_CASES)[number];
 
 /** What the owner told us about their app during setup. */

@@ -81,7 +81,7 @@ const ScreenTemplateEnum = z.enum([
   'comparison',
   'loader',
   'permission',
-  'paywall_handoff',
+  'paywall_handoff', // legacy, accepted but not advertised
 ]);
 
 const ElementKindEnum = z.enum([
@@ -101,7 +101,7 @@ const ElementKindEnum = z.enum([
   'comparison',
   'loader',
   'permission',
-  'paywall_handoff',
+  'paywall_handoff', // legacy, accepted but not advertised
 ]);
 
 const ThemePresetEnum = z.enum([
@@ -538,7 +538,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Create and insert a new composable screen from any of the 12 templates (blank, hero, media_showcase, feature_list, quiz_single, quiz_multi, text_input, social_proof, comparison, loader, permission, paywall_handoff).',
+      'Create and insert a new composable screen from any of the templates (blank, hero, media_showcase, feature_list, quiz_single, quiz_multi, text_input, social_proof, comparison, loader, permission).',
     inputSchema: z.object({
       template: ScreenTemplateEnum.default('blank').describe('Screen template kind to instantiate'),
       id: z.string().min(1).max(64).optional().describe('Optional custom unique screen ID'),
@@ -826,7 +826,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'layers',
     safetyLevel: 'read_only',
     description:
-      'Inspect the Figma-style layer stack on a screen (Header, ordered Block layers with IDs/types/content, Footer CTA) and optionally list the 15 composable element types.',
+      'Inspect the Figma-style layer stack on a screen (Header, ordered Block layers with IDs/types/content, Footer CTA) and optionally list the composable element types.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('Screen ID whose layers to list'),
       includeElementCatalog: z.boolean().optional().default(false),
@@ -880,7 +880,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'layers',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Add any of the 15 composable elements (heading, subtext, badge, media, button, spacer, quiz_single, quiz_multi, text_input, feature_list, social_proof, comparison, loader, permission, paywall_handoff) onto any screen with optional custom properties & insertion index.',
+      'Add any composable element (heading, subtext, badge, media, icon, switch, button, spacer, quiz_single, quiz_multi, text_input, feature_list, social_proof, comparison, loader, permission) onto any screen with optional custom properties & insertion index.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('Target screen ID'),
       kind: ElementKindEnum.describe('Element block type to add'),
@@ -1392,7 +1392,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'prototype',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Configure conditional branching rules and default next targets on a screen. Use target "__complete__" to hand off to the paywall/completion callback.',
+      'Configure conditional branching rules and default next targets on a screen. Use target "__complete__" to finish the flow and hand control back to the app (onComplete).',
     inputSchema: z.object({
       screenId: z.string().min(1),
       transitions: z
@@ -1516,7 +1516,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       }
 
       return {
-        summary: `Simulated ${steps.length} screen(s) → ${session.completed ? 'Completed (Paywall Handoff)' : 'Stopped'}`,
+        summary: `Simulated ${steps.length} screen(s) → ${session.completed ? 'Finished' : 'Stopped'}`,
         data: {
           completed: session.completed,
           path: steps.map((s) => s.screenId),

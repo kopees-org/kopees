@@ -20,6 +20,7 @@ export type ElementBlockKind =
   | 'comparison'
   | 'loader'
   | 'permission'
+  // Legacy: existing blocks still render and edit; not offered in the Add Element menu.
   | 'paywall_handoff';
 
 export type ElementPlacementPreset =
@@ -269,7 +270,7 @@ export const ELEMENT_CATALOG: ElementDef[] = [
     kind: 'loader',
     category: 'Interactive & Conversion',
     title: 'Progress Checklist Loader',
-    description: 'Timed animated steps that build anticipation before your paywall.',
+    description: 'Timed animated steps that build anticipation while the plan gets ready.',
     badge: 'Load',
   },
   {
@@ -278,13 +279,6 @@ export const ELEMENT_CATALOG: ElementDef[] = [
     title: 'Native OS Permission',
     description: 'Allow / Not Now action pair for Push, iOS ATT, or Location.',
     badge: 'OS',
-  },
-  {
-    kind: 'paywall_handoff',
-    category: 'Interactive & Conversion',
-    title: 'Trial Timeline',
-    description: 'Day-by-day free trial timeline that hands off to RevenueCat or Superwall.',
-    badge: 'Trial',
   },
 ];
 
@@ -748,7 +742,7 @@ export function getBlockDisplayName(block: Block): string {
     case 'permission':
       return `Permission · ${block.permissionType}`;
     case 'paywall_handoff':
-      return `Trial Timeline (${block.timeline.length})`;
+      return `Trial timeline · legacy (${block.timeline.length})`;
     case 'hero':
       return `Hero · ${block.title.slice(0, 18)}`;
     case 'media_showcase':

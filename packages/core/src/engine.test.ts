@@ -389,7 +389,7 @@ describe('@kopees/core', () => {
     expect(fullLightFlow.screens[0]?.ctaLabel).toBe('Continue in Daylight');
   });
 
-  it('detects disconnected screens, unreachable duplicates, cycles, and missing paywall paths in validateFlowGraph', () => {
+  it('detects disconnected screens, unreachable duplicates, cycles, and missing completion paths in validateFlowGraph', () => {
     // Healthy built-in flow passes with 0 issues
     expect(validateFlowGraph(DEMO_FLOW)).toEqual([]);
 

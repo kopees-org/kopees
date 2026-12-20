@@ -205,6 +205,7 @@ export type ScreenTemplateKind =
   | 'comparison'
   | 'loader'
   | 'permission'
+  // Legacy: still accepted so older agents and flows keep working, but not listed. Kopees is onboarding-only.
   | 'paywall_handoff';
 
 export type ElementBlockKind =
@@ -243,7 +244,6 @@ export const SCREEN_TEMPLATE_LIST: Array<{
   { kind: 'comparison', title: 'Before vs. After', category: 'Trust & Conversion', description: 'Side-by-side transformation metrics card.' },
   { kind: 'loader', title: 'Personalizing Loader', category: 'System & Handoff', description: 'Illustration, heading, and animated progress steps.' },
   { kind: 'permission', title: 'System Permission', category: 'System & Handoff', description: '3D Bell and native Push / ATT / Location prompt.' },
-  { kind: 'paywall_handoff', title: 'Trial Timeline Handoff', category: 'System & Handoff', description: 'Transparent free trial timeline triggering RevenueCat/Superwall.' },
 ];
 
 export const ELEMENT_CATALOG_LIST: Array<{
@@ -268,7 +268,6 @@ export const ELEMENT_CATALOG_LIST: Array<{
   { kind: 'comparison', title: 'Before / After Card', category: 'Interactive & Conversion', description: 'Side-by-side comparison table rows.' },
   { kind: 'loader', title: 'Progress Checklist Loader', category: 'Interactive & Conversion', description: 'Timed animated step checklist with autoAdvance.' },
   { kind: 'permission', title: 'Native OS Permission', category: 'Interactive & Conversion', description: 'Allow / Skip prompt for push, att, or location.' },
-  { kind: 'paywall_handoff', title: 'Trial Timeline', category: 'Interactive & Conversion', description: 'Day-by-day trial timeline linked to an offeringKey.' },
 ];
 
 function shortId(): string {
@@ -586,11 +585,26 @@ export function createMcpScreenFromTemplate(
     contentAlign: 'center',
     contentGap: 12,
     animation: { transition: 'slide_left', durationMs: 260, easing: 'ease_out' },
-    ctaLabel: kind === 'paywall_handoff' ? 'Start Free Trial' : 'Continue',
+    ctaLabel: 'Continue',
     hideCta: kind === 'permission' || kind === 'loader',
     blocks: blocksMap[kind],
     next: [],
   };
+}
+
+/** The last screen of a starter flow: confirms the setup, then hands control back to the app. */
+function createAllSetScreen(id: string, name: string, heading: string, subtext: string): Screen {
+  const screen = createMcpScreenFromTemplate('hero', { id, name });
+  screen.showProgress = true;
+  screen.ctaLabel = 'Get started';
+  screen.blocks = screen.blocks.map((block) => {
+    if (block.type === 'badge') return { ...block, text: 'ALL SET' };
+    if (block.type === 'heading') return { ...block, text: heading };
+    if (block.type === 'subtext') return { ...block, text: subtext };
+    if (block.type === 'media') return { ...block, media: { kind: 'illustration', name: 'celebration_burst', height: 140 } };
+    return block;
+  });
+  return screen;
 }
 
 export type FlowTemplateKey = 'demo' | 'blank' | 'saas_sprint' | 'wellness_ai' | 'creator_pro';
@@ -618,7 +632,7 @@ export function buildFlowTemplate(key: FlowTemplateKey): Flow {
     const s1 = createMcpScreenFromTemplate('hero', { id: 'welcome', name: 'Welcome' });
     const s2 = createMcpScreenFromTemplate('quiz_single', { id: 'role_quiz', name: 'Role Selection' });
     const s3 = createMcpScreenFromTemplate('feature_list', { id: 'value_prop', name: 'Key Benefits' });
-    const s4 = createMcpScreenFromTemplate('paywall_handoff', { id: 'trial', name: 'Free Trial' });
+    const s4 = createAllSetScreen('all_set', 'All Set', 'Your workspace is ready', 'We set things up for your role. Jump in and create your first project.');
     s1.next = [{ target: s2.id }];
     s2.next = [{ target: s3.id }];
     s3.next = [{ target: s4.id }];
@@ -641,7 +655,7 @@ export function buildFlowTemplate(key: FlowTemplateKey): Flow {
     const s2 = createMcpScreenFromTemplate('quiz_multi', { id: 'goals', name: 'Wellness Goals' });
     const s3 = createMcpScreenFromTemplate('loader', { id: 'personalize', name: 'Building Plan' });
     const s4 = createMcpScreenFromTemplate('permission', { id: 'reminders', name: 'Daily Reminders' });
-    const s5 = createMcpScreenFromTemplate('paywall_handoff', { id: 'trial', name: '7-Day Trial' });
+    const s5 = createAllSetScreen('all_set', 'All Set', 'Your daily ritual is ready', 'Your first session is waiting. Small steps, every day.');
     s1.next = [{ target: s2.id }];
     s2.next = [{ target: s3.id }];
     s3.next = [{ target: s4.id }];
@@ -664,7 +678,7 @@ export function buildFlowTemplate(key: FlowTemplateKey): Flow {
   const s1 = createMcpScreenFromTemplate('media_showcase', { id: 'showcase', name: 'AI Studio Hook' });
   const s2 = createMcpScreenFromTemplate('comparison', { id: 'before_after', name: 'Before & After' });
   const s3 = createMcpScreenFromTemplate('social_proof', { id: 'reviews', name: 'Creator Proof' });
-  const s4 = createMcpScreenFromTemplate('paywall_handoff', { id: 'trial', name: 'Pro Trial' });
+  const s4 = createAllSetScreen('all_set', 'All Set', 'Your studio is ready', 'Upload your first photo and see the difference in seconds.');
   s1.next = [{ target: s2.id }];
   s2.next = [{ target: s3.id }];
   s3.next = [{ target: s4.id }];
@@ -715,9 +729,9 @@ export function generateReactNativeCode(
   return `import { OnboardingFlow } from '@kopees/react-native';
 import fallbackFlow from './onboarding.fallback.json';
 
-export function OnboardingScreen({ currentUser, presentPaywall }: {
+export function OnboardingScreen({ currentUser, onFinished }: {
   currentUser: { id: string };
-  presentPaywall: (opts: { offering?: unknown }) => void;
+  onFinished: (answers: Record<string, unknown>) => void;
 }) {
   return (
     <OnboardingFlow
@@ -731,7 +745,7 @@ export function OnboardingScreen({ currentUser, presentPaywall }: {
         'assets/onboarding/hero.png': require('./assets/onboarding/hero.png'),
         'assets/lottie/confetti.json': require('./assets/lottie/confetti.json'),
       }}
-      onComplete={({ answers }) => presentPaywall({ offering: answers.goal })}
+      onComplete={({ answers }) => onFinished(answers)}
     />
   );
 }`;

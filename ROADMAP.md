@@ -36,4 +36,4 @@ This is the direction Kopees is heading. It's a plan, not a promise, and it chan
 
 ## Not planned
 
-- Billing or paywall processing inside Kopees. Kopees hands off to your billing provider (`paywall_handoff`), so it stays billing-agnostic.
+- Paywalls, pricing, trials or billing. Kopees is onboarding only: a flow ends with `onComplete(answers)` and your app decides what comes next. The legacy `paywall_handoff` (trial timeline) block still renders in older flows, but Studio and MCP no longer offer it.

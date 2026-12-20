@@ -101,7 +101,7 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
         code: 'disconnected_screen',
         screenId: screen.id,
         screenName: screen.name,
-        message: `“${screen.name}” has a broken outgoing connection. Connect its output port to another screen or Paywall Handoff.`,
+        message: `“${screen.name}” has a broken outgoing connection. Connect its output port to another screen or to Finish.`,
       });
     }
 
@@ -171,7 +171,7 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
       code: 'no_completion_path',
       screenId: entryScreen.id,
       screenName: entryScreen.name,
-      message: `No path from “${entryScreen.name}” reaches Paywall Handoff. Connect your final screen to Paywall Handoff.`,
+      message: `No path from “${entryScreen.name}” reaches Finish. Connect your last screen to Finish.`,
     });
   } else {
     for (const screen of flow.screens) {
@@ -180,7 +180,7 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
           code: 'dead_end_screen',
           screenId: screen.id,
           screenName: screen.name,
-          message: `“${screen.name}” leads to a cycle or broken branch that never reaches Paywall Handoff.`,
+          message: `“${screen.name}” leads to a cycle or broken branch that never reaches Finish.`,
         });
       }
     }
