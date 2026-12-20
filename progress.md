@@ -326,3 +326,17 @@
 **Verification**
 - `npm run build` ✅, `npm run typecheck` ✅, `npm test`: 132 passed. This includes new rate-limit tests (per IP, per caller, window reset, 413 on large batches) and CSP tests.
 - `wrangler dev` on the built Studio serves the CSP, HSTS and X-Frame-Options on `/` and `immutable` on `/assets/*`.
+
+### Iteration 19: Production on D1 (Phase 1 step 1.7)
+
+**What changed**
+- Created the D1 database `kopees` (APAC) and applied `0001_init` and `0002_sdk_installs` remotely. Renamed the `default` workspace "Kopees Demo".
+- `apps/api/wrangler.kopees.toml`: the `DB` binding, plus `[vars]` STUDIO_URL, AUTH_BASE_URL and GOOGLE_CLIENT_ID (public). The OAuth secrets are Worker secrets, set by the maintainer.
+- Deployed the API (version fbe90f59) and Studio (version ef634bf8), which shipped steps 1.3–1.6 to production.
+- `docs/DEPLOY_CLOUDFLARE.md`: an "Accounts database (D1)" section.
+
+**Verification (production)**
+- `/health` ok; `GET /v1/flows/main_onboarding` 200 with the same ETag `W/"main_onboarding-control-v6"` as before.
+- `/mcp` without a key 401, an unknown `kp_sec_` key 401, `STUDIO_API_KEY` on `/v1/keys` (reads D1) and `/v1/workspace` 200.
+- app.kopees.com serves the CSP and HSTS.
+- `/v1/auth/*` is 404 until an OAuth secret is set (by design); Studio falls back to key mode.
