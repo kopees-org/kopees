@@ -28,6 +28,8 @@ jobs:
           node-version: 22
           cache: npm
           registry-url: https://registry.npmjs.org
+      # npm trusted publishing (OIDC, no NPM_TOKEN) needs npm >= 11.5.1; Node 22 ships npm 10.
+      - run: npm install -g npm@^11.5.1
       - run: npm ci
       - run: npm test
       # Act as the kopees-release-bot GitHub App, not GITHUB_TOKEN: GitHub doesn't run

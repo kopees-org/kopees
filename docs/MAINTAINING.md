@@ -61,6 +61,9 @@ node -e 'require("fs").readFileSync(".github/labels.yml","utf8").split("\n").fil
 Use **trusted publishing**, which needs no long-lived token:
 1. Publish each package once by hand, so it exists: `npm run build`, then `npm publish --access public` in each `packages/*`.
 2. On npmjs.com, open each package → *Settings* → *Trusted publishing*, and add GitHub Actions with repo `kopees-org/kopees` and workflow `release.yml`.
+3. Then, on the same page, set *Publishing access* to *Require two-factor authentication and disallow tokens*, so only CI (via OIDC) and 2FA'd humans can publish.
+
+The Release workflow installs npm 11.5.1 or newer, which trusted publishing requires. Packages published locally need `--provenance=false`, because provenance can only be generated in CI.
 
 Fallback: create an npm *automation* token and save it as the repo secret `NPM_TOKEN`.
 
