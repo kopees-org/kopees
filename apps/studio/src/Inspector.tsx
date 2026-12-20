@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FigSection } from './shell/FigSection';
 import {
   COMPLETE_TARGET,
   getBlockOverrideFields,
@@ -846,22 +847,27 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
     const animModeKey = selection.kind === 'cta' ? 'ctaStyle.animation' : 'layout.animation';
 
     return (
-      <section className="fig-section">
-        <div className="sublist-header">
-          <h2 className="fig-title">
-            Element Animation {renderModeTag(animModeKey)}
-          </h2>
-          {onReplayAnimations && (
-            <button
-              type="button"
-              className="ghost-sm-btn"
-              title="Replay animation on phone preview"
-              onClick={onReplayAnimations}
-            >
-              <IconPlay size={10} /> Replay
-            </button>
-          )}
-        </div>
+      <FigSection
+        key={`${idPrefix}-${selectedBlock?.id ?? selection.kind}`}
+        id="element-animation"
+        title={<>Element Animation {renderModeTag(animModeKey)}</>}
+        empty={idPrefix === 'design' && !hasActiveElementAnimation}
+        addLabel="Add element animation"
+        actions={
+          <>
+            {onReplayAnimations && (
+              <button
+                type="button"
+                className="ghost-sm-btn"
+                title="Replay animation on phone preview"
+                onClick={onReplayAnimations}
+              >
+                <IconPlay size={10} /> Replay
+              </button>
+            )}
+          </>
+        }
+      >
 
         {/* Relevant 1-Click Presets */}
         <div className="motion-preset-strip" role="group" aria-label="Element Animation Presets">
@@ -1028,7 +1034,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
             </button>
           </div>
         )}
-      </section>
+      </FigSection>
     );
   };
 
@@ -1037,7 +1043,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
       <div className="tabs" role="tablist" aria-label="Inspector Modes">
         {(
           [
-            ['design', 'Design'],
+            ['design', 'Style'],
             ['prototype', 'Prototype'],
             ['theme', 'Theme'],
             ['code', 'Code'],
@@ -1239,8 +1245,10 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
 
             {/* FRAME / HEADER SETTINGS */}
             {(selection.kind === 'frame' || selection.kind === 'header') && (
-              <section className="fig-section">
-                <h2 className="fig-title">Screen Frame &amp; Navigation</h2>
+              <FigSection
+                id="screen-frame-and-navigation"
+                title={<>Screen Frame &amp; Navigation</>}
+              >
                 <div className="field">
                   <label htmlFor="screen-name-input">
                     Screen Name {editModeScope !== 'both' && <span className="field-shared-note">(shared)</span>}
@@ -1344,28 +1352,30 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     <span>Add Icon, Switch, or Button to Header…</span>
                   </button>
                 )}
-              </section>
+              </FigSection>
             )}
 
             {/* PER-SCREEN CANVAS FILL (When Frame selected — independently editable for Light / Dark!) */}
             {selection.kind === 'frame' && (
-              <section className="fig-section">
-                <div className="sublist-header">
-                  <h2 className="fig-title">
-                    Screen Canvas Fill {renderModeTag('backgroundFill')}
-                  </h2>
-                  {screen.backgroundFill && (
-                    <button
-                      type="button"
-                      className="ghost-sm-btn"
-                      onClick={() =>
-                        onUpdateScreen((s) => ({ ...s, backgroundFill: undefined }))
-                      }
-                    >
-                      Use Theme
-                    </button>
-                  )}
-                </div>
+              <FigSection
+                id="screen-canvas-fill"
+                title={<>Screen Canvas Fill {renderModeTag('backgroundFill')}</>}
+                actions={
+                  <>
+                    {screen.backgroundFill && (
+                      <button
+                        type="button"
+                        className="ghost-sm-btn"
+                        onClick={() =>
+                          onUpdateScreen((s) => ({ ...s, backgroundFill: undefined }))
+                        }
+                      >
+                        Use Theme
+                      </button>
+                    )}
+                  </>
+                }
+              >
 
                 {!screen.backgroundFill ? (
                   <button
@@ -1635,28 +1645,30 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     )}
                   </>
                 )}
-              </section>
+              </FigSection>
             )}
 
             {/* FULL-SCREEN BACKGROUND MEDIA LAYER (When Frame selected) */}
             {selection.kind === 'frame' && (
-              <section className="fig-section">
-                <div className="sublist-header">
-                  <h2 className="fig-title">
-                    Full-Screen Background Visual {renderModeTag('backgroundMedia')}
-                  </h2>
-                  {screen.backgroundMedia && (
-                    <button
-                      type="button"
-                      className="ghost-sm-btn"
-                      onClick={() =>
-                        onUpdateScreen((s) => ({ ...s, backgroundMedia: undefined }))
-                      }
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
+              <FigSection
+                id="full-screen-background-visual"
+                title={<>Full-Screen Background Visual {renderModeTag('backgroundMedia')}</>}
+                actions={
+                  <>
+                    {screen.backgroundMedia && (
+                      <button
+                        type="button"
+                        className="ghost-sm-btn"
+                        onClick={() =>
+                          onUpdateScreen((s) => ({ ...s, backgroundMedia: undefined }))
+                        }
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </>
+                }
+              >
 
                 {!screen.backgroundMedia ? (
                   <button
@@ -1748,38 +1760,42 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     </div>
                   </>
                 )}
-              </section>
+              </FigSection>
             )}
 
             {/* INDEPENDENT POSITION, ALIGNMENT & DIMENSIONS (SELECTED BLOCK OR CTA) */}
             {(selectedBlock || selection.kind === 'cta') && (
               <>
-                <section className="fig-section">
-                  <div className="sublist-header">
-                    <h2 className="fig-title">Position &amp; Alignment</h2>
-                    {(offsetX !== 0 ||
-                      offsetY !== 0 ||
-                      (selectedBlock && activeLayout.verticalAlign !== 'flow')) && (
-                      <button
-                        type="button"
-                        className="ghost-sm-btn"
-                        onClick={() => {
-                          if (selection.kind === 'cta') {
-                            updateCtaStyle((c) => ({ ...c, offsetX: 0, offsetY: 0 }));
-                          } else {
-                            updateSelectedBlockLayout((l) => ({
-                              ...l,
-                              verticalAlign: 'flow',
-                              offsetX: 0,
-                              offsetY: 0,
-                            }));
-                          }
-                        }}
-                      >
-                        <IconRotate size={11} /> Reset
-                      </button>
-                    )}
-                  </div>
+                <FigSection
+                  id="position-and-alignment"
+                  title={<>Position &amp; Alignment</>}
+                  actions={
+                    <>
+                      {(offsetX !== 0 ||
+                        offsetY !== 0 ||
+                        (selectedBlock && activeLayout.verticalAlign !== 'flow')) && (
+                        <button
+                          type="button"
+                          className="ghost-sm-btn"
+                          onClick={() => {
+                            if (selection.kind === 'cta') {
+                              updateCtaStyle((c) => ({ ...c, offsetX: 0, offsetY: 0 }));
+                            } else {
+                              updateSelectedBlockLayout((l) => ({
+                                ...l,
+                                verticalAlign: 'flow',
+                                offsetX: 0,
+                                offsetY: 0,
+                              }));
+                            }
+                          }}
+                        >
+                          <IconRotate size={11} /> Reset
+                        </button>
+                      )}
+                    </>
+                  }
+                >
 
                   {selectedBlock && (
                     <div className="field">
@@ -1938,11 +1954,13 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       />
                     </label>
                   </div>
-                </section>
+                </FigSection>
 
                 {/* DIMENSIONS & APPEARANCE */}
-                <section className="fig-section">
-                  <h2 className="fig-title">Layout &amp; Appearance</h2>
+                <FigSection
+                  id="layout-and-appearance"
+                  title={<>Layout &amp; Appearance</>}
+                >
                   <div className="fig-grid-2">
                     <div className="field">
                       <label htmlFor="dim-w-mode">
@@ -2142,7 +2160,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       })}
                     </div>
                   )}
-                </section>
+                </FigSection>
 
                 {/* ELEMENT MOTION & ANIMATION (Design Tab) */}
                 {renderElementMotionSection('design')}
@@ -2151,8 +2169,10 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
 
             {/* CTA LABEL & COLORS */}
             {selection.kind === 'cta' && (
-              <section className="fig-section">
-                <h2 className="fig-title">CTA Button Content &amp; Colors</h2>
+              <FigSection
+                id="cta-button-content-and-colors"
+                title={<>CTA Button Content &amp; Colors</>}
+              >
                 <div className="field">
                   <label htmlFor="cta-lbl">
                     Button Text {renderModeTag('ctaLabel')}
@@ -2210,15 +2230,15 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     />
                   </div>
                 </div>
-              </section>
+              </FigSection>
             )}
 
             {/* BLOCK-SPECIFIC CONTENT & TYPOGRAPHY EDITORS */}
             {selectedBlock && (
-              <section className="fig-section">
-                <h2 className="fig-title">
-                  Element · <span className="code-badge" translate="no">{selectedBlock.type}</span>
-                </h2>
+              <FigSection
+                id="element"
+                title={<>Element · <span className="code-badge" translate="no">{selectedBlock.type}</span></>}
+              >
 
                 {/* HEADING / SUBTEXT TYPOGRAPHY & TEXT */}
                 {(selectedBlock.type === 'heading' || selectedBlock.type === 'subtext') && (
@@ -4313,7 +4333,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     </div>
                   </>
                 )}
-              </section>
+              </FigSection>
             )}
           </div>
         )}
@@ -4321,20 +4341,24 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
         {/* PROTOTYPE TAB */}
         {tab === 'prototype' && (
           <div className="field-stack">
-            <section className="fig-section">
-              <div className="sublist-header">
-                <h2 className="fig-title">Screen Transition Animation</h2>
-                {onReplayAnimations && (
-                  <button
-                    type="button"
-                    className="ghost-sm-btn"
-                    title="Replay screen and element animations"
-                    onClick={onReplayAnimations}
-                  >
-                    <IconPlay size={10} /> Replay
-                  </button>
-                )}
-              </div>
+            <FigSection
+              id="screen-transition-animation"
+              title={<>Screen Transition Animation</>}
+              actions={
+                <>
+                  {onReplayAnimations && (
+                    <button
+                      type="button"
+                      className="ghost-sm-btn"
+                      title="Replay screen and element animations"
+                      onClick={onReplayAnimations}
+                    >
+                      <IconPlay size={10} /> Replay
+                    </button>
+                  )}
+                </>
+              }
+            >
               <div className="fig-grid-2">
                 <div className="field">
                   <label htmlFor="anim-type">Transition</label>
@@ -4417,24 +4441,28 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   <option value="linear">Linear</option>
                 </select>
               </div>
-            </section>
+            </FigSection>
 
             {/* SELECTED ELEMENT MOTION EDITOR IN PROTOTYPE TAB */}
             {renderElementMotionSection('proto')}
 
             {/* SCREEN MOTION TIMELINE & 1-CLICK AUTO-STAGGER */}
-            <section className="fig-section">
-              <div className="sublist-header">
-                <h2 className="fig-title">Element Motion Timeline</h2>
-                <button
-                  type="button"
-                  className="ghost-sm-btn"
-                  title="Automatically stagger entrance animations across all elements on this screen"
-                  onClick={applyAutoStaggerToScreen}
-                >
-                  ✦ Auto-Stagger
-                </button>
-              </div>
+            <FigSection
+              id="element-motion-timeline"
+              title={<>Element Motion Timeline</>}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    className="ghost-sm-btn"
+                    title="Automatically stagger entrance animations across all elements on this screen"
+                    onClick={applyAutoStaggerToScreen}
+                  >
+                    ✦ Auto-Stagger
+                  </button>
+                </>
+              }
+            >
               <div className="motion-timeline-list">
                 {screen.blocks.map((blk) => {
                   const isSel = selection.kind === 'block' && selection.blockId === blk.id;
@@ -4480,25 +4508,29 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   </button>
                 )}
               </div>
-            </section>
+            </FigSection>
 
-            <section className="fig-section">
-              <div className="sublist-header">
-                <h2 className="fig-title">Branching Rules ({screen.next.length})</h2>
-                <button
-                  type="button"
-                  className="ghost-sm-btn"
-                  onClick={() => {
-                    const newRule: TransitionRule = {
-                      when: { key: 'goal', op: 'eq', value: '' },
-                      target: COMPLETE_TARGET,
-                    };
-                    onUpdateScreen((s) => ({ ...s, next: [newRule, ...s.next] }));
-                  }}
-                >
-                  <IconPlus size={12} /> Add Branch
-                </button>
-              </div>
+            <FigSection
+              id="branching-rules"
+              title={<>Branching Rules ({screen.next.length})</>}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    className="ghost-sm-btn"
+                    onClick={() => {
+                      const newRule: TransitionRule = {
+                        when: { key: 'goal', op: 'eq', value: '' },
+                        target: COMPLETE_TARGET,
+                      };
+                      onUpdateScreen((s) => ({ ...s, next: [newRule, ...s.next] }));
+                    }}
+                  >
+                    <IconPlus size={12} /> Add Branch
+                  </button>
+                </>
+              }
+            >
 
               {screen.next.length === 0 ? (
                 <div className="empty-card">
@@ -4619,25 +4651,29 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   </div>
                 ))
               )}
-            </section>
+            </FigSection>
           </div>
         )}
 
         {/* THEME TAB */}
         {tab === 'theme' && (
           <div className="field-stack">
-            <section className="fig-section">
-              <div className="sublist-header">
-                <h2 className="fig-title">Theme Appearance Mode</h2>
-                <button
-                  type="button"
-                  className="ghost-sm-btn"
-                  title={`Auto-generate a matching ${colorMode === 'light' ? 'Light' : 'Dark'} palette from ${colorMode === 'light' ? 'Dark' : 'Light'} Mode`}
-                  onClick={() => onAutoDeriveOppositeTheme(colorMode)}
-                >
-                  <IconRotate size={11} /> Auto from {colorMode === 'light' ? 'Dark' : 'Light'}
-                </button>
-              </div>
+            <FigSection
+              id="theme-appearance-mode"
+              title={<>Theme Appearance Mode</>}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    className="ghost-sm-btn"
+                    title={`Auto-generate a matching ${colorMode === 'light' ? 'Light' : 'Dark'} palette from ${colorMode === 'light' ? 'Dark' : 'Light'} Mode`}
+                    onClick={() => onAutoDeriveOppositeTheme(colorMode)}
+                  >
+                    <IconRotate size={11} /> Auto from {colorMode === 'light' ? 'Dark' : 'Light'}
+                  </button>
+                </>
+              }
+            >
               <div className="mode-scope-seg two-col" role="group" aria-label="Edit Theme Color Mode">
                 <button
                   type="button"
@@ -4658,12 +4694,12 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   <span>Dark Mode</span>
                 </button>
               </div>
-            </section>
+            </FigSection>
 
-            <section className="fig-section">
-              <h2 className="fig-title">
-                Presets ({colorMode === 'light' ? 'Light' : 'Dark'} Mode)
-              </h2>
+            <FigSection
+              id="presets-mode"
+              title={<>Presets ({colorMode === 'light' ? 'Light' : 'Dark'} Mode)</>}
+            >
               <div className="preset-grid">
                 {THEME_PRESETS.map((preset) => (
                   <button
@@ -4691,10 +4727,12 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   </button>
                 ))}
               </div>
-            </section>
+            </FigSection>
 
-            <section className="fig-section">
-              <h2 className="fig-title">Canvas Fill &amp; Gradient</h2>
+            <FigSection
+              id="canvas-fill-and-gradient"
+              title={<>Canvas Fill &amp; Gradient</>}
+            >
 
               <div className="inline-seg" role="group" aria-label="Background Fill Type">
                 {(
@@ -4881,10 +4919,12 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   </div>
                 </>
               )}
-            </section>
+            </FigSection>
 
-            <section className="fig-section">
-              <h2 className="fig-title">Selection Colors &amp; Surface</h2>
+            <FigSection
+              id="selection-colors-and-surface"
+              title={<>Selection Colors &amp; Surface</>}
+            >
               {(
                 [
                   ['primary', 'Primary Brand'],
@@ -4943,60 +4983,68 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   <option value="background_blur">Background Blur</option>
                 </select>
               </div>
-            </section>
+            </FigSection>
           </div>
         )}
 
         {/* CODE TAB */}
         {tab === 'code' && (
           <div className="field-stack">
-            <section className="fig-section">
-              <div className="sublist-header">
-                <h2 className="fig-title">React Native / Expo SDK</h2>
-                <button
-                  type="button"
-                  className="ghost-sm-btn"
-                  onClick={() => void copyText(sdkSnippet, 'sdk')}
-                >
-                  {copiedKey === 'sdk' ? (
-                    <>
-                      <IconCheck size={12} /> Copied
-                    </>
-                  ) : (
-                    <>
-                      <IconCopy size={12} /> Copy
-                    </>
-                  )}
-                </button>
-              </div>
+            <FigSection
+              id="react-native-expo-sdk"
+              title={<>React Native / Expo SDK</>}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    className="ghost-sm-btn"
+                    onClick={() => void copyText(sdkSnippet, 'sdk')}
+                  >
+                    {copiedKey === 'sdk' ? (
+                      <>
+                        <IconCheck size={12} /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <IconCopy size={12} /> Copy
+                      </>
+                    )}
+                  </button>
+                </>
+              }
+            >
               <pre className="code-view" translate="no">
                 {sdkSnippet}
               </pre>
-            </section>
+            </FigSection>
 
-            <section className="fig-section">
-              <div className="sublist-header">
-                <h2 className="fig-title">SDUI Flow JSON</h2>
-                <button
-                  type="button"
-                  className="ghost-sm-btn"
-                  onClick={() => void copyText(JSON.stringify(flow, null, 2), 'json')}
-                >
-                  {copiedKey === 'json' ? (
-                    <>
-                      <IconCheck size={12} /> Copied
-                    </>
-                  ) : (
-                    <>
-                      <IconCopy size={12} /> Copy
-                    </>
-                  )}
-                </button>
-              </div>
+            <FigSection
+              id="sdui-flow-json"
+              title={<>SDUI Flow JSON</>}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    className="ghost-sm-btn"
+                    onClick={() => void copyText(JSON.stringify(flow, null, 2), 'json')}
+                  >
+                    {copiedKey === 'json' ? (
+                      <>
+                        <IconCheck size={12} /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <IconCopy size={12} /> Copy
+                      </>
+                    )}
+                  </button>
+                </>
+              }
+            >
               <pre className="code-view" translate="no">
                 {JSON.stringify(flow, null, 2)}
               </pre>
-            </section>
+            </FigSection>
           </div>
         )}
       </div>
