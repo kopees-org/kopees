@@ -83,7 +83,7 @@
 
 - [x] 2.1 Editor spec in `DESIGN.md` ("Studio editor": layout, density, selection, shortcuts, motion), shell tokens (`src/shell/tokens.css`), self-hosted Inter and Mona Sans variable fonts, and Google Fonts removed from the page and the CSP.
 - [x] 2.2 Shell layout: a Studio menu replaces the page tabs (with a live dot); 48px top bar with Device/Canvas and Edit/Preview; compact density layer (`src/shell/shell.css`: 32px rows, 28px controls, 11–13px type); Screens size to content above Layers; quiet add buttons (white pill for Publish only). Checked with headless Chromium screenshots in dark, light, Device and Canvas views.
-- [ ] 2.3 Keyboard shortcuts and the ⌘K command palette.
+- [x] 2.3 Keyboard shortcuts and the ⌘K command palette (`src/shell/shortcuts.ts`, `CommandPalette.tsx`): navigation, edit, view, zoom and screen commands; ⌘D, ⌫, ⌘±, ⇧0/⇧1, ⌘\, ⌘↵, Esc; platform-aware key labels; typing and modal guards. Also fixed screen rows not taking clicks under the hover actions.
 - [ ] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
 - [ ] 2.5 Split `styles.css` into tokens and per-component files.
 - [ ] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.

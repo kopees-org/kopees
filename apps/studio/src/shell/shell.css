@@ -240,6 +240,11 @@
 .screen-row:hover .screen-row-actions,
 .screen-row:focus-within .screen-row-actions {
   opacity: 1;
+}
+
+/* Only the buttons take clicks; the fade behind them passes clicks through to the row. */
+.screen-row:hover .screen-row-actions > *,
+.screen-row:focus-within .screen-row-actions > * {
   pointer-events: auto;
 }
 
@@ -437,4 +442,169 @@
   padding: 4px 8px;
   border-radius: var(--ui-radius);
   font-size: var(--ui-text-xs);
+}
+
+/* ── Command palette (⌘K) ────────────────────────────────────────────────── */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.palette {
+  width: min(560px, calc(100vw - 32px));
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  animation: palette-in var(--ui-dur) var(--ui-ease);
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+}
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--ui-text-md);
+  outline: none;
+}
+
+.palette-input::placeholder {
+  color: var(--text-secondary);
+}
+
+.palette-esc,
+.palette-kbd {
+  padding: 2px 6px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--ui-text-xs);
+  white-space: nowrap;
+}
+
+.palette-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.palette-group {
+  padding: 8px 8px 4px;
+  font-size: 10px;
+  font-weight: var(--ui-weight-title);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-3);
+  height: var(--ui-row-h);
+  padding: 0 8px;
+  border-radius: var(--ui-radius);
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  cursor: pointer;
+}
+
+.palette-item[aria-selected='true'] {
+  background: var(--ui-selection-tint);
+}
+
+.palette-item[aria-selected='true'] .palette-kbd {
+  color: var(--text);
+}
+
+.palette-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-empty {
+  padding: 16px 8px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+  text-align: center;
+}
+
+/* Top-bar search button that opens the palette */
+.palette-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  height: var(--ui-control-h);
+  padding: 0 6px 0 10px;
+  border-radius: var(--ui-radius);
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.palette-trigger:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.palette-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ⌘\ hides the side panels, Figma-style */
+.workspace.panels-hidden {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+
+.workspace.panels-hidden > .left-pane,
+.workspace.panels-hidden > .right-pane {
+  visibility: hidden;
+  overflow: hidden;
+  border: 0;
+}
+
+.palette-input:focus,
+.palette-input:focus-visible {
+  outline: none;
+  border: 0;
+  box-shadow: none;
 }

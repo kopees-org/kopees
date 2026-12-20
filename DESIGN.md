@@ -597,17 +597,19 @@ White pill CTAs stay for **Publish** and primary dialog actions only. Inside the
 
 | Keys | Action |
 |---|---|
-| `V` / `H` | Move (select) / Hand tool; hold `Space` to pan temporarily |
-| `T` | Add text block to the selected screen |
-| `⌘K` (also `⌘/`) | Command palette: every action, page and screen, searchable |
+| `⌘K` (also `⌘/`) | Command palette: every action, page and screen, searchable. Also the search button in the top bar |
+| `V` / `H` | Canvas view: Move (select) / Hand tool; hold `Space` to pan temporarily |
 | `⌘Z` / `⇧⌘Z` | Undo / redo |
-| `⌘D` | Duplicate the selection |
-| `⌫` | Delete the selection (screens ask first) |
-| `⌘+` / `⌘−` | Zoom in / out |
-| `⇧1` / `⇧2` / `⇧0` | Zoom to fit / to selection / to 100% |
-| `⌘\` | Show or hide panels |
-| `⌘↵` | Preview (play the flow) |
-| `Esc` | Select parent; then clear the selection |
+| `⌘D` | Duplicate the selected layer, or the screen when the screen itself is selected |
+| `⌫` / `⌦` | Delete the selected layer; a selected screen asks first |
+| `↑ ↓ ← →` (`⇧` for 10px) | Nudge the selected layer |
+| `⌘+` / `⌘−` | Zoom in / out (Device view) |
+| `⇧1` / `⇧0` | Zoom to fit / to 100% (Device view) |
+| `⌘\` | Hide or show the side panels |
+| `⌘↵` | Preview the flow, or stop previewing |
+| `Esc` | Select the screen (parent of the selected layer); closes menus and the palette |
+
+On Windows and Linux, `⌘` is `Ctrl`; the palette and tooltips show the right key for the platform. Publishing is deliberately not in the palette: it changes live apps, so it stays a visible button.
 
 Shortcuts never fire while typing in an input, and every action also has a visible control (`docs/STUDIO_SKILLS.md`).
 
