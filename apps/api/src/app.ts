@@ -27,6 +27,7 @@ import {
   type AuthOptions,
 } from './auth.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
+import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
@@ -51,6 +52,10 @@ export interface ApiOptions {
   auth?: AuthOptions;
   /** Browser origins allowed to call with cookies (Studio). Defaults to `auth.studioUrl`. */
   allowedOrigins?: string[];
+  /** Request rate limits (see rateLimit.ts). Defaults to in-memory counters. */
+  rateLimiter?: RateLimiter;
+  /** The client's IP for per-IP limits. Defaults to CF-Connecting-IP (Cloudflare). */
+  clientIp?: (c: Context) => string;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
    * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events.
@@ -80,6 +85,8 @@ type AppEnv = { Variables: { caller: ResolvedCaller; ws: WorkspaceServices } };
 
 /** Write requests larger than this are rejected (flows are typically 10–200 kB). */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+/** An analytics batch is at most 100 small events. */
+const MAX_EVENTS_BODY_BYTES = 256 * 1024;
 
 function isPublicRoute(method: string, path: string): boolean {
   if (method === 'OPTIONS') return true;
@@ -229,6 +236,13 @@ export function createApiApp(options: ApiOptions = {}) {
   );
 
   app.use(
+    '/v1/events',
+    bodyLimit({
+      maxSize: MAX_EVENTS_BODY_BYTES,
+      onError: (c) => c.json({ error: 'Analytics batch is too large' }, 413),
+    }),
+  );
+  app.use(
     '*',
     bodyLimit({
       maxSize: MAX_BODY_BYTES,
@@ -287,6 +301,26 @@ export function createApiApp(options: ApiOptions = {}) {
     }
     return next();
   });
+
+  // Rate limits. Per IP where there's no identity yet (sign-in, SDK analytics), per caller elsewhere.
+  const limiter = options.rateLimiter ?? new MemoryRateLimiter();
+  const clientIp = options.clientIp ?? defaultClientIp;
+  const callerKey = (c: Context<AppEnv>) => {
+    const caller = c.get('caller');
+    return `${caller.workspaceId}:${caller.keyPrefix ?? caller.userId ?? caller.kind}:${caller.kind === 'none' ? clientIp(c) : ''}`;
+  };
+  const onlyMethods = (methods: string[], handler: ReturnType<typeof rateLimit>): ReturnType<typeof rateLimit> =>
+    async (c, next) => (methods.includes(c.req.method) ? handler(c, next) : next());
+
+  app.use('/v1/auth/:provider/start', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  app.use('/v1/auth/:provider/callback', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  app.use('/v1/events', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.events, clientIp)));
+  app.use('/v1/keys', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
+  app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
+  app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute']) {
+    app.use(path, onlyMethods(['POST', 'PUT', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
+  }
 
   if (options.auth && sessions) registerAuthRoutes(app, options.auth, sessions);
 

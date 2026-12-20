@@ -1,4 +1,6 @@
 import { serve } from '@hono/node-server';
+import { getConnInfo } from '@hono/node-server/conninfo';
+import type { Context } from 'hono';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
@@ -49,11 +51,28 @@ const authOptions = (store: AuthOptions['store']): AuthOptions | undefined =>
       }
     : undefined;
 
+// Per-IP rate limits use the socket address. Behind a reverse proxy, set TRUST_PROXY=1 to use
+// the first X-Forwarded-For address instead (only if the proxy overwrites that header).
+const trustProxy = process.env.TRUST_PROXY === '1';
+const clientIp = (c: Context): string => {
+  if (trustProxy) {
+    const forwarded = c.req.header('X-Forwarded-For')?.split(',')[0]?.trim();
+    if (forwarded) return forwarded;
+  }
+  try {
+    // @hono/node-server types against the root hono copy; at runtime it only reads c.env.incoming.
+    return getConnInfo(c as unknown as Parameters<typeof getConnInfo>[0]).remote.address ?? 'unknown';
+  } catch {
+    return 'unknown';
+  }
+};
+
 const keys = db ? new SqlKeyStore(db) : new InMemoryKeyStore();
 const app = createApiApp({
   repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }) : undefined,
   openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio' }) : inMemoryWorkspaceRepo,
   keys,
+  clientIp,
   auth: authOptions(db ? new SqlAuthStore(db) : new InMemoryAuthStore((name) => keys.createWorkspace(name, 'signup'))),
 });
 

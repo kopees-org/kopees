@@ -193,6 +193,21 @@ verifyKopeesSetup({ apiUrl: 'https://api.example.com', placement: 'main_onboardi
 
 In development builds the SDK also warns in the console when it falls back, and says why (wrong placement, rejected key, unreachable `apiUrl`).
 
+## Security defaults
+
+You get these without configuring anything:
+
+- **Rate limits** (per minute, `429` with `Retry-After` when exceeded):
+  - sign-in: 30 per IP;
+  - `POST /v1/events`: 300 batches per IP;
+  - creating or revoking API keys: 20 per key or user;
+  - publishing: 30 per key or user;
+  - other writes (`/v1/workspace`, `/mcp`): 600 per key or user.
+
+  Flow delivery (`GET /v1/flows/*`) is never limited. Counters live in memory: per process on Node, and per workspace Durable Object on Cloudflare. Behind a reverse proxy, set `TRUST_PROXY=1`.
+- **Body limits:** 2 MB per request, and 256 KB per analytics batch.
+- **Studio headers:** the build writes `apps/studio/dist/_headers` with a strict Content-Security-Policy (no inline script), HSTS, `frame-ancestors 'none'`, `nosniff`, and immutable caching for hashed assets. Cloudflare and Netlify apply it automatically. On nginx or Caddy, copy those headers into your server config. The CSP allows the origin in `VITE_API_URL`, so build Studio with the API URL your browser uses.
+
 ## Configuration reference
 
 | Variable | Used by | Default | Notes |
@@ -201,6 +216,7 @@ In development builds the SDK also warns in the console when it falls back, and 
 | `REQUIRE_AUTH` | API (Node) | off | Set to `1` whenever the API is reachable from the internet. The Cloudflare Worker always requires the key. |
 | `PORT` | API (Node) | `8787` | |
 | `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows, analytics, API keys and SDK status, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
+| `TRUST_PROXY` | API (Node) | off | Set to `1` behind a reverse proxy that sets `X-Forwarded-For`, so rate limits see client IPs. Leave it off otherwise: clients could fake the header. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-or-google-optional). |
 | `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |
 | `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |
