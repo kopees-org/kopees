@@ -182,6 +182,55 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     expect(preflight.headers.get('Access-Control-Allow-Credentials')).toBe('true');
   });
 
+  it('runs first-run setup: rename the workspace, save the app details, mark it done', async () => {
+    const { app } = await makeApp({
+      github: { id: '9', email: 'cy@example.com', name: 'Cy' },
+      google: { id: 'g-10', email: 'dee@example.com', name: 'Dee' },
+    });
+    const { jar } = await signIn(app, 'github');
+    const cookie = jar.header();
+    const me = async (c = cookie) =>
+      (await (await app.request(`${API}/v1/auth/me`, { headers: { Cookie: c } })).json()) as {
+        workspaces: Array<{ id: string; name: string; onboarded: boolean }>;
+      };
+    const ws = (await me()).workspaces[0]!;
+    expect(ws.onboarded).toBe(false);
+
+    const patch = (body: unknown, headers: Record<string, string> = { Origin: STUDIO }, id = ws.id) =>
+      app.request(`${API}/v1/auth/workspaces/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie, ...headers },
+        body: JSON.stringify(body),
+      });
+
+    // Guards: no session, cross-site, bad input, someone else's workspace.
+    expect((await app.request(`${API}/v1/auth/workspaces/${ws.id}`, { method: 'PATCH', headers: { Origin: STUDIO } })).status).toBe(401);
+    expect((await patch({ name: 'X' }, { Origin: 'https://evil.test' })).status).toBe(403);
+    expect((await patch({ name: '' })).status).toBe(400);
+    expect((await patch({ setup: { appName: 'Focus', platforms: ['symbian'] } })).status).toBe(400);
+    expect((await patch({ onboarded: false })).status).toBe(400);
+    const other = await signIn(app, 'google');
+    const otherWs = (await me(other.jar.header())).workspaces[0]!;
+    expect((await patch({ name: 'Mine now' }, { Origin: STUDIO }, otherWs.id)).status).toBe(404);
+
+    const res = await patch({
+      name: '  Focus Labs  ',
+      setup: { appName: 'Focus', platforms: ['expo', 'ios', 'expo'], useCase: 'onboarding' },
+      onboarded: true,
+    });
+    expect(res.status).toBe(200);
+    const after = (await me()).workspaces[0]!;
+    expect(after).toMatchObject({ id: ws.id, name: 'Focus Labs', onboarded: true });
+    expect((await me(other.jar.header())).workspaces[0]).toMatchObject({ name: "Dee's workspace", onboarded: false });
+
+    // CORS allows PATCH from Studio.
+    const preflight = await app.request(`${API}/v1/auth/workspaces/${ws.id}`, {
+      method: 'OPTIONS',
+      headers: { Origin: STUDIO, 'Access-Control-Request-Method': 'PATCH' },
+    });
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('PATCH');
+  });
+
   it('keeps two users apart', async () => {
     const { app } = await makeApp({ github: { id: '1', email: 'a@example.com' }, google: { id: 'g2', email: 'b@example.com' } });
     const a = (await signIn(app, 'github')).jar.header();

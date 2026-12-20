@@ -11,6 +11,7 @@ import {
   type SessionInfo,
 } from './apiConfig';
 import { SignInScreen } from './SignInScreen';
+import { WorkspaceSetup, type SetupDestination } from './WorkspaceSetup';
 import './auth.css';
 
 export type AuthContextValue =
@@ -38,6 +39,7 @@ export function pickWorkspace(session: SessionInfo, stored: string | null): stri
 type GateState =
   | { status: 'loading' }
   | { status: 'signed_out'; providers: string[] }
+  | { status: 'setup'; workspace: SessionInfo['workspaces'][number]; userName: string | null }
   | { status: 'ready'; value: AuthContextValue };
 
 function authErrorFromUrl(): string | null {
@@ -67,24 +69,28 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
     enableSessionAuth(workspaceId);
-    setState({
-      status: 'ready',
-      value: {
-        mode: 'session',
-        user: session.user,
-        workspaces: session.workspaces,
-        workspaceId,
-        switchWorkspace: (id) => {
-          enableSessionAuth(id);
-          // Studio's draft, history and live stream belong to one workspace: start fresh.
-          window.location.reload();
-        },
-        signOut: async () => {
-          await signOut();
-          setState({ status: 'signed_out', providers });
-        },
+    const value: AuthContextValue = {
+      mode: 'session',
+      user: session.user,
+      workspaces: session.workspaces,
+      workspaceId,
+      switchWorkspace: (id) => {
+        enableSessionAuth(id);
+        // Studio's draft, history and live stream belong to one workspace: start fresh.
+        window.location.reload();
       },
-    });
+      signOut: async () => {
+        await signOut();
+        setState({ status: 'signed_out', providers });
+      },
+    };
+    // First sign-in: owners and admins set up the workspace before the editor opens.
+    const workspace = session.workspaces.find((w) => w.id === workspaceId);
+    if (workspace && workspace.onboarded === false && workspace.role !== 'member') {
+      setState({ status: 'setup', workspace, userName: session.user.name });
+      return;
+    }
+    setState({ status: 'ready', value });
   }, []);
 
   useEffect(() => {
@@ -110,6 +116,19 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         onUseKey={() => {
           setPrefersKeyAuth(true);
           setState({ status: 'ready', value: { mode: 'key' } });
+        }}
+      />
+    );
+  }
+  if (state.status === 'setup') {
+    return (
+      <WorkspaceSetup
+        workspaceId={state.workspace.id}
+        initialName={state.workspace.name}
+        userName={state.userName}
+        onDone={(destination: SetupDestination) => {
+          // Reload so Studio opens on the chosen page with the workspace's new name.
+          window.location.assign(`/?page=${destination}`);
         }}
       />
     );

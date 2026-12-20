@@ -71,7 +71,35 @@ export function signInUrl(provider: string): string {
 
 export interface SessionInfo {
   user: { id: string; email: string; name: string | null; avatarUrl: string | null };
-  workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member' }>;
+  workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member'; onboarded?: boolean }>;
+}
+
+export const APP_PLATFORMS = ['react-native', 'expo', 'ios', 'android', 'flutter', 'web'] as const;
+export type AppPlatform = (typeof APP_PLATFORMS)[number];
+export const USE_CASES = ['onboarding', 'paywall', 'feature-tour', 'survey', 'other'] as const;
+export type UseCase = (typeof USE_CASES)[number];
+
+export interface WorkspaceUpdateBody {
+  name?: string;
+  setup?: { appName: string; platforms: AppPlatform[]; useCase: UseCase | null };
+  onboarded?: true;
+}
+
+/** Renames a workspace or saves its first-run setup (signed-in owners and admins). */
+export async function updateWorkspace(id: string, body: WorkspaceUpdateBody): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(id)}`), {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) return { ok: true };
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: data.error ?? `Couldn't save (HTTP ${res.status})` };
+  } catch {
+    return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
+  }
 }
 
 /** Providers this server offers ([] when sign-in is off or the API is unreachable). */
