@@ -24,7 +24,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "kopees-mcp": "./dist/cli.js"
+    "kopees-mcp": "dist/cli.js"
   },
   "exports": {
     ".": {
