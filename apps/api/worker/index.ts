@@ -43,14 +43,19 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     super(initialState);
   }
 
-  override saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): PlacementConfig {
-    const config = super.saveFlow(placement, flow, variantId, weight);
+  override async saveFlow(
+    placement: string,
+    flow: Flow,
+    variantId?: string,
+    weight?: number,
+  ): Promise<PlacementConfig> {
+    const config = await super.saveFlow(placement, flow, variantId, weight);
     this.hooks.onSave(config);
     return config;
   }
 
-  override recordEvents(batch: AnalyticsEvent[]): void {
-    super.recordEvents(batch);
+  override async recordEvents(batch: AnalyticsEvent[]): Promise<void> {
+    await super.recordEvents(batch);
     this.hooks.onEvents(batch);
   }
 }

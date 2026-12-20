@@ -369,7 +369,9 @@ export function createApiApp(options: ApiOptions = {}) {
    * Edge-cached SDK config delivery endpoint.
    * Supports ETag / 304 Not Modified and deterministic A/B bucketing.
    */
-  app.get('/v1/flows/:placement', (c) => respondWithFlow(c, repo.getPlacement(c.req.param('placement'))));
+  app.get('/v1/flows/:placement', async (c) =>
+    respondWithFlow(c, await repo.getPlacement(c.req.param('placement'))),
+  );
 
   /**
    * Batched analytics ingestion endpoint (fire-and-forget from SDK).
@@ -387,20 +389,20 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'Validation failed', issues: parsed.error.flatten() }, 400);
     }
 
-    repo.recordEvents(parsed.data.events);
+    await repo.recordEvents(parsed.data.events);
     return c.json({ accepted: parsed.data.events.length }, 202);
   });
 
   /**
    * Studio API: list placements & read funnel analytics
    */
-  app.get('/v1/studio/placements', (c) => {
-    return c.json({ placements: repo.listPlacements() });
+  app.get('/v1/studio/placements', async (c) => {
+    return c.json({ placements: await repo.listPlacements() });
   });
 
-  app.get('/v1/studio/analytics/:placement', (c) => {
+  app.get('/v1/studio/analytics/:placement', async (c) => {
     const placement = c.req.param('placement');
-    return c.json({ placement, variants: repo.getFunnel(placement) });
+    return c.json({ placement, variants: await repo.getFunnel(placement) });
   });
 
   /**
@@ -436,7 +438,7 @@ export function createApiApp(options: ApiOptions = {}) {
     }
 
     const placement = c.req.param('placement');
-    const updated = repo.saveFlow(placement, parsed.data);
+    const updated = await repo.saveFlow(placement, parsed.data);
     return c.json({ placement: updated }, 200);
   });
 

@@ -2,7 +2,7 @@
 #   cp .env.example .env   # set STUDIO_API_KEY (openssl rand -hex 32)
 #   docker compose up --build
 # Then open Studio and enter your STUDIO_API_KEY when it asks.
-# Note: the Node API keeps data in memory. Published flows are lost when the container restarts.
+# Published flows and analytics are kept in SQLite on the `kopees-data` volume.
 # See docs/SELF_HOSTING.md.
 services:
   api:
@@ -11,6 +11,8 @@ services:
     environment:
       PORT: 8787
       REQUIRE_AUTH: "1"
+      DATABASE_PATH: /data/kopees.db
+    volumes: ["kopees-data:/data"]
     ports: ["8787:8787"]
     restart: unless-stopped
 
@@ -24,3 +26,6 @@ services:
     ports: ["8080:80"]
     depends_on: [api]
     restart: unless-stopped
+
+volumes:
+  kopees-data:

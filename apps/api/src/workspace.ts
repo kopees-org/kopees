@@ -238,7 +238,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
   }
 
   async publishOta(flow: Flow, placement: string, actor = 'mcp-agent') {
-    const config = this.repo.saveFlow(placement, flow, flow.variantId);
+    const config = await this.repo.saveFlow(placement, flow, flow.variantId);
     const saved = config.variants.find((v) => v.id === flow.variantId)?.flow ?? flow;
     this.present = structuredClone(saved);
     this.revision += 1;
@@ -263,7 +263,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
   }
 
   async listPlacements(): Promise<PlacementSummary[]> {
-    return this.repo.listPlacements().map((p) => ({
+    return (await this.repo.listPlacements()).map((p) => ({
       placement: p.placement,
       variants: p.variants.map((v) => ({
         id: v.id,
