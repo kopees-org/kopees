@@ -447,3 +447,27 @@ User feedback: show official logos wherever the app names a platform, and make t
   - Esc then ⌘D duplicates the screen (7→8);
   - ⇧0 gives 100% and ⇧1 gives 64%;
   - ⌘\ hides the panels.
+
+### Iteration 26: Latency measurement (Phase 1b step R.1)
+
+**What changed**
+- `src/serverTiming.ts`: a small `Server-Timing` builder and parser.
+- The Worker edge adds it to every response:
+  - `auth`: key or session lookup;
+  - `kv`: edge flow cache;
+  - `do`: the workspace's Durable Object;
+  - `edge`: total, with the Cloudflare data centre.
+
+  CORS exposes the header.
+- The edge resolves the workspace once per request. A flow-cache miss used to look the key up twice; it now reuses the first result.
+- `scripts/latency.mjs`:
+  - reports first, p50 and p95 per check, with the median server time per stage;
+  - optional `KOPEES_PUBLISHABLE_KEY` and `KOPEES_API_KEY` checks (never printed);
+  - `--json` output.
+- `.github/workflows/latency.yml`: manual workflow that runs the script from GitHub's runners and writes a job summary.
+- `docs/DEPLOY_CLOUDFLARE.md`: a "Measure latency" section with the 2026-12-20 baseline from Dhaka.
+
+**Verification**
+- 3 new unit tests; build, typecheck and 148 tests pass.
+- `wrangler dev`: headers present on flows, workspace and health; a bad publishable key still gets 401.
+- The production baseline was measured before deploy.

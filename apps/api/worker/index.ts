@@ -18,6 +18,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { AnalyticsEvent, Flow, PlacementConfig } from '@kopees/core';
 import { createApiApp, flowFetchHeartbeat, requestedWorkspace, respondWithFlow } from '../src/app.js';
+import { ServerTiming } from '../src/serverTiming.js';
 import {
   SessionResolver,
   isAuthRoute,
@@ -290,7 +291,7 @@ function requestKey(c: Context): string {
  * The workspace a request belongs to, or a 401 for an unknown or revoked Kopees key.
  * Only `kp_…` keys need a lookup; everything else belongs to `default`.
  */
-async function workspaceOf(c: Context<{ Bindings: Env }>): Promise<{ id: string; keyPrefix: string | null } | Response> {
+async function workspaceOf(c: Context<EdgeEnv>): Promise<{ id: string; keyPrefix: string | null } | Response> {
   const key = requestKey(c);
   if (!key && !isAuthRoute(c.req.path)) {
     // A signed-in Studio session picks its workspace (the object re-checks it).
@@ -325,19 +326,48 @@ function shouldForward(workspaceId: string, h: SdkHeartbeat, now: number): boole
   return true;
 }
 
-const edge = new Hono<{ Bindings: Env }>();
+type EdgeWorkspace = { id: string; keyPrefix: string | null };
+type EdgeEnv = { Bindings: Env; Variables: { timing: ServerTiming; workspace?: EdgeWorkspace } };
 
-edge.use('/v1/flows/*', cors({ origin: '*', exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant'] }));
+/** The caller's workspace, resolved once per request (a KV miss falls through to the object). */
+async function resolveWorkspace(c: Context<EdgeEnv>): Promise<EdgeWorkspace | Response> {
+  const known = c.get('workspace');
+  if (known) return known;
+  const workspace = await c.get('timing').measure('auth', () => workspaceOf(c));
+  if (!(workspace instanceof Response)) c.set('workspace', workspace);
+  return workspace;
+}
+
+const edge = new Hono<EdgeEnv>();
+
+// Server-Timing on every response: where the request spent its time (see scripts/latency.mjs).
+edge.use('*', async (c, next) => {
+  const timing = new ServerTiming();
+  c.set('timing', timing);
+  const start = performance.now();
+  await next();
+  const colo = (c.req.raw as { cf?: { colo?: string } }).cf?.colo;
+  timing.add('edge', performance.now() - start, colo);
+  c.res = timing.apply(c.res);
+});
+
+edge.use(
+  '/v1/flows/*',
+  cors({ origin: '*', exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant', 'Server-Timing'] }),
+);
 
 // Hot SDK path: serve published flows straight from KV at the edge.
 edge.get('/v1/flows/:placement', async (c, next) => {
-  const workspace = await workspaceOf(c);
+  const timing = c.get('timing');
+  const workspace = await resolveWorkspace(c);
   if (workspace instanceof Response) return workspace;
 
-  const cached = await c.env.FLOWS.get<PlacementConfig>(kvKeyFor(workspace.id, c.req.param('placement')), {
-    type: 'json',
-    cacheTtl: 30,
-  });
+  const cached = await timing.measure('kv', () =>
+    c.env.FLOWS.get<PlacementConfig>(kvKeyFor(workspace.id, c.req.param('placement')), {
+      type: 'json',
+      cacheTtl: 30,
+    }),
+  );
   if (!cached) return next(); // Not mirrored yet: fall through to the Durable Object.
   const response = respondWithFlow(c, cached);
 
@@ -357,13 +387,14 @@ edge.all('*', async (c) => {
   if (!c.env.STUDIO_API_KEY) {
     return c.json({ error: 'Server misconfigured: STUDIO_API_KEY secret is not set' }, 500);
   }
-  const workspace = await workspaceOf(c);
+  const timing = c.get('timing');
+  const workspace = await resolveWorkspace(c);
   if (workspace instanceof Response) return workspace;
 
   // Overwrite whatever the client sent: only the edge decides the workspace.
   const forwarded = new Request(c.req.raw);
   forwarded.headers.set(WORKSPACE_HEADER, workspace.id);
-  return hubFor(c.env, workspace.id).fetch(forwarded);
+  return timing.measure('do', () => hubFor(c.env, workspace.id).fetch(forwarded));
 });
 
 export default edge;

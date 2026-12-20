@@ -72,6 +72,34 @@ curl -H "X-API-Key: $KOPEES_API_KEY" https://api.kopees.com/v1/workspace     # 2
 
 Then open https://app.kopees.com. The Studio asks for the workspace key once and keeps it in the browser's localStorage. If a key is rejected, it asks again.
 
+## Measure latency
+
+Every API response carries a `Server-Timing` header that shows where the request spent its time inside Cloudflare:
+
+| Entry | Means |
+|---|---|
+| `auth` | Resolving the key or session to a workspace (D1, cached for 30 s per isolate) |
+| `kv` | Reading the published flow from the edge cache |
+| `do` | The workspace's Durable Object (editing, events, KV misses) |
+| `edge` | Total time inside the Worker; `desc` is the Cloudflare data centre |
+
+```bash
+node scripts/latency.mjs                                  # from your machine
+KOPEES_PUBLISHABLE_KEY=kp_pub_… node scripts/latency.mjs  # add the app-with-key check
+```
+
+The **Latency** workflow (GitHub Actions → Latency → Run workflow) runs the same script from GitHub's runners, so you get a second region.
+
+Baseline, 2026-12-20, from Dhaka (Cloudflare DAC), before regional work:
+
+| Check | First (cold) | p50 |
+|---|---|---|
+| `/health` | 449 ms | 84 ms |
+| `GET /v1/flows/main_onboarding` (no key) | 216 ms | 37 ms |
+| `/v1/workspace` (workspace key) | n/a | about 100 ms |
+
+`/health` and every non-flow route go through a Durable Object, and the database is in APAC. The regional steps in `docs/DELIVERABLES_AND_ACCEPTANCE.md` (Deliverable 10) target these numbers.
+
 ## Connecting AI agents to production
 
 ```bash
