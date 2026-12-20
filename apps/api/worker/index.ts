@@ -16,7 +16,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
-import type { AnalyticsEvent, Flow, PlacementConfig } from '@kopees/core';
+import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
+import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import { createApiApp, flowFetchHeartbeat, requestedWorkspace, respondWithFlow } from '../src/app.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
@@ -30,6 +31,7 @@ import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
 import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
 import type { SqlDatabase } from '../src/db/sql.js';
 import { kindOfKey } from '../src/keys.js';
+import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepositoryState } from '../src/store.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
@@ -134,6 +136,7 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
 export class KopeesHub extends DurableObject<Env> {
   private app: ReturnType<typeof createApiApp> | null = null;
   private router: WorkspaceRouter | null = null;
+  private keys: KvCachedKeyStore | undefined;
   private workspaceId: string | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -225,11 +228,13 @@ export class KopeesHub extends DurableObject<Env> {
     });
 
     this.router = new WorkspaceRouter({ workspaceId, defaultRepo: repo, defaultLive: workspace });
+    this.keys = this.env.DB ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(this.env.DB)), this.env.FLOWS) : undefined;
     this.app = createApiApp({
       router: this.router,
       primaryWorkspaceId: workspaceId,
       // The object re-checks every key itself: a key for another workspace gets 404 here.
-      keys: this.env.DB ? new SqlKeyStore(asSqlDatabase(this.env.DB)) : undefined,
+      // Through the KV cache, so revoking a key here also clears it at the edge.
+      keys: this.keys,
       auth: authOptionsFor(this.env),
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
@@ -242,7 +247,9 @@ export class KopeesHub extends DurableObject<Env> {
     if (!this.ensureWorkspace(workspaceId)) {
       return Response.json({ error: 'Workspace not found' }, { status: 404 });
     }
-    return this.app!.fetch(request);
+    const response = await this.app!.fetch(request);
+    if (this.keys) this.ctx.waitUntil(this.keys.drain());
+    return response;
   }
 
   /** RPC from the edge fast path: records an SDK heartbeat and notifies connected Studios. */
@@ -255,8 +262,16 @@ export class KopeesHub extends DurableObject<Env> {
 
 // ── Edge routing ─────────────────────────────────────────────────────────────
 
-/** Verified keys, cached per isolate (30 s), so the hot path rarely touches D1. */
-let edgeCallers: { resolver: CallerResolver; db: D1Database | undefined; legacy: string } | null = null;
+/**
+ * Verified keys: cached per isolate (30 s), and behind that in KV (replicated to every
+ * Cloudflare location), so app traffic doesn't wait on the D1 primary.
+ */
+let edgeCallers: {
+  resolver: CallerResolver;
+  keys: KvCachedKeyStore | undefined;
+  db: D1Database | undefined;
+  legacy: string;
+} | null = null;
 let edgeSessions: { resolver: SessionResolver; db: D1Database } | null = null;
 
 function sessionsFor(env: Env): SessionResolver | undefined {
@@ -270,8 +285,10 @@ function sessionsFor(env: Env): SessionResolver | undefined {
 function callersFor(env: Env): CallerResolver {
   const legacy = env.STUDIO_API_KEY ?? '';
   if (!edgeCallers || edgeCallers.db !== env.DB || edgeCallers.legacy !== legacy) {
+    const keys = env.DB ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(env.DB)), env.FLOWS) : undefined;
     edgeCallers = {
-      resolver: new CallerResolver(env.DB ? new SqlKeyStore(asSqlDatabase(env.DB)) : undefined, legacy),
+      resolver: new CallerResolver(keys, legacy),
+      keys,
       db: env.DB,
       legacy,
     };
@@ -349,6 +366,22 @@ edge.use('*', async (c, next) => {
   const colo = (c.req.raw as { cf?: { colo?: string } }).cf?.colo;
   timing.add('edge', performance.now() - start, colo);
   c.res = timing.apply(c.res);
+  // Key-cache fills and last-used updates finish after the response is sent.
+  const keys = edgeCallers?.keys;
+  if (keys) c.executionCtx.waitUntil(keys.drain());
+});
+
+// Answered here, without waking a Durable Object. `?deep=1` checks the workspace's object too.
+edge.get('/health', async (c, next) => {
+  // A misconfigured deploy falls through, so the catch-all reports it.
+  if (c.req.query('deep') || !c.env.STUDIO_API_KEY) return next();
+  return c.json({
+    ok: true,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    mcp: { enabled: true, endpoint: '/mcp', toolCount: MCP_TOOL_CATALOG.length },
+    colo: (c.req.raw as { cf?: { colo?: string } }).cf?.colo ?? null,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 edge.use(
