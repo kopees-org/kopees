@@ -604,3 +604,17 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 **Verification**
 - build, size (81.1 / 165.6 kB), typecheck and test: 163 pass, including 2 new tests for the editor hint.
+
+### Iteration 33: Phase 2 closed; Phase 2b planned (Studio UX v2)
+
+- Phase 2 signed off by the maintainer, who found it fast. Production numbers are recorded in Deliverable 9.
+- The maintainer shared reference screenshots of a pro web-design editor. Their interaction patterns became Phase 2b (Deliverable 11, steps U.1–U.9):
+  - workspace home;
+  - top bar and app menu with mode shortcuts;
+  - left Screens / Layers / Assets tabs;
+  - right Agent / Style tabs;
+  - floating canvas toolbar;
+  - color picker v2;
+  - publish and share popovers;
+  - settings page.
+- U.1–U.4 come before Phase 3, because the AI agent lives in the right panel's Agent tab. The screenshots stay outside the repo, and we copy no third-party branding.
