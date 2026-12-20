@@ -182,3 +182,22 @@
   - Triage the Dependabot majors #19–#22.
   - Hono 5 has not been deployed to the Worker yet.
   - The `@kopees-org/maintainers` team that CODEOWNERS points at doesn't appear to exist.
+
+### Iteration 13: First npm release, release bot, Node 22 and dependency triage
+- **Status:** Completed. The production deploy is done.
+- **Release pipeline:**
+  - The GitHub App `kopees-release-bot` opens the Version Packages PR (#25), so CI runs on it.
+  - npm trusted publishing (OIDC) with no tokens; packages accept only 2FA or OIDC publishes. The release job uses npm 11.5.1+ (#27).
+  - `@kopees/core`, `@kopees/react-native` and `@kopees/mcp` **0.2.0** were published from CI with SLSA provenance. 0.1.0 was a one-time manual publish to claim the names.
+  - Fixed: npm 11 silently dropped the `kopees-mcp` bin because its path started with `./` (#26).
+- **Node:** Node 22+ is required (Node 20 reached end of life). CI tests Node 22 and 24, and the ruleset requires both (#28). The change is queued as 0.3.0 in the Version Packages PR.
+- **Dependencies:**
+  - Merged: `@hono/node-server` 2, with 8 security fixes (#20), and concurrently 10 (#21).
+  - Studio moved to Vite 8 together with `@vitejs/plugin-react` 6 (#31).
+  - Closed: vite-only bumps and `@types/node` 26 (#19, #22, #30).
+  - Dependabot now skips `@types/node` majors.
+- **Deploy:** the API (Hono 5, node-server 2) and Studio were deployed to production. Smoke tests: `/health` ✅, `GET /v1/flows/main_onboarding` 200 plus a conditional 304 ✅, `/mcp` without a key returns 401 ✅, security headers ✅, app.kopees.com 200 ✅.
+- **Verification:**
+  - `npm run build`, `npm run typecheck` and `npm test` (47/47) pass, as do all 7 required CI checks on every merge.
+  - `npm run dev` checked locally: API, Studio and the `/v1` proxy.
+- **Next:** the launch plan's Phase 1 (multi-tenant accounts, D1, per-workspace keys and the security baseline).
