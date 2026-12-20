@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import { AccountMenu } from './AccountMenu';
-import { StudioMenu } from './shell/StudioMenu';
+import { StudioMenu, SHELL_PAGE_LABELS } from './shell/StudioMenu';
+import { CommandPalette } from './shell/CommandPalette';
+import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
 import { KeysDialog } from './KeysDialog';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
 import {
@@ -185,6 +187,8 @@ export function App() {
   const [platform, setPlatform] = useState<PreviewPlatform>(initial.platform);
   const [deviceId, setDeviceId] = useState<string>(initial.deviceId);
   const [zoom, setZoom] = useState<number>(0.64);
+  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
+  const [panelsHidden, setPanelsHidden] = useState<boolean>(false);
   const [resetSignal, setResetSignal] = useState<number>(0);
   const [animationReplayKey, setAnimationReplayKey] = useState<number>(0);
   const singleStageRef = useRef<HTMLDivElement>(null);
@@ -1380,6 +1384,151 @@ export function App() {
     );
   }, [flow.screens, pendingDelete]);
 
+  // ── Command palette and editor shortcuts (DESIGN.md → "Keyboard shortcuts") ──
+  const ZOOM_MIN = 0.45;
+  const ZOOM_MAX = 1;
+  const ZOOM_FIT = 0.64;
+  const zoomBy = (delta: number) =>
+    setZoom((z) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number((z + delta).toFixed(2)))));
+
+  const duplicateSelection = () => {
+    if (selection.kind === 'block') duplicateBlock(selection.blockId);
+    else duplicateScreen(selectedScreen);
+  };
+  const deleteSelection = () => {
+    if (selection.kind === 'block') deleteBlock(selection.blockId);
+    else if (selection.kind === 'frame' && flow.screens.length > 1) setPendingDelete(selectedScreen);
+  };
+  const goToEditor = (view?: CanvasView) => {
+    setPage('studio');
+    if (view) setCanvasView(view);
+  };
+  const togglePreview = () => {
+    goToEditor('single');
+    setInteractive((v) => !v);
+  };
+
+  const commands: Command[] = [
+    ...(['studio', 'templates', 'connect', 'mcp'] as const).map(
+      (target): Command => ({
+        id: `page-${target}`,
+        title: `Go to ${SHELL_PAGE_LABELS[target]}`,
+        group: 'Navigate',
+        keywords: 'page open switch',
+        disabled: page === target,
+        run: () => setPage(target),
+      }),
+    ),
+    { id: 'api-keys', title: 'API keys…', group: 'Navigate', keywords: 'publishable secret token', run: () => setKeysOpen(true) },
+    { id: 'undo', title: 'Undo', group: 'Edit', shortcut: 'mod+z', disabled: history.past.length === 0, run: undo },
+    { id: 'redo', title: 'Redo', group: 'Edit', shortcut: 'mod+shift+z', disabled: history.future.length === 0, run: redo },
+    {
+      id: 'duplicate',
+      title: selection.kind === 'block' ? 'Duplicate layer' : 'Duplicate screen',
+      group: 'Edit',
+      shortcut: 'mod+d',
+      keywords: 'copy clone',
+      run: () => {
+        goToEditor();
+        duplicateSelection();
+      },
+    },
+    {
+      id: 'delete',
+      title: selection.kind === 'block' ? 'Delete layer' : 'Delete screen…',
+      group: 'Edit',
+      shortcut: 'backspace',
+      keywords: 'remove',
+      disabled: selection.kind === 'block' ? selectedScreen.blocks.length <= 1 : selection.kind !== 'frame' || flow.screens.length <= 1,
+      run: deleteSelection,
+    },
+    { id: 'add-element', title: 'Add element…', group: 'Edit', keywords: 'insert block text image button', run: () => { goToEditor(); openAddElementModal(); } },
+    { id: 'add-screen', title: 'Add screen…', group: 'Edit', keywords: 'new page insert', run: () => { goToEditor(); setAddScreenModalOpen(true); } },
+    { id: 'view-device', title: 'Device view', group: 'View', keywords: 'single phone', disabled: page === 'studio' && canvasView === 'single', run: () => goToEditor('single') },
+    { id: 'view-canvas', title: 'Canvas view', group: 'View', keywords: 'flow map artboards', disabled: page === 'studio' && canvasView === 'map', run: () => goToEditor('map') },
+    { id: 'preview', title: interactive ? 'Stop preview' : 'Preview flow', group: 'View', shortcut: 'mod+enter', keywords: 'play run interactive', run: togglePreview },
+    { id: 'panels', title: panelsHidden ? 'Show panels' : 'Hide panels', group: 'View', shortcut: 'mod+backslash', keywords: 'sidebar focus', run: () => setPanelsHidden((v) => !v) },
+    { id: 'zoom-in', title: 'Zoom in', group: 'View', shortcut: 'mod+plus', run: () => { goToEditor('single'); zoomBy(0.08); } },
+    { id: 'zoom-out', title: 'Zoom out', group: 'View', shortcut: 'mod+minus', run: () => { goToEditor('single'); zoomBy(-0.08); } },
+    { id: 'zoom-fit', title: 'Zoom to fit', group: 'View', shortcut: 'shift+1', run: () => { goToEditor('single'); setZoom(ZOOM_FIT); } },
+    { id: 'zoom-100', title: 'Zoom to 100%', group: 'View', shortcut: 'shift+0', run: () => { goToEditor('single'); setZoom(ZOOM_MAX); } },
+    {
+      id: 'preview-mode',
+      title: previewColorMode === 'dark' ? 'Preview app in light mode' : 'Preview app in dark mode',
+      group: 'View',
+      keywords: 'appearance color scheme',
+      run: () => setPreviewColorMode((m) => (m === 'dark' ? 'light' : 'dark')),
+    },
+    {
+      id: 'studio-theme',
+      title: studioTheme === 'dark' ? 'Light interface' : 'Dark interface',
+      group: 'View',
+      keywords: 'theme appearance studio',
+      run: () => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+    },
+    ...flow.screens.map(
+      (screen, index): Command => ({
+        id: `screen-${screen.id}`,
+        title: `${index + 1}. ${screen.name}`,
+        group: 'Screens',
+        keywords: `go to screen ${screen.id}`,
+        run: () => {
+          goToEditor();
+          setSelectedScreenId(screen.id);
+          setSelection({ kind: 'frame' });
+        },
+      }),
+    ),
+  ];
+
+  // Latest actions for the window listener, without re-subscribing on every render.
+  const shortcutActions = useRef({ duplicateSelection, deleteSelection, togglePreview, zoomBy });
+  shortcutActions.current = { duplicateSelection, deleteSelection, togglePreview, zoomBy };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (matchShortcut(e, 'mod+k') || matchShortcut(e, 'mod+slash')) {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+        return;
+      }
+      if (paletteOpen || page !== 'studio') return;
+      const actions = shortcutActions.current;
+      if (matchShortcut(e, 'mod+backslash')) {
+        e.preventDefault();
+        setPanelsHidden((v) => !v);
+        return;
+      }
+      if (matchShortcut(e, 'mod+enter')) {
+        e.preventDefault();
+        actions.togglePreview();
+        return;
+      }
+      if (isTypingTarget(e.target) || document.querySelector('[aria-modal="true"]')) return;
+      if (matchShortcut(e, 'mod+d')) {
+        e.preventDefault();
+        if (!interactive) actions.duplicateSelection();
+      } else if ((matchShortcut(e, 'backspace') || matchShortcut(e, 'delete')) && !interactive) {
+        e.preventDefault();
+        actions.deleteSelection();
+      } else if (canvasView === 'single' && matchShortcut(e, 'mod+plus')) {
+        e.preventDefault();
+        actions.zoomBy(0.08);
+      } else if (canvasView === 'single' && matchShortcut(e, 'mod+minus')) {
+        e.preventDefault();
+        actions.zoomBy(-0.08);
+      } else if (canvasView === 'single' && matchShortcut(e, 'shift+1')) {
+        setZoom(ZOOM_FIT);
+      } else if (canvasView === 'single' && matchShortcut(e, 'shift+0')) {
+        setZoom(ZOOM_MAX);
+      } else if (canvasView === 'single' && matchShortcut(e, 'escape') && selection.kind !== 'frame') {
+        setSelection({ kind: 'frame' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [paletteOpen, page, canvasView, interactive, selection.kind]);
+
   const publishOta = async () => {
     if (!isFlowPublishable) {
       setPublishErrorOpen(true);
@@ -1511,6 +1660,19 @@ export function App() {
         )}
 
         <div className="topbar-right">
+          <button
+            type="button"
+            className="palette-trigger"
+            aria-label="Search commands"
+            aria-keyshortcuts="Meta+K Control+K"
+            onClick={() => setPaletteOpen(true)}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <kbd className="palette-kbd">{formatShortcut('mod+k')}</kbd>
+          </button>
           <AccountMenu onOpenKeys={() => setKeysOpen(true)} />
           <div className="history-group" role="group" aria-label="History">
             <button
@@ -1634,7 +1796,7 @@ export function App() {
           onOpenStudio={() => setPage('studio')}
         />
       ) : (
-      <main id="studio-main" className="workspace">
+      <main id="studio-main" className={`workspace${panelsHidden ? ' panels-hidden' : ''}`}>
         {/* Left Pane: Screens (Top) + Screen Layers Tree (Bottom) */}
         <nav className="pane left-pane" aria-label="Screens and Layers">
           {/* Screens Section */}
@@ -2158,6 +2320,7 @@ export function App() {
       />
 
       <KeysDialog open={keysOpen} onClose={closeKeys} />
+      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
       <ConfirmDeleteModal
         screen={pendingDelete}
         referencingCount={referencingCount}

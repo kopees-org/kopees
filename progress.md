@@ -424,3 +424,26 @@ User feedback: show official logos wherever the app names a platform, and make t
 - Connect app: a "Works with" row (Expo, React Native, iOS · Swift soon).
 
 **Verification:** build, typecheck and tests pass. Headless Chromium screenshots of the setup grid with two choices selected, and of the Connect header.
+
+### Iteration 25: Keyboard shortcuts and the ⌘K command palette (Phase 2 step 2.3)
+
+**What changed**
+- `src/shell/shortcuts.ts`: `matchShortcut` (⌘ on macOS, Ctrl elsewhere; Shift+digit by physical key; zoom keys on any layout), `formatShortcut`, `isTypingTarget` and `filterCommands`.
+- `src/shell/CommandPalette.tsx`: the ⌘K / ⌘/ palette.
+  - Combobox and listbox semantics; arrow keys, Enter, Esc; focus returns to where it was.
+  - It mounts fresh on each open, and Enter filters the live input so fast typing never runs a stale result.
+  - It covers navigation, API keys, undo/redo, duplicate/delete, add element/screen, Device/Canvas views, preview, panels, zoom, preview colour mode, interface theme, and every screen.
+  - Publishing is deliberately left out of it.
+- Global shortcuts in `App.tsx`: ⌘D, ⌫/⌦, ⌘+/⌘−, ⇧1/⇧0, ⌘\ (hide panels), ⌘↵ (preview), Esc (select the screen). They're ignored while typing or when a dialog is open.
+- A top-bar search button shows the platform's shortcut.
+
+**Self-review fix:** the 2.2 hover actions on screen rows covered the right half of the row, so clicks there didn't select the screen. Only the buttons take clicks now.
+
+**Verification**
+- 9 new unit tests for the shortcut helpers.
+- A headless Chromium run:
+  - the palette opens, searches, runs "Canvas view", closes and reopens clean;
+  - ⌘D duplicates a layer (3→4) and ⌘Z undoes it;
+  - Esc then ⌘D duplicates the screen (7→8);
+  - ⇧0 gives 100% and ⇧1 gives 64%;
+  - ⌘\ hides the panels.
