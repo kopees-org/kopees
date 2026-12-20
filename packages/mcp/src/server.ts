@@ -187,7 +187,7 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
     'kopees://catalog/elements',
     {
       title: 'Composable Element Catalog',
-      description: 'All 15 composable block types that can be added to any screen.',
+      description: 'The composable block types that can be added to any screen.',
       mimeType: 'application/json',
     },
     async (uri) => ({

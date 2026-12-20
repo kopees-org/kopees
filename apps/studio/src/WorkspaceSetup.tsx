@@ -34,7 +34,6 @@ const PLATFORM_OPTIONS: Array<{
 
 const USE_CASE_OPTIONS: Array<{ id: UseCase; label: string; hint: string }> = [
   { id: 'onboarding', label: 'Onboarding flow', hint: 'Welcome, quiz, personalization' },
-  { id: 'paywall', label: 'Paywall', hint: 'Plans, trial timeline, upsell' },
   { id: 'feature-tour', label: 'Feature tour', hint: "Show what's new" },
   { id: 'survey', label: 'Survey', hint: 'Ask questions, collect answers' },
   { id: 'other', label: 'Something else', hint: 'Start from a blank canvas' },

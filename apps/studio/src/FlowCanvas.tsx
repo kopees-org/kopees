@@ -1223,12 +1223,12 @@ export function FlowCanvas({
                   />
                 </div>
 
-                {/* Output Port (Right — Drag to connect to another screen or Paywall!) */}
+                {/* Output port (right): drag to connect to another screen or to Finish */}
                 <button
                   type="button"
                   className={`flowmap-port port-out ${isDisconnected ? 'disconnected' : ''}`}
                   aria-label={`Connect ${node.screen.name} to another screen`}
-                  title="Drag to connect to another screen or Paywall Handoff"
+                  title="Drag to connect to another screen or to Finish"
                   onPointerDown={(e) => startWireConnect(e, node)}
                 >
                   <span className="port-dot" aria-hidden="true" />
@@ -1251,7 +1251,7 @@ export function FlowCanvas({
                       : isUnreachable
                         ? 'Unreachable · Connect into flow'
                         : isDeadEnd
-                          ? 'Dead end · Connect to Paywall'
+                          ? 'Dead end · Connect to Finish'
                           : 'Broken link'}
                   </span>
                 </button>
@@ -1260,7 +1260,7 @@ export function FlowCanvas({
           );
         })}
 
-        {/* Draggable Paywall Handoff Terminal */}
+        {/* Draggable Finish terminal: the flow ends here and onComplete runs */}
         <div
           className={`flowmap-terminal ${
             wireDrag?.hoverTargetId === COMPLETE_TARGET ? 'wire-target' : ''
@@ -1269,7 +1269,7 @@ export function FlowCanvas({
           onPointerDown={(e) =>
             startOtherDrag(e, 'terminal', 'terminal', completeNode.x, completeNode.y)
           }
-          title="Drag to reposition paywall node, or drop a wire here to complete flow"
+          title="Drag to move Finish, or drop a wire here to end the flow"
         >
           <div
             className={`flowmap-port port-in ${
@@ -1278,7 +1278,7 @@ export function FlowCanvas({
             aria-hidden="true"
           />
           <span className="terminal-dot" aria-hidden="true" />
-          <strong>Paywall Handoff</strong>
+          <strong>Finish</strong>
           <span translate="no">onComplete(answers)</span>
         </div>
 

@@ -49,13 +49,13 @@ describe('filterCommands', () => {
     cmd('dup', 'Duplicate selection', { keywords: 'copy clone' }),
     cmd('zoom', 'Zoom to 100%', { group: 'View' }),
     cmd('pub', 'Publish to apps', { disabled: true }),
-    cmd('screen', 'Go to screen: Paywall', { group: 'Screens' }),
+    cmd('screen', 'Go to screen: All set', { group: 'Screens' }),
   ];
 
   it('matches every word against title, keywords and group, hiding disabled commands', () => {
     expect(filterCommands(commands, '').map((c) => c.id)).toEqual(['dup', 'zoom', 'screen']);
     expect(filterCommands(commands, 'copy').map((c) => c.id)).toEqual(['dup']);
-    expect(filterCommands(commands, 'screen pay').map((c) => c.id)).toEqual(['screen']);
+    expect(filterCommands(commands, 'screen all').map((c) => c.id)).toEqual(['screen']);
     expect(filterCommands(commands, 'publish')).toEqual([]);
   });
 

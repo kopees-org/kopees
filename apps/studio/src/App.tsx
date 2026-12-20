@@ -994,7 +994,7 @@ export function App() {
       const srcScreen = flow.screens.find((s) => s.id === edge.sourceScreenId);
       const tgtName =
         edge.targetId === COMPLETE_TARGET
-          ? 'Paywall Handoff'
+          ? 'Finish'
           : flow.screens.find((s) => s.id === edge.targetId)?.name ?? edge.targetId;
 
       commitFlow((prev) => ({
@@ -1032,7 +1032,7 @@ export function App() {
       const srcScreen = flow.screens.find((s) => s.id === sourceScreenId);
       const tgtName =
         targetId === COMPLETE_TARGET
-          ? 'Paywall Handoff'
+          ? 'Finish'
           : flow.screens.find((s) => s.id === targetId)?.name ?? targetId;
 
       commitFlow((prev) => ({
@@ -1181,7 +1181,7 @@ export function App() {
       const srcName = flow.screens.find((s) => s.id === edge.sourceScreenId)?.name ?? 'Screen';
       const tgtName =
         edge.targetId === COMPLETE_TARGET
-          ? 'Paywall Handoff'
+          ? 'Finish'
           : flow.screens.find((s) => s.id === edge.targetId)?.name ?? 'Next Screen';
 
       commitFlow((prev) => {
@@ -2324,7 +2324,7 @@ export function App() {
                 flow.screens.find((s) => s.id === pendingInsertEdge.sourceScreenId)?.name ?? 'Screen'
               }” → “${
                 pendingInsertEdge.targetId === COMPLETE_TARGET
-                  ? 'Paywall Handoff'
+                  ? 'Finish'
                   : flow.screens.find((s) => s.id === pendingInsertEdge.targetId)?.name ?? 'Screen'
               }”.`
             : undefined

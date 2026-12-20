@@ -27,7 +27,7 @@
   - `feature_list`: **add/edit/remove feature items** (icon, title, description).
   - `comparison`: before/after labels, **add/edit/remove comparison rows**.
   - `loader`: duration, **add/edit/remove loader steps**.
-  - `paywall_handoff`: offering key, **add/edit/remove trial timeline steps**.
+  - `paywall_handoff` (legacy since 2026-12-21; onboarding only): offering key, **add/edit/remove trial timeline steps**. Still editable in older flows, no longer in the Add menus.
   - `badge`, `media`, `button` (including `permissionType`), `spacer`, `text_input`, `permission`, `hero`, `media_showcase`, `custom`: 100% editable.
 
 ## Deliverable 5: Production Verification & Autonomous Self-Review
@@ -112,6 +112,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [ ] U.8 Workspace home: flow cards grid.
 - [ ] U.9 Settings page: Account, General, Members, API keys, Usage, Danger zone.
 - [ ] U.10 A/B tests page per flow: tests list, Setup (variants, traffic split, platforms, new installs only, goal, stop rule) and Results (verdict, KPIs, cumulative chart, chance to beat control, promote). Saving or promoting confirms first (invariant 6).
+- [x] Onboarding-only scope: "Finish" replaces "Paywall Handoff" across Studio, core messages and MCP. The trial timeline block is legacy (renders and edits, not offered). Demo flow, starter flows and templates have no paywall screens.
 - [ ] U.11 Analytics page: chart types (Flow, Engagement, Delivery), platform switch, grain and range, Filter, Breakdown by variant or platform, annotations, hover tooltips, screen funnel; Ask bar wired in Phase 3. Built on `POST /v1/events` and `/v1/studio/analytics`.
 
 ## Deliverable 10: Regional data and latency (launch plan, Phase 1b)

@@ -476,8 +476,8 @@ export function PhonePreview({
               </div>
               <h3 className="phone-complete-title">Onboarding Complete</h3>
               <p className="phone-complete-sub" style={{ color: theme.textSecondary }}>
-                Host app receives <code translate="no">onComplete(answers)</code> and launches your
-                paywall.
+                Your app receives <code translate="no">onComplete(answers)</code> and takes over
+                from here.
               </p>
               <pre className="answers-dump" translate="no">
                 {JSON.stringify(session.answers, null, 2)}

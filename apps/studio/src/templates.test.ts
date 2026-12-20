@@ -68,3 +68,17 @@ describe('@kopees/studio templates & composable elements', () => {
     expect(composed.blocks.length).toBeGreaterThanOrEqual(7);
   });
 });
+
+describe('onboarding-only scope', () => {
+  it('does not offer the legacy trial timeline in the Add menus', () => {
+    expect(ELEMENT_CATALOG.map((e) => e.kind)).not.toContain('paywall_handoff');
+    expect(SCREEN_TEMPLATES.map((t) => t.kind)).not.toContain('paywall_handoff');
+  });
+
+  it('ships app templates without paywall or trial screens', () => {
+    for (const template of APP_ONBOARDING_TEMPLATES) {
+      expect(JSON.stringify(template.flow), template.id).not.toMatch(/paywall|free trial/i);
+      expect(validateFlowGraph(template.flow), template.id).toEqual([]);
+    }
+  });
+});

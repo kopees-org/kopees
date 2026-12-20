@@ -632,3 +632,24 @@ User feedback: show official logos wherever the app names a platform, and make t
 - Scope decision: Kopees is onboarding only. There are no paywall features, and no paywall wording appears in copy, metrics, samples or templates.
 - Deliverable 11 changes: U.1 ticked, U.2 and U.6 detailed, and U.10 (A/B tests page) and U.11 (Analytics page) added.
 - Verification: docs only, so there is no build impact.
+
+### Iteration 35: Onboarding only: "Finish" replaces "Paywall Handoff"
+
+- The maintainer decided Kopees is strictly onboarding: no paywall features and no paywall copy.
+- The end of a flow is now **Finish** everywhere:
+  - the canvas terminal node;
+  - the "Finish flow" button action and the "Finish" next-target option;
+  - the publish issue label ("No Path to Finish");
+  - the core validation messages;
+  - the MCP descriptions and simulation summary;
+  - the preview completion text.
+- The legacy `paywall_handoff` (trial timeline) block stays in the schema, the SDK renderer, Studio's preview and the Inspector, so published flows keep working and stay editable. The Inspector marks it as legacy. It is no longer in Studio's Add Element or Add Screen menus or in the MCP catalogs. MCP enums still accept it, so this is not a breaking change.
+- Content changes:
+  - `DEMO_FLOW` ends on a "Plan Ready" feature list.
+  - The MCP starter flows (SaaS, Wellness, Creator) end on an "All Set" screen.
+  - The four app templates end on a plan-ready screen.
+  - The "paywall" use case is gone from workspace setup (Studio and API).
+  - The SDK snippets use `onFinished` instead of `presentPaywall`.
+  - The ROADMAP non-goal was rewritten.
+- New tests: the catalogs and Add menus don't offer the block, and the starter flows, demo flow and app templates are valid with no paywall or trial copy.
+- Verification: build, typecheck and 172 tests pass. Bundle size: initial 81.0 kB, editor 165.5 kB gzip.

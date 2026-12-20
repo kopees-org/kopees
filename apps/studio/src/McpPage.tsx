@@ -276,7 +276,7 @@ const STARTER_PROMPTS = [
   {
     title: 'Design & Theme Refresh',
     prompt:
-      'Switch the Kopees flow to the Framer Spotlight theme, tighten the welcome headline to 30px bold, and add a "Before vs After" comparison screen before the paywall.',
+      'Switch the Kopees flow to the Framer Spotlight theme, tighten the welcome headline to 30px bold, and add a "Before vs After" comparison screen before the last screen.',
   },
   {
     title: 'Branching & Prototype Check',
