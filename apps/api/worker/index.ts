@@ -17,10 +17,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { AnalyticsEvent, Flow, PlacementConfig } from '@kopees/core';
-import { createApiApp, flowFetchHeartbeat, respondWithFlow } from '../src/app.js';
+import { createApiApp, flowFetchHeartbeat, requestedWorkspace, respondWithFlow } from '../src/app.js';
 import {
   SessionResolver,
-  WORKSPACE_SELECT_HEADER,
   isAuthRoute,
   readSessionCookie,
   type AuthOptions,
@@ -298,7 +297,7 @@ async function workspaceOf(c: Context<{ Bindings: Env }>): Promise<{ id: string;
     const token = readSessionCookie(c);
     const sessions = token ? sessionsFor(c.env) : undefined;
     if (sessions) {
-      const session = await sessions.resolve(token, c.req.header(WORKSPACE_SELECT_HEADER) || undefined);
+      const session = await sessions.resolve(token, requestedWorkspace(c));
       if (session.status === 'forbidden') return c.json({ error: "You're not a member of that workspace" }, 403);
       if (session.status === 'ok') return { id: session.workspaceId, keyPrefix: null };
     }

@@ -166,6 +166,14 @@ function actorOf(caller: ResolvedCaller): string {
   return caller.keyPrefix ?? (caller.kind === 'secret' ? 'workspace-key' : 'local-dev');
 }
 
+/**
+ * The workspace a signed-in Studio asks for: the X-Kopees-Workspace header, or `?workspace=`
+ * on GET requests (EventSource can't send headers).
+ */
+export function requestedWorkspace(c: Context): string | undefined {
+  return c.req.header(WORKSPACE_SELECT_HEADER) || (c.req.method === 'GET' ? c.req.query('workspace') : undefined) || undefined;
+}
+
 /** Secret keys and signed-in users may edit, publish and manage keys. */
 function canWrite(caller: ResolvedCaller): boolean {
   return caller.kind === 'secret' || caller.kind === 'session';
@@ -245,7 +253,7 @@ export function createApiApp(options: ApiOptions = {}) {
 
     // No key: a signed-in browser session, if there is one.
     if (!key && sessions && !isAuthRoute(c.req.path)) {
-      const session = await sessions.resolve(readSessionCookie(c), c.req.header(WORKSPACE_SELECT_HEADER) || undefined);
+      const session = await sessions.resolve(readSessionCookie(c), requestedWorkspace(c));
       if (session.status === 'forbidden') {
         return c.json({ error: "You're not a member of that workspace" }, 403);
       }

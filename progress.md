@@ -281,3 +281,20 @@
   - the PKCE challenge matches the verifier; forged state, unverified email and open redirects are rejected; sign-out; an unconfigured provider gets 404.
 - Typecheck ✅.
 - Through the dev proxy: `start` redirects to GitHub with `redirect_uri=http://localhost:5173/v1/auth/github/callback`.
+
+### Iteration 17: Studio sign-in, workspace switcher and API keys (Phase 1 step 1.5)
+
+**Studio**
+- `AuthGate.tsx` (wraps `<App>` in `main.tsx`):
+  - no sign-in on the server: workspace-key mode, exactly as before;
+  - signed in: session mode, reopening the last workspace if the user still belongs to it;
+  - otherwise `SignInScreen.tsx`, which shows the configured providers, readable `auth_error` messages, and "Use a workspace key instead" (remembered in the browser).
+- `apiConfig.ts` session mode: `credentials: 'include'` plus `X-Kopees-Workspace`, and never an API key. A 401 sends the user back to sign-in. The SSE URL uses `?workspace=` with `withCredentials`.
+- `AccountMenu.tsx` in the top bar: avatar or initials, workspace switcher (`menuitemradio`; switching reloads for a clean draft), API keys, sign-out. In key mode it offers API keys and changing the key.
+- `KeysDialog.tsx`: create publishable or secret keys (shown once, with copy), list by prefix with last-used date, revoke with an inline confirmation; 501 explained. Styles in `auth.css`, with no `transition: all` and reduced motion respected.
+
+**API:** a session's workspace can also be chosen with `?workspace=` on GET, because EventSource can't send headers. This applies on Node and at the Worker edge.
+
+**Verification**
+- `npm test`: Studio 26 tests, including sign-in screen, workspace choice, account menu, keys table and session-mode headers. Build and typecheck ✅.
+- Your GitHub local OAuth app: credentials checked against GitHub's token endpoint (`bad_verification_code` for a dummy code, meaning the ID and secret are valid). Through the dev servers: providers `["github"]`, `/me` 401, and `start` → GitHub login with `redirect_uri=http://localhost:5173/v1/auth/github/callback`.
