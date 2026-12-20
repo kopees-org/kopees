@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { API_REQUIRES_KEY, apiFetch, workspaceEventsUrl } from './apiConfig';
+import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import { AccountMenu } from './AccountMenu';
+import { KeysDialog } from './KeysDialog';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
 import {
   COMPLETE_TARGET,
@@ -215,6 +217,8 @@ export function App() {
   const [publishing, setPublishing] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState>({ kind: 'idle', msg: '' });
   const [mcpLiveConnected, setMcpLiveConnected] = useState<boolean>(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const closeKeys = useCallback(() => setKeysOpen(false), []);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
   const [sdkClock, setSdkClock] = useState(() => Date.now());
@@ -379,7 +383,7 @@ export function App() {
     if (typeof EventSource === 'undefined') return;
     const eventsUrl = workspaceEventsUrl();
     if (!eventsUrl) return; // Hosted API and no key entered: Studio keeps working offline.
-    const es = new EventSource(eventsUrl);
+    const es = new EventSource(eventsUrl, eventSourceInit());
 
     es.onopen = () => {
       setMcpLiveConnected(true);
@@ -1548,6 +1552,7 @@ export function App() {
         )}
 
         <div className="topbar-right">
+          <AccountMenu onOpenKeys={() => setKeysOpen(true)} />
           <div className="history-group" role="group" aria-label="History & Theme">
             <button
               type="button"
@@ -2202,6 +2207,7 @@ export function App() {
         onSelect={handleAddElement}
       />
 
+      <KeysDialog open={keysOpen} onClose={closeKeys} />
       <ConfirmDeleteModal
         screen={pendingDelete}
         referencingCount={referencingCount}

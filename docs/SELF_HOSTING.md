@@ -165,6 +165,7 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 - **Locally**, put these in `.env.local` at the repo root (it's gitignored, and `npm run dev` loads it). Use `http://localhost:5173` as the origin in the callback URLs: Studio's dev server proxies `/v1` to the API.
 - **On Cloudflare**, sign-in needs the D1 database (see [C](#c-your-own-cloudflare-account)). Put the client ids, `AUTH_BASE_URL` and `STUDIO_URL` under `[vars]` in `wrangler.toml`, and the secrets in with `npx wrangler secret put GITHUB_CLIENT_SECRET`.
 - Sessions are HttpOnly cookies that last 30 days, and only a hash of each token is stored. Only verified email addresses are accepted.
+- With sign-in on, Studio opens on a sign-in screen. The account menu (top right) switches workspaces, manages API keys and signs out. **Use a workspace key instead** on the sign-in screen keeps the old key-based login, and is remembered in that browser.
 - Studio and the API must share a site (for example `studio.example.com` and `api.example.com`), because the session cookie is `SameSite=Lax`.
 
 ## Check that your app is connected

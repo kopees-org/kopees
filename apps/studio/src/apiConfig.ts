@@ -1,5 +1,11 @@
 /**
- * Where Kopees Studio talks to the Edge API.
+ * Where Kopees Studio talks to the Edge API, and how it authenticates.
+ *
+ * Two modes:
+ * - **key** (default): the workspace key, sent as X-API-Key. Self-hosting and local dev.
+ * - **session**: signed in with GitHub/Google. The API's HttpOnly cookie rides along
+ *   (`credentials: 'include'`) and X-Kopees-Workspace picks one of the user's workspaces.
+ *   `AuthGate` switches to this mode when the server offers sign-in and the user signs in.
  *
  * - Local dev: VITE_API_URL is unset, so requests stay same-origin and the Vite dev
  *   server proxies /v1, /mcp and /health to http://localhost:8787 (no key required).
@@ -22,6 +28,80 @@ export const MCP_HTTP_URL = `${PUBLIC_API_URL}/mcp`;
 export const API_REQUIRES_KEY = API_BASE !== '';
 
 const KEY_STORAGE = 'kopees.workspaceKey';
+const WORKSPACE_STORAGE = 'kopees.workspace';
+const AUTH_MODE_STORAGE = 'kopees.authMode';
+
+/** Fired on window when the session is gone (401 in session mode). AuthGate shows sign-in. */
+export const SIGNED_OUT_EVENT = 'kopees:signed-out';
+
+let sessionWorkspace: string | null = null;
+
+/** Session mode on, acting in `workspaceId`. */
+export function enableSessionAuth(workspaceId: string): void {
+  sessionWorkspace = workspaceId;
+  storage()?.setItem(WORKSPACE_STORAGE, workspaceId);
+}
+
+export function isSessionAuth(): boolean {
+  return sessionWorkspace !== null;
+}
+
+/** The workspace last picked in this browser (session mode). */
+export function getStoredWorkspace(): string | null {
+  return storage()?.getItem(WORKSPACE_STORAGE) ?? null;
+}
+
+/** "Use a workspace key instead": remembered so self-hosters aren't asked to sign in again. */
+export function prefersKeyAuth(): boolean {
+  return storage()?.getItem(AUTH_MODE_STORAGE) === 'key';
+}
+
+export function setPrefersKeyAuth(value: boolean): void {
+  const s = storage();
+  if (!s) return;
+  if (value) s.setItem(AUTH_MODE_STORAGE, 'key');
+  else s.removeItem(AUTH_MODE_STORAGE);
+}
+
+/** Where a "Continue with GitHub/Google" button goes. Returns to the current Studio page. */
+export function signInUrl(provider: string): string {
+  const back = typeof window === 'undefined' ? '/' : `${window.location.pathname}${window.location.search}`;
+  return apiUrl(`/v1/auth/${provider}/start?return=${encodeURIComponent(back)}`);
+}
+
+export interface SessionInfo {
+  user: { id: string; email: string; name: string | null; avatarUrl: string | null };
+  workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member' }>;
+}
+
+/** Providers this server offers ([] when sign-in is off or the API is unreachable). */
+export async function fetchProviders(): Promise<string[]> {
+  try {
+    const res = await fetch(apiUrl('/v1/auth/providers'), { credentials: 'include' });
+    if (!res.ok) return [];
+    return ((await res.json()) as { providers?: string[] }).providers ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** The signed-in user, or null. */
+export async function fetchSession(): Promise<SessionInfo | null> {
+  try {
+    const res = await fetch(apiUrl('/v1/auth/me'), { credentials: 'include' });
+    return res.ok ? ((await res.json()) as SessionInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await fetch(apiUrl('/v1/auth/logout'), { method: 'POST', credentials: 'include' });
+  } finally {
+    sessionWorkspace = null;
+  }
+}
 const DEV_KEY = 'dev_studio_key';
 
 function storage(): Storage | null {
@@ -67,6 +147,16 @@ export function apiUrl(path: string): string {
  * the key again (once) and retries, so a wrong or rotated key can be corrected in place.
  */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  if (sessionWorkspace) {
+    const res = await fetch(apiUrl(path), {
+      ...init,
+      credentials: 'include',
+      headers: { ...(init.headers as Record<string, string> | undefined), 'X-Kopees-Workspace': sessionWorkspace },
+    });
+    if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    return res;
+  }
+
   const send = (key: string) =>
     fetch(apiUrl(path), {
       ...init,
@@ -83,7 +173,13 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 
 /** SSE stream URL. EventSource cannot send headers, so the key goes in the query string. */
 export function workspaceEventsUrl(): string | null {
+  if (sessionWorkspace) return apiUrl(`/v1/workspace/events?workspace=${encodeURIComponent(sessionWorkspace)}`);
   const key = ensureWorkspaceKey();
   if (API_REQUIRES_KEY && !key) return null;
   return apiUrl(`/v1/workspace/events${API_REQUIRES_KEY ? `?key=${encodeURIComponent(key)}` : ''}`);
+}
+
+/** EventSource options: send the session cookie in session mode. */
+export function eventSourceInit(): EventSourceInit {
+  return sessionWorkspace ? { withCredentials: true } : {};
 }
