@@ -10,7 +10,7 @@
 
 ## How the API runs on Workers
 
-- The whole Hono API runs inside **one Durable Object** (`KopeesHub`, named `default`). It owns the live workspace, the SSE subscribers, published placements and analytics. MCP edits therefore stream to every open Studio exactly as on the Node dev server.
+- The Hono API runs inside **one Durable Object per workspace** (`KopeesHub`; the `default` workspace's object is named `default`). Each owns its workspace's live draft, SSE subscribers, published placements and analytics. MCP edits therefore stream to every open Studio exactly as on the Node dev server. The edge Worker picks the object from the caller's key, through D1, once the `DB` binding exists. Until then everything is `default`.
 - State is saved in the Durable Object's SQLite storage and restored when it wakes. That covers the draft flow, revision, Studio view state, activity log, the last 20 undo steps, published placements and up to 50,000 analytics events.
 - Publishing writes the placement to **KV**. `GET /v1/flows/:placement`, the request every app install makes, is answered from KV at the edge without touching the Durable Object. KV is eventually consistent, so a new publish can take up to about 60 seconds to reach every region. That is in line with the flow's own `Cache-Control: max-age=30`.
 - **Auth:** everything except `/health`, `GET /v1/flows/:placement` and `POST /v1/events` requires the workspace key (`STUDIO_API_KEY`). Send it as `X-API-Key`, as `Authorization: Bearer`, or as `?key=` (the SSE stream only). If the secret is missing, the Worker returns 500 rather than falling back to a dev key.
@@ -84,6 +84,6 @@ npm run dev:worker      # http://localhost:8787 inside workerd, with local DO + 
 
 ## Known limits
 
-- **One shared workspace and one key.** Everyone who has the key edits the same live draft and can publish. Per-user accounts or multiple workspaces would mean adding auth (for example Cloudflare Access in front of app.kopees.com) and one Durable Object per workspace (`idFromName(workspaceId)`).
-- **Analytics live in a single Durable Object.** That is fine at launch scale. For high event volume, move `/v1/events` to Workers Analytics Engine or Queues → D1.
+- **Accounts are coming.** Per-workspace Durable Objects and API keys are built, and turn on with the D1 binding (launch plan step 1.7). Sign-in (step 1.4) is next. Until then, everyone with `STUDIO_API_KEY` edits the `default` workspace.
+- **Analytics live in each workspace's Durable Object.** That is fine at launch scale. For high event volume, move `/v1/events` to Workers Analytics Engine or Queues → D1.
 - **The key is stored in the browser's localStorage,** so anyone with access to that browser profile can read it. Rotate it with `wrangler secret put STUDIO_API_KEY`.

@@ -70,8 +70,8 @@
 
 - [x] 1.1 SQL storage: one migration set for Cloudflare D1 and `node:sqlite`; workspace-scoped `SqlFlowRepository`; flow version history and audit log; `DATABASE_PATH` persistence for self-hosting; shared repository contract tests.
 - [x] 1.2 API keys: `kp_sec_…` and `kp_pub_…` keys, SHA-256 hashed, revocable, audited; requests routed to the key's workspace; `/v1/keys` create, list and revoke; isolation tests (A can't read B's flows, analytics or keys); keyless requests keep using `default`.
-- [x] 1.2 Live SDK check: per-workspace `sdk_installs` heartbeats (no PII), the `GET /v1/studio/sdk-status` route and `sdk_heartbeat` SSE events (also from the Worker's KV fast path over Durable Object RPC); Studio **Connect app** page; SDK `publishableKey`, `appVersion`, `debug`, dev-build fallback warnings and `verifyKopeesSetup()`.
-- [ ] 1.3 One Durable Object per workspace, with KV keyed per workspace.
+- [x] 1.2 Live SDK check (deployed to production on 2026-12-20, smoke-tested): per-workspace `sdk_installs` heartbeats (no PII), the `GET /v1/studio/sdk-status` route and `sdk_heartbeat` SSE events (also from the Worker's KV fast path over Durable Object RPC); Studio **Connect app** page; SDK `publishableKey`, `appVersion`, `debug`, dev-build fallback warnings and `verifyKopeesSetup()`.
+- [x] 1.3 One Durable Object per workspace (the edge resolves keys through D1, and the object binds to its workspace and re-checks keys), KV keyed per workspace with `default`'s keys unchanged. Off until the D1 binding exists (1.7). Verified with `wrangler dev` and local D1.
 - [ ] 1.4 GitHub and Google sign-in with sessions (owner: user creates the OAuth apps).
 - [ ] 1.5 Studio sign-in, workspace switcher and keys page.
 - [ ] 1.6 Security baseline: rate limits, CORS, CSP, audit coverage.

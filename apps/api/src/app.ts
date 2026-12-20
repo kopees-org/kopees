@@ -21,7 +21,7 @@ import {
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
-import { CallerResolver, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
+import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
 import { LiveWorkspaceService } from './workspace.js';
 
 export interface ApiOptions {
@@ -33,6 +33,8 @@ export interface ApiOptions {
   openWorkspaceRepo?: (workspaceId: string) => Promise<FlowRepository>;
   /** Prebuilt workspace router (the Cloudflare Durable Object passes its own). */
   router?: WorkspaceRouter;
+  /** The workspace `/health` reports on. Defaults to `default`. */
+  primaryWorkspaceId?: string;
   /** Workspaces and API keys. Without it only STUDIO_API_KEY works and /v1/keys returns 501. */
   keys?: KeyStore;
   /** The `default` workspace's secret key (STUDIO_API_KEY). */
@@ -164,6 +166,7 @@ export function createApiApp(options: ApiOptions = {}) {
   const studioApiKey = options.studioApiKey ?? readEnv('STUDIO_API_KEY') ?? 'dev_studio_key';
   const requireAuth = options.requireAuth ?? readEnv('REQUIRE_AUTH') === '1';
   const callers = new CallerResolver(keys, studioApiKey);
+  const primaryWorkspaceId = options.primaryWorkspaceId ?? 'default';
 
   const app = new Hono<AppEnv>();
 
@@ -221,13 +224,20 @@ export function createApiApp(options: ApiOptions = {}) {
     }
 
     c.set('caller', caller);
-    c.set('ws', await router.get(caller.workspaceId));
+    try {
+      c.set('ws', await router.get(caller.workspaceId));
+    } catch (err) {
+      // A valid key for a workspace this instance doesn't serve. On Cloudflare each Durable
+      // Object serves one workspace, so this also stops cross-workspace access there.
+      if (err instanceof UnknownWorkspaceError) return c.json({ error: 'Workspace not found' }, 404);
+      throw err;
+    }
     return next();
   });
 
   // Healthcheck
   app.get('/health', async (c) => {
-    const workspace = (await router.get('default')).live;
+    const workspace = (await router.get(primaryWorkspaceId)).live;
     return c.json({
       ok: true,
       schemaVersion: CURRENT_SCHEMA_VERSION,

@@ -348,3 +348,29 @@ describe('SDK detection', () => {
     expect((await app.request('/v1/flows/x', { headers: { 'X-API-Key': `kp_pub_${'C'.repeat(32)}` } })).status).toBe(401);
   });
 });
+
+describe('an instance that serves one workspace (a Cloudflare Durable Object)', () => {
+  it('serves its own workspace and answers 404 to keys for any other', async () => {
+    const keys = new InMemoryKeyStore();
+    const a = await workspaceWithKeys(keys, 'A');
+    const b = await workspaceWithKeys(keys, 'B');
+    const { WorkspaceRouter } = await import('./tenancy.js');
+    const repo = new InMemoryFlowRepository({ placements: [], events: [] });
+    const app = createApiApp({
+      router: new WorkspaceRouter({ workspaceId: a.id, defaultRepo: repo }),
+      primaryWorkspaceId: a.id,
+      keys,
+      studioApiKey: LEGACY,
+      requireAuth: true,
+    });
+
+    expect((await publish(app, a.secret, flowFor('mine', 'A'))).status).toBe(200);
+    expect((await app.request('/v1/flows/mine', { headers: { 'X-API-Key': a.publishable } })).status).toBe(200);
+    expect((await app.request('/v1/flows/mine', { headers: { 'X-API-Key': b.publishable } })).status).toBe(404);
+    expect((await app.request('/v1/studio/placements', { headers: { 'X-API-Key': b.secret } })).status).toBe(404);
+    // Keyless and legacy-key requests belong to `default`, which this instance doesn't serve.
+    expect((await app.request('/v1/flows/mine')).status).toBe(404);
+    expect((await app.request('/v1/workspace', { headers: { 'X-API-Key': LEGACY } })).status).toBe(404);
+    expect((await app.request('/health')).status).toBe(200);
+  });
+});
