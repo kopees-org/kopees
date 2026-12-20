@@ -43,6 +43,7 @@ AUTH_BASE_URL = "https://api.kopees.com"
 #   npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
 #   npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
 GOOGLE_CLIENT_ID = "994101787021-f47q6at890gpti4lb7l430228c0nior3.apps.googleusercontent.com"
-# GITHUB_CLIENT_ID = ""   # production GitHub OAuth app (callback https://api.kopees.com/v1/auth/github/callback)
+# Production GitHub OAuth app (callback https://api.kopees.com/v1/auth/github/callback).
+GITHUB_CLIENT_ID = "Ov23liXrM1RDieO8lyUH"
 
 # Secret (never commit): npx wrangler secret put STUDIO_API_KEY
