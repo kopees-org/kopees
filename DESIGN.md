@@ -658,8 +658,12 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   | Settings | `⌥5` |
 
   Below the modes: Go to workspace, Quick actions (`⌘K`), Templates, MCP & agents, then the File, Edit, View and Help submenus. Modes appear as their pages ship, and their numbers never change. Mode shortcuts work on every page, but not while typing.
-- **Left panel (260px, resizable, width remembered):** Screens, Layers and Assets tabs; a search field; titled sections with a "+".
-- **Right panel (300px, resizable, width remembered):** Agent and Style tabs.
+- **Left panel (248px by default, 200–420px):** Screens, Layers and Assets tabs (arrow keys move between tabs, and the last tab is remembered), then one search field that filters the open tab by every word typed.
+  - Screens: the flow's screens with their actions. Double-click a screen to open its layers.
+  - Layers: the selected screen's layers by region (Header, Page content, Footer).
+  - Assets: the media the flow uses (click to select where it's used) and the theme colors for the previewed mode (click to copy the hex).
+- **Resizing:** both side panels resize from their inner edge (`role="separator"`). Dragging writes the width once per frame without re-rendering the editor. Arrow keys resize by 8px (`⇧` 32px), and Home or a double-click resets. Widths are remembered per browser, and the right panel goes from 260 to 460px (288px by default).
+- **Right panel:** Agent and Style tabs.
   - Style starts with a row of alignment icons. Below it are the selection's name and its Region (Header, Page, Footer), Size (Fixed, Fill, Fit) and Position (live X and Y), then Appearance. Sections such as Effects, Motion and Visibility stay empty until "+" adds a property.
   - Agent is hidden when no AI key is configured. Phase 3 fills it: a chat picker, "new chat", tool steps, "Undo all", a "Publish?" button that still asks for confirmation, and the daily quota ("12 of 50 today").
 - **Floating view bar (44px, centred 18px above the bottom):** Device / Canvas, light/dark preview and, in Device view, zoom. In Canvas view, select (`V`) and hand (`H`) stay in the flow map's own toolbar. A 14px radius, the elevated panel color, a 1px border and a soft shadow. It holds view controls only.

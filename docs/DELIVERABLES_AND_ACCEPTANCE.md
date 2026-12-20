@@ -104,7 +104,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 
 - [x] U.1 "Studio UX v2" spec in `DESIGN.md`; mockups signed off by the maintainer (2026-12-21). Scope note: onboarding only, no paywall features or copy.
 - [x] U.2 Top bar v2 (insert tools; flow name and placement; undo/redo, issue count, Preview, blue Publish at AA contrast), Studio menu with mode shortcuts (Editor ⌥1 and Connect ⌥4 now; A/B tests ⌥2, Analytics ⌥3 and Settings ⌥5 reserved for U.9–U.11) plus Quick actions, and the floating view bar (Device/Canvas, light/dark, zoom).
-- [ ] U.3 Left panel tabs (Screens, Layers, Assets) with search; resizable panels, widths remembered.
+- [x] U.3 Left panel tabs (Screens, Layers, Assets) with search; resizable panels (drag, keyboard, double-click reset), widths and tab remembered. Assets lists the flow's media (selects where it is used) and theme colors (copy hex).
 - [ ] U.4 Right panel tabs (Agent, Style); Style as collapsible "+" sections.
 - [ ] U.5 Color picker v2 (solid and gradients, eyedropper, saved color styles) and Selection colors.
 - [ ] U.6 Device frame headers; drag-to-move elements on the phone (pointer capture, `translate3d` per frame, 160ms settle, centre snapping with guides, arrow-key nudge, one undo per drag) at 60 fps; positions through the `sdui-block-change` checklist.

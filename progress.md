@@ -668,3 +668,14 @@ User feedback: show official logos wherever the app names a platform, and make t
   - build, typecheck and Studio tests pass (50), including the new view bar and shortcut tests;
   - Playwright against local dev: ⌥4 opens Connect, ⌥1 returns to the Editor, Add text adds one layer and ⌘Z removes it, and Preview toggles `aria-pressed`;
   - screenshots checked in Device view, Canvas view and with the menu open.
+
+### Iteration 37: Left panel tabs, search, Assets, resizable panels (Phase 2b step U.3)
+
+- **Left panel:** Screens, Layers and Assets tabs (`role="tablist"`, arrow keys, last tab remembered) and one search field that filters the open tab, matching every word. Double-clicking a screen opens its layers. Layers keeps the Header, Page content and Footer regions.
+- **Assets** (`shell/AssetsPanel.tsx`, `shell/flowAssets.ts`): the media used in the flow, found by walking each block and screen background and deduped per screen. Clicking one selects the screen and the block that uses it. The theme colors for the previewed mode are listed too; clicking one copies its hex, with a toast and a fallback message.
+- **Resizable side panels** (`shell/PanelResizer.tsx`, `shell/panelLayout.ts`): drag the inner edge. Width updates go to the CSS variable once per frame without React re-renders and are committed on release. Arrow keys resize by 8px (Shift 32px), and Home or a double-click resets. Limits: left 200–420px, right 260–460px. Widths are kept in localStorage, and storage failures are ignored.
+- Removed the old Screens-over-Layers split CSS.
+- **Verification:**
+  - build, typecheck and Studio tests pass (57), including width clamping and storage, search matching and asset collection;
+  - Playwright on local dev: the "quiz" search shows 2 screens, double-click opens Layers, and a left drag of +80px gives 328px (`aria-valuenow` agrees);
+  - Shift+← on the right handle gives 320px, both widths and the tab survive a reload, and a double-click resets to 248px.
