@@ -617,3 +617,8 @@ Shortcuts never fire while typing in an input, and every action also has a visib
 - Fonts are self-hosted (Inter and Mona Sans variable woff2, SIL OFL 1.1), and Studio makes no third-party requests to render.
 - Heavy pages (Templates, MCP, Connect, media picker) load on demand. Long lists (layers, templates) only render rows on screen.
 - Edits apply locally first and sync in one debounced save. The canvas never waits on the network.
+
+## Third-party logos
+
+Wherever Studio names a third-party platform or tool (Expo, React Native, Swift, Android, Flutter, GitHub, Google, MCP clients), it shows the official mark next to the name. The marks live in one module, `apps/studio/src/BrandIcons.tsx`; platform marks come from Simple Icons (CC0). They're used only to show compatibility, never to imply endorsement. Logos are `aria-hidden`, so the text label stays the accessible name. Important choices, such as the platform in first-run setup, are large, selectable logo cards with a clear selected state, not small chips.
+

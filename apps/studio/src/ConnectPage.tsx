@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BrandIconExpo, BrandIconReact, BrandIconSwift } from './BrandIcons';
 import { PUBLIC_API_URL, apiFetch } from './apiConfig';
 import { IconAlert, IconAndroid, IconApple, IconCheck, IconCopy, IconPhone } from './icons';
 import './connectPage.css';
@@ -239,6 +240,20 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
       <header className="connect-hero">
         <h2>Connect your app</h2>
         <p>Add the SDK, run your app, and watch it check in here in real time.</p>
+        <ul className="connect-works-with" aria-label="Works with">
+          <li>
+            <BrandIconExpo size={16} />
+            Expo
+          </li>
+          <li>
+            <BrandIconReact size={16} />
+            React Native
+          </li>
+          <li className="is-soon">
+            <BrandIconSwift size={16} />
+            iOS · Swift <span>soon</span>
+          </li>
+        </ul>
       </header>
 
       <div className="connect-grid">

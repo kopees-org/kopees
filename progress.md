@@ -413,3 +413,14 @@ The user asked for regional data in the plan. It's added as **Phase 1b** (Delive
 - `/v1/workspace` with a key: about 100 ms, via D1 and the Durable Object.
 
 The latency cost of a single region falls on key lookups and Studio requests from far away, so the speed steps (edge key cache, D1 read replicas, Durable Object placement) come first, right after step 2.3. Data residency (per-jurisdiction D1 and Durable Objects) lands before launch hardening.
+
+### Iteration 24: Official logos for platforms
+
+User feedback: show official logos wherever the app names a platform, and make the "Built with" choice big and prominent. This is saved as a standing design rule in `DESIGN.md` ("Third-party logos").
+
+**What changed**
+- `BrandIcons.tsx`: Expo, React, Swift, Android, Flutter and Kotlin marks from Simple Icons (CC0-1.0; Expo in `currentColor`), plus a neutral Web globe.
+- First-run setup: "Built with" is a 3-column grid of large logo cards. Each card has a check badge, an accent selected state, and "Supported", "Coming soon" or "Planned" under the name.
+- Connect app: a "Works with" row (Expo, React Native, iOS · Swift soon).
+
+**Verification:** build, typecheck and tests pass. Headless Chromium screenshots of the setup grid with two choices selected, and of the Connect header.
