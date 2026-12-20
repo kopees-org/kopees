@@ -56,7 +56,7 @@
 - [x] Licenses: Apache-2.0 (`packages/*`, `examples/*`) and AGPL-3.0 (`apps/*`), plus root explainer and NOTICE.
 - [x] Contributor docs: README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, GOVERNANCE, ROADMAP, ARCHITECTURE, SELF_HOSTING, MAINTAINING.
 - [x] GitHub issue forms, PR template, CODEOWNERS and labels.
-- [x] CI (build, typecheck and tests on Node 20/22, Expo typecheck, gitleaks, DCO, Docker), Changesets release, CodeQL and Dependabot.
+- [x] CI (build, typecheck and tests on Node 22/24, Expo typecheck, gitleaks, DCO, Docker), Changesets release, CodeQL and Dependabot.
 - [x] `npm run dev` one-command stack, backward-compatibility fixtures and public API contract tests.
 - [x] Self-hostable: generic wrangler configs, `.env.example`, Docker and compose, startup key guard.
 - [x] Commits use the project identity `Team Kopees <team@kopees.com>`, not a personal one.

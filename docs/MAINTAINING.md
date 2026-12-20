@@ -31,7 +31,7 @@ gh repo create kopees-org/kopees --private --source . --remote origin --push
   - Turn on *Automatically delete head branches*.
 - **Branches → Add ruleset for `main`:**
   - Require a pull request before merging, with 1 approval (allow admins to bypass while you're solo).
-  - Require these status checks: `Build, typecheck and test (Node 20)`, `(Node 22)`, `Expo demo typecheck`, `Secret scan`, `DCO sign-off`, `Docker images build`.
+  - Require these status checks: `Build, typecheck and test (Node 22)`, `(Node 24)`, `Expo demo typecheck`, `Secret scan`, `DCO sign-off`, `Docker images build`, and CodeQL `analyze`.
   - Block force pushes.
 - **Code security:**
   - Turn on *Private vulnerability reporting*, *Dependabot alerts* and *Secret scanning + push protection*.
