@@ -39,6 +39,14 @@ gh repo create kopees-org/kopees --private --source . --remote origin --push
 - **Actions → General:**
   - *Fork pull request workflows*: require approval for first-time contributors.
   - Workflow permissions: read-only by default. The release workflow asks for what it needs.
+  - Tick *Allow GitHub Actions to create and approve pull requests* (in the org settings first, then the repo).
+
+### Release bot (GitHub App)
+
+The Release workflow opens the "chore: version packages" PR as a GitHub App instead of with `GITHUB_TOKEN`. GitHub doesn't run CI on PRs that `GITHUB_TOKEN` opens or updates, so the required checks would never report.
+1. Org *Settings → Developer settings → GitHub Apps → New GitHub App*. Untick *Webhook → Active*. Under *Repository permissions*, set *Contents* and *Pull requests* to **Read and write** and leave the rest at *No access*. Choose *Only on this account*.
+2. Generate a private key, then *Install App* on this repository only.
+3. In the repo, open *Settings → Secrets and variables → Actions*. Add the variable `RELEASE_APP_CLIENT_ID` (the app's Client ID) and the secret `RELEASE_APP_PRIVATE_KEY` (the whole `.pem` file). Then delete the `.pem` file.
 
 ### Labels
 
