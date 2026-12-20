@@ -17,6 +17,10 @@ describe('Studio menu', () => {
     expect(html).not.toContain('role="menu"');
   });
 
+  it('renders without a palette entry when no palette handler is given', () => {
+    expect(render({})).not.toContain('Quick actions');
+  });
+
   it('shows a live dot only when a page has a live signal', () => {
     expect(render({}).includes('live-dot')).toBe(false);
     expect(render({ connect: true }).includes('live-dot')).toBe(true);

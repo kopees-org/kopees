@@ -31,12 +31,6 @@
   min-width: 0;
 }
 
-.topbar-center-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -176,16 +170,6 @@
   padding: 5px 11px;
   border-radius: var(--radius-pill);
   white-space: nowrap;
-}
-
-.valid-pill.ok {
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--border);
-}
-
-.valid-pill.ok svg {
-  color: var(--ok);
 }
 
 .valid-pill.err {

@@ -216,18 +216,6 @@
   border-color: var(--accent);
 }
 
-.tool-btn.accent-inline-btn {
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 500;
-  padding: 6px 12px;
-}
-
-.tool-btn.accent-inline-btn:hover {
-  background: var(--primary-hover);
-  color: var(--on-primary);
-}
-
 .option-card-editor {
   display: flex;
   flex-direction: column;
