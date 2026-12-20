@@ -18,6 +18,15 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { AnalyticsEvent, Flow, PlacementConfig } from '@kopees/core';
 import { createApiApp, flowFetchHeartbeat, respondWithFlow } from '../src/app.js';
+import {
+  SessionResolver,
+  WORKSPACE_SELECT_HEADER,
+  isAuthRoute,
+  readSessionCookie,
+  type AuthOptions,
+  type OAuthClient,
+} from '../src/auth.js';
+import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
 import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
 import type { SqlDatabase } from '../src/db/sql.js';
 import { kindOfKey } from '../src/keys.js';
@@ -33,6 +42,35 @@ export interface Env {
   DB?: D1Database;
   /** Set with `wrangler secret put STUDIO_API_KEY`. Required: the API refuses to start without it. */
   STUDIO_API_KEY?: string;
+  /** Sign-in (needs DB). Client ids are vars; secrets via `wrangler secret put`. */
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Studio's origin, e.g. https://app.kopees.com: where sign-in returns, and the CORS origin allowed cookies. */
+  STUDIO_URL?: string;
+  /** This API's public origin, e.g. https://api.kopees.com (OAuth redirect URIs). */
+  AUTH_BASE_URL?: string;
+}
+
+function oauthClient(id: string | undefined, secret: string | undefined): OAuthClient | undefined {
+  return id && secret ? { clientId: id, clientSecret: secret } : undefined;
+}
+
+/** Sign-in settings, or undefined when there's no D1 or no provider configured. */
+function authOptionsFor(env: Env): AuthOptions | undefined {
+  if (!env.DB) return undefined;
+  const providers = {
+    github: oauthClient(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
+    google: oauthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
+  };
+  if (!providers.github && !providers.google) return undefined;
+  return {
+    store: new SqlAuthStore(asSqlDatabase(env.DB)),
+    providers,
+    baseUrl: env.AUTH_BASE_URL,
+    studioUrl: env.STUDIO_URL,
+  };
 }
 
 /** Set by the edge Worker on every request it forwards; clients can't choose it. */
@@ -192,6 +230,8 @@ export class KopeesHub extends DurableObject<Env> {
       primaryWorkspaceId: workspaceId,
       // The object re-checks every key itself: a key for another workspace gets 404 here.
       keys: this.env.DB ? new SqlKeyStore(asSqlDatabase(this.env.DB)) : undefined,
+      auth: authOptionsFor(this.env),
+      allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
       requireAuth: true,
     });
@@ -217,6 +257,15 @@ export class KopeesHub extends DurableObject<Env> {
 
 /** Verified keys, cached per isolate (30 s), so the hot path rarely touches D1. */
 let edgeCallers: { resolver: CallerResolver; db: D1Database | undefined; legacy: string } | null = null;
+let edgeSessions: { resolver: SessionResolver; db: D1Database } | null = null;
+
+function sessionsFor(env: Env): SessionResolver | undefined {
+  if (!env.DB) return undefined;
+  if (!edgeSessions || edgeSessions.db !== env.DB) {
+    edgeSessions = { resolver: new SessionResolver(new SqlAuthStore(asSqlDatabase(env.DB))), db: env.DB };
+  }
+  return edgeSessions.resolver;
+}
 
 function callersFor(env: Env): CallerResolver {
   const legacy = env.STUDIO_API_KEY ?? '';
@@ -244,6 +293,16 @@ function requestKey(c: Context): string {
  */
 async function workspaceOf(c: Context<{ Bindings: Env }>): Promise<{ id: string; keyPrefix: string | null } | Response> {
   const key = requestKey(c);
+  if (!key && !isAuthRoute(c.req.path)) {
+    // A signed-in Studio session picks its workspace (the object re-checks it).
+    const token = readSessionCookie(c);
+    const sessions = token ? sessionsFor(c.env) : undefined;
+    if (sessions) {
+      const session = await sessions.resolve(token, c.req.header(WORKSPACE_SELECT_HEADER) || undefined);
+      if (session.status === 'forbidden') return c.json({ error: "You're not a member of that workspace" }, 403);
+      if (session.status === 'ok') return { id: session.workspaceId, keyPrefix: null };
+    }
+  }
   if (!kindOfKey(key)) return { id: DEFAULT_WORKSPACE_ID, keyPrefix: null };
   const caller = await callersFor(c.env).resolve(key);
   if (!caller.ok) return c.json({ error: 'Invalid or revoked Kopees API key' }, 401);

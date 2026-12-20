@@ -146,6 +146,27 @@ curl -X DELETE https://api.example.com/v1/keys/<id> -H "X-API-Key: $STUDIO_API_K
 - Revoking takes effect at once on the instance that handled it, and within 30 seconds everywhere else (verified keys are cached briefly).
 - Keys are stored with your data: in SQLite with `DATABASE_PATH`, and in memory otherwise (lost on restart). On your own Cloudflare account they live in D1 ([setup](#c-your-own-cloudflare-account)); without a D1 binding, `/v1/keys` answers `501`.
 
+## Sign-in with GitHub or Google (optional)
+
+The workspace key is all a single-team server needs. To let people sign in with their own accounts, register an OAuth app with GitHub, Google or both, and give the API its client id and secret. Each person who signs in gets their own workspace.
+
+| Provider | Where | Callback URL |
+|---|---|---|
+| GitHub | Settings → Developer settings → OAuth Apps → New | `<API origin>/v1/auth/github/callback` |
+| Google | Google Cloud console → APIs & Services → Credentials → OAuth client ID (Web application) | `<API origin>/v1/auth/google/callback` |
+
+```bash
+GITHUB_CLIENT_ID=…  GITHUB_CLIENT_SECRET=…
+GOOGLE_CLIENT_ID=…  GOOGLE_CLIENT_SECRET=…
+AUTH_BASE_URL=https://api.example.com   # the API origin browsers use (redirect URIs)
+STUDIO_URL=https://studio.example.com   # where people land after signing in; allowed to send cookies
+```
+
+- **Locally**, put these in `.env.local` at the repo root (it's gitignored, and `npm run dev` loads it). Use `http://localhost:5173` as the origin in the callback URLs: Studio's dev server proxies `/v1` to the API.
+- **On Cloudflare**, sign-in needs the D1 database (see [C](#c-your-own-cloudflare-account)). Put the client ids, `AUTH_BASE_URL` and `STUDIO_URL` under `[vars]` in `wrangler.toml`, and the secrets in with `npx wrangler secret put GITHUB_CLIENT_SECRET`.
+- Sessions are HttpOnly cookies that last 30 days, and only a hash of each token is stored. Only verified email addresses are accepted.
+- Studio and the API must share a site (for example `studio.example.com` and `api.example.com`), because the session cookie is `SameSite=Lax`.
+
 ## Check that your app is connected
 
 Open **Connect app** in Studio, then launch your app. Each app version shows up within a second of loading its flow, with a checklist:
@@ -179,6 +200,8 @@ In development builds the SDK also warns in the console when it falls back, and 
 | `REQUIRE_AUTH` | API (Node) | off | Set to `1` whenever the API is reachable from the internet. The Cloudflare Worker always requires the key. |
 | `PORT` | API (Node) | `8787` | |
 | `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows, analytics, API keys and SDK status, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-or-google-optional). |
+| `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |
 | `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |
 | `KOPEES_API_URL`, `KOPEES_API_KEY` | MCP CLI | `localhost:8787`, dev key | |
 
