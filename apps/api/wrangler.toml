@@ -31,3 +31,13 @@ new_sqlite_classes = ["KopeesHub"]
 [[kv_namespaces]]
 binding = "FLOWS"
 id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Optional: several workspaces, each with its own API keys and Durable Object.
+# Without this binding the API serves one workspace (`default`) and /v1/keys answers 501.
+#   npx wrangler d1 create kopees            → paste the printed id below
+#   npx wrangler d1 migrations apply kopees --remote
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "kopees"
+# database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+# migrations_dir = "migrations"

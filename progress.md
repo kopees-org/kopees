@@ -235,3 +235,28 @@
   - forged keys get 401, and the publishable key on a private route gets 403;
   - both SDK generations appear in `sdk-status`, with 2 SSE heartbeats.
 - `wrangler dev`: the KV fast-path fetch reached the Durable Object over RPC, showed as a healthy install and streamed over SSE. `/v1/keys` answers 501 on the Worker until D1 (step 1.7).
+
+### Iteration 15: Deploy of 1.2, then one Durable Object per workspace (Phase 1 step 1.3)
+
+**Deploy.** API version `7739c8ad…` and Studio version `44ec9198…`. Smoke tests:
+- health OK; flow 200 with `X-Flow-Variant`; `/mcp` without a key 401; forged `kp_pub_` key 401; `/v1/keys` 501 (no D1 yet); Studio 200.
+- An SDK-shaped fetch showed as a healthy, live install in `/v1/studio/sdk-status`, through the KV fast path and Durable Object RPC.
+- Note: right after the deploy, the old Durable Object instance served the previous code for about a minute, until it restarted.
+
+**1.3, per-workspace Durable Objects** (`apps/api/worker/index.ts`):
+- The edge resolves `kp_` keys to a workspace through D1, using `CallerResolver` and `SqlKeyStore` with a 30 s cache per isolate. Unknown or revoked keys get 401 at the edge.
+- Requests are forwarded to `HUB.idFromName('ws:<id>')`. `default` keeps its object (`default`) and data. The edge overwrites `X-Kopees-Workspace-Id`, so clients can't choose a workspace.
+- Each object binds to its workspace on first use and stores it. It re-verifies keys against D1. A key from another workspace gets 404 (`UnknownWorkspaceError` in the router middleware). New workspaces start without the demo flow.
+- KV keys are `ws:<id>:placement:<name>`, and `default` keeps `placement:<name>`, so live apps are unaffected. Heartbeat RPC takes the workspace id.
+- Everything stays off until the `DB` binding exists. `wrangler.toml` has a commented D1 block for self-hosters. Production turns it on in step 1.7.
+
+**Verification.**
+- `npm test` 98/98, including a new test that an instance serving one workspace returns 404 for any other. Typecheck and build ✅.
+- `wrangler dev` with local D1:
+  - migrations 0001 and 0002 applied, and two workspaces were seeded with hashed keys;
+  - A published and read its flow, from the object first and then from KV;
+  - keyless, legacy-key and B-key reads of A's flow got 404, and B's placement list was empty;
+  - a forged workspace header got 404 or 401, and A's publishable key on a private route got 403;
+  - `/v1/keys` read D1 inside the object; per-workspace SDK status worked, and default's status was empty;
+  - a new key worked, then got 401 after it was revoked.
+  - KV contained only `ws:ws_testA:placement:a_flow`.

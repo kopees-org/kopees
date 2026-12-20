@@ -1,40 +1,66 @@
 /**
  * Kopees Edge API on Cloudflare Workers (api.kopees.com).
  *
- * - One Durable Object (`KopeesHub`, singleton "default") runs the full Hono API. It owns
- *   the live MCP <-> Studio workspace, the SSE stream subscribers, published placements
- *   and analytics, so the in-process bridge behaves exactly like the Node dev server.
- * - State is persisted to the Durable Object's SQLite-backed storage and restored on wake.
- * - Published placements are mirrored to KV, so `GET /v1/flows/:placement` (the hot SDK
- *   path) is answered at the edge without waking the Durable Object.
- * - SDK heartbeats from that fast path reach the Durable Object over RPC (throttled per
+ * - One Durable Object (`KopeesHub`) per workspace runs the full Hono API for that
+ *   workspace: the live MCP <-> Studio draft, SSE subscribers, published placements and
+ *   analytics. Its state is persisted to the object's SQLite-backed storage.
+ * - The edge Worker turns the caller's key into a workspace and forwards the request to
+ *   that workspace's object. Keyless requests and STUDIO_API_KEY go to `default`.
+ * - Workspaces and API keys live in D1 (`DB` binding). Without that binding the Worker
+ *   serves a single workspace, `default`, exactly as before.
+ * - Published placements are mirrored to KV, keyed per workspace, so `GET /v1/flows/:placement`
+ *   (the hot SDK path) is answered at the edge without waking a Durable Object.
+ * - SDK heartbeats from that fast path reach the workspace's object over RPC (throttled per
  *   isolate), so Studio's live "Connect app" check works without slowing flow delivery.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { AnalyticsEvent, Flow, PlacementConfig } from '@kopees/core';
 import { createApiApp, flowFetchHeartbeat, respondWithFlow } from '../src/app.js';
+import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
+import type { SqlDatabase } from '../src/db/sql.js';
+import { kindOfKey } from '../src/keys.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepositoryState } from '../src/store.js';
-import { DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
+import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
 
 export interface Env {
   HUB: DurableObjectNamespace<KopeesHub>;
   FLOWS: KVNamespace;
+  /** Workspaces and API keys. Optional: without it the Worker serves only `default`. */
+  DB?: D1Database;
   /** Set with `wrangler secret put STUDIO_API_KEY`. Required: the API refuses to start without it. */
   STUDIO_API_KEY?: string;
 }
 
-const HUB_NAME = 'default';
-const KV_PREFIX = 'placement:';
+/** Set by the edge Worker on every request it forwards; clients can't choose it. */
+const WORKSPACE_HEADER = 'X-Kopees-Workspace-Id';
 /** Undo history persisted across Durable Object restarts (in-memory history keeps the usual 50). */
 const PERSISTED_HISTORY = 20;
 /** Analytics events kept in Durable Object storage (matches the in-memory cap). */
 const MAX_STORED_EVENTS = 50_000;
 /** Each isolate forwards a given install's unchanged heartbeat at most this often. */
 const EDGE_HEARTBEAT_INTERVAL_MS = 30_000;
+
+/**
+ * KV key of a published placement. `default` keeps the original `placement:<name>` keys,
+ * so flows published before workspaces existed keep being served from the edge.
+ */
+export function kvKeyFor(workspaceId: string, placement: string): string {
+  return workspaceId === DEFAULT_WORKSPACE_ID ? `placement:${placement}` : `ws:${workspaceId}:placement:${placement}`;
+}
+
+/** The Durable Object name of a workspace. `default` keeps its original object and data. */
+function hubName(workspaceId: string): string {
+  return workspaceId === DEFAULT_WORKSPACE_ID ? 'default' : `ws:${workspaceId}`;
+}
+
+function asSqlDatabase(db: D1Database): SqlDatabase {
+  // D1Database has the API shape SqlDatabase describes (src/db/sql.ts).
+  return db as unknown as SqlDatabase;
+}
 
 interface RepoHooks {
   onSave(config: PlacementConfig): void;
@@ -66,18 +92,34 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
   }
 }
 
+/** The API for one workspace. Each workspace gets its own instance and storage. */
 export class KopeesHub extends DurableObject<Env> {
   private app: ReturnType<typeof createApiApp> | null = null;
   private router: WorkspaceRouter | null = null;
+  private workspaceId: string | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.init();
+      const sql = this.ctx.storage.sql;
+      sql.exec('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      const stored = sql.exec<{ value: string }>("SELECT value FROM kv WHERE key = 'workspace_id'").toArray()[0];
+      // Objects created before workspaces existed hold `default`'s data.
+      const hasData = sql.exec("SELECT 1 FROM kv WHERE key = 'placements'").toArray().length > 0;
+      const workspaceId = stored ? (JSON.parse(stored.value) as string) : hasData ? DEFAULT_WORKSPACE_ID : null;
+      if (workspaceId) this.init(workspaceId);
     });
   }
 
-  private init(): void {
+  /** Binds this object to its workspace on first use; it can never serve another one. */
+  private ensureWorkspace(workspaceId: string): boolean {
+    if (this.workspaceId) return this.workspaceId === workspaceId;
+    this.init(workspaceId);
+    return true;
+  }
+
+  private init(workspaceId: string): void {
+    this.workspaceId = workspaceId;
     const sql = this.ctx.storage.sql;
     sql.exec(
       'CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)',
@@ -95,7 +137,9 @@ export class KopeesHub extends DurableObject<Env> {
         JSON.stringify(value),
       );
     };
+    writeJson('workspace_id', workspaceId);
 
+    const isDefault = workspaceId === DEFAULT_WORKSPACE_ID;
     const placements = readJson<PlacementConfig[]>('placements');
     const events = sql
       .exec<{ body: string }>('SELECT body FROM events ORDER BY id DESC LIMIT ?', MAX_STORED_EVENTS)
@@ -103,31 +147,35 @@ export class KopeesHub extends DurableObject<Env> {
       .reverse()
       .map((r) => JSON.parse(r.body) as AnalyticsEvent);
 
-    const repo = new PersistentFlowRepository(
-      placements ? { placements, events } : undefined,
-      {
-        onSave: (config) => {
-          writeJson('placements', repo.exportState().placements);
-          // Refresh the edge cache; KV is eventually consistent (typically < 60s globally).
-          this.ctx.waitUntil(
-            this.env.FLOWS.put(KV_PREFIX + config.placement, JSON.stringify(config)).catch((err) =>
-              console.error('KV mirror failed', err),
-            ),
-          );
-        },
-        onEvents: (batch) => {
-          for (const event of batch) {
-            sql.exec('INSERT INTO events (body) VALUES (?)', JSON.stringify(event));
-          }
-          sql.exec(
-            'DELETE FROM events WHERE id <= (SELECT MAX(id) FROM events) - ?',
-            MAX_STORED_EVENTS,
-          );
-        },
+    // `default` is seeded with the demo flow; new workspaces start empty.
+    const initialState: FlowRepositoryState | undefined = placements
+      ? { placements, events }
+      : isDefault
+        ? undefined
+        : { placements: [], events: [] };
+
+    const repo = new PersistentFlowRepository(initialState, {
+      onSave: (config) => {
+        writeJson('placements', repo.exportState().placements);
+        // Refresh the edge cache; KV is eventually consistent (typically < 60s globally).
+        this.ctx.waitUntil(
+          this.env.FLOWS.put(kvKeyFor(workspaceId, config.placement), JSON.stringify(config)).catch((err) =>
+            console.error('KV mirror failed', err),
+          ),
+        );
       },
-    );
+      onEvents: (batch) => {
+        for (const event of batch) {
+          sql.exec('INSERT INTO events (body) VALUES (?)', JSON.stringify(event));
+        }
+        sql.exec(
+          'DELETE FROM events WHERE id <= (SELECT MAX(id) FROM events) - ?',
+          MAX_STORED_EVENTS,
+        );
+      },
+    });
     if (!placements) {
-      // First boot: persist the seeded demo placement so KV and storage agree.
+      // First boot: persist the initial placements so KV and storage agree.
       writeJson('placements', repo.exportState().placements);
     }
 
@@ -138,36 +186,80 @@ export class KopeesHub extends DurableObject<Env> {
       writeJson('workspace', { ...state, past: state.past.slice(-PERSISTED_HISTORY) });
     });
 
-    // One workspace until D1 lands; API keys (/v1/keys) answer 501 here for now.
-    this.router = new WorkspaceRouter({ defaultRepo: repo, defaultLive: workspace });
+    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: repo, defaultLive: workspace });
     this.app = createApiApp({
       router: this.router,
+      primaryWorkspaceId: workspaceId,
+      // The object re-checks every key itself: a key for another workspace gets 404 here.
+      keys: this.env.DB ? new SqlKeyStore(asSqlDatabase(this.env.DB)) : undefined,
       studioApiKey: this.env.STUDIO_API_KEY,
       requireAuth: true,
     });
   }
 
   override async fetch(request: Request): Promise<Response> {
+    const workspaceId = request.headers.get(WORKSPACE_HEADER) ?? DEFAULT_WORKSPACE_ID;
+    if (!this.ensureWorkspace(workspaceId)) {
+      return Response.json({ error: 'Workspace not found' }, { status: 404 });
+    }
     return this.app!.fetch(request);
   }
 
   /** RPC from the edge fast path: records an SDK heartbeat and notifies connected Studios. */
-  async recordSdkHeartbeat(heartbeat: SdkHeartbeat): Promise<void> {
-    const services = await this.router!.get(DEFAULT_WORKSPACE_ID);
+  async recordSdkHeartbeat(workspaceId: string, heartbeat: SdkHeartbeat): Promise<void> {
+    if (!this.ensureWorkspace(workspaceId)) return;
+    const services = await this.router!.get(workspaceId);
     await services.health.record(heartbeat);
   }
 }
 
-const edge = new Hono<{ Bindings: Env }>();
+// ── Edge routing ─────────────────────────────────────────────────────────────
 
-edge.use('/v1/flows/*', cors({ origin: '*', exposeHeaders: ['ETag', 'X-Flow-Version'] }));
+/** Verified keys, cached per isolate (30 s), so the hot path rarely touches D1. */
+let edgeCallers: { resolver: CallerResolver; db: D1Database | undefined; legacy: string } | null = null;
+
+function callersFor(env: Env): CallerResolver {
+  const legacy = env.STUDIO_API_KEY ?? '';
+  if (!edgeCallers || edgeCallers.db !== env.DB || edgeCallers.legacy !== legacy) {
+    edgeCallers = {
+      resolver: new CallerResolver(env.DB ? new SqlKeyStore(asSqlDatabase(env.DB)) : undefined, legacy),
+      db: env.DB,
+      legacy,
+    };
+  }
+  return edgeCallers.resolver;
+}
+
+function requestKey(c: Context): string {
+  const header = c.req.header('X-API-Key');
+  if (header) return header;
+  const auth = c.req.header('Authorization');
+  if (auth?.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
+  return c.req.query('key') ?? '';
+}
+
+/**
+ * The workspace a request belongs to, or a 401 for an unknown or revoked Kopees key.
+ * Only `kp_…` keys need a lookup; everything else belongs to `default`.
+ */
+async function workspaceOf(c: Context<{ Bindings: Env }>): Promise<{ id: string; keyPrefix: string | null } | Response> {
+  const key = requestKey(c);
+  if (!kindOfKey(key)) return { id: DEFAULT_WORKSPACE_ID, keyPrefix: null };
+  const caller = await callersFor(c.env).resolve(key);
+  if (!caller.ok) return c.json({ error: 'Invalid or revoked Kopees API key' }, 401);
+  return { id: caller.workspaceId, keyPrefix: caller.keyPrefix };
+}
+
+function hubFor(env: Env, workspaceId: string): DurableObjectStub<KopeesHub> {
+  return env.HUB.get(env.HUB.idFromName(hubName(workspaceId)));
+}
 
 const forwardedHeartbeats = new Map<string, { at: number; signature: string }>();
 
 /** True when this isolate should forward the heartbeat (new, changed, or 30s since the last). */
-function shouldForward(h: SdkHeartbeat, now: number): boolean {
-  const key = installKeyOf(h);
-  const signature = `${h.status}|${h.flowVersion}|${h.variantId}`;
+function shouldForward(workspaceId: string, h: SdkHeartbeat, now: number): boolean {
+  const key = `${workspaceId}|${installKeyOf(h)}`;
+  const signature = `${h.status}|${h.flowVersion}|${h.variantId}|${h.keyPrefix}`;
   const last = forwardedHeartbeats.get(key);
   if (last && last.signature === signature && now - last.at < EDGE_HEARTBEAT_INTERVAL_MS) return false;
   if (forwardedHeartbeats.size >= 2_000) forwardedHeartbeats.clear();
@@ -175,36 +267,45 @@ function shouldForward(h: SdkHeartbeat, now: number): boolean {
   return true;
 }
 
+const edge = new Hono<{ Bindings: Env }>();
+
+edge.use('/v1/flows/*', cors({ origin: '*', exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant'] }));
+
 // Hot SDK path: serve published flows straight from KV at the edge.
 edge.get('/v1/flows/:placement', async (c, next) => {
-  // Requests with a Kopees API key go to the Durable Object, which verifies keys.
-  const key = c.req.header('X-API-Key') ?? c.req.header('Authorization') ?? '';
-  if (/kp_(sec|pub)_/.test(key)) return next();
+  const workspace = await workspaceOf(c);
+  if (workspace instanceof Response) return workspace;
 
-  const cached = await c.env.FLOWS.get<PlacementConfig>(KV_PREFIX + c.req.param('placement'), {
+  const cached = await c.env.FLOWS.get<PlacementConfig>(kvKeyFor(workspace.id, c.req.param('placement')), {
     type: 'json',
     cacheTtl: 30,
   });
   if (!cached) return next(); // Not mirrored yet: fall through to the Durable Object.
   const response = respondWithFlow(c, cached);
 
-  const heartbeat = flowFetchHeartbeat(c, response, null);
-  if (heartbeat && shouldForward(heartbeat, Date.now())) {
-    const stub = c.env.HUB.get(c.env.HUB.idFromName(HUB_NAME));
+  const heartbeat = flowFetchHeartbeat(c, response, workspace.keyPrefix);
+  if (heartbeat && shouldForward(workspace.id, heartbeat, Date.now())) {
     c.executionCtx.waitUntil(
-      stub.recordSdkHeartbeat(heartbeat).catch((err: unknown) => console.error('SDK heartbeat failed', err)),
+      hubFor(c.env, workspace.id)
+        .recordSdkHeartbeat(workspace.id, heartbeat)
+        .catch((err: unknown) => console.error('SDK heartbeat failed', err)),
     );
   }
   return response;
 });
 
-// Everything else (and KV misses) goes to the singleton Durable Object.
-edge.all('*', (c) => {
+// Everything else (and KV misses) goes to the workspace's Durable Object.
+edge.all('*', async (c) => {
   if (!c.env.STUDIO_API_KEY) {
     return c.json({ error: 'Server misconfigured: STUDIO_API_KEY secret is not set' }, 500);
   }
-  const stub = c.env.HUB.get(c.env.HUB.idFromName(HUB_NAME));
-  return stub.fetch(c.req.raw);
+  const workspace = await workspaceOf(c);
+  if (workspace instanceof Response) return workspace;
+
+  // Overwrite whatever the client sent: only the edge decides the workspace.
+  const forwarded = new Request(c.req.raw);
+  forwarded.headers.set(WORKSPACE_HEADER, workspace.id);
+  return hubFor(c.env, workspace.id).fetch(forwarded);
 });
 
 export default edge;

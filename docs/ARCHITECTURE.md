@@ -68,9 +68,13 @@ The same Hono app (`createApiApp` in `apps/api/src/app.ts`) runs in two places:
 
 - **Node (local development and simple self-hosting):** `apps/api/src/server.ts`. By default, state lives in memory (`InMemoryFlowRepository`), seeded with `DEMO_FLOW`. With `DATABASE_PATH`, it uses SQLite (`SqlFlowRepository` over Node's built-in `node:sqlite`).
 - **Cloudflare Workers (production at kopees.com, and self-hosting on your own Cloudflare account):** `apps/api/worker/index.ts`.
-  - One Durable Object (`KopeesHub`) runs the app and saves its state to Durable Object storage.
-  - Published placements are copied to **KV**, so the busiest route, `GET /v1/flows/:placement`, is answered at the edge without waking the Durable Object.
-  - Heartbeats from that edge path reach the Durable Object over RPC (`KopeesHub.recordSdkHeartbeat`), after the response is sent. Each isolate forwards an unchanged heartbeat at most every 30 seconds.
+  - Each workspace has its own Durable Object (`KopeesHub`). It runs the app for that workspace only, and saves its state to its own storage.
+  - The edge Worker resolves the caller's key to a workspace through D1 (verified keys are cached per isolate for 30 s), then forwards the request to that workspace's object.
+    - The edge sets `X-Kopees-Workspace-Id` itself, overwriting anything the client sent.
+    - The object binds to its workspace on first use. It re-checks the key, and answers 404 to a key from any other workspace.
+  - Without a D1 binding (`DB`), every request goes to `default`, as on a single-workspace server.
+  - Published placements are copied to **KV**, keyed per workspace, so the busiest route, `GET /v1/flows/:placement`, is answered at the edge without waking the object. Keys are `ws:<id>:placement:<name>`, while `default` keeps its original `placement:<name>` keys.
+  - Heartbeats from that edge path reach the workspace's object over RPC (`KopeesHub.recordSdkHeartbeat`), after the response is sent. Each isolate forwards an unchanged heartbeat at most every 30 seconds.
 
 ## Storage changes
 
@@ -96,4 +100,4 @@ Data belongs to a **workspace**. A self-hosted server is one workspace, `default
 - `WorkspaceRouter` lazily creates each workspace's services: its repository, live draft and SDK health monitor. Every SQL query filters by `workspace_id`, and `apps/api/src/tenancy.test.ts` proves one workspace can't read another's flows, analytics or keys.
 - Key creation and revocation are written to `audit_log`.
 - Keyless requests keep going to `default`, so existing apps and the zero-config dev setup work unchanged.
-- The Cloudflare Worker serves only `default` until it moves to D1, a Phase 1 step on the launch plan. Until then `/v1/keys` answers `501` there.
+- On Cloudflare, workspaces and keys live in D1, and each workspace has its own Durable Object (see Runtimes). Without a D1 binding, `/v1/keys` answers `501` there.

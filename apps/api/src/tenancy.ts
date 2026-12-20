@@ -20,7 +20,12 @@ export interface WorkspaceServices {
 }
 
 export interface WorkspaceRouterOptions {
-  /** Services for the `default` workspace (self-hosting, keyless requests). */
+  /**
+   * The workspace whose services are passed in below. `default` (self-hosting, keyless
+   * requests) unless a Cloudflare Durable Object serves one specific workspace.
+   */
+  workspaceId?: string;
+  /** Services for that workspace. */
   defaultRepo: FlowRepository;
   defaultLive?: LiveWorkspaceService;
   /** Opens another workspace's repository. Without it, only `default` exists. */
@@ -32,11 +37,10 @@ export class WorkspaceRouter {
   private services = new Map<string, Promise<WorkspaceServices>>();
 
   constructor(private readonly options: WorkspaceRouterOptions) {
+    const id = options.workspaceId ?? DEFAULT_WORKSPACE_ID;
     this.services.set(
-      DEFAULT_WORKSPACE_ID,
-      Promise.resolve(
-        this.build(DEFAULT_WORKSPACE_ID, options.defaultRepo, options.defaultLive ?? new LiveWorkspaceService(options.defaultRepo)),
-      ),
+      id,
+      Promise.resolve(this.build(id, options.defaultRepo, options.defaultLive ?? new LiveWorkspaceService(options.defaultRepo))),
     );
   }
 
@@ -44,7 +48,7 @@ export class WorkspaceRouter {
     let services = this.services.get(workspaceId);
     if (!services) {
       const open = this.options.openRepo;
-      if (!open) return Promise.reject(new Error(`Unknown workspace: ${workspaceId}`));
+      if (!open) return Promise.reject(new UnknownWorkspaceError(workspaceId));
       services = open(workspaceId).then((repo) => this.build(workspaceId, repo, new LiveWorkspaceService(repo)));
       // Don't cache a failure: the next request retries.
       services.catch(() => this.services.delete(workspaceId));
@@ -56,6 +60,14 @@ export class WorkspaceRouter {
   private build(id: string, repo: FlowRepository, live: LiveWorkspaceService): WorkspaceServices {
     const health = new SdkHealthMonitor(repo, (install) => live.notify({ type: 'sdk_heartbeat', install }));
     return { id, repo, live, health };
+  }
+}
+
+/** This server (or Durable Object) doesn't serve the requested workspace. */
+export class UnknownWorkspaceError extends Error {
+  constructor(readonly workspaceId: string) {
+    super(`Unknown workspace: ${workspaceId}`);
+    this.name = 'UnknownWorkspaceError';
   }
 }
 

@@ -67,7 +67,7 @@ docker build --target studio -t kopees-studio --build-arg VITE_API_URL=https://a
 ## C. Your own Cloudflare account
 
 This is how kopees.com runs:
-- **The API** is a Worker plus one Durable Object, which holds the live workspace, publishing and analytics, saved durably.
+- **The API** is a Worker plus one Durable Object per workspace, which holds that workspace's live draft, published flows and analytics, saved durably.
 - **KV** serves published flows at the edge.
 - **Studio** is a static-assets Worker.
 
@@ -92,6 +92,17 @@ npm run build && (cd apps/api && npx wrangler deploy)
 VITE_API_URL=https://kopees-api.<you>.workers.dev npm run build --workspace=@kopees/studio
 (cd apps/studio && npx wrangler deploy)
 ```
+
+**API keys and several workspaces (optional):** create a D1 database and uncomment the `[[d1_databases]]` block in `apps/api/wrangler.toml`:
+
+```bash
+cd apps/api
+npx wrangler d1 create kopees                      # paste the printed id into wrangler.toml
+npx wrangler d1 migrations apply kopees --remote   # creates the tables
+npx wrangler deploy
+```
+
+Without D1 the API serves one workspace and needs no database. With it, `/v1/keys` works, and each workspace gets its own Durable Object.
 
 **Custom domains:** uncomment `routes` in `apps/api/wrangler.toml` and `apps/studio/wrangler.toml`. Use a domain that's on your Cloudflare account.
 
@@ -133,7 +144,7 @@ curl -X DELETE https://api.example.com/v1/keys/<id> -H "X-API-Key: $STUDIO_API_K
 - On a single-workspace server, apps work **without** a key. A key just lets you see which app a request came from, and lock out a leaked one.
 - An unknown or revoked `kp_…` key gets `401`, and a publishable key used on a private route gets `403`. The SDK falls back to its cached or bundled flow, as always.
 - Revoking takes effect at once on the instance that handled it, and within 30 seconds everywhere else (verified keys are cached briefly).
-- Keys are stored with your data: in SQLite with `DATABASE_PATH`, and in memory otherwise (lost on restart). On your own Cloudflare account, `/v1/keys` answers `501` for now: per-workspace keys there arrive with the D1 database ([roadmap](../ROADMAP.md)).
+- Keys are stored with your data: in SQLite with `DATABASE_PATH`, and in memory otherwise (lost on restart). On your own Cloudflare account they live in D1 ([setup](#c-your-own-cloudflare-account)); without a D1 binding, `/v1/keys` answers `501`.
 
 ## Check that your app is connected
 
