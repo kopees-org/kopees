@@ -285,6 +285,7 @@
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
   overflow-y: auto;
+  padding: 20px 24px 24px;
   text-align: left;
 }
 
@@ -292,10 +293,27 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
 .keys-head h2 {
   margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.keys-dialog .modal-sub {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.keys-dialog .keys-create .connect-primary {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .keys-create {
@@ -431,4 +449,231 @@
   .auth-card {
     animation: none;
   }
+}
+
+/* ── First-run workspace setup ───────────────────────────────────────────── */
+
+.setup-card {
+  width: min(480px, 100%);
+  align-items: stretch;
+  text-align: left;
+  padding: 28px 28px 20px;
+}
+
+.setup-card h1 {
+  font-size: 20px;
+}
+
+.setup-card .auth-sub {
+  margin: 6px 0 18px;
+}
+
+.setup-progress {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-progress li {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background-color 200ms ease;
+}
+
+.setup-progress li.is-done {
+  background: var(--accent);
+}
+
+.setup-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.setup-label {
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.setup-input {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.setup-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.setup-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.setup-fieldset {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.setup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.setup-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.setup-chip:hover {
+  background: var(--panel-hover);
+}
+
+.setup-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.setup-chip-note {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.setup-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setup-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.setup-option:hover {
+  background: var(--panel-hover);
+}
+
+.setup-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.setup-option:has(input:focus-visible) {
+  box-shadow: var(--shadow-focus);
+}
+
+.setup-option input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.setup-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.setup-option-text strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.setup-option-text span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.setup-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 22px;
+}
+
+.setup-back,
+.setup-next {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.setup-back {
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+}
+
+.setup-next {
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.setup-next:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.setup-back:focus-visible,
+.setup-next:focus-visible,
+.setup-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.setup-card .auth-error {
+  margin: 16px 0 0;
+}
+
+.setup-skip {
+  align-self: center;
+  margin-top: 16px;
+}
+
+.setup-card .auth-sub {
+  text-wrap: pretty;
+}
+
+.setup-card .auth-sub + .setup-fieldset {
+  margin-top: 0;
 }

@@ -5,6 +5,8 @@ import {
   type OAuthProfile,
   type SessionRecord,
   type UserRecord,
+  type WorkspaceUpdate,
+  type WorkspaceUpdateResult,
 } from '../auth.js';
 import { newId, slugify } from '../keys.js';
 import type { SqlDatabase } from './sql.js';
@@ -100,19 +102,55 @@ export class SqlAuthStore implements AuthStore {
     if (!row) return null;
     const { results } = await this.db
       .prepare(
-        `SELECT m.workspace_id, w.name AS workspace_name, m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
+        `SELECT m.workspace_id, w.name AS workspace_name, m.role, w.onboarded_at FROM memberships m
+          JOIN workspaces w ON w.id = m.workspace_id
           WHERE m.user_id = ? ORDER BY m.created_at, m.workspace_id`,
       )
       .bind(row.id)
-      .all<{ workspace_id: string; workspace_name: string; role: MembershipRecord['role'] }>();
+      .all<{ workspace_id: string; workspace_name: string; role: MembershipRecord['role']; onboarded_at: string | null }>();
     return {
       user: toUser(row),
       expiresAt: row.expires_at,
-      memberships: results.map((m) => ({ workspaceId: m.workspace_id, workspaceName: m.workspace_name, role: m.role })),
+      memberships: results.map((m) => ({
+        workspaceId: m.workspace_id,
+        workspaceName: m.workspace_name,
+        role: m.role,
+        onboarded: m.onboarded_at !== null,
+      })),
     };
   }
 
   async deleteSession(tokenHash: string): Promise<void> {
     await this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+  }
+
+  async updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult> {
+    const membership = await this.db
+      .prepare('SELECT role FROM memberships WHERE user_id = ? AND workspace_id = ?')
+      .bind(userId, workspaceId)
+      .first<{ role: MembershipRecord['role'] }>();
+    if (!membership) return 'not_found';
+    if (membership.role === 'member') return 'forbidden';
+    await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE workspaces SET
+             name = COALESCE(?, name),
+             setup_json = COALESCE(?, setup_json),
+             onboarded_at = CASE WHEN ? = 1 THEN COALESCE(onboarded_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ELSE onboarded_at END
+           WHERE id = ?`,
+        )
+        .bind(update.name ?? null, update.setup ? JSON.stringify(update.setup) : null, update.onboarded ? 1 : 0, workspaceId),
+      this.db
+        .prepare("INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, 'workspace.update', ?, ?)")
+        .bind(workspaceId, `user:${userId}`, workspaceId, JSON.stringify({ fields: Object.keys(update) })),
+    ]);
+    return 'ok';
+  }
+
+  /** The stored first-run setup, or null. */
+  async setupOf(workspaceId: string): Promise<unknown> {
+    const row = await this.db.prepare('SELECT setup_json FROM workspaces WHERE id = ?').bind(workspaceId).first<{ setup_json: string | null }>();
+    return row?.setup_json ? JSON.parse(row.setup_json) : null;
   }
 }

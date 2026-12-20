@@ -377,3 +377,29 @@
 
 **Verification**
 - `npm run build` ✅, `npm run typecheck` ✅, `npm test`: 134 passed (2 new Studio menu tests).
+
+### Iteration 22: First-run workspace setup and the API keys dialog (step 1.8)
+
+User feedback after the first production sign-ins:
+- the API keys dialog had no inner padding;
+- there was no setup after sign-in.
+
+**What changed**
+- `migrations/0003_workspace_setup.sql`: `workspaces.setup_json` and `workspaces.onboarded_at`; the `default` (Kopees Demo) workspace counts as set up.
+- API:
+  - `PATCH /v1/auth/workspaces/:id` (session cookie, Studio Origin, owner or admin; validated name, app name, platforms and use case; audit `workspace.update`; rate limited);
+  - `/v1/auth/me` returns `onboarded` per workspace;
+  - CORS allows PATCH.
+- Studio:
+  - `WorkspaceSetup.tsx`, three skippable steps: workspace name, about your app, where to start. It opens Templates, the editor or Connect app;
+  - AuthGate shows it to owners and admins of a workspace that isn't set up;
+  - the keys dialog gets padding and a proper title.
+- Docs: SELF_HOSTING sign-in section.
+
+**Not done:** a data-region choice. Production has one D1 database (APAC); per-workspace regions would need a database per jurisdiction, so that's a later decision.
+
+**Verification**
+- `npm test`: 138 passed. New tests:
+  - the setup API on SQL and in memory: guards, validation, isolation, CORS;
+  - static renders of the setup screen.
+- Headless Chromium walkthrough with mocked sign-in: all three steps, and the PATCH body is exactly what was entered. The keys dialog was checked after creating a key.

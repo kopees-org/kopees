@@ -1,0 +1,240 @@
+import React, { useId, useState } from 'react';
+import {
+  updateWorkspace,
+  type AppPlatform,
+  type UseCase,
+  type WorkspaceUpdateBody,
+} from './apiConfig';
+
+export type SetupDestination = 'templates' | 'studio' | 'connect';
+
+const PLATFORM_OPTIONS: Array<{ id: AppPlatform; label: string; note?: string }> = [
+  { id: 'expo', label: 'Expo' },
+  { id: 'react-native', label: 'React Native' },
+  { id: 'ios', label: 'iOS (Swift)', note: 'SDK coming soon' },
+  { id: 'android', label: 'Android (Kotlin)', note: 'SDK coming soon' },
+  { id: 'flutter', label: 'Flutter', note: 'Not yet supported' },
+  { id: 'web', label: 'Web', note: 'Not yet supported' },
+];
+
+const USE_CASE_OPTIONS: Array<{ id: UseCase; label: string; hint: string }> = [
+  { id: 'onboarding', label: 'Onboarding flow', hint: 'Welcome, quiz, personalization' },
+  { id: 'paywall', label: 'Paywall', hint: 'Plans, trial timeline, upsell' },
+  { id: 'feature-tour', label: 'Feature tour', hint: "Show what's new" },
+  { id: 'survey', label: 'Survey', hint: 'Ask questions, collect answers' },
+  { id: 'other', label: 'Something else', hint: 'Start from a blank canvas' },
+];
+
+const START_OPTIONS: Array<{ id: SetupDestination; label: string; hint: string }> = [
+  { id: 'templates', label: 'Start from a template', hint: 'Pick a finished flow and make it yours' },
+  { id: 'studio', label: 'Open the editor', hint: 'Build your first screen from scratch' },
+  { id: 'connect', label: 'Connect my app first', hint: 'Install the SDK and see it go live' },
+];
+
+export interface WorkspaceSetupProps {
+  workspaceId: string;
+  initialName: string;
+  userName: string | null;
+  /** Called after setup is saved (or skipped), with where to go next. */
+  onDone: (destination: SetupDestination) => void;
+  /** Saves the setup; replaceable in tests. */
+  save?: (id: string, body: WorkspaceUpdateBody) => ReturnType<typeof updateWorkspace>;
+}
+
+/**
+ * First-run setup after a new sign-in: name the workspace, describe the app, pick where to
+ * start. Every step can be skipped; nothing here is required to use Studio.
+ */
+export function WorkspaceSetup({ workspaceId, initialName, userName, onDone, save = updateWorkspace }: WorkspaceSetupProps) {
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [name, setName] = useState(initialName);
+  const [appName, setAppName] = useState('');
+  const [platforms, setPlatforms] = useState<AppPlatform[]>([]);
+  const [useCase, setUseCase] = useState<UseCase | null>(null);
+  const [destination, setDestination] = useState<SetupDestination>('templates');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ids = useId();
+
+  const finish = async (body: WorkspaceUpdateBody, next: SetupDestination) => {
+    setBusy(true);
+    setError(null);
+    const result = await save(workspaceId, body);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onDone(next);
+  };
+
+  const submitAll = () =>
+    void finish(
+      {
+        name: name.trim() || initialName,
+        setup: { appName: appName.trim(), platforms, useCase },
+        onboarded: true,
+      },
+      destination,
+    );
+
+  const togglePlatform = (id: AppPlatform) =>
+    setPlatforms((current) => (current.includes(id) ? current.filter((p) => p !== id) : [...current, id]));
+
+  const firstName = userName?.split(' ')[0];
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-card setup-card" aria-labelledby={`${ids}-title`}>
+        <ol className="setup-progress" aria-label={`Step ${step + 1} of 3`}>
+          {[0, 1, 2].map((i) => (
+            <li key={i} className={i <= step ? 'is-done' : ''} aria-current={i === step ? 'step' : undefined} />
+          ))}
+        </ol>
+
+        <form
+          className="setup-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (step < 2) setStep((s) => (s + 1) as 0 | 1 | 2);
+            else submitAll();
+          }}
+        >
+          {step === 0 && (
+            <>
+              <h1 id={`${ids}-title`}>{firstName ? `Welcome, ${firstName}` : 'Welcome to Kopees'}</h1>
+              <p className="auth-sub">Let's set up your workspace. It holds your flows, API keys and connected apps.</p>
+              <label className="setup-label" htmlFor={`${ids}-ws`}>
+                Workspace name
+              </label>
+              <input
+                id={`${ids}-ws`}
+                className="setup-input"
+                value={name}
+                maxLength={80}
+                autoFocus
+                autoComplete="organization"
+                onChange={(e) => setName(e.target.value)}
+              />
+              <p className="setup-hint">Your company or team name works well. You can change it later.</p>
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <h1 id={`${ids}-title`}>Tell us about your app</h1>
+              <p className="auth-sub">We'll tailor templates and setup steps to it.</p>
+              <label className="setup-label" htmlFor={`${ids}-app`}>
+                App name
+              </label>
+              <input
+                id={`${ids}-app`}
+                className="setup-input"
+                value={appName}
+                maxLength={80}
+                placeholder="e.g. Focus"
+                autoFocus
+                onChange={(e) => setAppName(e.target.value)}
+              />
+
+              <fieldset className="setup-fieldset">
+                <legend className="setup-label">Built with</legend>
+                <div className="setup-chips">
+                  {PLATFORM_OPTIONS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className="setup-chip"
+                      aria-pressed={platforms.includes(option.id)}
+                      title={option.note}
+                      onClick={() => togglePlatform(option.id)}
+                    >
+                      {option.label}
+                      {option.note && <span className="setup-chip-note">{option.note}</span>}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="setup-fieldset">
+                <legend className="setup-label">What will you build first?</legend>
+                <div className="setup-options">
+                  {USE_CASE_OPTIONS.map((option) => (
+                    <label key={option.id} className="setup-option">
+                      <input
+                        type="radio"
+                        name={`${ids}-use`}
+                        value={option.id}
+                        checked={useCase === option.id}
+                        onChange={() => setUseCase(option.id)}
+                      />
+                      <span className="setup-option-text">
+                        <strong>{option.label}</strong>
+                        <span>{option.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <h1 id={`${ids}-title`}>Where do you want to start?</h1>
+              <p className="auth-sub">You can do all three; this is just the first stop.</p>
+              <fieldset className="setup-fieldset">
+                <legend className="sr-only">Start</legend>
+                <div className="setup-options">
+                  {START_OPTIONS.map((option) => (
+                    <label key={option.id} className="setup-option">
+                      <input
+                        type="radio"
+                        name={`${ids}-start`}
+                        value={option.id}
+                        checked={destination === option.id}
+                        onChange={() => setDestination(option.id)}
+                      />
+                      <span className="setup-option-text">
+                        <strong>{option.label}</strong>
+                        <span>{option.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
+
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="setup-actions">
+            {step > 0 ? (
+              <button type="button" className="setup-back" onClick={() => setStep((s) => (s - 1) as 0 | 1 | 2)}>
+                Back
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="submit" className="setup-next" disabled={busy || (step === 0 && !name.trim())}>
+              {step < 2 ? 'Continue' : busy ? 'Setting up…' : 'Finish setup'}
+            </button>
+          </div>
+        </form>
+
+        <button
+          type="button"
+          className="auth-link setup-skip"
+          disabled={busy}
+          onClick={() => void finish({ onboarded: true }, 'templates')}
+        >
+          Skip setup
+        </button>
+      </section>
+    </main>
+  );
+}

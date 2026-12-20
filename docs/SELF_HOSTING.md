@@ -167,6 +167,7 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 - Sessions are HttpOnly cookies that last 30 days, and only a hash of each token is stored. Only verified email addresses are accepted.
 - With sign-in on, Studio opens on a sign-in screen. The account menu (top right) switches workspaces, manages API keys and signs out. **Use a workspace key instead** on the sign-in screen keeps the old key-based login, and is remembered in that browser.
 - Studio and the API must share a site (for example `studio.example.com` and `api.example.com`), because the session cookie is `SameSite=Lax`.
+- On first sign-in, the owner of a new workspace gets a short setup: workspace name, app name and platforms, what they'll build first, and where to start (templates, editor or connecting an app). It can be skipped. It's saved with `PATCH /v1/auth/workspaces/:id` (owners and admins), and applying migration `0003_workspace_setup` is required before upgrading.
 
 ## Check that your app is connected
 

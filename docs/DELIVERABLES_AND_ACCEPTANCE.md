@@ -77,6 +77,7 @@
 - [x] 1.5 Studio sign-in screen (configured providers, error messages, workspace-key escape hatch), session mode (cookie plus `X-Kopees-Workspace`, SSE via `?workspace=`), account menu with workspace switcher and sign-out, API keys dialog (create with show-once, list by prefix, revoke with confirmation). Key mode is unchanged when the server has no sign-in.
 - [x] 1.6 Security baseline: in-memory rate limits on sign-in, events, keys, publish and writes (`429` + `Retry-After`); a 256 KB events body limit; Studio `_headers` with a strict CSP, HSTS and frame-ancestors; CORS locked to the Studio origin (1.4); audit entries for publish, keys, workspaces and sign-in.
 - [x] 1.7 Production migration to D1 and a "Kopees Demo" workspace: D1 `kopees` created and migrated, `default` renamed "Kopees Demo", API and Studio deployed with steps 1.3–1.6. Existing flows, ETags and `STUDIO_API_KEY` unchanged. Production sign-in turns on once the OAuth secrets are set.
+- [x] 1.8 First-run workspace setup after sign-in (workspace name, app name and platforms, first use case, where to start; skippable), `PATCH /v1/auth/workspaces/:id` with session, Origin and role checks, migration `0003_workspace_setup`. API keys dialog layout fixed.
 
 ## Deliverable 9: Studio shell in the style of Figma and Framer (launch plan, Phase 2)
 

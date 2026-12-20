@@ -45,6 +45,64 @@ export interface MembershipRecord {
   workspaceId: string;
   workspaceName: string;
   role: 'owner' | 'admin' | 'member';
+  /** False until the workspace's first-run setup is finished or skipped. */
+  onboarded: boolean;
+}
+
+// ── First-run workspace setup ─────────────────────────────────────────────────
+
+export const APP_PLATFORMS = ['react-native', 'expo', 'ios', 'android', 'flutter', 'web'] as const;
+export type AppPlatform = (typeof APP_PLATFORMS)[number];
+export const USE_CASES = ['onboarding', 'paywall', 'feature-tour', 'survey', 'other'] as const;
+export type UseCase = (typeof USE_CASES)[number];
+
+/** What the owner told us about their app during setup. */
+export interface WorkspaceSetup {
+  appName: string;
+  platforms: AppPlatform[];
+  useCase: UseCase | null;
+}
+
+export interface WorkspaceUpdate {
+  name?: string;
+  setup?: WorkspaceSetup;
+  /** Marks first-run setup as done (finished or skipped). */
+  onboarded?: boolean;
+}
+
+export type WorkspaceUpdateResult = 'ok' | 'forbidden' | 'not_found';
+
+const MAX_NAME = 80;
+
+/** Validates a `PATCH /v1/auth/workspaces/:id` body; returns an error message when it's invalid. */
+export function parseWorkspaceUpdate(body: unknown): WorkspaceUpdate | string {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Send a JSON object';
+  const input = body as Record<string, unknown>;
+  const update: WorkspaceUpdate = {};
+  if (input.name !== undefined) {
+    if (typeof input.name !== 'string' || !input.name.trim()) return 'name must be a non-empty string';
+    update.name = input.name.trim().slice(0, MAX_NAME);
+  }
+  if (input.setup !== undefined) {
+    const setup = input.setup as Record<string, unknown> | null;
+    if (!setup || typeof setup !== 'object' || Array.isArray(setup)) return 'setup must be an object';
+    const appName = typeof setup.appName === 'string' ? setup.appName.trim().slice(0, MAX_NAME) : '';
+    const platforms = Array.isArray(setup.platforms) ? setup.platforms : [];
+    if (!platforms.every((p): p is AppPlatform => (APP_PLATFORMS as readonly unknown[]).includes(p))) {
+      return `platforms must be some of: ${APP_PLATFORMS.join(', ')}`;
+    }
+    const useCase = setup.useCase ?? null;
+    if (useCase !== null && !(USE_CASES as readonly unknown[]).includes(useCase)) {
+      return `useCase must be one of: ${USE_CASES.join(', ')}`;
+    }
+    update.setup = { appName, platforms: [...new Set(platforms)], useCase: useCase as UseCase | null };
+  }
+  if (input.onboarded !== undefined) {
+    if (input.onboarded !== true) return 'onboarded can only be set to true';
+    update.onboarded = true;
+  }
+  if (Object.keys(update).length === 0) return 'Nothing to update';
+  return update;
 }
 
 export interface SessionRecord {
@@ -64,6 +122,8 @@ export interface AuthStore {
   /** Null when the session is unknown or expired. */
   getSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Renames a workspace or records its setup. Owners and admins only. */
+  updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult>;
 }
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
@@ -80,7 +140,8 @@ export class InMemoryAuthStore implements AuthStore {
   private users = new Map<string, UserRecord>();
   private accounts = new Map<string, string>(); // provider:id -> userId
   private sessions = new Map<string, { userId: string; expiresAt: string }>();
-  private memberships: Array<{ userId: string; workspaceId: string; workspaceName: string; role: MembershipRecord['role'] }> = [];
+  private workspaces = new Map<string, { name: string; onboarded: boolean; setup: WorkspaceSetup | null }>();
+  private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role'] }> = [];
 
   /** Called when a new user needs a workspace (wire it to the key store's workspaces). */
   constructor(private readonly createWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
@@ -98,7 +159,8 @@ export class InMemoryAuthStore implements AuthStore {
     this.users.set(user.id, user);
     this.accounts.set(accountKey, user.id);
     const ws = await this.createWorkspace(personalWorkspaceName(profile));
-    this.memberships.push({ userId: user.id, workspaceId: ws.id, workspaceName: ws.name, role: 'owner' });
+    this.workspaces.set(ws.id, { name: ws.name, onboarded: false, setup: null });
+    this.memberships.push({ userId: user.id, workspaceId: ws.id, role: 'owner' });
     return { user, created: true };
   }
 
@@ -116,12 +178,31 @@ export class InMemoryAuthStore implements AuthStore {
       expiresAt: session.expiresAt,
       memberships: this.memberships
         .filter((m) => m.userId === user.id)
-        .map(({ workspaceId, workspaceName, role }) => ({ workspaceId, workspaceName, role })),
+        .map(({ workspaceId, role }) => {
+          const ws = this.workspaces.get(workspaceId);
+          return { workspaceId, workspaceName: ws?.name ?? workspaceId, role, onboarded: ws?.onboarded ?? true };
+        }),
     };
   }
 
   async deleteSession(tokenHash: string): Promise<void> {
     this.sessions.delete(tokenHash);
+  }
+
+  async updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult> {
+    const membership = this.memberships.find((m) => m.userId === userId && m.workspaceId === workspaceId);
+    const ws = this.workspaces.get(workspaceId);
+    if (!membership || !ws) return 'not_found';
+    if (membership.role === 'member') return 'forbidden';
+    if (update.name) ws.name = update.name;
+    if (update.setup) ws.setup = update.setup;
+    if (update.onboarded) ws.onboarded = true;
+    return 'ok';
+  }
+
+  /** Test helper: the stored setup. */
+  setupOf(workspaceId: string): WorkspaceSetup | null {
+    return this.workspaces.get(workspaceId)?.setup ?? null;
   }
 }
 
@@ -364,6 +445,7 @@ export function isAuthRoute(path: string): boolean {
  * - `GET  /v1/auth/:provider/callback`  finish sign-in, set the session cookie, back to Studio
  * - `GET  /v1/auth/me`                  the signed-in user and their workspaces (401 if none)
  * - `POST /v1/auth/logout`              end the session
+ * - `PATCH /v1/auth/workspaces/:id`     rename a workspace or save its first-run setup
  */
 export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, sessions: SessionResolver): void {
   const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
@@ -442,9 +524,32 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (!session) return c.json({ error: 'Not signed in' }, 401);
     return c.json({
       user: session.user,
-      workspaces: session.memberships.map((m) => ({ id: m.workspaceId, name: m.workspaceName, role: m.role })),
+      workspaces: session.memberships.map((m) => ({
+        id: m.workspaceId,
+        name: m.workspaceName,
+        role: m.role,
+        onboarded: m.onboarded,
+      })),
       expiresAt: session.expiresAt,
     });
+  });
+
+  app.patch('/v1/auth/workspaces/:id', async (c) => {
+    const token = readSessionCookie(c);
+    const session = await sessions.session(token);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    // Cookies ride along on cross-site requests, so writes must come from Studio itself.
+    const origin = c.req.header('Origin');
+    if (!origin || (origin !== studio(c) && origin !== new URL(c.req.url).origin)) {
+      return c.json({ error: 'Cross-site request blocked' }, 403);
+    }
+    const update = parseWorkspaceUpdate(await c.req.json().catch(() => null));
+    if (typeof update === 'string') return c.json({ error: update }, 400);
+    const result = await options.store.updateWorkspace(session.user.id, c.req.param('id'), update);
+    if (result === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
+    if (result === 'forbidden') return c.json({ error: 'Only owners and admins can change this workspace' }, 403);
+    await sessions.forget(token);
+    return c.json({ updated: true });
   });
 
   app.post('/v1/auth/logout', async (c) => {
