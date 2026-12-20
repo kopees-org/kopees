@@ -87,3 +87,15 @@
 - [ ] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
 - [ ] 2.5 Split `styles.css` into tokens and per-component files.
 - [ ] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
+
+## Deliverable 10: Regional data and latency (launch plan, Phase 1b)
+
+Goal: every request is fast wherever the app's users and the Studio's editors are, and workspaces can choose where their data lives.
+
+- [ ] R.1 Measure: `Server-Timing` on flows, events, me and workspace; a multi-region latency script; baseline in `docs/DEPLOY_CLOUDFLARE.md`.
+- [ ] R.2 Edge key cache in KV (written on create, purged on revoke), so app traffic never waits on D1.
+- [ ] R.3 D1 global read replication with the Sessions API for reads.
+- [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.
+- [ ] R.5 Data residency: region choice (Asia-Pacific, EU, US) at setup; per-jurisdiction D1 and Durable Objects; a global workspace → region directory. A Proposal issue first, covering the edge flow cache (KV is global).
+- [ ] R.6 Docs: regions in SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
+
