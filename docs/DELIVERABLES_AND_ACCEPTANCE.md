@@ -90,6 +90,12 @@
 - [x] 2.5 Split `styles.css` into tokens and per-component files.
   - Now 19 files in `apps/studio/src/styles/` (`theme.css` holds the color tokens), imported in cascade order by `index.css`. The built CSS is byte-identical to before.
 - [ ] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
+  - [x] Lighthouse (local production build, 2026-12-21):
+    - Sign-in screen, mobile: Performance 98, Accessibility 100.
+    - Editor, mobile: Performance 92, Accessibility 96.
+    - Editor, desktop: Performance 100, Accessibility 100.
+    - Production sign-in measured 85 / 100 before these fixes; re-measure after the deploy.
+  - [ ] Walkthrough with the maintainer.
 
 ## Deliverable 10: Regional data and latency (launch plan, Phase 1b)
 
