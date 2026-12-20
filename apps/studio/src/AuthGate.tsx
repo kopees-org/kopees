@@ -10,6 +10,7 @@ import {
   signOut,
   type SessionInfo,
 } from './apiConfig';
+import { preloadEditor, rememberEditor } from './editorChunk';
 import { SignInScreen } from './SignInScreen';
 import { WorkspaceSetup, type SetupDestination } from './WorkspaceSetup';
 import './auth.css';
@@ -59,6 +60,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const load = useCallback(async () => {
     const providers = await fetchProviders();
     if (providers.length === 0 || prefersKeyAuth()) {
+      preloadEditor();
       setState({ status: 'ready', value: { mode: 'key' } });
       return;
     }
@@ -68,6 +70,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       setState({ status: 'signed_out', providers });
       return;
     }
+    // The editor (or setup, then the editor) is next: fetch it while the rest resolves.
+    preloadEditor();
     enableSessionAuth(workspaceId);
     const value: AuthContextValue = {
       mode: 'session',
@@ -94,6 +98,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (state.status === 'ready') rememberEditor();
+  }, [state.status]);
+
+  useEffect(() => {
     void load();
     const onSignedOut = () => void load();
     window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
@@ -115,6 +123,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         error={authErrorFromUrl()}
         onUseKey={() => {
           setPrefersKeyAuth(true);
+          preloadEditor();
           setState({ status: 'ready', value: { mode: 'key' } });
         }}
       />

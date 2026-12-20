@@ -146,7 +146,8 @@
 }
 
 .zone-drag-handle {
-  background: var(--accent);
+  /* A deeper shade of the accent: white 10px text needs 4.5:1 (the accent gives 3:1). */
+  background: #0070d9;
   color: #ffffff;
   font-size: 10px;
   font-weight: 600;

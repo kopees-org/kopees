@@ -45,6 +45,7 @@
 }
 
 .sel-chip {
+  min-height: 24px;
   padding: 5px 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);

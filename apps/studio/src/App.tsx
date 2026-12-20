@@ -1683,7 +1683,7 @@ export function App() {
           <button
             type="button"
             className="palette-trigger"
-            aria-label="Search commands"
+            aria-label={`Search commands ${formatShortcut('mod+k')}`}
             aria-keyshortcuts="Meta+K Control+K"
             onClick={() => setPaletteOpen(true)}
           >
@@ -2196,7 +2196,7 @@ export function App() {
                   <button
                     type="button"
                     className="tool-btn tabular"
-                    aria-label="Reset zoom to fit"
+                    aria-label={`${Math.round(zoom * 100)}%, reset zoom to fit`}
                     onClick={() => setZoom(0.64)}
                   >
                     {Math.round(zoom * 100)}%

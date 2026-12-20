@@ -577,3 +577,30 @@ User feedback: show official logos wherever the app names a platform, and make t
 **Verification**
 - The built CSS (`index-*.css`, `App-*.css`) is byte-identical before and after, with the same content hashes.
 - build, size (81.2 / 165.8 kB), typecheck and test: 161 pass.
+
+### Iteration 32: Lighthouse pass (Phase 2 step 2.6)
+
+**Baseline**
+- app.kopees.com sign-in, Lighthouse mobile: Performance 85, Accessibility 100, Best Practices 89.
+- Findings:
+  - the editor chunk (122 kB unused) downloaded on the sign-in screen;
+  - no preconnect to the API;
+  - 11px fine print;
+  - Cloudflare's auto-injected Web Analytics beacon is blocked by Studio's CSP (a console error, and it collects nothing).
+
+**What changed**
+- `src/editorChunk.ts`: the editor download starts at once only in a browser that has opened the editor before (a `localStorage` hint). Otherwise AuthGate starts it the moment it finds a session or key mode. New visitors no longer download it on the sign-in screen, and signed-in users still don't wait for the session check and then the editor.
+- `vite.config.ts`: when `VITE_API_URL` is cross-origin, the build adds `<link rel="preconnect" crossorigin="use-credentials">` for the API. Same-origin and self-hosted builds are unchanged.
+- Accessibility:
+  - The fine print (`.auth-fine`) is now 12px.
+  - The phone's element label (`.zone-drag-handle`) uses #0070d9 (4.86:1; the accent gives 3:1).
+  - The ⌘K button's and zoom button's accessible names include their visible text.
+  - `.sel-chip` has a 24px minimum height.
+
+**Results** (local production build, median of 3 runs where repeated)
+- Sign-in, mobile: Performance 94 → 98, LCP 2.7 s → 2.1 s, unused JS 119 → 48 kB.
+- Editor, mobile: Performance 91 → 92, Accessibility 93 → 96. The remaining hit-size findings come from squeezing the desktop editor into a 412px viewport.
+- Editor, desktop: Performance 100, Accessibility 100.
+
+**Verification**
+- build, size (81.1 / 165.6 kB), typecheck and test: 163 pass, including 2 new tests for the editor hint.
