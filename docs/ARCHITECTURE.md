@@ -61,12 +61,15 @@ flowchart LR
 
 The same Hono app (`createApiApp` in `apps/api/src/app.ts`) runs in two places:
 
-- **Node (local development and simple self-hosting):** `apps/api/src/server.ts`. State lives in memory (`InMemoryFlowRepository`), seeded with `DEMO_FLOW`.
+- **Node (local development and simple self-hosting):** `apps/api/src/server.ts`. By default, state lives in memory (`InMemoryFlowRepository`), seeded with `DEMO_FLOW`. With `DATABASE_PATH`, it uses SQLite (`SqlFlowRepository` over Node's built-in `node:sqlite`).
 - **Cloudflare Workers (production at kopees.com, and self-hosting on your own Cloudflare account):** `apps/api/worker/index.ts`.
   - One Durable Object (`KopeesHub`) runs the app and saves its state to Durable Object storage.
   - Published placements are copied to **KV**, so the busiest route, `GET /v1/flows/:placement`, is answered at the edge without waking the Durable Object.
 
 ## Storage changes
+
+The **SQL schema** lives in `apps/api/migrations/*.sql`, plain SQLite that runs on both Cloudflare D1 and `node:sqlite`. Migrations apply in file-name order and are recorded in `d1_migrations` (by `wrangler d1 migrations apply` on D1, and by `applyMigrations()` in `apps/api/src/db/sql.ts` on Node). To change the schema, add a new numbered file; never edit one that has shipped. `SqlFlowRepository` (`apps/api/src/db/sqlRepository.ts`) is scoped to one workspace, and every query filters by `workspace_id`. Both repositories must pass the shared suite in `apps/api/src/store.contract.test.ts`.
+
 
 If you change the *shape* of stored data (`FlowRepositoryState`, the workspace state, or the KV value), existing production data is still in the old shape. Your PR must read both the old and the new shape (or migrate on load), and needs the `needs-migration` label. See [CONTRIBUTING.md](../CONTRIBUTING.md#storage-changes).
 

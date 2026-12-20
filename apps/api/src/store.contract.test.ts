@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
+import { createApiApp } from './app.js';
+import { InMemoryFlowRepository, type FlowRepository } from './store.js';
+import { applyMigrations, type SqlDatabase } from './db/sql.js';
+import { loadMigrations, openMigratedNodeSqlite } from './db/nodeSqlite.js';
+import { SqlFlowRepository } from './db/sqlRepository.js';
+
+async function freshDb(): Promise<SqlDatabase> {
+  return openMigratedNodeSqlite(':memory:');
+}
+
+async function addWorkspace(db: SqlDatabase, id: string): Promise<void> {
+  await db.prepare('INSERT INTO workspaces (id, name, slug) VALUES (?, ?, ?)').bind(id, id, id).run();
+}
+
+const event = (e: Partial<AnalyticsEvent> & Pick<AnalyticsEvent, 'event' | 'userId'>): AnalyticsEvent => ({
+  flowId: DEMO_FLOW.id,
+  variantId: DEMO_FLOW.variantId,
+  placement: DEMO_FLOW.placement,
+  timestamp: Date.now(),
+  ...e,
+});
+
+/** Every FlowRepository must behave the same way. Both implementations run this suite. */
+const implementations: Array<[string, () => Promise<FlowRepository>]> = [
+  ['InMemoryFlowRepository', async () => new InMemoryFlowRepository()],
+  ['SqlFlowRepository (node:sqlite)', async () => SqlFlowRepository.open(await freshDb(), 'default', { seedDemo: true })],
+];
+
+describe.each(implementations)('FlowRepository contract: %s', (_name, create) => {
+  it('seeds the demo placement', async () => {
+    const repo = await create();
+    const config = await repo.getPlacement(DEMO_FLOW.placement);
+    expect(config?.variants).toHaveLength(1);
+    expect(config?.variants[0]?.flow.id).toBe(DEMO_FLOW.id);
+    expect(await repo.getPlacement('missing')).toBeUndefined();
+  });
+
+  it('bumps the version on every publish and returns the saved flow', async () => {
+    const repo = await create();
+    const before = (await repo.getPlacement(DEMO_FLOW.placement))!.variants[0]!.flow.version;
+    const saved = await repo.saveFlow(DEMO_FLOW.placement, { ...DEMO_FLOW, name: 'Edited' });
+    const flow = saved.variants.find((v) => v.id === DEMO_FLOW.variantId)!.flow;
+    expect(flow.name).toBe('Edited');
+    expect(flow.version).toBe(before + 1);
+    expect(flow.updatedAt).toBeTruthy();
+  });
+
+  it('keeps variant order when a variant is republished, so A/B buckets stay stable', async () => {
+    const repo = await create();
+    await repo.saveFlow('ab', { ...DEMO_FLOW, variantId: 'a' }, 'a', 50);
+    await repo.saveFlow('ab', { ...DEMO_FLOW, variantId: 'b' }, 'b', 50);
+    await repo.saveFlow('ab', { ...DEMO_FLOW, variantId: 'a', name: 'A v2' }, 'a', 50);
+    const config = await repo.getPlacement('ab');
+    expect(config?.variants.map((v) => v.id)).toEqual(['a', 'b']);
+    expect(config?.variants[0]?.flow.name).toBe('A v2');
+  });
+
+  it('lists every placement', async () => {
+    const repo = await create();
+    await repo.saveFlow('second', { ...DEMO_FLOW, placement: 'second' });
+    const names = (await repo.listPlacements()).map((p) => p.placement).sort();
+    expect(names).toEqual([DEMO_FLOW.placement, 'second'].sort());
+  });
+
+  it('computes funnels from unique users', async () => {
+    const repo = await create();
+    const firstScreen = DEMO_FLOW.screens[0]!.id;
+    await repo.recordEvents([
+      event({ event: 'flow_started', userId: 'u1' }),
+      event({ event: 'flow_started', userId: 'u1' }), // duplicate user: counted once
+      event({ event: 'flow_started', userId: 'u2' }),
+      event({ event: 'screen_viewed', userId: 'u1', screenId: firstScreen }),
+      event({ event: 'flow_completed', userId: 'u1' }),
+    ]);
+    const [funnel] = await repo.getFunnel(DEMO_FLOW.placement);
+    expect(funnel).toMatchObject({ variantId: DEMO_FLOW.variantId, starts: 2, completions: 1, completionRate: 50 });
+    expect(funnel?.steps.find((s) => s.screenId === firstScreen)).toMatchObject({ views: 1, conversionFromStart: 50 });
+    expect(await repo.getFunnel('missing')).toEqual([]);
+  });
+});
+
+describe('SqlFlowRepository', () => {
+  it('isolates workspaces: one workspace never sees another one`s flows or events', async () => {
+    const db = await freshDb();
+    await addWorkspace(db, 'ws_a');
+    await addWorkspace(db, 'ws_b');
+    const a = await SqlFlowRepository.open(db, 'ws_a');
+    const b = await SqlFlowRepository.open(db, 'ws_b');
+
+    await a.saveFlow('onboarding', { ...DEMO_FLOW, name: 'A only' });
+    await a.recordEvents([event({ event: 'flow_started', userId: 'u1', placement: 'onboarding' })]);
+
+    expect(await b.getPlacement('onboarding')).toBeUndefined();
+    expect(await b.listPlacements()).toEqual([]);
+    expect(await b.getFunnel('onboarding')).toEqual([]);
+    expect((await a.getFunnel('onboarding'))[0]?.starts).toBe(1);
+  });
+
+  it('keeps every published version and writes an audit entry', async () => {
+    const db = await freshDb();
+    const repo = await SqlFlowRepository.open(db, 'default', { actor: 'tester' });
+    await repo.saveFlow('p', { ...DEMO_FLOW, name: 'v1' });
+    await repo.saveFlow('p', { ...DEMO_FLOW, name: 'v2' });
+
+    const versions = await db
+      .prepare('SELECT version, created_by FROM flow_versions WHERE workspace_id = ? AND placement = ? ORDER BY version')
+      .bind('default', 'p')
+      .all<{ version: number; created_by: string }>();
+    expect(versions.results).toEqual([
+      { version: 1, created_by: 'tester' },
+      { version: 2, created_by: 'tester' },
+    ]);
+    const audit = await db
+      .prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'flow.publish' AND target = 'p/control'")
+      .first<{ n: number }>();
+    expect(audit?.n).toBe(2);
+  });
+
+  it('gives concurrent publishes of one variant distinct versions', async () => {
+    const repo = await SqlFlowRepository.open(await freshDb(), 'default');
+    await Promise.all([1, 2, 3].map((n) => repo.saveFlow('race', { ...DEMO_FLOW, name: `n${n}` })));
+    expect((await repo.getPlacement('race'))?.variants[0]?.flow.version).toBe(3);
+  });
+
+  it('prunes analytics events older than the retention window', async () => {
+    const db = await freshDb();
+    const repo = await SqlFlowRepository.open(db, 'default', { seedDemo: true, eventRetentionDays: 1 });
+    await repo.recordEvents([
+      event({ event: 'flow_started', userId: 'old', timestamp: Date.now() - 3 * 86_400_000 }),
+      event({ event: 'flow_started', userId: 'new' }),
+    ]);
+    const rows = await db.prepare('SELECT user_id FROM events').all<{ user_id: string }>();
+    expect(rows.results.map((r) => r.user_id)).toEqual(['new']);
+  });
+
+  it('applies migrations once and records them like wrangler does', async () => {
+    const db = await freshDb();
+    expect(await applyMigrations(db, loadMigrations())).toEqual([]);
+    const names = await db.prepare('SELECT name FROM d1_migrations').all<{ name: string }>();
+    expect(names.results.map((r) => r.name)).toContain('0001_init.sql');
+  });
+
+  it('serves the public SDK contract through the API (ETag, 304, publish)', async () => {
+    const repo = await SqlFlowRepository.open(await freshDb(), 'default', { seedDemo: true });
+    const app = createApiApp({ repo, studioApiKey: 'k' });
+
+    const res = await app.request(`/v1/flows/${DEMO_FLOW.placement}?userId=u1`);
+    expect(res.status).toBe(200);
+    const etag = res.headers.get('ETag')!;
+    const again = await app.request(`/v1/flows/${DEMO_FLOW.placement}?userId=u1`, { headers: { 'If-None-Match': etag } });
+    expect(again.status).toBe(304);
+
+    const publish = await app.request(`/v1/studio/placements/${DEMO_FLOW.placement}/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': 'k' },
+      body: JSON.stringify({ ...DEMO_FLOW, name: 'From SQL' }),
+    });
+    expect(publish.status).toBe(200);
+    const after = await app.request(`/v1/flows/${DEMO_FLOW.placement}?userId=u1`, { headers: { 'If-None-Match': etag } });
+    expect(after.status).toBe(200);
+    expect(((await after.json()) as { flow: { name: string } }).flow.name).toBe('From SQL');
+  });
+});

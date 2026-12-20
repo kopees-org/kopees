@@ -25,12 +25,18 @@ export interface FlowRepositoryState {
   events: AnalyticsEvent[];
 }
 
+/**
+ * Storage for one workspace's published placements and analytics.
+ * Implementations: InMemoryFlowRepository (dev and tests) and SqlFlowRepository
+ * (SQLite on Node via DATABASE_PATH, Cloudflare D1 in production). Async so that
+ * database-backed implementations fit behind the same interface.
+ */
 export interface FlowRepository {
-  getPlacement(placement: string): PlacementConfig | undefined;
-  listPlacements(): PlacementConfig[];
-  saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): PlacementConfig;
-  recordEvents(events: AnalyticsEvent[]): void;
-  getFunnel(placement: string): VariantFunnel[];
+  getPlacement(placement: string): Promise<PlacementConfig | undefined>;
+  listPlacements(): Promise<PlacementConfig[]>;
+  saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
+  recordEvents(events: AnalyticsEvent[]): Promise<void>;
+  getFunnel(placement: string): Promise<VariantFunnel[]>;
 }
 
 /**
@@ -72,15 +78,20 @@ export class InMemoryFlowRepository implements FlowRepository {
     };
   }
 
-  getPlacement(placement: string): PlacementConfig | undefined {
+  async getPlacement(placement: string): Promise<PlacementConfig | undefined> {
     return this.placements.get(placement);
   }
 
-  listPlacements(): PlacementConfig[] {
+  async listPlacements(): Promise<PlacementConfig[]> {
     return Array.from(this.placements.values());
   }
 
-  saveFlow(placement: string, flow: Flow, variantId = flow.variantId, weight = 100): PlacementConfig {
+  async saveFlow(
+    placement: string,
+    flow: Flow,
+    variantId = flow.variantId,
+    weight = 100,
+  ): Promise<PlacementConfig> {
     const existing = this.placements.get(placement);
     const prevVariant = existing?.variants.find((v) => v.id === variantId);
     const nextVersion = (prevVariant?.flow.version ?? 0) + 1;
@@ -93,12 +104,14 @@ export class InMemoryFlowRepository implements FlowRepository {
       updatedAt: new Date().toISOString(),
     };
 
-    const nextVariants = existing
-      ? [
-          ...existing.variants.filter((v) => v.id !== variantId),
-          { id: variantId, weight, flow: updatedFlow },
-        ]
-      : [{ id: variantId, weight, flow: updatedFlow }];
+    // Keep each variant in its original position: weighted bucketing walks the list in
+    // order, so moving a republished variant would silently re-bucket users between A and B.
+    const nextVariant = { id: variantId, weight, flow: updatedFlow };
+    const nextVariants = !existing
+      ? [nextVariant]
+      : prevVariant
+        ? existing.variants.map((v) => (v.id === variantId ? nextVariant : v))
+        : [...existing.variants, nextVariant];
 
     const config: PlacementConfig = {
       placement,
@@ -109,7 +122,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     return config;
   }
 
-  recordEvents(batch: AnalyticsEvent[]): void {
+  async recordEvents(batch: AnalyticsEvent[]): Promise<void> {
     this.events.push(...batch);
     // Keep bounded in dev memory
     if (this.events.length > 50_000) {
@@ -117,7 +130,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     }
   }
 
-  getFunnel(placement: string): VariantFunnel[] {
+  async getFunnel(placement: string): Promise<VariantFunnel[]> {
     const config = this.placements.get(placement);
     if (!config) return [];
 

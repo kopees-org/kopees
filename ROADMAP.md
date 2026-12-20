@@ -18,7 +18,7 @@ This is the direction Kopees is heading. It's a plan, not a promise, and it chan
 - [ ] More blocks: rating, date picker, slider, video, carousel 🙋
 - [ ] Studio accessibility and keyboard-shortcut polish 🙋
 - [ ] Smaller type output for `@kopees/core` (Zod-inferred `.d.ts` is large) 🙋
-- [ ] Persistent storage for the Node server (SQLite / Postgres adapter) for self-hosters
+- [x] Persistent storage for the Node server (SQLite via `DATABASE_PATH`) for self-hosters
 - [ ] Example apps: bare React Native, Expo Router 🙋
 
 ## Later: grow the platform

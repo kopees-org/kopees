@@ -261,7 +261,7 @@ describe('@kopees/api public contract (shipped SDKs depend on this)', () => {
 
   it('answers 426 when the flow is newer than the SDK understands, so old apps use their fallback', async () => {
     const repo = new InMemoryFlowRepository();
-    repo.saveFlow('future', { ...DEMO_FLOW, placement: 'future', schemaVersion: 99 });
+    await repo.saveFlow('future', { ...DEMO_FLOW, placement: 'future', schemaVersion: 99 });
     const app = createApiApp({ repo });
     const res = await app.request('/v1/flows/future?userId=u_old&schemaVersion=1');
     expect(res.status).toBe(426);

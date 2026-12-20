@@ -8,11 +8,10 @@ Pick a setup:
 
 | Option | Best for | Data persistence |
 |---|---|---|
-| [A. Node](#a-node) | Trying it out, internal tools | ⚠️ In memory. Lost on restart. |
-| [B. Docker](#b-docker) | Running on your own server or VM | ⚠️ In memory. Lost on restart. |
+| [A. Node](#a-node) | Trying it out, internal tools | ✅ SQLite with `DATABASE_PATH` (otherwise in memory) |
+| [B. Docker](#b-docker) | Running on your own server or VM | ✅ SQLite on a Docker volume |
 | [C. Your own Cloudflare account](#c-your-own-cloudflare-account) | Production. Same stack as kopees.com. | ✅ Durable Object storage + KV at the edge |
 
-> A persistent storage adapter for the Node server (SQLite/Postgres) is on the [roadmap](../ROADMAP.md). It's a great contribution if you need it. Until then, use option C for production.
 
 ## Before you start: the workspace key
 
@@ -36,10 +35,12 @@ npm install
 
 # API: build, then run with auth on
 VITE_API_URL=https://api.example.com npm run build
-PORT=8787 REQUIRE_AUTH=1 STUDIO_API_KEY=<your-key> node apps/api/dist/server.js
+PORT=8787 REQUIRE_AUTH=1 STUDIO_API_KEY=<your-key> DATABASE_PATH=./data/kopees.db node apps/api/dist/server.js
 ```
 
 Studio is now static files in `apps/studio/dist`. Serve them with any static host (nginx, Caddy, S3, Netlify, and so on) using single-page-app fallback to `index.html`. `VITE_API_URL` is baked in at build time and must be the URL your **browser** uses to reach the API.
+
+`DATABASE_PATH` keeps published flows and analytics in a SQLite file. The schema is created and upgraded automatically on start (from `apps/api/migrations`). Back up that file like any database. Without `DATABASE_PATH`, data lives in memory and is lost on restart.
 
 Run the Node process under a process manager (systemd, pm2) and put HTTPS in front of it (Caddy or nginx).
 
@@ -115,6 +116,7 @@ npx -y @kopees/mcp --api-url https://api.example.com --api-key <your-key>
 | `STUDIO_API_KEY` | API | `dev_studio_key` | **Always set it in production.** On Cloudflare, it's a Worker secret. |
 | `REQUIRE_AUTH` | API (Node) | off | Set to `1` whenever the API is reachable from the internet. The Cloudflare Worker always requires the key. |
 | `PORT` | API (Node) | `8787` | |
+| `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows and analytics, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
 | `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |
 | `KOPEES_API_URL`, `KOPEES_API_KEY` | MCP CLI | `localhost:8787`, dev key | |
 
