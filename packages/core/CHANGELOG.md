@@ -1,0 +1,7 @@
+# @kopees/core
+
+## 0.2.0
+
+### Minor Changes
+
+- 1ac5f66: First open-source release under the `@kopees` npm scope (previously `@onboardkit`). `KopeesClient` and `createKopeesMcpServer` replace `OnboardKitClient` and `createOnboardKitMcpServer`; the old names remain as deprecated aliases.
