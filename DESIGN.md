@@ -542,3 +542,78 @@ The defining decorative surface of Framer's marketing — oversized atmospheric 
 - Form-field validation / error styling is not visible on the inspected pages because no error states render in the static screenshots.
 - Dark mode is the only mode — no light-mode adaptation is documented because the marketing site does not ship one.
 - The marketplace template detail page returned sparser CSS variable data than the other pages; surface tokens for that page were inferred from the matching home / gallery treatment rather than extracted directly.
+
+---
+
+# Studio editor (product UI)
+
+Everything above describes the brand: colours, type and the marketing voice. This part specifies the **editor** at app.kopees.com, which has to feel familiar to Figma and Framer users while staying the Kopees brand. Tokens live in `apps/studio/src/shell/tokens.css`. The colour tokens are the base ones in `styles.css`.
+
+## Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Top bar (48px): logo · file name ▾ │ tools (V H T + ▢) │ zoom ▾ · ▶ Preview · Publish │
+├──────────────┬───────────────────────────────────────────────┬───────────────┤
+│ Left (248px) │ Canvas (infinite, dotted)                     │ Right (288px) │
+│ [Screens]    │   ┌──────┐  ┌──────┐  ┌──────┐                │ Properties of │
+│ [Layers]     │   │phone │→ │phone │→ │phone │  artboards     │ the selection │
+│ [Assets]     │   └──────┘  └──────┘  └──────┘                │ in sections   │
+│              │                                               │ (Design/Flow/ │
+│              │                                               │  Data tabs)   │
+└──────────────┴───────────────────────────────────────────────┴───────────────┘
+```
+
+- **Tools stay in a fixed top bar.** Figma's UI3 moved its toolbar to a floating bar at the bottom, and its forum feedback was largely negative: the bar covers the canvas and pulls attention away from the design. The top bar keeps the canvas clear.
+- **The left panel has tabs:**
+  - **Screens:** the flow's screens in order. This is the equivalent of Figma's Pages and Framer's page list.
+  - **Layers:** the block tree of the selected screen.
+  - **Assets:** media, icons and templates.
+
+  The panel can be resized (200–420px) and collapsed (`⌘\`).
+- **The canvas** shows every screen as a phone artboard, with its name above the frame and flow arrows between frames. Click an artboard to select its screen; click a block inside it to select the block.
+- **The right panel** shows the properties of the selection, grouped in collapsible sections with the most-used controls first. A header row holds actions for the selection (duplicate, delete, move). It doesn't jump around between selections of the same kind.
+- **Studio's other pages** (Templates, Connect, MCP) open from the file menu and the command palette instead of top-level tabs, so the editor keeps its full height.
+
+## Density
+
+| Token | Value | Use |
+|---|---|---|
+| `--ui-row-h` | 32px | layer and screen rows, property rows |
+| `--ui-control-h` | 28px | inputs, selects, segmented controls |
+| `--ui-text-xs` / `sm` / `md` | 11 / 12 / 13px | labels / values / panel titles |
+| `--ui-radius` | 6px | controls inside the chrome |
+| `--ui-gap-*` | 4px grid | all spacing in the chrome |
+
+White pill CTAs stay for **Publish** and primary dialog actions only. Inside the chrome, buttons are 28px, quiet and ghost-styled.
+
+## Selection and focus
+
+- Selection is the one blue (`--accent`): a 1.5px outline on the canvas, and a tinted row in Layers and Screens.
+- Hover shows a 1px outline at 50% accent on the canvas, and `--panel-hover` on rows.
+- Keyboard focus uses `--shadow-focus` everywhere; never remove outlines without a replacement.
+
+## Keyboard shortcuts (Figma-compatible where they overlap)
+
+| Keys | Action |
+|---|---|
+| `V` / `H` | Move (select) / Hand tool; hold `Space` to pan temporarily |
+| `T` | Add text block to the selected screen |
+| `⌘K` (also `⌘/`) | Command palette: every action, page and screen, searchable |
+| `⌘Z` / `⇧⌘Z` | Undo / redo |
+| `⌘D` | Duplicate the selection |
+| `⌫` | Delete the selection (screens ask first) |
+| `⌘+` / `⌘−` | Zoom in / out |
+| `⇧1` / `⇧2` / `⇧0` | Zoom to fit / to selection / to 100% |
+| `⌘\` | Show or hide panels |
+| `⌘↵` | Preview (play the flow) |
+| `Esc` | Select parent; then clear the selection |
+
+Shortcuts never fire while typing in an input, and every action also has a visible control (`docs/STUDIO_SKILLS.md`).
+
+## Motion and performance
+
+- Panel and hover transitions are 90–160ms, with named properties only (never `transition: all`). Durations drop to 0 under `prefers-reduced-motion`.
+- Fonts are self-hosted (Inter and Mona Sans variable woff2, SIL OFL 1.1), and Studio makes no third-party requests to render.
+- Heavy pages (Templates, MCP, Connect, media picker) load on demand. Long lists (layers, templates) only render rows on screen.
+- Edits apply locally first and sync in one debounced save. The canvas never waits on the network.

@@ -8,6 +8,7 @@ describe('Studio security headers', () => {
     expect(csp).toContain("connect-src 'self' https://api.example.com https:");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toMatch(/unsafe-eval/);
+    expect(csp).not.toMatch(/fonts\.g/); // fonts are self-hosted
   });
 
   it('works without an API URL (same-origin deploys)', () => {

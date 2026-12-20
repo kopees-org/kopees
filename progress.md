@@ -340,3 +340,18 @@
 - `/mcp` without a key 401, an unknown `kp_sec_` key 401, `STUDIO_API_KEY` on `/v1/keys` (reads D1) and `/v1/workspace` 200.
 - app.kopees.com serves the CSP and HSTS.
 - `/v1/auth/*` is 404 until an OAuth secret is set (by design); Studio falls back to key mode.
+
+### Iteration 20: Studio editor spec and self-hosted fonts (Phase 2 step 2.1)
+
+**What changed**
+- `DESIGN.md` gains a "Studio editor (product UI)" part:
+  - layout: a fixed top bar with tools, left panel (Screens, Layers, Assets), canvas of phone artboards, right properties panel;
+  - density tokens, selection and focus rules, Figma-compatible shortcuts, motion and performance rules.
+
+  Research note: Figma UI3's floating bottom toolbar drew largely negative forum feedback (it covers the canvas), so the tools stay in the top bar.
+- `apps/studio/src/shell/tokens.css`: chrome sizes, 32px rows, 28px controls, 11–13px type, motion durations (0 under reduced motion).
+- Fonts are self-hosted with `@fontsource-variable/inter` (opsz + wght) and `@fontsource-variable/mona-sans` (SIL OFL 1.1). The Google Fonts links are removed, and so are the Google domains in the CSP.
+
+**Verification**
+- Studio tests 29 passed (CSP test now asserts no Google Fonts).
+- `tsc` ok, and the build emits woff2 per script. Browsers load only the Latin subsets via `unicode-range`.

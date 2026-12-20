@@ -1,0 +1,52 @@
+/* ==========================================================================
+   Studio editor shell tokens (DESIGN.md → "Studio editor").
+   Compact, pro-tool density layered on the base colour tokens in styles.css.
+   ========================================================================== */
+
+:root {
+  /* Chrome sizes */
+  --shell-topbar-h: 48px;
+  --shell-left-w: 248px;
+  --shell-right-w: 288px;
+  --shell-panel-min-w: 200px;
+  --shell-panel-max-w: 420px;
+
+  /* Density: 32px rows, 28px controls, 4px grid */
+  --ui-row-h: 32px;
+  --ui-control-h: 28px;
+  --ui-icon: 16px;
+  --ui-gap-1: 4px;
+  --ui-gap-2: 8px;
+  --ui-gap-3: 12px;
+  --ui-gap-4: 16px;
+  --ui-section-pad: 12px 16px;
+
+  /* Type: 11px labels, 12px values, 13px titles */
+  --ui-text-xs: 11px;
+  --ui-text-sm: 12px;
+  --ui-text-md: 13px;
+  --ui-weight-label: 500;
+  --ui-weight-title: 600;
+
+  /* Radii inside the chrome stay small; pills are for CTAs only */
+  --ui-radius: 6px;
+  --ui-radius-sm: 4px;
+
+  /* Selection and canvas */
+  --ui-selection: var(--accent);
+  --ui-selection-tint: var(--accent-tint);
+  --ui-hover-row: var(--panel-hover);
+  --ui-canvas-artboard-label: var(--text-secondary);
+
+  /* Motion: short and specific (never `transition: all`) */
+  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ui-dur-fast: 90ms;
+  --ui-dur: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-dur-fast: 0ms;
+    --ui-dur: 0ms;
+  }
+}
