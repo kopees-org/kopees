@@ -201,3 +201,37 @@
   - `npm run build`, `npm run typecheck` and `npm test` (47/47) pass, as do all 7 required CI checks on every merge.
   - `npm run dev` checked locally: API, Studio and the `/v1` proxy.
 - **Next:** the launch plan's Phase 1 (multi-tenant accounts, D1, per-workspace keys and the security baseline).
+
+### Iteration 14: Multi-tenant storage, API keys and the live SDK check (launch plan, Phase 1 steps 1.1 and 1.2)
+
+**1.1 SQL storage (#33).** Migrations in `apps/api/migrations` run on both D1 and `node:sqlite`. `SqlFlowRepository` is scoped to one workspace and keeps immutable flow versions and an audit log. `DATABASE_PATH` persists self-hosted data. `FlowRepository` is now async. Republishing a variant keeps its position, which fixes silent A/B re-bucketing.
+
+**1.2 API keys and workspace routing.**
+- `apps/api/src/keys.ts` and `db/sqlKeyStore.ts`: secret and publishable keys. Each has ~190 random bits, is stored as a SHA-256 hash and is looked up by a 16-character prefix. Create and revoke are written to `audit_log`.
+- `apps/api/src/tenancy.ts`: `CallerResolver` maps a key to a workspace and caches verified keys for 30 s. `WorkspaceRouter` creates each workspace's repository, live draft and health monitor on first use.
+- `app.ts`: a single auth middleware. Publishable keys get 403 on private routes, and unknown or revoked `kp_` keys get 401. Keyless requests and `STUDIO_API_KEY` both use `default`. New routes `/v1/keys` (GET, POST, DELETE) and a 2 MB body limit. Publishing still always needs a secret key.
+
+**Live "is my app connected?" check** (user request).
+- `apps/api/src/sdkHealth.ts` and migration `0002_sdk_installs.sql`: SDK flow fetches and event batches leave PII-free heartbeats. Each install gets four checks: reached, flow delivered (404 and 426 explained), analytics, SDK version. Writes are throttled to one per 10 s unless something changes. Updates are pushed as `sdk_heartbeat` SSE events and served at `GET /v1/studio/sdk-status`.
+- The Worker forwards fast-path heartbeats to the Durable Object over RPC.
+- SDKs before 0.4 are detected by request shape, so existing APKs show up too.
+- Studio **Connect app** page (`ConnectPage.tsx`): install, key and snippet steps, plus live install cards.
+- SDK: `publishableKey`, `appVersion` and `debug`; fallback warnings in dev builds that say why; `loadFlow().diagnostics`; `verifyKopeesSetup()`. `SDK_VERSION` is synced from package.json by `scripts/sync-sdk-version.mjs` in `version-packages`.
+- MCP `set_studio_view` accepts `page: 'connect'`.
+
+**Self-review.**
+- A flaky key-list order was fixed: lists now sort by insertion order (`rowid`), not by creation time plus a random id.
+- The SDK version check passes whenever the SDK identifies itself, not by comparing version numbers.
+- `verifyKopeesSetup` takes `apiUrl`, matching `<OnboardingFlow>`.
+- The cross-package end-to-end test moved to `apps/api/test/` so the API's `rootDir` stays clean.
+- No schema change, so parity is untouched. The SDK still never blocks: logging can't throw, and `verify` never throws. No native dependencies.
+
+**Verification.**
+- `npm run build` ✅, `npm run typecheck` ✅ (Node and Worker), `npm test` 97/97 ✅.
+- Expo demo `tsc` ✅; `expo export` iOS bundle ✅ (724 modules).
+- Built server with SQLite and `REQUIRE_AUTH=1`:
+  - creating a publishable key works, and the raw key isn't on disk;
+  - the key routes requests and survives a restart;
+  - forged keys get 401, and the publishable key on a private route gets 403;
+  - both SDK generations appear in `sdk-status`, with 2 SSE heartbeats.
+- `wrangler dev`: the KV fast-path fetch reached the Durable Object over RPC, showed as a healthy install and streamed over SSE. `/v1/keys` answers 501 on the Worker until D1 (step 1.7).

@@ -1,4 +1,11 @@
 import { DEMO_FLOW, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
+import {
+  INSTALL_RETENTION_MS,
+  applyHeartbeat,
+  installKeyOf,
+  type SdkHeartbeat,
+  type SdkInstall,
+} from '../sdkHealth.js';
 import type { FlowRepository, FunnelStepMetric, VariantFunnel } from '../store.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
@@ -13,6 +20,26 @@ interface VariantRow {
   weight: number;
   flow_json: string;
 }
+
+interface InstallRow {
+  install_key: string;
+  placement: string;
+  sdk: string;
+  platform: string;
+  os_version: string | null;
+  app_version: string | null;
+  key_prefix: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  last_fetch_at: string | null;
+  last_event_at: string | null;
+  last_status: number | null;
+  flow_version: number | null;
+  variant_id: string | null;
+}
+
+const INSTALL_COLUMNS =
+  'install_key, placement, sdk, platform, os_version, app_version, key_prefix, first_seen_at, last_seen_at, last_fetch_at, last_event_at, last_status, flow_version, variant_id';
 
 interface FunnelRow {
   variant_id: string;
@@ -161,6 +188,55 @@ export class SqlFlowRepository implements FlowRepository {
     });
   }
 
+  async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {
+    const row = await this.db
+      .prepare(`SELECT ${INSTALL_COLUMNS} FROM sdk_installs WHERE workspace_id = ? AND install_key = ?`)
+      .bind(this.workspaceId, installKeyOf(heartbeat))
+      .first<InstallRow>();
+    const next = applyHeartbeat(row ? toInstall(row) : undefined, heartbeat, at);
+    const cutoff = new Date(Date.parse(at) - INSTALL_RETENTION_MS).toISOString();
+    await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO sdk_installs (workspace_id, ${INSTALL_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (workspace_id, install_key) DO UPDATE SET
+             os_version = excluded.os_version, key_prefix = excluded.key_prefix,
+             last_seen_at = excluded.last_seen_at, last_fetch_at = excluded.last_fetch_at,
+             last_event_at = excluded.last_event_at, last_status = excluded.last_status,
+             flow_version = excluded.flow_version, variant_id = excluded.variant_id`,
+        )
+        .bind(
+          this.workspaceId,
+          next.installKey,
+          next.placement,
+          next.sdk,
+          next.platform,
+          next.osVersion,
+          next.appVersion,
+          next.keyPrefix,
+          next.firstSeenAt,
+          next.lastSeenAt,
+          next.lastFetchAt,
+          next.lastEventAt,
+          next.lastStatus,
+          next.flowVersion,
+          next.variantId,
+        ),
+      this.db
+        .prepare('DELETE FROM sdk_installs WHERE workspace_id = ? AND last_seen_at < ?')
+        .bind(this.workspaceId, cutoff),
+    ]);
+    return next;
+  }
+
+  async listSdkInstalls(): Promise<SdkInstall[]> {
+    const { results } = await this.db
+      .prepare(`SELECT ${INSTALL_COLUMNS} FROM sdk_installs WHERE workspace_id = ? ORDER BY last_seen_at DESC LIMIT 200`)
+      .bind(this.workspaceId)
+      .all<InstallRow>();
+    return results.map(toInstall);
+  }
+
   private async seedDemoIfEmpty(): Promise<void> {
     const any = await this.db
       .prepare('SELECT 1 AS found FROM placement_variants WHERE workspace_id = ? LIMIT 1')
@@ -215,6 +291,25 @@ function toConfigs(rows: VariantRow[]): PlacementConfig[] {
     config.variants.push({ id: row.variant_id, weight: Number(row.weight), flow: JSON.parse(row.flow_json) as Flow });
   }
   return [...byPlacement.values()];
+}
+
+function toInstall(row: InstallRow): SdkInstall {
+  return {
+    installKey: row.install_key,
+    placement: row.placement,
+    sdk: row.sdk,
+    platform: row.platform,
+    osVersion: row.os_version,
+    appVersion: row.app_version,
+    keyPrefix: row.key_prefix,
+    firstSeenAt: row.first_seen_at,
+    lastSeenAt: row.last_seen_at,
+    lastFetchAt: row.last_fetch_at,
+    lastEventAt: row.last_event_at,
+    lastStatus: row.last_status === null ? null : Number(row.last_status),
+    flowVersion: row.flow_version === null ? null : Number(row.flow_version),
+    variantId: row.variant_id,
+  };
 }
 
 function isUniqueViolation(err: unknown): boolean {

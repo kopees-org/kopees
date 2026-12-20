@@ -1,7 +1,10 @@
 import { serve } from '@hono/node-server';
 import { createApiApp } from './app.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
+import { SqlKeyStore } from './db/sqlKeyStore.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
+import { InMemoryKeyStore } from './keys.js';
+import { inMemoryWorkspaceRepo } from './tenancy.js';
 
 const port = Number(process.env.PORT ?? 8787);
 
@@ -18,17 +21,18 @@ if (process.env.REQUIRE_AUTH === '1') {
   }
 }
 
-// Storage: DATABASE_PATH=<file> keeps published flows and analytics in SQLite across restarts.
-// Without it, data lives in memory (fine for development).
+// Storage: DATABASE_PATH=<file> keeps published flows, analytics and API keys in SQLite
+// across restarts. Without it, everything lives in memory (fine for development).
 const databasePath = process.env.DATABASE_PATH?.trim();
-const repo = databasePath
-  ? await SqlFlowRepository.open(await openMigratedNodeSqlite(databasePath), 'default', {
-      seedDemo: true,
-      actor: 'studio',
-    })
-  : undefined;
+const db = databasePath ? await openMigratedNodeSqlite(databasePath) : undefined;
 
-const app = createApiApp({ repo });
+const app = db
+  ? createApiApp({
+      repo: await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }),
+      openWorkspaceRepo: (id) => SqlFlowRepository.open(db, id, { actor: 'studio' }),
+      keys: new SqlKeyStore(db),
+    })
+  : createApiApp({ openWorkspaceRepo: inMemoryWorkspaceRepo, keys: new InMemoryKeyStore() });
 
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Kopees Edge API running at http://localhost:${info.port}`);

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, workspaceEventsUrl } from './apiConfig';
+import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
 import {
   COMPLETE_TARGET,
   DEMO_FLOW,
@@ -86,7 +87,7 @@ import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
-type StudioPage = 'templates' | 'studio' | 'mcp';
+type StudioPage = 'templates' | 'studio' | 'mcp' | 'connect';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
@@ -129,7 +130,7 @@ function readInitialQuery() {
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
   const pageParam = params.get('page');
   const page: StudioPage =
-    pageParam === 'studio' ? 'studio' : pageParam === 'mcp' ? 'mcp' : 'templates';
+    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' ? pageParam : 'templates';
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -214,6 +215,35 @@ export function App() {
   const [publishing, setPublishing] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState>({ kind: 'idle', msg: '' });
   const [mcpLiveConnected, setMcpLiveConnected] = useState<boolean>(false);
+  const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
+  const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
+  const [sdkClock, setSdkClock] = useState(() => Date.now());
+
+  // Live SDK status (Connect app page and the nav dot). Heartbeats stream in over SSE.
+  const refreshSdkStatus = useCallback(() => {
+    void apiFetch('/v1/studio/sdk-status')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = (await res.json()) as { installs: SdkInstallReport[] };
+        setSdkInstalls(body.installs);
+      })
+      .catch(() => {
+        // Offline or no key yet: the page shows the empty state.
+      })
+      .finally(() => setSdkStatusLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    if (page === 'connect') refreshSdkStatus();
+  }, [page, refreshSdkStatus]);
+
+  // Keeps the nav dot honest when an app goes quiet (live = seen in the last 2 minutes).
+  useEffect(() => {
+    if (sdkInstalls.length === 0) return;
+    const timer = window.setInterval(() => setSdkClock(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [sdkInstalls.length]);
+  const sdkLive = sdkInstalls.some((i) => isInstallLive(i, sdkClock));
   const [mcpActivity, setMcpActivity] = useState<AgentActivityEntry[]>([]);
 
   const suppressOutboundRef = useRef<boolean>(false);
@@ -419,6 +449,19 @@ export function App() {
         };
         if (payload.entry) {
           setMcpActivity((prev) => [payload.entry, ...prev.filter((e) => e.id !== payload.entry.id)].slice(0, 60));
+        }
+      } catch {
+        // Ignore malformed SSE event
+      }
+    });
+
+    es.addEventListener('sdk_heartbeat', (ev) => {
+      try {
+        const payload = JSON.parse((ev as MessageEvent<string>).data) as { install?: SdkInstallReport };
+        if (payload.install) {
+          const install = payload.install;
+          setSdkInstalls((prev) => mergeInstall(prev, install));
+          setSdkClock(Date.now());
         }
       } catch {
         // Ignore malformed SSE event
@@ -1427,6 +1470,16 @@ export function App() {
               <span>MCP</span>
               {mcpLiveConnected && <span className="mcp-nav-dot" aria-label="Live connected" />}
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={page === 'connect'}
+              className={`seg-btn mcp-nav-tab ${page === 'connect' ? 'active' : ''}`}
+              onClick={() => setPage('connect')}
+            >
+              <span>Connect app</span>
+              {sdkLive && <span className="mcp-nav-dot" aria-label="An app is live" />}
+            </button>
           </div>
           {page === 'studio' && (
             <>
@@ -1597,6 +1650,14 @@ export function App() {
           onUseTemplate={handleUseAppTemplate}
           onStartBlank={handleStartBlankFlow}
           onContinueEditing={() => setPage('studio')}
+        />
+      ) : page === 'connect' ? (
+        <ConnectPage
+          placement={flow.placement}
+          installs={sdkInstalls}
+          statusLoaded={sdkStatusLoaded}
+          liveConnected={mcpLiveConnected}
+          onRefresh={refreshSdkStatus}
         />
       ) : page === 'mcp' ? (
         <McpPage

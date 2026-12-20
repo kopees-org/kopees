@@ -56,6 +56,11 @@ flowchart LR
    - If there's no cache, it uses the `fallback` flow bundled in the app.
    - Onboarding never blocks or crashes the host app.
 5. **Measure.** The SDK posts funnel events (`screen_view`, answers, completion) to `POST /v1/events`. Studio shows the drop-off per screen.
+6. **Check in.** Every flow fetch and event batch from the SDK leaves a *heartbeat* (`apps/api/src/sdkHealth.ts`): the SDK version, the OS, the app version and the HTTP status it got, with no user or device ids.
+   - Heartbeats fold into one row per placement, SDK, platform and app version (`sdk_installs`).
+   - Writes are throttled to one every 10 seconds per row, except when something visible changes.
+   - Changes go to Studio over the workspace SSE stream as `sdk_heartbeat` events. That powers the live **Connect app** page.
+   - SDK 0.4+ identifies itself with `X-Kopees-SDK`. Older SDKs are recognised by their request shape.
 
 ## Runtimes
 
@@ -65,6 +70,7 @@ The same Hono app (`createApiApp` in `apps/api/src/app.ts`) runs in two places:
 - **Cloudflare Workers (production at kopees.com, and self-hosting on your own Cloudflare account):** `apps/api/worker/index.ts`.
   - One Durable Object (`KopeesHub`) runs the app and saves its state to Durable Object storage.
   - Published placements are copied to **KV**, so the busiest route, `GET /v1/flows/:placement`, is answered at the edge without waking the Durable Object.
+  - Heartbeats from that edge path reach the Durable Object over RPC (`KopeesHub.recordSdkHeartbeat`), after the response is sent. Each isolate forwards an unchanged heartbeat at most every 30 seconds.
 
 ## Storage changes
 
@@ -73,11 +79,21 @@ The **SQL schema** lives in `apps/api/migrations/*.sql`, plain SQLite that runs 
 
 If you change the *shape* of stored data (`FlowRepositoryState`, the workspace state, or the KV value), existing production data is still in the old shape. Your PR must read both the old and the new shape (or migrate on load), and needs the `needs-migration` label. See [CONTRIBUTING.md](../CONTRIBUTING.md#storage-changes).
 
-## Auth
+## Auth and workspaces
 
-- Public routes: `/health`, `GET /v1/flows/*` and `POST /v1/events`. Apps call these.
-- Everything else needs the workspace key, sent as `X-API-Key` or `Authorization: Bearer`.
-  - Locally it is `dev_studio_key`, and auth is off unless `REQUIRE_AUTH=1`.
-  - In production it is the `STUDIO_API_KEY` secret.
+Data belongs to a **workspace**. A self-hosted server is one workspace, `default`. The caller's key decides which workspace a request reads and writes (`apps/api/src/tenancy.ts`):
 
-Today there is one key per deployment, which suits self-hosting. Multi-team accounts are a hosted-service concern and must stay pluggable.
+| Key | Workspace | Allowed |
+|---|---|---|
+| none | `default` | Public routes. Private routes too in local dev (auth off unless `REQUIRE_AUTH=1`). |
+| `STUDIO_API_KEY` (locally `dev_studio_key`) | `default` | Everything |
+| `kp_sec_…` secret key | the key's workspace | Everything |
+| `kp_pub_…` publishable key | the key's workspace | Public routes only (`403` elsewhere) |
+| unknown or revoked `kp_…` key | — | `401` |
+
+- Public routes are `/health`, `GET /v1/flows/*` and `POST /v1/events`; apps call these. Keys go in `X-API-Key` or `Authorization: Bearer`.
+- Keys are stored as SHA-256 hashes (`apps/api/src/keys.ts`, `db/sqlKeyStore.ts`). The first 16 characters are a public lookup id. Verified keys are cached for 30 seconds per process.
+- `WorkspaceRouter` lazily creates each workspace's services: its repository, live draft and SDK health monitor. Every SQL query filters by `workspace_id`, and `apps/api/src/tenancy.test.ts` proves one workspace can't read another's flows, analytics or keys.
+- Key creation and revocation are written to `audit_log`.
+- Keyless requests keep going to `default`, so existing apps and the zero-config dev setup work unchanged.
+- The Cloudflare Worker serves only `default` until it moves to D1, a Phase 1 step on the launch plan. Until then `/v1/keys` answers `501` there.

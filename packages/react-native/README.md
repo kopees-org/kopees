@@ -31,7 +31,24 @@ export function Onboarding() {
 }
 ```
 
-Optional props include `storage` (for example AsyncStorage, to cache flows), `onHaptic`, `onRequestPermission`, `renderLottie`, `customScreens`, `userAttributes`, `colorScheme` and `timeoutMs`. For lower-level use there is `KopeesClient`, which fetches a flow with the same cache and fallback logic.
+Optional props include `publishableKey` (a `kp_pub_…` key from Studio → Connect app; it can only read flows and send analytics, so it's safe to ship), `appVersion` (shown in Studio's live status), `debug`, `storage` (for example AsyncStorage, to cache flows), `onHaptic`, `onRequestPermission`, `renderLottie`, `customScreens`, `userAttributes`, `colorScheme` and `timeoutMs`. For lower-level use there is `KopeesClient`, which fetches a flow with the same cache and fallback logic.
+
+## Check your setup
+
+Open **Connect app** in Kopees Studio and launch your app. It appears there live within a second, with a checklist: SDK reached Kopees, flow delivered, analytics arriving.
+
+From code:
+
+```ts
+import { verifyKopeesSetup } from '@kopees/react-native';
+
+verifyKopeesSetup({ apiUrl: 'https://api.kopees.com', placement: 'onboarding', publishableKey: 'kp_pub_…' });
+// [Kopees] ✓ Kopees is set up: "onboarding" v6 (variant control) from https://api.kopees.com in 142 ms.
+```
+
+Set `debug` (for example `debug={__DEV__}`) to log each request and decision. In development builds, the SDK also warns when it falls back to the cached or bundled flow and says why: wrong placement (404), rejected key (401), an SDK too old for the flow (426), or an `apiUrl` the device can't reach. `loadFlow()` returns the same information as `diagnostics`.
+
+The SDK sends its version, the OS and your `appVersion` as headers with each request, so Studio can show which builds are live. These headers carry no user or device identifiers.
 
 A complete, runnable app is in [`examples/expo-demo`](https://github.com/kopees-org/kopees/tree/main/examples/expo-demo).
 

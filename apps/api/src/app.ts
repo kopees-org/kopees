@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -17,12 +18,24 @@ import {
   type AgentActivityEntry,
   type StudioViewState,
 } from '@kopees/mcp';
+import { type ApiKeyKind, type KeyStore } from './keys.js';
+import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
+import { CallerResolver, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
 import { LiveWorkspaceService } from './workspace.js';
 
 export interface ApiOptions {
+  /** Repository of the `default` workspace. Ignored when `router` is given. */
   repo?: FlowRepository;
+  /** Live draft of the `default` workspace. Ignored when `router` is given. */
   workspace?: LiveWorkspaceService;
+  /** Opens other workspaces' repositories (multi-workspace). Ignored when `router` is given. */
+  openWorkspaceRepo?: (workspaceId: string) => Promise<FlowRepository>;
+  /** Prebuilt workspace router (the Cloudflare Durable Object passes its own). */
+  router?: WorkspaceRouter;
+  /** Workspaces and API keys. Without it only STUDIO_API_KEY works and /v1/keys returns 501. */
+  keys?: KeyStore;
+  /** The `default` workspace's secret key (STUDIO_API_KEY). */
   studioApiKey?: string;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
@@ -47,6 +60,12 @@ function extractApiKey(c: Context): string {
   if (auth?.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
   return c.req.query('key') ?? '';
 }
+
+type ResolvedCaller = Extract<Caller, { ok: true }>;
+type AppEnv = { Variables: { caller: ResolvedCaller; ws: WorkspaceServices } };
+
+/** Write requests larger than this are rejected (flows are typically 10–200 kB). */
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
 function isPublicRoute(method: string, path: string): boolean {
   if (method === 'OPTIONS') return true;
@@ -87,6 +106,7 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
 
   c.header('ETag', etag);
   c.header('X-Flow-Version', String(flow.version));
+  c.header('X-Flow-Variant', flow.variantId);
   c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
 
   if (ifNoneMatch && ifNoneMatch === etag) {
@@ -96,22 +116,56 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
   return c.json({ flow });
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
+/**
+ * The heartbeat a flow response leaves for Studio's live SDK check, or null when the
+ * request didn't come from the SDK. Shared with the Worker's KV fast path.
+ */
+export function flowFetchHeartbeat(c: Context, response: Response, keyPrefix: string | null): SdkHeartbeat | null {
+  const client = identifySdkClient({ header: (n) => c.req.header(n), query: (n) => c.req.query(n) }, 'flow_fetch');
+  if (!client) return null;
+  const version = response.headers.get('X-Flow-Version');
+  return {
+    ...client,
+    placement: c.req.param('placement') ?? '',
+    keyPrefix,
+    kind: 'flow_fetch',
+    status: response.status,
+    flowVersion: version ? Number(version) : null,
+    variantId: response.headers.get('X-Flow-Variant'),
+  };
 }
 
+/** Runs bookkeeping after the response without delaying it or failing the request. */
+function runInBackground(c: Context, task: Promise<unknown>): void {
+  const safe = task.catch((err) => console.error('[kopees] background task failed:', err));
+  try {
+    c.executionCtx.waitUntil(safe);
+  } catch {
+    // Node has no execution context; the promise still runs to completion.
+  }
+}
+
+/** Who to name in the audit log for a request. */
+function actorOf(caller: ResolvedCaller): string {
+  return caller.keyPrefix ?? (caller.kind === 'secret' ? 'workspace-key' : 'local-dev');
+}
+
+const KEY_KINDS: readonly ApiKeyKind[] = ['secret', 'publishable'];
+
 export function createApiApp(options: ApiOptions = {}) {
-  const repo = options.repo ?? new InMemoryFlowRepository();
-  const workspace = options.workspace ?? new LiveWorkspaceService(repo);
+  const router =
+    options.router ??
+    new WorkspaceRouter({
+      defaultRepo: options.repo ?? new InMemoryFlowRepository(),
+      defaultLive: options.workspace,
+      openRepo: options.openWorkspaceRepo,
+    });
+  const keys = options.keys;
   const studioApiKey = options.studioApiKey ?? readEnv('STUDIO_API_KEY') ?? 'dev_studio_key';
   const requireAuth = options.requireAuth ?? readEnv('REQUIRE_AUTH') === '1';
+  const callers = new CallerResolver(keys, studioApiKey);
 
-  const app = new Hono();
+  const app = new Hono<AppEnv>();
 
   app.use('*', secureHeaders());
   app.use(
@@ -127,24 +181,54 @@ export function createApiApp(options: ApiOptions = {}) {
         'Accept',
         'Mcp-Session-Id',
         'MCP-Protocol-Version',
+        SDK_HEADERS.sdk,
+        SDK_HEADERS.platform,
+        SDK_HEADERS.appVersion,
       ],
-      exposeHeaders: ['ETag', 'X-Flow-Version', 'Mcp-Session-Id', 'MCP-Protocol-Version'],
+      exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant', 'Mcp-Session-Id', 'MCP-Protocol-Version'],
     }),
   );
 
-  if (requireAuth) {
-    app.use('*', async (c, next) => {
-      if (isPublicRoute(c.req.method, c.req.path)) return next();
-      if (!timingSafeEqual(extractApiKey(c), studioApiKey)) {
-        return c.json({ error: 'Unauthorized: send your Kopees workspace key as X-API-Key or Authorization: Bearer' }, 401);
-      }
-      return next();
-    });
-  }
+  app.use(
+    '*',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => c.json({ error: `Request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB` }, 413),
+    }),
+  );
+
+  /**
+   * Resolves the caller's key to a workspace. Public routes accept no key (the `default`
+   * workspace), a publishable key or a secret key. Every other route needs a secret key,
+   * except in local development (REQUIRE_AUTH unset), where keyless requests use `default`.
+   */
+  app.use('*', async (c, next) => {
+    const isPublic = isPublicRoute(c.req.method, c.req.path);
+    if (c.req.method === 'OPTIONS' || c.req.path === '/health') return next();
+
+    const caller = await callers.resolve(extractApiKey(c));
+    if (!caller.ok) {
+      return c.json({ error: 'Invalid or revoked Kopees API key' }, 401);
+    }
+    if (!isPublic && caller.kind === 'publishable') {
+      return c.json(
+        { error: 'Publishable keys can only read flows and send events. Use a secret key (kp_sec_…) here.' },
+        403,
+      );
+    }
+    if (!isPublic && caller.kind === 'none' && requireAuth) {
+      return c.json({ error: 'Unauthorized: send your Kopees workspace key as X-API-Key or Authorization: Bearer' }, 401);
+    }
+
+    c.set('caller', caller);
+    c.set('ws', await router.get(caller.workspaceId));
+    return next();
+  });
 
   // Healthcheck
-  app.get('/health', (c) =>
-    c.json({
+  app.get('/health', async (c) => {
+    const workspace = (await router.get('default')).live;
+    return c.json({
       ok: true,
       schemaVersion: CURRENT_SCHEMA_VERSION,
       mcp: {
@@ -154,14 +238,15 @@ export function createApiApp(options: ApiOptions = {}) {
         connectedStudios: workspace.getSubscriberCount(),
       },
       timestamp: new Date().toISOString(),
-    }),
-  );
+    });
+  });
 
   // -------------------------------------------------------------------------
   // Official Model Context Protocol (MCP) Streamable HTTP Endpoint (/mcp)
   // Connects directly with Claude Code, Codex, Antigravity, Cursor, Windsurf & VS Code
   // -------------------------------------------------------------------------
   app.get('/mcp', (c) => {
+    const workspace = c.get('ws').live;
     const accept = c.req.header('Accept') ?? '';
     if (!accept.includes('text/event-stream')) {
       return c.json({
@@ -188,7 +273,7 @@ export function createApiApp(options: ApiOptions = {}) {
       enableJsonResponse: true,
     });
     const mcpServer = createKopeesMcpServer({
-      adapter: workspace,
+      adapter: c.get('ws').live,
       actorName: actorHeader,
     });
 
@@ -207,6 +292,7 @@ export function createApiApp(options: ApiOptions = {}) {
   // MCP Tool Catalog & Direct Playground Execution Routes
   // -------------------------------------------------------------------------
   app.get('/v1/mcp/tools', async (c) => {
+    const workspace = c.get('ws').live;
     const snapshot = await workspace.getSnapshot();
     return c.json({
       server: {
@@ -233,7 +319,7 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'Missing required "tool" name' }, 400);
     }
 
-    const result = await executeMcpTool(body.tool, body.args ?? {}, workspace, {
+    const result = await executeMcpTool(body.tool, body.args ?? {}, c.get('ws').live, {
       actor: body.actor ?? 'mcp-playground',
     });
     return c.json(result, result.ok ? 200 : 400);
@@ -243,7 +329,7 @@ export function createApiApp(options: ApiOptions = {}) {
   // Live Studio Workspace Sync & Real-Time SSE Bridge (/v1/workspace/*)
   // -------------------------------------------------------------------------
   app.get('/v1/workspace', async (c) => {
-    return c.json(await workspace.getSnapshot());
+    return c.json(await c.get('ws').live.getSnapshot());
   });
 
   app.put('/v1/workspace', async (c) => {
@@ -266,7 +352,7 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'Invalid flow schema', issues: parsed.error.flatten() }, 400);
     }
 
-    const snapshot = await workspace.syncFlow(parsed.data, {
+    const snapshot = await c.get('ws').live.syncFlow(parsed.data, {
       source: body.source ?? (body.actor === 'studio' ? 'studio' : 'mcp'),
       actor: body.actor ?? 'studio',
       summary: body.summary ?? 'Synced flow',
@@ -288,7 +374,7 @@ export function createApiApp(options: ApiOptions = {}) {
     } catch {
       return c.json({ error: 'Invalid JSON body' }, 400);
     }
-    const snapshot = await workspace.updateStudioState(body.studioState ?? {}, {
+    const snapshot = await c.get('ws').live.updateStudioState(body.studioState ?? {}, {
       summary: body.summary,
       actor: body.actor,
       source: body.source ?? (body.actor === 'studio' ? 'studio' : 'mcp'),
@@ -298,12 +384,12 @@ export function createApiApp(options: ApiOptions = {}) {
 
   app.post('/v1/workspace/undo', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { actor?: string };
-    return c.json(await workspace.undo(body.actor ?? 'mcp-agent'));
+    return c.json(await c.get('ws').live.undo(body.actor ?? 'mcp-agent'));
   });
 
   app.post('/v1/workspace/redo', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { actor?: string };
-    return c.json(await workspace.redo(body.actor ?? 'mcp-agent'));
+    return c.json(await c.get('ws').live.redo(body.actor ?? 'mcp-agent'));
   });
 
   app.post('/v1/workspace/activity', async (c) => {
@@ -313,11 +399,12 @@ export function createApiApp(options: ApiOptions = {}) {
     } catch {
       return c.json({ error: 'Invalid JSON body' }, 400);
     }
-    await workspace.recordActivity(entry);
+    await c.get('ws').live.recordActivity(entry);
     return c.json({ ok: true }, 201);
   });
 
-  app.get('/v1/workspace/events', async () => {
+  app.get('/v1/workspace/events', async (c) => {
+    const workspace = c.get('ws').live;
     const encoder = new TextEncoder();
     let unsubscribe: (() => void) | null = null;
     let keepAlive: ReturnType<typeof setInterval> | null = null;
@@ -369,9 +456,13 @@ export function createApiApp(options: ApiOptions = {}) {
    * Edge-cached SDK config delivery endpoint.
    * Supports ETag / 304 Not Modified and deterministic A/B bucketing.
    */
-  app.get('/v1/flows/:placement', async (c) =>
-    respondWithFlow(c, await repo.getPlacement(c.req.param('placement'))),
-  );
+  app.get('/v1/flows/:placement', async (c) => {
+    const ws = c.get('ws');
+    const response = respondWithFlow(c, await ws.repo.getPlacement(c.req.param('placement')));
+    const heartbeat = flowFetchHeartbeat(c, response, c.get('caller').keyPrefix);
+    if (heartbeat) runInBackground(c, ws.health.record(heartbeat));
+    return response;
+  });
 
   /**
    * Batched analytics ingestion endpoint (fire-and-forget from SDK).
@@ -389,7 +480,29 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'Validation failed', issues: parsed.error.flatten() }, 400);
     }
 
-    await repo.recordEvents(parsed.data.events);
+    const ws = c.get('ws');
+    await ws.repo.recordEvents(parsed.data.events);
+
+    const client = identifySdkClient({ header: (n) => c.req.header(n) }, 'events');
+    if (client) {
+      const placements = [...new Set(parsed.data.events.map((e) => e.placement))].slice(0, 5);
+      runInBackground(
+        c,
+        Promise.all(
+          placements.map((placement) =>
+            ws.health.record({
+              ...client,
+              placement,
+              keyPrefix: c.get('caller').keyPrefix,
+              kind: 'events',
+              status: null,
+              flowVersion: null,
+              variantId: null,
+            }),
+          ),
+        ),
+      );
+    }
     return c.json({ accepted: parsed.data.events.length }, 202);
   });
 
@@ -397,20 +510,72 @@ export function createApiApp(options: ApiOptions = {}) {
    * Studio API: list placements & read funnel analytics
    */
   app.get('/v1/studio/placements', async (c) => {
-    return c.json({ placements: await repo.listPlacements() });
+    return c.json({ placements: await c.get('ws').repo.listPlacements() });
   });
 
   app.get('/v1/studio/analytics/:placement', async (c) => {
     const placement = c.req.param('placement');
-    return c.json({ placement, variants: await repo.getFunnel(placement) });
+    return c.json({ placement, variants: await c.get('ws').repo.getFunnel(placement) });
+  });
+
+  /**
+   * Studio API: live SDK health. Which apps have the SDK installed, whether they get
+   * their flow, and whether analytics arrive. Updates stream over /v1/workspace/events
+   * as `sdk_heartbeat` events.
+   */
+  app.get('/v1/studio/sdk-status', async (c) => {
+    return c.json({ installs: await c.get('ws').health.list(), serverTime: new Date().toISOString() });
+  });
+
+  // -------------------------------------------------------------------------
+  // API keys (/v1/keys): secret keys for Studio, MCP and publishing; publishable keys
+  // for mobile apps. Needs a secret key. Full keys are shown once, at creation.
+  // -------------------------------------------------------------------------
+  const keysUnavailable = (c: Context) =>
+    c.json(
+      {
+        error: 'API keys need a key store. This server runs with only the STUDIO_API_KEY workspace key.',
+        docs: 'https://github.com/kopees-org/kopees/blob/main/docs/SELF_HOSTING.md#api-keys',
+      },
+      501,
+    );
+
+  app.get('/v1/keys', async (c) => {
+    if (!keys) return keysUnavailable(c);
+    return c.json({ keys: await keys.listKeys(c.get('caller').workspaceId) });
+  });
+
+  app.post('/v1/keys', async (c) => {
+    if (!keys) return keysUnavailable(c);
+    const body = (await c.req.json().catch(() => null)) as { kind?: unknown; name?: unknown } | null;
+    const kind = body?.kind;
+    if (typeof kind !== 'string' || !KEY_KINDS.includes(kind as ApiKeyKind)) {
+      return c.json({ error: 'Body must include "kind": "secret" or "publishable"' }, 400);
+    }
+    const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 80) || null : null;
+    const caller = c.get('caller');
+    const created = await keys.createKey(caller.workspaceId, kind as ApiKeyKind, name, actorOf(caller));
+    return c.json({ key: created.key, record: created.record }, 201);
+  });
+
+  app.delete('/v1/keys/:id', async (c) => {
+    if (!keys) return keysUnavailable(c);
+    const caller = c.get('caller');
+    const id = c.req.param('id');
+    const record = (await keys.listKeys(caller.workspaceId)).find((k) => k.id === id);
+    if (!record || !(await keys.revokeKey(caller.workspaceId, id, actorOf(caller)))) {
+      return c.json({ error: 'Key not found' }, 404);
+    }
+    callers.forget(record.prefix);
+    return c.json({ revoked: true, id });
   });
 
   /**
    * Studio API: publish a validated flow OTA (protected by API key)
    */
   app.post('/v1/studio/placements/:placement/publish', async (c) => {
-    const providedKey = c.req.header('X-API-Key') ?? '';
-    if (!timingSafeEqual(providedKey, studioApiKey)) {
+    // Publishing changes what live apps show: always require a secret key, even in dev.
+    if (c.get('caller').kind !== 'secret') {
       return c.json({ error: 'Unauthorized' }, 401);
     }
 
@@ -438,7 +603,7 @@ export function createApiApp(options: ApiOptions = {}) {
     }
 
     const placement = c.req.param('placement');
-    const updated = await repo.saveFlow(placement, parsed.data);
+    const updated = await c.get('ws').repo.saveFlow(placement, parsed.data);
     return c.json({ placement: updated }, 200);
   });
 

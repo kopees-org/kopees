@@ -62,6 +62,17 @@
 - [x] Commits use the project identity `Team Kopees <team@kopees.com>`, not a personal one.
 - [x] GitHub org `kopees-org` with kopees.com verified. The `protect-main` ruleset requires PRs, signed commits and the 7 CI/CodeQL checks. team@, security@ and conduct@ are live through Cloudflare Email Routing.
 - [x] Repo public at github.com/kopees-org/kopees. CI is green on GitHub, including the Docker job.
-- [ ] npm org `@kopees` and trusted publishing or `NPM_TOKEN`. See `docs/MAINTAINING.md` (owner: user).
-- [ ] A GitHub App token for the Changesets release PR, so CI runs on it (owner: user creates the app).
-- [ ] First npm release: the Version Packages PR proposes `0.2.0` (owner: user).
+- [x] npm org `@kopees` with trusted publishing (OIDC, provenance). See `docs/MAINTAINING.md`.
+- [x] A GitHub App token (`kopees-release-bot`) for the Changesets release PR, so CI runs on it.
+- [x] First npm releases from CI: `0.2.0`, then `0.3.0` (Node 22+).
+
+## Deliverable 8: Multi-tenant foundation (launch plan, Phase 1)
+
+- [x] 1.1 SQL storage: one migration set for Cloudflare D1 and `node:sqlite`; workspace-scoped `SqlFlowRepository`; flow version history and audit log; `DATABASE_PATH` persistence for self-hosting; shared repository contract tests.
+- [x] 1.2 API keys: `kp_sec_…` and `kp_pub_…` keys, SHA-256 hashed, revocable, audited; requests routed to the key's workspace; `/v1/keys` create, list and revoke; isolation tests (A can't read B's flows, analytics or keys); keyless requests keep using `default`.
+- [x] 1.2 Live SDK check: per-workspace `sdk_installs` heartbeats (no PII), the `GET /v1/studio/sdk-status` route and `sdk_heartbeat` SSE events (also from the Worker's KV fast path over Durable Object RPC); Studio **Connect app** page; SDK `publishableKey`, `appVersion`, `debug`, dev-build fallback warnings and `verifyKopeesSetup()`.
+- [ ] 1.3 One Durable Object per workspace, with KV keyed per workspace.
+- [ ] 1.4 GitHub and Google sign-in with sessions (owner: user creates the OAuth apps).
+- [ ] 1.5 Studio sign-in, workspace switcher and keys page.
+- [ ] 1.6 Security baseline: rate limits, CORS, CSP, audit coverage.
+- [ ] 1.7 Production migration to D1 and a "Kopees Demo" workspace (needs user approval).

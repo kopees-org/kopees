@@ -1,0 +1,469 @@
+/* Connect app page: SDK setup + live install status. Tokens from styles.css (DESIGN.md). */
+
+.connect-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 40px 36px 84px;
+  background: var(--canvas-bg);
+}
+
+.connect-page > * {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.connect-hero h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.connect-hero p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.connect-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 32px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .connect-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.connect-section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.connect-steps,
+.connect-status {
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.connect-status {
+  position: sticky;
+  top: 0;
+}
+
+.connect-steps ol {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.connect-step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.connect-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.connect-step h4 {
+  margin: 2px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.connect-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.connect-note code,
+.connect-empty code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.connect-note-strong {
+  color: var(--text);
+}
+
+.connect-note-error {
+  color: var(--err);
+}
+
+.connect-code {
+  position: relative;
+  margin-bottom: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.connect-code pre {
+  margin: 0;
+  padding: 12px 84px 12px 14px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.connect-copy,
+.connect-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--panel-elevated);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.connect-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.connect-copy:hover,
+.connect-refresh:hover {
+  background: var(--panel-hover);
+}
+
+.connect-copy:focus-visible,
+.connect-refresh:focus-visible,
+.connect-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.connect-primary {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.connect-primary:hover {
+  background: var(--primary-hover);
+}
+
+/* ── Live status ─────────────────────────────────────────────────────────── */
+
+.connect-status-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.connect-status-head .connect-section-title {
+  margin-right: auto;
+}
+
+.connect-stream {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.connect-stream-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+
+.connect-stream.is-on .connect-stream-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.24);
+}
+
+.connect-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 40px 16px;
+  color: var(--text);
+}
+
+.connect-empty p {
+  margin: 0;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.connect-radar {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+}
+
+.connect-radar::before,
+.connect-radar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: connect-ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.connect-radar::after {
+  animation-delay: 1.2s;
+}
+
+@keyframes connect-ripple {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.connect-summary {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.connect-installs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.connect-install {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel-elevated);
+  padding: 14px;
+  animation: connect-enter 240ms ease-out;
+}
+
+.connect-install.health-error {
+  border-color: rgba(255, 85, 119, 0.45);
+}
+
+@keyframes connect-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.connect-install-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.connect-install-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.connect-install-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.connect-install-title strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.connect-install-title span {
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connect-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.connect-activity.is-live {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.connect-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: connect-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes connect-pulse {
+  50% {
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
+  }
+}
+
+.connect-checks {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.connect-check {
+  display: grid;
+  grid-template-columns: 18px 128px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.connect-check-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.state-pass .connect-check-icon {
+  color: var(--ok);
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.state-warn .connect-check-icon {
+  color: #f5a524;
+  background: rgba(245, 165, 36, 0.14);
+}
+
+.state-fail .connect-check-icon {
+  color: var(--err);
+  background: var(--err-bg);
+}
+
+.state-pending .connect-check-icon {
+  color: var(--text-secondary);
+}
+
+.connect-check-spinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  border-top-color: var(--text-secondary);
+  animation: connect-spin 900ms linear infinite;
+}
+
+@keyframes connect-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.connect-check-label {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.connect-check-detail {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 520px) {
+  .connect-check {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .connect-check-detail {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connect-radar::before,
+  .connect-radar::after,
+  .connect-pulse,
+  .connect-check-spinner,
+  .connect-install {
+    animation: none;
+  }
+}
