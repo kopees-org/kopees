@@ -19,6 +19,8 @@ This is the direction Kopees is heading. It's a plan, not a promise, and it chan
 - [ ] Studio accessibility and keyboard-shortcut polish 🙋
 - [ ] Smaller type output for `@kopees/core` (Zod-inferred `.d.ts` is large) 🙋
 - [x] Persistent storage for the Node server (SQLite via `DATABASE_PATH`) for self-hosters
+- [x] Workspace API keys: secret and publishable, stored hashed, revocable
+- [x] Live "is my app connected?" check in Studio (Connect app), plus SDK `debug` logs and `verifyKopeesSetup()`
 - [ ] Example apps: bare React Native, Expo Router 🙋
 
 ## Later: grow the platform

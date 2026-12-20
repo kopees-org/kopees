@@ -8,6 +8,7 @@ import {
   type WorkspaceAdapter,
   type WorkspaceSnapshot,
 } from '@kopees/mcp';
+import type { SdkInstallReport } from './sdkHealth.js';
 import type { FlowRepository } from './store.js';
 
 export type WorkspaceEvent =
@@ -21,6 +22,11 @@ export type WorkspaceEvent =
   | {
       type: 'agent_activity';
       entry: AgentActivityEntry;
+    }
+  | {
+      /** An app with the SDK talked to this workspace (Studio's live "Connect app" check). */
+      type: 'sdk_heartbeat';
+      install: SdkInstallReport;
     };
 
 type WorkspaceListener = (event: WorkspaceEvent) => void;
@@ -92,6 +98,17 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
 
   getSubscriberCount(): number {
     return this.listeners.size;
+  }
+
+  /** Sends a live notification to connected Studios without touching the draft or its history. */
+  notify(event: Extract<WorkspaceEvent, { type: 'sdk_heartbeat' }>): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch {
+        // Ignore broken subscriber streams; cleanup runs on stream cancel
+      }
+    }
   }
 
   private emit(event: WorkspaceEvent): void {

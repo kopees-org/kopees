@@ -3,6 +3,7 @@ import {
   Animated,
   Image,
   Linking,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -58,6 +59,12 @@ export interface LottieRenderProps {
 export interface OnboardingFlowProps {
   /** Defaults to https://api.kopees.com */
   apiUrl?: string;
+  /** Publishable key (`kp_pub_…`) from Studio → Connect app. Omit for single-workspace self-hosting. */
+  publishableKey?: string;
+  /** Your app's version, shown in Studio's live SDK status. */
+  appVersion?: string;
+  /** Log requests and decisions to the console with a [Kopees] prefix. */
+  debug?: boolean;
   placement: string;
   userId: string;
   fallback: Flow;
@@ -93,6 +100,9 @@ function buildImageUri(
 
 export function OnboardingFlow({
   apiUrl = DEFAULT_API_URL,
+  publishableKey,
+  appVersion,
+  debug,
   placement,
   userId,
   fallback,
@@ -111,8 +121,18 @@ export function OnboardingFlow({
   onDismiss,
 }: OnboardingFlowProps) {
   const client = useMemo(
-    () => new KopeesClient({ baseUrl: apiUrl, userId, timeoutMs, storage }),
-    [apiUrl, userId, timeoutMs, storage],
+    () =>
+      new KopeesClient({
+        baseUrl: apiUrl,
+        userId,
+        timeoutMs,
+        storage,
+        publishableKey,
+        appVersion,
+        debug,
+        platform: `${Platform.OS} ${String(Platform.Version)}`,
+      }),
+    [apiUrl, userId, timeoutMs, storage, publishableKey, appVersion, debug],
   );
 
   const systemScheme = useColorScheme();

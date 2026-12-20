@@ -23,7 +23,7 @@ openssl rand -hex 32
 
 Keep it secret. Anyone with it can change what your apps show. You'll enter it in Studio once, and Studio stores it in that browser.
 
-Your mobile apps **don't** need the key: `GET /v1/flows/*` and `POST /v1/events` are public.
+Your mobile apps **don't** need the key: `GET /v1/flows/*` and `POST /v1/events` are public. Once the API is running you can also create separate, revocable keys, see [API keys](#api-keys).
 
 ## A. Node
 
@@ -109,6 +109,57 @@ For AI agents, use `https://api.example.com/mcp` with the header `Authorization:
 npx -y @kopees/mcp --api-url https://api.example.com --api-key <your-key>
 ```
 
+## API keys
+
+`STUDIO_API_KEY` is the master key of your server's single workspace, `default`. You can also create separate keys and revoke them one by one:
+
+| Kind | Looks like | Can do | Where it goes |
+|---|---|---|---|
+| **Secret** | `kp_sec_…` | Everything: Studio, MCP, publishing, managing keys | Servers, CI, your laptop. Never in an app. |
+| **Publishable** | `kp_pub_…` | Read published flows and send analytics only | Inside your mobile app (`publishableKey` prop) |
+
+Create a publishable key in Studio under **Connect app**, or with any secret key:
+
+```bash
+curl -X POST https://api.example.com/v1/keys \
+  -H "X-API-Key: $STUDIO_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"kind": "publishable", "name": "iOS app"}'
+# The full key is in the response once. Only its SHA-256 hash is stored.
+
+curl https://api.example.com/v1/keys -H "X-API-Key: $STUDIO_API_KEY"                    # list
+curl -X DELETE https://api.example.com/v1/keys/<id> -H "X-API-Key: $STUDIO_API_KEY"     # revoke
+```
+
+- On a single-workspace server, apps work **without** a key. A key just lets you see which app a request came from, and lock out a leaked one.
+- An unknown or revoked `kp_…` key gets `401`, and a publishable key used on a private route gets `403`. The SDK falls back to its cached or bundled flow, as always.
+- Revoking takes effect at once on the instance that handled it, and within 30 seconds everywhere else (verified keys are cached briefly).
+- Keys are stored with your data: in SQLite with `DATABASE_PATH`, and in memory otherwise (lost on restart). On your own Cloudflare account, `/v1/keys` answers `501` for now: per-workspace keys there arrive with the D1 database ([roadmap](../ROADMAP.md)).
+
+## Check that your app is connected
+
+Open **Connect app** in Studio, then launch your app. Each app version shows up within a second of loading its flow, with a checklist:
+
+- **SDK reached Kopees**: the app is talking to this server.
+- **Flow delivered**: the placement is published, and the SDK is new enough to render it. A `404` means the placement name is wrong or not published; a `426` means the SDK needs an update.
+- **Analytics arriving**: events reach `POST /v1/events`. The SDK sends them after 5 interactions, or when the flow completes.
+- **SDK version**: SDKs before 0.4 still show up, flagged so you know to update.
+
+The check stores no personal data: only the SDK version, the OS and your app's version, grouped across devices.
+
+From the app itself, pass `debug` to log every request, or call `verifyKopeesSetup` once:
+
+```tsx
+<OnboardingFlow apiUrl="https://api.example.com" placement="main_onboarding" debug={__DEV__} … />
+```
+
+```ts
+import { verifyKopeesSetup } from '@kopees/react-native';
+verifyKopeesSetup({ apiUrl: 'https://api.example.com', placement: 'main_onboarding' });
+// [Kopees] ✓ Kopees is set up: "main_onboarding" v3 (variant control) from https://api.example.com in 84 ms.
+```
+
+In development builds the SDK also warns in the console when it falls back, and says why (wrong placement, rejected key, unreachable `apiUrl`).
+
 ## Configuration reference
 
 | Variable | Used by | Default | Notes |
@@ -116,7 +167,7 @@ npx -y @kopees/mcp --api-url https://api.example.com --api-key <your-key>
 | `STUDIO_API_KEY` | API | `dev_studio_key` | **Always set it in production.** On Cloudflare, it's a Worker secret. |
 | `REQUIRE_AUTH` | API (Node) | off | Set to `1` whenever the API is reachable from the internet. The Cloudflare Worker always requires the key. |
 | `PORT` | API (Node) | `8787` | |
-| `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows and analytics, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
+| `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows, analytics, API keys and SDK status, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
 | `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |
 | `KOPEES_API_URL`, `KOPEES_API_KEY` | MCP CLI | `localhost:8787`, dev key | |
 

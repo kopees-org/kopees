@@ -27,7 +27,7 @@
     "deploy": "npm run deploy:api && npm run deploy:studio",
     "dev:expo": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/react-native && cd examples/expo-demo && npx expo start",
     "changeset": "changeset",
-    "version-packages": "changeset version && npm install --package-lock-only",
+    "version-packages": "changeset version && node scripts/sync-sdk-version.mjs && npm install --package-lock-only",
     "release": "npm run build && changeset publish"
   },
   "devDependencies": {

@@ -4,6 +4,13 @@ import {
   type Flow,
   type PlacementConfig,
 } from '@kopees/core';
+import {
+  applyHeartbeat,
+  installKeyOf,
+  type SdkHeartbeat,
+  type SdkInstall,
+  type SdkInstallStore,
+} from './sdkHealth.js';
 
 export interface FunnelStepMetric {
   screenId: string;
@@ -31,7 +38,7 @@ export interface FlowRepositoryState {
  * (SQLite on Node via DATABASE_PATH, Cloudflare D1 in production). Async so that
  * database-backed implementations fit behind the same interface.
  */
-export interface FlowRepository {
+export interface FlowRepository extends SdkInstallStore {
   getPlacement(placement: string): Promise<PlacementConfig | undefined>;
   listPlacements(): Promise<PlacementConfig[]>;
   saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
@@ -47,7 +54,9 @@ export interface FlowRepository {
 export class InMemoryFlowRepository implements FlowRepository {
   protected placements = new Map<string, PlacementConfig>();
   protected events: AnalyticsEvent[] = [];
+  protected sdkInstalls = new Map<string, SdkInstall>();
 
+  /** Pass an empty state (`{ placements: [], events: [] }`) for a workspace without the demo flow. */
   constructor(initialState?: FlowRepositoryState) {
     if (initialState) {
       for (const config of initialState.placements) {
@@ -128,6 +137,16 @@ export class InMemoryFlowRepository implements FlowRepository {
     if (this.events.length > 50_000) {
       this.events.splice(0, this.events.length - 50_000);
     }
+  }
+
+  async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {
+    const install = applyHeartbeat(this.sdkInstalls.get(installKeyOf(heartbeat)), heartbeat, at);
+    this.sdkInstalls.set(install.installKey, install);
+    return install;
+  }
+
+  async listSdkInstalls(): Promise<SdkInstall[]> {
+    return [...this.sdkInstalls.values()].map((i) => ({ ...i }));
   }
 
   async getFunnel(placement: string): Promise<VariantFunnel[]> {

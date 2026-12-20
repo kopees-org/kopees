@@ -1,0 +1,121 @@
+/**
+ * Multi-workspace routing: turns the caller's key into a workspace and that workspace's
+ * services (published flows, the live Studio draft, SDK health).
+ *
+ * Self-hosted Kopees is one workspace, `default`, and requests without a key go there.
+ * That keeps every existing app and the zero-config dev setup working unchanged.
+ */
+import { InMemoryFlowRepository, type FlowRepository } from './store.js';
+import { LiveWorkspaceService } from './workspace.js';
+import { SdkHealthMonitor } from './sdkHealth.js';
+import { kindOfKey, looksLikeKopeesKey, timingSafeEqual, type ApiKeyKind, type KeyStore, type VerifiedKey } from './keys.js';
+
+export const DEFAULT_WORKSPACE_ID = 'default';
+
+export interface WorkspaceServices {
+  id: string;
+  repo: FlowRepository;
+  live: LiveWorkspaceService;
+  health: SdkHealthMonitor;
+}
+
+export interface WorkspaceRouterOptions {
+  /** Services for the `default` workspace (self-hosting, keyless requests). */
+  defaultRepo: FlowRepository;
+  defaultLive?: LiveWorkspaceService;
+  /** Opens another workspace's repository. Without it, only `default` exists. */
+  openRepo?: (workspaceId: string) => Promise<FlowRepository>;
+}
+
+/** Lazily creates and caches one set of services per workspace. */
+export class WorkspaceRouter {
+  private services = new Map<string, Promise<WorkspaceServices>>();
+
+  constructor(private readonly options: WorkspaceRouterOptions) {
+    this.services.set(
+      DEFAULT_WORKSPACE_ID,
+      Promise.resolve(
+        this.build(DEFAULT_WORKSPACE_ID, options.defaultRepo, options.defaultLive ?? new LiveWorkspaceService(options.defaultRepo)),
+      ),
+    );
+  }
+
+  get(workspaceId: string): Promise<WorkspaceServices> {
+    let services = this.services.get(workspaceId);
+    if (!services) {
+      const open = this.options.openRepo;
+      if (!open) return Promise.reject(new Error(`Unknown workspace: ${workspaceId}`));
+      services = open(workspaceId).then((repo) => this.build(workspaceId, repo, new LiveWorkspaceService(repo)));
+      // Don't cache a failure: the next request retries.
+      services.catch(() => this.services.delete(workspaceId));
+      this.services.set(workspaceId, services);
+    }
+    return services;
+  }
+
+  private build(id: string, repo: FlowRepository, live: LiveWorkspaceService): WorkspaceServices {
+    const health = new SdkHealthMonitor(repo, (install) => live.notify({ type: 'sdk_heartbeat', install }));
+    return { id, repo, live, health };
+  }
+}
+
+/** In-memory workspaces for development and tests: new workspaces start empty (no demo flow). */
+export function inMemoryWorkspaceRepo(): Promise<FlowRepository> {
+  return Promise.resolve(new InMemoryFlowRepository({ placements: [], events: [] }));
+}
+
+export type Caller =
+  | { ok: true; workspaceId: string; kind: ApiKeyKind | 'none'; keyPrefix: string | null }
+  | { ok: false; reason: 'invalid_key' };
+
+/** Verified keys are cached briefly so the hot SDK path doesn't hit the database every time. */
+const KEY_CACHE_TTL_MS = 30_000;
+const KEY_CACHE_MAX = 1_000;
+
+export class CallerResolver {
+  private cache = new Map<string, { at: number; verified: VerifiedKey | null }>();
+
+  constructor(
+    private readonly keys: KeyStore | undefined,
+    /** The workspace key from STUDIO_API_KEY: a secret key for the `default` workspace. */
+    private readonly legacyKey: string,
+  ) {}
+
+  /**
+   * - No key: the `default` workspace, unauthenticated (`kind: 'none'`).
+   * - STUDIO_API_KEY: `default`, secret.
+   * - `kp_…` keys: their workspace and kind, or `invalid_key` if unknown or revoked.
+   * - Any other string is treated like no key, as before API keys existed, so older
+   *   clients that send a stale value to public routes keep working. Private routes
+   *   still reject them when auth is required.
+   */
+  async resolve(key: string): Promise<Caller> {
+    if (!key) return { ok: true, workspaceId: DEFAULT_WORKSPACE_ID, kind: 'none', keyPrefix: null };
+    if (timingSafeEqual(key, this.legacyKey)) {
+      return { ok: true, workspaceId: DEFAULT_WORKSPACE_ID, kind: 'secret', keyPrefix: null };
+    }
+    if (!kindOfKey(key)) return { ok: true, workspaceId: DEFAULT_WORKSPACE_ID, kind: 'none', keyPrefix: null };
+    if (!looksLikeKopeesKey(key) || !this.keys) return { ok: false, reason: 'invalid_key' };
+
+    const verified = await this.verifyCached(key);
+    if (!verified) return { ok: false, reason: 'invalid_key' };
+    return { ok: true, workspaceId: verified.workspaceId, kind: verified.kind, keyPrefix: verified.prefix };
+  }
+
+  /** Drops a key from this process's cache, e.g. right after it is revoked. */
+  forget(prefix: string): void {
+    for (const [key] of this.cache) {
+      if (key.startsWith(prefix)) this.cache.delete(key);
+    }
+  }
+
+  private async verifyCached(key: string): Promise<VerifiedKey | null> {
+    const now = Date.now();
+    const hit = this.cache.get(key);
+    if (hit && now - hit.at < KEY_CACHE_TTL_MS) return hit.verified;
+    const verified = await this.keys!.verify(key);
+    if (this.cache.size >= KEY_CACHE_MAX) this.cache.clear();
+    this.cache.set(key, { at: now, verified });
+    return verified;
+  }
+}
