@@ -520,3 +520,16 @@ User feedback: show official logos wherever the app names a platform, and make t
   - a session cookie gets 200 on a Studio route, both with and without a workspace header;
   - a workspace the user doesn't belong to gets 403, and no cookie gets 401;
   - a brand-new publishable key is accepted at the edge, and a forged key gets 401.
+
+### Iteration 29: D1 read replication on in production (Phase 1b step R.3, rollout)
+
+- API deployed with #51 (version 2f007981). Smoke tests:
+  - `/health` OK at DAC;
+  - flow 200;
+  - a bogus key and a bogus session get 401;
+  - the workspace key gets 200.
+- The maintainer turned on read replication for the prod `kopees` D1 in the dashboard. `wrangler d1 info` shows `read_replication.mode: auto`.
+- Latency after the change (p50), no regression:
+  - Dhaka (DAC): health 16 ms, flow 23 ms (kv 3).
+  - US (DFW, GitHub runners): health 21 ms, flow 23 ms (kv 4).
+- These checks don't read D1, so they can't show the replica gain. The gain is on Studio session lookups and first-time key checks outside APAC.
