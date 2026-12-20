@@ -30,14 +30,26 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npm test
+      # Act as the kopees-release-bot GitHub App, not GITHUB_TOKEN: GitHub doesn't run
+      # CI on PRs opened or updated with GITHUB_TOKEN, so the required checks on the
+      # "Version Packages" PR would never report. Forks and self-hosters: create your own
+      # App (Contents + Pull requests: read and write), then set the RELEASE_APP_CLIENT_ID
+      # variable and the RELEASE_APP_PRIVATE_KEY secret.
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: changesets/action@v2
         with:
+          github-token: ${{ steps.app-token.outputs.token }}
           version-script: npm run version-packages
           publish-script: npm run release
           pr-title: "chore: version packages"
           commit-message: "chore: version packages"
           create-github-releases: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
