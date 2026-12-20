@@ -78,7 +78,7 @@ Every API response carries a `Server-Timing` header that shows where the request
 
 | Entry | Means |
 |---|---|
-| `auth` | Resolving the key or session to a workspace (D1, cached for 30 s per isolate) |
+| `auth` | Resolving the key or session to a workspace (keys: memory for 30 s, then KV, then D1) |
 | `kv` | Reading the published flow from the edge cache |
 | `do` | The workspace's Durable Object (editing, events, KV misses) |
 | `edge` | Total time inside the Worker; `desc` is the Cloudflare data centre |
@@ -90,15 +90,19 @@ KOPEES_PUBLISHABLE_KEY=kp_pub_… node scripts/latency.mjs  # add the app-with-k
 
 The **Latency** workflow (GitHub Actions → Latency → Run workflow) runs the same script from GitHub's runners, so you get a second region.
 
-Baseline, 2026-12-20, from Dhaka (Cloudflare DAC), before regional work:
+Baseline, 2026-12-20, before regional work (p50, with the server-side stage in brackets):
 
-| Check | First (cold) | p50 |
+| Check | Dhaka (DAC) | US (IAD, GitHub runners) |
 |---|---|---|
-| `/health` | 449 ms | 84 ms |
-| `GET /v1/flows/main_onboarding` (no key) | 216 ms | 37 ms |
-| `/v1/workspace` (workspace key) | n/a | about 100 ms |
+| `/health` | 75 ms (do 55) | 256 ms (do 237) |
+| `GET /v1/flows/main_onboarding` (no key) | 25 ms (kv 3) | 13 ms |
+| `/v1/workspace` (workspace key) | 79 ms (do 57) | n/a |
 
-`/health` and every non-flow route go through a Durable Object, and the database is in APAC. The regional steps in `docs/DELIVERABLES_AND_ACCEPTANCE.md` (Deliverable 10) target these numbers.
+At that point `/health` and every non-flow route went through a Durable Object, and the database is in APAC. The regional steps in `docs/DELIVERABLES_AND_ACCEPTANCE.md` (Deliverable 10) target these numbers. Since R.2, `/health` is answered at the edge; `/health?deep=1` still checks the Durable Object.
+
+### API keys at the edge
+
+Apps check their key against a copy in KV (`apikey:<prefix>` → workspace, kind and the key's SHA-256 hash; never the key itself), so they don't wait on the D1 primary. The first request for a key reads D1 and fills KV; every 5 minutes per key, D1 is asked again in the background to update "last used" and drop keys revoked elsewhere. Revoking a key deletes its KV entry. Other locations may still accept it for up to about 90 seconds (their local KV copy, then the 30 s in-memory cache).
 
 ## Connecting AI agents to production
 

@@ -5,5 +5,5 @@
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["index.ts", "../src/app.ts", "../src/store.ts", "../src/workspace.ts", "../src/tenancy.ts", "../src/keys.ts", "../src/sdkHealth.ts", "../src/db/sql.ts", "../src/db/sqlKeyStore.ts", "../src/db/sqlAuthStore.ts", "../src/auth.ts", "../src/serverTiming.ts"]
+  "include": ["index.ts", "../src/app.ts", "../src/store.ts", "../src/workspace.ts", "../src/tenancy.ts", "../src/keys.ts", "../src/sdkHealth.ts", "../src/db/sql.ts", "../src/db/sqlKeyStore.ts", "../src/db/sqlAuthStore.ts", "../src/auth.ts", "../src/serverTiming.ts", "../src/kvKeyCache.ts"]
 }

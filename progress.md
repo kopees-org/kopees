@@ -471,3 +471,28 @@ User feedback: show official logos wherever the app names a platform, and make t
 - 3 new unit tests; build, typecheck and 148 tests pass.
 - `wrangler dev`: headers present on flows, workspace and health; a bad publishable key still gets 401.
 - The production baseline was measured before deploy.
+
+### Iteration 27: Edge key cache and edge health (Phase 1b step R.2)
+
+**What changed**
+- `apps/api/src/kvKeyCache.ts`: `KvCachedKeyStore` wraps any `KeyStore` with Cloudflare KV.
+  - Entries are `apikey:<lookup prefix>` → key id, workspace, kind, prefix and the SHA-256 hash (never the key), and expire after 24 h.
+  - `verify` compares hashes in constant time on a hit. On a miss it asks the database and caches a positive answer in the background.
+  - Every 5 minutes per key the database is asked again in the background: this keeps `last_used_at` current and drops keys revoked elsewhere.
+  - `revokeKey` deletes the entry. If KV fails, the database answers.
+  - `drain()` returns pending background work for `waitUntil`.
+- Worker: the edge `CallerResolver` and the Durable Object's key store both use it, so a revoke in Studio purges KV. Background work is passed to `waitUntil`.
+- Worker: `GET /health` is answered at the edge (with the data centre); `?deep=1`, or a deploy missing `STUDIO_API_KEY`, falls through to the Durable Object.
+- `docs/DEPLOY_CLOUDFLARE.md`: the Dhaka and US baseline, and how edge key checks and revocation timing work.
+
+**Self-review**
+- The full key is never written to KV; only its hash, which D1 already stores.
+- Revocation now takes up to about 90 s to reach every location (KV local cache 60 s plus the 30 s isolate cache). This is documented.
+- Self-hosting on Node is unchanged: it doesn't use KV.
+
+**Verification**
+- 5 new unit tests (cache hit, forged key with the same prefix, background re-check and revoke elsewhere, revoke purge, KV failure).
+- `wrangler dev` with a local D1:
+  - edge `/health` reports the data centre, and `?deep=1` reaches the object;
+  - a new publishable key gets 200 and appears in KV as `apikey:…`;
+  - revoking it removes the entry, and the key gets 401 after the isolate cache expires.
