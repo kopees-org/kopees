@@ -12,10 +12,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Keep the browser's Host header (localhost:5173), so the API builds sign-in redirect
+    // URLs and cookies for the origin Studio actually runs on.
     proxy: {
-      '/v1': 'http://localhost:8787',
-      '/mcp': 'http://localhost:8787',
-      '/health': 'http://localhost:8787',
+      '/v1': { target: 'http://localhost:8787', changeOrigin: false },
+      '/mcp': { target: 'http://localhost:8787', changeOrigin: false },
+      '/health': { target: 'http://localhost:8787', changeOrigin: false },
     },
   },
 });

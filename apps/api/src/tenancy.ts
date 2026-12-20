@@ -77,7 +77,14 @@ export function inMemoryWorkspaceRepo(): Promise<FlowRepository> {
 }
 
 export type Caller =
-  | { ok: true; workspaceId: string; kind: ApiKeyKind | 'none'; keyPrefix: string | null }
+  | {
+      ok: true;
+      workspaceId: string;
+      /** `session`: a signed-in Studio user, allowed what a secret key is in their workspaces. */
+      kind: ApiKeyKind | 'none' | 'session';
+      keyPrefix: string | null;
+      userId?: string;
+    }
   | { ok: false; reason: 'invalid_key' };
 
 /** Verified keys are cached briefly so the hot SDK path doesn't hit the database every time. */

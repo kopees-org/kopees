@@ -1,0 +1,461 @@
+/**
+ * Sign-in with GitHub or Google, and browser sessions.
+ *
+ * Flow: Studio sends the browser to `/v1/auth/:provider/start`, the provider sends it back to
+ * `/v1/auth/:provider/callback`, and the API sets an HttpOnly session cookie and returns the
+ * browser to Studio. A session acts like a secret key for the user's workspaces.
+ *
+ * - Only verified email addresses are accepted. The same verified email from GitHub and
+ *   Google signs in to the same user.
+ * - The first sign-in creates the user's own workspace (owner).
+ * - Session tokens are random (256 bits); only their SHA-256 hash is stored.
+ * - The OAuth `state` lives in a short-lived HttpOnly cookie; Google also uses PKCE.
+ *
+ * Plain `fetch` and Web Crypto: runs on Node and in the Cloudflare Worker.
+ */
+import type { Context, Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
+
+export type OAuthProvider = 'github' | 'google';
+export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
+
+export interface OAuthClient {
+  clientId: string;
+  clientSecret: string;
+}
+
+export interface OAuthProfile {
+  provider: OAuthProvider;
+  providerUserId: string;
+  /** Verified email, lowercased. */
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+}
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+}
+
+export interface MembershipRecord {
+  workspaceId: string;
+  workspaceName: string;
+  role: 'owner' | 'admin' | 'member';
+}
+
+export interface SessionRecord {
+  user: UserRecord;
+  expiresAt: string;
+  memberships: MembershipRecord[];
+}
+
+/**
+ * Users, sign-in accounts, sessions and memberships. Implementations: InMemoryAuthStore
+ * (dev and tests) and SqlAuthStore (SQLite on Node, Cloudflare D1 in production).
+ */
+export interface AuthStore {
+  /** Finds or creates the user for a provider account; new users get their own workspace. */
+  signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }>;
+  createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void>;
+  /** Null when the session is unknown or expired. */
+  getSession(tokenHash: string): Promise<SessionRecord | null>;
+  deleteSession(tokenHash: string): Promise<void>;
+}
+
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
+const OAUTH_STATE_TTL_S = 10 * 60;
+
+export function personalWorkspaceName(profile: Pick<OAuthProfile, 'name' | 'email'>): string {
+  const who = profile.name?.trim() || profile.email.split('@')[0] || 'My';
+  return `${who}'s workspace`.slice(0, 80);
+}
+
+// ── In-memory store ──────────────────────────────────────────────────────────
+
+export class InMemoryAuthStore implements AuthStore {
+  private users = new Map<string, UserRecord>();
+  private accounts = new Map<string, string>(); // provider:id -> userId
+  private sessions = new Map<string, { userId: string; expiresAt: string }>();
+  private memberships: Array<{ userId: string; workspaceId: string; workspaceName: string; role: MembershipRecord['role'] }> = [];
+
+  /** Called when a new user needs a workspace (wire it to the key store's workspaces). */
+  constructor(private readonly createWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
+
+  async signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }> {
+    const accountKey = `${profile.provider}:${profile.providerUserId}`;
+    const linkedId = this.accounts.get(accountKey);
+    const existing =
+      (linkedId ? this.users.get(linkedId) : undefined) ?? [...this.users.values()].find((u) => u.email === profile.email);
+    if (existing) {
+      this.accounts.set(accountKey, existing.id);
+      return { user: existing, created: false };
+    }
+    const user: UserRecord = { id: newId('usr'), email: profile.email, name: profile.name, avatarUrl: profile.avatarUrl };
+    this.users.set(user.id, user);
+    this.accounts.set(accountKey, user.id);
+    const ws = await this.createWorkspace(personalWorkspaceName(profile));
+    this.memberships.push({ userId: user.id, workspaceId: ws.id, workspaceName: ws.name, role: 'owner' });
+    return { user, created: true };
+  }
+
+  async createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
+    this.sessions.set(tokenHash, { userId, expiresAt });
+  }
+
+  async getSession(tokenHash: string): Promise<SessionRecord | null> {
+    const session = this.sessions.get(tokenHash);
+    if (!session || Date.parse(session.expiresAt) <= Date.now()) return null;
+    const user = this.users.get(session.userId);
+    if (!user) return null;
+    return {
+      user,
+      expiresAt: session.expiresAt,
+      memberships: this.memberships
+        .filter((m) => m.userId === user.id)
+        .map(({ workspaceId, workspaceName, role }) => ({ workspaceId, workspaceName, role })),
+    };
+  }
+
+  async deleteSession(tokenHash: string): Promise<void> {
+    this.sessions.delete(tokenHash);
+  }
+}
+
+// ── Session resolution (shared by the API and the Worker edge) ─────────────────
+
+export type SessionCaller =
+  | { status: 'ok'; userId: string; workspaceId: string }
+  | { status: 'forbidden' }
+  | { status: 'none' };
+
+const SESSION_CACHE_TTL_MS = 30_000;
+const SESSION_CACHE_MAX = 1_000;
+
+/** Header Studio sends to pick one of the signed-in user's workspaces. */
+export const WORKSPACE_SELECT_HEADER = 'X-Kopees-Workspace';
+
+export class SessionResolver {
+  private cache = new Map<string, { at: number; session: SessionRecord | null }>();
+
+  constructor(private readonly store: AuthStore) {}
+
+  async session(token: string): Promise<SessionRecord | null> {
+    if (!token) return null;
+    const hash = await hashKey(token);
+    const now = Date.now();
+    const hit = this.cache.get(hash);
+    if (hit && now - hit.at < SESSION_CACHE_TTL_MS) {
+      return hit.session && Date.parse(hit.session.expiresAt) > now ? hit.session : null;
+    }
+    const session = await this.store.getSession(hash);
+    if (this.cache.size >= SESSION_CACHE_MAX) this.cache.clear();
+    this.cache.set(hash, { at: now, session });
+    return session;
+  }
+
+  /** The workspace a session request acts on: the requested one if the user belongs to it, else their first. */
+  async resolve(token: string, requestedWorkspace: string | undefined): Promise<SessionCaller> {
+    const session = await this.session(token);
+    if (!session) return { status: 'none' };
+    const membership = requestedWorkspace
+      ? session.memberships.find((m) => m.workspaceId === requestedWorkspace)
+      : session.memberships[0];
+    if (!membership) return { status: requestedWorkspace ? 'forbidden' : 'none' };
+    return { status: 'ok', userId: session.user.id, workspaceId: membership.workspaceId };
+  }
+
+  async forget(token: string): Promise<void> {
+    this.cache.delete(await hashKey(token));
+  }
+}
+
+// ── Cookies ──────────────────────────────────────────────────────────────────
+
+/** `__Host-` cookies are locked to this host, HTTPS and Path=/. Plain names on http://localhost. */
+export function sessionCookieName(secure: boolean): string {
+  return secure ? '__Host-kopees_session' : 'kopees_session';
+}
+
+function stateCookieName(secure: boolean): string {
+  return secure ? '__Host-kopees_oauth' : 'kopees_oauth';
+}
+
+export function readSessionCookie(c: Context): string {
+  return getCookie(c, sessionCookieName(true)) ?? getCookie(c, sessionCookieName(false)) ?? '';
+}
+
+function isSecure(c: Context, baseUrl: string): boolean {
+  return baseUrl.startsWith('https://') || new URL(c.req.url).protocol === 'https:';
+}
+
+// ── Providers ────────────────────────────────────────────────────────────────
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+async function pkceChallenge(verifier: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function authorizeUrl(provider: OAuthProvider, client: OAuthClient, redirectUri: string, state: string, challenge: string): string {
+  if (provider === 'github') {
+    const params = new URLSearchParams({
+      client_id: client.clientId,
+      redirect_uri: redirectUri,
+      scope: 'read:user user:email',
+      state,
+      allow_signup: 'true',
+    });
+    return `https://github.com/login/oauth/authorize?${params}`;
+  }
+  const params = new URLSearchParams({
+    client_id: client.clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    prompt: 'select_account',
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+
+class OAuthError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+async function readJson<T>(res: Response, what: string): Promise<T> {
+  if (!res.ok) throw new OAuthError('provider_error', `${what} failed with HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function fetchGitHubProfile(fetchFn: FetchLike, client: OAuthClient, code: string, redirectUri: string): Promise<OAuthProfile> {
+  const token = await readJson<{ access_token?: string; error?: string }>(
+    await fetchFn('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: client.clientId, client_secret: client.clientSecret, code, redirect_uri: redirectUri }),
+    }),
+    'GitHub token exchange',
+  );
+  if (!token.access_token) throw new OAuthError('provider_error', `GitHub token exchange failed: ${token.error ?? 'no token'}`);
+  const headers = { Authorization: `Bearer ${token.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'kopees-api' };
+  const user = await readJson<{ id: number; login: string; name: string | null; avatar_url: string | null }>(
+    await fetchFn('https://api.github.com/user', { headers }),
+    'GitHub profile',
+  );
+  const emails = await readJson<Array<{ email: string; primary: boolean; verified: boolean }>>(
+    await fetchFn('https://api.github.com/user/emails', { headers }),
+    'GitHub emails',
+  );
+  const email = emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified);
+  if (!email) throw new OAuthError('email_unverified', 'Your GitHub account has no verified email address.');
+  return {
+    provider: 'github',
+    providerUserId: String(user.id),
+    email: email.email.toLowerCase(),
+    name: user.name ?? user.login,
+    avatarUrl: user.avatar_url,
+  };
+}
+
+async function fetchGoogleProfile(
+  fetchFn: FetchLike,
+  client: OAuthClient,
+  code: string,
+  redirectUri: string,
+  verifier: string,
+): Promise<OAuthProfile> {
+  const token = await readJson<{ access_token?: string }>(
+    await fetchFn('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: client.clientId,
+        client_secret: client.clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+        code_verifier: verifier,
+      }).toString(),
+    }),
+    'Google token exchange',
+  );
+  if (!token.access_token) throw new OAuthError('provider_error', 'Google token exchange returned no token');
+  // Read straight from Google over TLS with the token we just received: no JWT parsing needed.
+  const info = await readJson<{ sub: string; email?: string; email_verified?: boolean; name?: string; picture?: string }>(
+    await fetchFn('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: `Bearer ${token.access_token}` },
+    }),
+    'Google profile',
+  );
+  if (!info.email || info.email_verified !== true) {
+    throw new OAuthError('email_unverified', 'Your Google account has no verified email address.');
+  }
+  return {
+    provider: 'google',
+    providerUserId: info.sub,
+    email: info.email.toLowerCase(),
+    name: info.name ?? null,
+    avatarUrl: info.picture ?? null,
+  };
+}
+
+// ── Routes ───────────────────────────────────────────────────────────────────
+
+export interface AuthOptions {
+  store: AuthStore;
+  providers: Partial<Record<OAuthProvider, OAuthClient>>;
+  /** Public origin of this API as browsers reach it (redirect URIs). Defaults to the request's origin. */
+  baseUrl?: string;
+  /** Studio's origin: where users land after signing in. Defaults to the request's origin. */
+  studioUrl?: string;
+  /** For tests. */
+  fetch?: FetchLike;
+}
+
+/** Turns `?return=` into a safe path on Studio (no open redirects). */
+function safeReturnPath(value: string | undefined): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/';
+  return value.slice(0, 500);
+}
+
+interface OAuthState {
+  state: string;
+  verifier: string;
+  provider: OAuthProvider;
+  returnTo: string;
+}
+
+function encodeState(value: OAuthState): string {
+  return btoa(JSON.stringify(value)).replace(/=+$/, '');
+}
+
+function decodeState(raw: string | undefined): OAuthState | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(atob(raw)) as Partial<OAuthState>;
+    if (typeof parsed.state !== 'string' || typeof parsed.verifier !== 'string' || typeof parsed.returnTo !== 'string') return null;
+    if (parsed.provider !== 'github' && parsed.provider !== 'google') return null;
+    return parsed as OAuthState;
+  } catch {
+    return null;
+  }
+}
+
+export function isAuthRoute(path: string): boolean {
+  return path.startsWith('/v1/auth/');
+}
+
+/**
+ * Registers `/v1/auth/*`:
+ * - `GET  /v1/auth/providers`           configured providers
+ * - `GET  /v1/auth/:provider/start`     redirect to GitHub or Google (`?return=/path` on Studio)
+ * - `GET  /v1/auth/:provider/callback`  finish sign-in, set the session cookie, back to Studio
+ * - `GET  /v1/auth/me`                  the signed-in user and their workspaces (401 if none)
+ * - `POST /v1/auth/logout`              end the session
+ */
+export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, sessions: SessionResolver): void {
+  const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+  const enabled = OAUTH_PROVIDERS.filter((p) => options.providers[p]);
+  const base = (c: Context) => (options.baseUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');
+  const studio = (c: Context) => (options.studioUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');
+
+  app.get('/v1/auth/providers', (c) => c.json({ providers: enabled }));
+
+  app.get('/v1/auth/:provider/start', async (c) => {
+    const provider = c.req.param('provider') as OAuthProvider;
+    const client = options.providers[provider];
+    if (!client) return c.json({ error: `Sign-in with ${provider} isn't configured on this server` }, 404);
+
+    const secure = isSecure(c, base(c));
+    const state = randomString(32);
+    const verifier = randomString(64);
+    setCookie(c, stateCookieName(secure), encodeState({ state, verifier, provider, returnTo: safeReturnPath(c.req.query('return')) }), {
+      httpOnly: true,
+      secure,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: OAUTH_STATE_TTL_S,
+    });
+    const redirectUri = `${base(c)}/v1/auth/${provider}/callback`;
+    return c.redirect(authorizeUrl(provider, client, redirectUri, state, await pkceChallenge(verifier)), 302);
+  });
+
+  app.get('/v1/auth/:provider/callback', async (c) => {
+    const provider = c.req.param('provider') as OAuthProvider;
+    const client = options.providers[provider];
+    if (!client) return c.json({ error: `Sign-in with ${provider} isn't configured on this server` }, 404);
+
+    const secure = isSecure(c, base(c));
+    const saved = decodeState(getCookie(c, stateCookieName(secure)));
+    deleteCookie(c, stateCookieName(secure), { path: '/', secure });
+    const fail = (code: string) => c.redirect(`${studio(c)}/?auth_error=${encodeURIComponent(code)}`, 302);
+
+    if (c.req.query('error')) return fail(c.req.query('error') === 'access_denied' ? 'cancelled' : 'provider_error');
+    const state = c.req.query('state') ?? '';
+    const code = c.req.query('code') ?? '';
+    if (!saved || saved.provider !== provider || !state || !timingSafeEqual(state, saved.state) || !code) {
+      return fail('invalid_state');
+    }
+
+    try {
+      const redirectUri = `${base(c)}/v1/auth/${provider}/callback`;
+      const profile =
+        provider === 'github'
+          ? await fetchGitHubProfile(fetchFn, client, code, redirectUri)
+          : await fetchGoogleProfile(fetchFn, client, code, redirectUri, saved.verifier);
+      const { user } = await options.store.signIn(profile);
+
+      const token = randomString(43); // ≈ 256 bits
+      const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+      await options.store.createSession(user.id, await hashKey(token), expiresAt);
+      setCookie(c, sessionCookieName(secure), token, {
+        httpOnly: true,
+        secure,
+        sameSite: 'Lax',
+        path: '/',
+        maxAge: SESSION_TTL_MS / 1000,
+      });
+      return c.redirect(`${studio(c)}${saved.returnTo}`, 302);
+    } catch (err) {
+      if (err instanceof OAuthError) {
+        console.error(`[kopees] ${provider} sign-in failed: ${err.message}`);
+        return fail(err.code);
+      }
+      throw err;
+    }
+  });
+
+  app.get('/v1/auth/me', async (c) => {
+    const session = await sessions.session(readSessionCookie(c));
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    return c.json({
+      user: session.user,
+      workspaces: session.memberships.map((m) => ({ id: m.workspaceId, name: m.workspaceName, role: m.role })),
+      expiresAt: session.expiresAt,
+    });
+  });
+
+  app.post('/v1/auth/logout', async (c) => {
+    const token = readSessionCookie(c);
+    if (token) {
+      await options.store.deleteSession(await hashKey(token));
+      await sessions.forget(token);
+    }
+    const secure = isSecure(c, base(c));
+    deleteCookie(c, sessionCookieName(secure), { path: '/', secure });
+    return c.json({ signedOut: true });
+  });
+}
+

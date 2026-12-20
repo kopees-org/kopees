@@ -1,5 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApiApp } from './app.js';
+import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
+import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
 import { SqlKeyStore } from './db/sqlKeyStore.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
@@ -26,16 +28,39 @@ if (process.env.REQUIRE_AUTH === '1') {
 const databasePath = process.env.DATABASE_PATH?.trim();
 const db = databasePath ? await openMigratedNodeSqlite(databasePath) : undefined;
 
-const app = db
-  ? createApiApp({
-      repo: await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }),
-      openWorkspaceRepo: (id) => SqlFlowRepository.open(db, id, { actor: 'studio' }),
-      keys: new SqlKeyStore(db),
-    })
-  : createApiApp({ openWorkspaceRepo: inMemoryWorkspaceRepo, keys: new InMemoryKeyStore() });
+// Sign-in (optional): set a provider's client id and secret to turn it on. See docs/SELF_HOSTING.md.
+function oauthClient(prefix: string): OAuthClient | undefined {
+  const clientId = process.env[`${prefix}_CLIENT_ID`]?.trim();
+  const clientSecret = process.env[`${prefix}_CLIENT_SECRET`]?.trim();
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+const providers: Partial<Record<OAuthProvider, OAuthClient>> = {
+  github: oauthClient('GITHUB'),
+  google: oauthClient('GOOGLE'),
+};
+const authEnabled = Boolean(providers.github || providers.google);
+const authOptions = (store: AuthOptions['store']): AuthOptions | undefined =>
+  authEnabled
+    ? {
+        store,
+        providers,
+        baseUrl: process.env.AUTH_BASE_URL?.trim() || undefined,
+        studioUrl: process.env.STUDIO_URL?.trim() || undefined,
+      }
+    : undefined;
+
+const keys = db ? new SqlKeyStore(db) : new InMemoryKeyStore();
+const app = createApiApp({
+  repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }) : undefined,
+  openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio' }) : inMemoryWorkspaceRepo,
+  keys,
+  auth: authOptions(db ? new SqlAuthStore(db) : new InMemoryAuthStore((name) => keys.createWorkspace(name, 'signup'))),
+});
 
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Kopees Edge API running at http://localhost:${info.port}`);
   console.log(`Kopees MCP HTTP Server ready at http://localhost:${info.port}/mcp`);
   console.log(databasePath ? `Storage: SQLite at ${databasePath}` : 'Storage: in memory (set DATABASE_PATH to persist)');
+  const signIn = (Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]);
+  console.log(signIn.length ? `Sign-in: ${signIn.join(', ')}` : 'Sign-in: off (set GITHUB_/GOOGLE_CLIENT_ID and _SECRET to enable)');
 });

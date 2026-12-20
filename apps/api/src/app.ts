@@ -18,6 +18,14 @@ import {
   type AgentActivityEntry,
   type StudioViewState,
 } from '@kopees/mcp';
+import {
+  SessionResolver,
+  WORKSPACE_SELECT_HEADER,
+  isAuthRoute,
+  readSessionCookie,
+  registerAuthRoutes,
+  type AuthOptions,
+} from './auth.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
@@ -39,6 +47,10 @@ export interface ApiOptions {
   keys?: KeyStore;
   /** The `default` workspace's secret key (STUDIO_API_KEY). */
   studioApiKey?: string;
+  /** Sign-in with GitHub/Google and browser sessions. Off when absent. */
+  auth?: AuthOptions;
+  /** Browser origins allowed to call with cookies (Studio). Defaults to `auth.studioUrl`. */
+  allowedOrigins?: string[];
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
    * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events.
@@ -74,6 +86,7 @@ function isPublicRoute(method: string, path: string): boolean {
   if (path === '/health') return true;
   if (method === 'GET' && path.startsWith('/v1/flows/')) return true;
   if (method === 'POST' && path === '/v1/events') return true;
+  if (isAuthRoute(path)) return true;
   return false;
 }
 
@@ -149,8 +162,16 @@ function runInBackground(c: Context, task: Promise<unknown>): void {
 
 /** Who to name in the audit log for a request. */
 function actorOf(caller: ResolvedCaller): string {
+  if (caller.kind === 'session') return `user:${caller.userId}`;
   return caller.keyPrefix ?? (caller.kind === 'secret' ? 'workspace-key' : 'local-dev');
 }
+
+/** Secret keys and signed-in users may edit, publish and manage keys. */
+function canWrite(caller: ResolvedCaller): boolean {
+  return caller.kind === 'secret' || caller.kind === 'session';
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const KEY_KINDS: readonly ApiKeyKind[] = ['secret', 'publishable'];
 
@@ -167,6 +188,10 @@ export function createApiApp(options: ApiOptions = {}) {
   const requireAuth = options.requireAuth ?? readEnv('REQUIRE_AUTH') === '1';
   const callers = new CallerResolver(keys, studioApiKey);
   const primaryWorkspaceId = options.primaryWorkspaceId ?? 'default';
+  const sessions = options.auth ? new SessionResolver(options.auth.store) : undefined;
+  const allowedOrigins = new Set(
+    (options.allowedOrigins ?? (options.auth?.studioUrl ? [options.auth.studioUrl] : [])).map((o) => o.replace(/\/+$/, '')),
+  );
 
   const app = new Hono<AppEnv>();
 
@@ -174,7 +199,9 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use(
     '*',
     cors({
-      origin: '*',
+      // Studio's origin may send cookies (signed-in sessions); everyone else gets `*` without them.
+      origin: (origin) => (allowedOrigins.has(origin) ? origin : '*'),
+      credentials: true,
       allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowHeaders: [
         'Content-Type',
@@ -187,6 +214,7 @@ export function createApiApp(options: ApiOptions = {}) {
         SDK_HEADERS.sdk,
         SDK_HEADERS.platform,
         SDK_HEADERS.appVersion,
+        WORKSPACE_SELECT_HEADER,
       ],
       exposeHeaders: ['ETag', 'X-Flow-Version', 'X-Flow-Variant', 'Mcp-Session-Id', 'MCP-Protocol-Version'],
     }),
@@ -209,9 +237,26 @@ export function createApiApp(options: ApiOptions = {}) {
     const isPublic = isPublicRoute(c.req.method, c.req.path);
     if (c.req.method === 'OPTIONS' || c.req.path === '/health') return next();
 
-    const caller = await callers.resolve(extractApiKey(c));
+    const key = extractApiKey(c);
+    let caller = await callers.resolve(key);
     if (!caller.ok) {
       return c.json({ error: 'Invalid or revoked Kopees API key' }, 401);
+    }
+
+    // No key: a signed-in browser session, if there is one.
+    if (!key && sessions && !isAuthRoute(c.req.path)) {
+      const session = await sessions.resolve(readSessionCookie(c), c.req.header(WORKSPACE_SELECT_HEADER) || undefined);
+      if (session.status === 'forbidden') {
+        return c.json({ error: "You're not a member of that workspace" }, 403);
+      }
+      if (session.status === 'ok') {
+        // Cookies ride along on cross-site requests, so writes must come from Studio itself.
+        const origin = c.req.header('Origin');
+        if (!SAFE_METHODS.has(c.req.method) && (!origin || (!allowedOrigins.has(origin) && origin !== new URL(c.req.url).origin))) {
+          return c.json({ error: 'Cross-site request blocked' }, 403);
+        }
+        caller = { ok: true, workspaceId: session.workspaceId, kind: 'session', keyPrefix: null, userId: session.userId };
+      }
     }
     if (!isPublic && caller.kind === 'publishable') {
       return c.json(
@@ -234,6 +279,8 @@ export function createApiApp(options: ApiOptions = {}) {
     }
     return next();
   });
+
+  if (options.auth && sessions) registerAuthRoutes(app, options.auth, sessions);
 
   // Healthcheck
   app.get('/health', async (c) => {
@@ -585,7 +632,7 @@ export function createApiApp(options: ApiOptions = {}) {
    */
   app.post('/v1/studio/placements/:placement/publish', async (c) => {
     // Publishing changes what live apps show: always require a secret key, even in dev.
-    if (c.get('caller').kind !== 'secret') {
+    if (!canWrite(c.get('caller'))) {
       return c.json({ error: 'Unauthorized' }, 401);
     }
 

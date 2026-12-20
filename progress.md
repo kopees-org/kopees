@@ -260,3 +260,24 @@
   - `/v1/keys` read D1 inside the object; per-workspace SDK status worked, and default's status was empty;
   - a new key worked, then got 401 after it was revoked.
   - KV contained only `ws:ws_testA:placement:a_flow`.
+
+### Iteration 16: Release 0.4.0 and sign-in with GitHub and Google (Phase 1 step 1.4)
+
+**Release.** Merged version PR #35. `@kopees/react-native` 0.4.0 (publishable key, debug, `verifyKopeesSetup`) and `@kopees/mcp` 0.4.0 were published from CI with SLSA provenance. The version PR also updated `version.ts` through `scripts/sync-sdk-version.mjs`, as designed.
+
+**1.4, sign-in** (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`):
+- **Routes:** `/v1/auth/providers`, `/:provider/start`, `/:provider/callback`, `/me` and `/logout`.
+- **Providers:** the GitHub OAuth app flow (primary verified email from `/user/emails`), and Google with PKCE (userinfo, `email_verified`).
+- **State and redirects:** the state is checked against a 10-minute HttpOnly cookie, and `?return=` accepts only paths, so there are no open redirects.
+- **Users:** verified emails only, and one email is one user across providers. The first sign-in creates the user, their workspace and an owner membership in one transaction, retrying once if two sign-ins race.
+- **Sessions:** 256-bit tokens in `__Host-kopees_session` (HttpOnly, Secure, `SameSite=Lax`, 30 days); only the SHA-256 hash is stored, and expired sessions are pruned.
+- **Session callers:** a session acts like a secret key in one of the user's workspaces (`X-Kopees-Workspace`, or their first; 403 if they're not a member). Writes require Studio's `Origin`. CORS echoes `STUDIO_URL` with credentials, and `*` stays for everyone else.
+- **Worker:** the edge resolves sessions through D1, and the workspace's object re-checks them. Sign-in settings come from vars and secrets, and need the D1 binding.
+- **Dev:** the API's `npm run dev` loads the gitignored `.env.local`. The Vite proxy now keeps the Host header, so redirect URIs and cookies use `localhost:5173`.
+
+**Verification.**
+- `npm test` 116/116, including 18 sign-in tests with mocked GitHub and Google on SQL and in memory:
+  - sign-in and personal workspace; session acting on its own workspace; CSRF guard; two users kept apart; linking accounts by the same email;
+  - the PKCE challenge matches the verifier; forged state, unverified email and open redirects are rejected; sign-out; an unconfigured provider gets 404.
+- Typecheck ✅.
+- Through the dev proxy: `start` redirects to GitHub with `redirect_uri=http://localhost:5173/v1/auth/github/callback`.

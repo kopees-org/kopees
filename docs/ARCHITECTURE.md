@@ -93,11 +93,16 @@ Data belongs to a **workspace**. A self-hosted server is one workspace, `default
 | `STUDIO_API_KEY` (locally `dev_studio_key`) | `default` | Everything |
 | `kp_sec_…` secret key | the key's workspace | Everything |
 | `kp_pub_…` publishable key | the key's workspace | Public routes only (`403` elsewhere) |
+| session cookie (signed in with GitHub/Google) | one of the user's workspaces (`X-Kopees-Workspace`, or their first) | Everything a secret key can, in that workspace. Writes need Studio's `Origin` (CSRF guard). |
 | unknown or revoked `kp_…` key | — | `401` |
 
 - Public routes are `/health`, `GET /v1/flows/*` and `POST /v1/events`; apps call these. Keys go in `X-API-Key` or `Authorization: Bearer`.
 - Keys are stored as SHA-256 hashes (`apps/api/src/keys.ts`, `db/sqlKeyStore.ts`). The first 16 characters are a public lookup id. Verified keys are cached for 30 seconds per process.
 - `WorkspaceRouter` lazily creates each workspace's services: its repository, live draft and SDK health monitor. Every SQL query filters by `workspace_id`, and `apps/api/src/tenancy.test.ts` proves one workspace can't read another's flows, analytics or keys.
 - Key creation and revocation are written to `audit_log`.
+- Sign-in (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`) uses the OAuth authorization-code flow: GitHub, and Google with PKCE. The `state` is held in a 10-minute HttpOnly cookie. Only verified emails are accepted, and one email is one user across providers. The first sign-in creates the user's workspace with them as owner.
+  - Sessions are random 256-bit tokens in an HttpOnly, `SameSite=Lax` cookie (`__Host-` on HTTPS). Only the SHA-256 hash is stored, and sessions last 30 days.
+  - CORS allows cookies only from `STUDIO_URL`.
+  - On Cloudflare, the edge resolves the session to a workspace through D1, and that workspace's object re-checks it.
 - Keyless requests keep going to `default`, so existing apps and the zero-config dev setup work unchanged.
 - On Cloudflare, workspaces and keys live in D1, and each workspace has its own Durable Object (see Runtimes). Without a D1 binding, `/v1/keys` answers `501` there.
