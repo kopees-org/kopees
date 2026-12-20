@@ -23,9 +23,9 @@ export function contentSecurityPolicy(apiUrl?: string): string {
     ['default-src', ["'self'"]],
     // No inline or eval'd script: the Vite build emits only external module scripts.
     ['script-src', ["'self'"]],
-    // React sets inline style attributes; Google Fonts serves the stylesheet.
-    ['style-src', ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']],
-    ['font-src', ["'self'", 'https://fonts.gstatic.com', 'data:']],
+    // React sets inline style attributes. Fonts are self-hosted.
+    ['style-src', ["'self'", "'unsafe-inline'"]],
+    ['font-src', ["'self'", 'data:']],
     // Flows reference images and media hosted anywhere over HTTPS.
     ['img-src', ["'self'", 'data:', 'blob:', 'https:']],
     ['media-src', ["'self'", 'data:', 'blob:', 'https:']],
