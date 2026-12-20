@@ -22,10 +22,12 @@ This is the direction Kopees is heading. It's a plan, not a promise, and it chan
 - [x] Workspace API keys: secret and publishable, stored hashed, revocable
 - [x] Live "is my app connected?" check in Studio (Connect app), plus SDK `debug` logs and `verifyKopeesSetup()`
 - [ ] Example apps: bare React Native, Expo Router 🙋
+- [ ] Regional speed on Cloudflare: edge key cache, D1 read replicas, Durable Objects placed near each workspace
 
 ## Later: grow the platform
 
 - [ ] Kopees Cloud: teams, multiple workspaces and per-workspace keys on kopees.com
+- [ ] Data residency: choose where a workspace's data lives (Asia-Pacific, EU, US)
 - [ ] Richer experiments: targeting rules, statistical significance in analytics
 - [ ] Native SDKs: Swift (iOS), Kotlin (Android), Flutter 🙋
 - [ ] Web SDK

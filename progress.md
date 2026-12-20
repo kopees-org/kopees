@@ -403,3 +403,13 @@ User feedback after the first production sign-ins:
   - the setup API on SQL and in memory: guards, validation, isolation, CORS;
   - static renders of the setup screen.
 - Headless Chromium walkthrough with mocked sign-in: all three steps, and the PATCH body is exactly what was entered. The keys dialog was checked after creating a key.
+
+### Iteration 23: Regional data added to the launch plan
+
+The user asked for regional data in the plan. It's added as **Phase 1b** (Deliverable 10, R.1–R.6), with the roadmap updated to match.
+
+**Measured from Dhaka:**
+- `GET /v1/flows`: about 50 ms, from the KV edge cache;
+- `/v1/workspace` with a key: about 100 ms, via D1 and the Durable Object.
+
+The latency cost of a single region falls on key lookups and Studio requests from far away, so the speed steps (edge key cache, D1 read replicas, Durable Object placement) come first, right after step 2.3. Data residency (per-jurisdiction D1 and Durable Objects) lands before launch hardening.
