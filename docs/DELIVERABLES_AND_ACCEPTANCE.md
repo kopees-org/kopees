@@ -87,7 +87,8 @@
 - [x] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
   - Initial JS 81 kB gzip (was 200 kB in one file); editor 166 kB. CI enforces 250 kB for both (`npm run size`).
   - Virtualized lists deferred: the longest lists are capped (MCP activity 60, SDK installs 200) or short (35 MCP tools, ~40 elements). Revisit if a list grows unbounded.
-- [ ] 2.5 Split `styles.css` into tokens and per-component files.
+- [x] 2.5 Split `styles.css` into tokens and per-component files.
+  - Now 19 files in `apps/studio/src/styles/` (`theme.css` holds the color tokens), imported in cascade order by `index.css`. The built CSS is byte-identical to before.
 - [ ] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
 
 ## Deliverable 10: Regional data and latency (launch plan, Phase 1b)

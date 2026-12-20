@@ -547,7 +547,7 @@ The defining decorative surface of Framer's marketing — oversized atmospheric 
 
 # Studio editor (product UI)
 
-Everything above describes the brand: colours, type and the marketing voice. This part specifies the **editor** at app.kopees.com, which has to feel familiar to Figma and Framer users while staying the Kopees brand. Tokens live in `apps/studio/src/shell/tokens.css`. The colour tokens are the base ones in `styles.css`.
+Everything above describes the brand: colours, type and the marketing voice. This part specifies the **editor** at app.kopees.com, which has to feel familiar to Figma and Framer users while staying the Kopees brand. Tokens live in `apps/studio/src/shell/tokens.css`. The colour tokens are in `apps/studio/src/styles/theme.css`; the rest of the editor styles are split by component in `apps/studio/src/styles/` (cascade order in `index.css`).
 
 ## Layout
 

@@ -1,0 +1,110 @@
+/* Light and dark theme tokens (colors, radii, type). Density tokens: ../shell/tokens.css. */
+
+/* ==========================================================================
+   Kopees Studio — Framer Dark-Canvas Design System (from DESIGN.md)
+   ========================================================================== */
+
+:root,
+[data-studio-theme='dark'] {
+  color-scheme: dark;
+
+  /* Framer Surface & Ink Tokens */
+  --canvas-bg: #090909;
+  --canvas-dot: rgba(255, 255, 255, 0.055);
+  --panel: #141414;
+  --panel-elevated: #1c1c1c;
+  --panel-hover: #242424;
+  --input-bg: #0f0f0f;
+  --border: #262626;
+  --border-soft: #1a1a1a;
+  --border-strong: #333333;
+  --text: #ffffff;
+  --text-secondary: #999999;
+  --muted: #999999;
+  --subtle: #999999;
+
+  /* Primary Monochrome Pill CTA */
+  --primary: #ffffff;
+  --primary-hover: #eaeaea;
+  --on-primary: #000000;
+
+  /* Single Chromatic Signal Accent (Sky Blue — selection, focus, hyperlinks only) */
+  --accent: #0099ff;
+  --accent-hover: #0088e6;
+  --accent-bright: #0099ff;
+  --accent-tint: rgba(0, 153, 255, 0.14);
+  --accent-ring: rgba(0, 153, 255, 0.22);
+  --accent-text: #ffffff;
+
+  /* Semantic & Signature Gradient Tokens */
+  --ok: #22c55e;
+  --err: #ff5577;
+  --err-bg: rgba(255, 85, 119, 0.14);
+  --flow-edge: #525252;
+  --grad-violet: #6a4cf5;
+  --grad-magenta: #d44df0;
+  --grad-orange: #ff7a3d;
+  --grad-coral: #ff5577;
+
+  /* Elevation & Depth */
+  --shadow-card: inset 0 0.5px 0 rgba(255, 255, 255, 0.1), 0 10px 30px rgba(0, 0, 0, 0.36);
+  --shadow-modal: inset 0 0.5px 0 rgba(255, 255, 255, 0.12), 0 24px 64px rgba(0, 0, 0, 0.72);
+  --shadow-focus: 0 0 0 1px rgba(0, 153, 255, 0.45), 0 0 0 4px rgba(0, 153, 255, 0.15);
+
+  /* Framer Radius Scale */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 15px;
+  --radius-xl: 20px;
+  --radius-xxl: 30px;
+  --radius-pill: 100px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-display: 'Mona Sans Variable', 'Inter Variable', -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --font-body: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  font-family: var(--font-body);
+  font-feature-settings: 'cv01' 1, 'cv05' 1, 'cv09' 1, 'cv11' 1, 'ss03' 1, 'ss07' 1, 'dlig' 1;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-studio-theme='light'] {
+  color-scheme: light;
+  --canvas-bg: #ffffff;
+  --canvas-dot: rgba(0, 0, 0, 0.08);
+  --panel: #f6f6f6;
+  --panel-elevated: #ececec;
+  --panel-hover: #e2e2e2;
+  --input-bg: #ffffff;
+  --border: #e0e0e0;
+  --border-soft: #ebebeb;
+  --border-strong: #c8c8c8;
+  --text: #090909;
+  --text-secondary: #666666;
+  --muted: #666666;
+  --subtle: #666666;
+
+  --primary: #090909;
+  --primary-hover: #222222;
+  --on-primary: #ffffff;
+
+  --accent: #0099ff;
+  --accent-hover: #007acc;
+  --accent-bright: #0080d6;
+  --accent-tint: rgba(0, 153, 255, 0.11);
+  --accent-ring: rgba(0, 153, 255, 0.22);
+  --accent-text: #ffffff;
+
+  --ok: #16a34a;
+  --err: #e11d48;
+  --err-bg: rgba(225, 29, 72, 0.1);
+  --flow-edge: #737373;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.18);
+  --shadow-focus: 0 0 0 1px rgba(0, 153, 255, 0.5), 0 0 0 4px rgba(0, 153, 255, 0.15);
+}

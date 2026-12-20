@@ -1,0 +1,404 @@
+/* Flow map marquee selection, connection strings, ports, publish error dialog. */
+
+/* ==========================================================================
+   Flow Map Marquee Selection, Interactive Strings, Wiring Ports & Error Dialog
+   ========================================================================== */
+
+.flowmap-viewport.tool-select {
+  cursor: default;
+}
+
+.flowmap-viewport.tool-pan {
+  cursor: grab;
+}
+
+.flowmap-viewport.tool-pan.dragging {
+  cursor: grabbing;
+}
+
+.flowmap-viewport.wiring {
+  cursor: crosshair;
+}
+
+.flowmap-marquee-box {
+  position: absolute;
+  pointer-events: none;
+  z-index: 30;
+  border: 1.5px solid var(--accent);
+  background: var(--accent-tint);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.14);
+}
+
+.flowmap-sel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
+  color: var(--accent-bright);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-card);
+}
+
+.flowmap-issue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--err-bg);
+  border: 1px solid var(--err);
+  color: var(--err);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.flowmap-issue-pill:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+/* Interactive SVG Edge Hit Path & Hover Midpoint Pill */
+.flowmap-edge-hit {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.flowmap-edge-actions {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(0.86);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 18;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.flowmap-edge-actions.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.edge-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: var(--panel-elevated);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.1s ease;
+}
+
+.edge-action-btn:hover {
+  transform: scale(1.08);
+}
+
+.edge-action-btn.add {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.edge-action-btn.add:hover {
+  background: var(--accent-hover);
+}
+
+.edge-action-btn.break {
+  color: var(--err);
+  border-color: var(--border);
+}
+
+.edge-action-btn.break:hover {
+  background: var(--err-bg);
+  border-color: var(--err);
+}
+
+/* Flow Map Node Header Actions, Multi-Select, Issues & Connection Ports */
+.flowmap-node-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.flowmap-node-icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.flowmap-phone-frame {
+  position: relative;
+}
+
+.flowmap-node.multi-selected .flowmap-phone-frame {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-ring),
+    0 16px 38px rgba(0, 153, 255, 0.22);
+}
+
+.flowmap-node.has-issue .flowmap-phone-frame {
+  border-color: var(--err);
+  box-shadow: 0 0 0 3px var(--err-bg), 0 14px 34px rgba(0, 0, 0, 0.28);
+}
+
+.flowmap-node.wire-target .flowmap-phone-frame {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 5px var(--accent-tint),
+    0 18px 42px rgba(0, 153, 255, 0.28);
+}
+
+.flowmap-terminal.wire-target {
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 5px var(--accent-tint), var(--shadow-card);
+}
+
+.sticky-note.multi-selected {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 14px 32px rgba(0, 153, 255, 0.22);
+}
+
+/* Connection Ports (Left Input & Right Draggable Output) */
+.flowmap-port {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.flowmap-port.port-in {
+  left: -10px;
+  width: 12px;
+  height: 12px;
+  background: var(--panel);
+  border: 2px solid var(--border-strong);
+  pointer-events: none;
+}
+
+.flowmap-port.port-in.active {
+  background: var(--accent);
+  border-color: #ffffff;
+  transform: translateY(-50%) scale(1.35);
+  box-shadow: 0 0 0 5px var(--accent-tint);
+}
+
+.flowmap-port.port-out {
+  right: -11px;
+  padding: 0;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  cursor: crosshair;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.flowmap-port.port-out .port-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: background-color 0.14s ease;
+}
+
+.flowmap-port.port-out:hover {
+  transform: translateY(-50%) scale(1.22);
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--accent-tint);
+}
+
+.flowmap-port.port-out:hover .port-dot {
+  background: #ffffff;
+}
+
+.flowmap-port.port-out.disconnected {
+  border-color: var(--err);
+  background: var(--err-bg);
+  box-shadow: 0 0 0 4px var(--err-bg);
+}
+
+.flowmap-port.port-out.disconnected .port-dot {
+  background: var(--err);
+}
+
+.flowmap-node-issue-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--err-bg);
+  border: 1px solid var(--err);
+  color: var(--err);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  align-self: center;
+}
+
+.valid-pill.clickable {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.valid-pill.clickable:hover {
+  opacity: 0.9;
+  transform: translateY(-0.5px);
+}
+
+/* Platform-Themed Publish / Broken Flow Error Dialog */
+.publish-error-modal {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(80vh, 620px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
+}
+
+.publish-err-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.publish-err-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--err-bg);
+  border: 1px solid var(--err);
+  color: var(--err);
+  display: grid;
+  place-items: center;
+}
+
+.publish-err-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.publish-err-heading h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.publish-err-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.publish-err-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+}
+
+.publish-err-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.publish-err-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.publish-err-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--err-bg);
+  color: var(--err);
+  border: 1px solid rgba(255, 85, 119, 0.32);
+}
+
+.publish-err-screen {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.publish-err-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.publish-err-locate {
+  flex-shrink: 0;
+}
+
+.publish-err-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}

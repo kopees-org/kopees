@@ -1,0 +1,24 @@
+/*
+ * Studio styles, in cascade order. Later files win ties, so keep this order when adding
+ * a file; put a component's rules in its own file rather than at the end of another.
+ * Tokens: theme.css (colors) and ../shell/tokens.css (density).
+ */
+@import './theme.css';
+@import './base.css';
+@import './workspace.css';
+@import './flow-map.css';
+@import './phone.css';
+@import './inspector.css';
+@import './modals.css';
+@import './responsive.css';
+@import './layers-and-elements.css';
+@import './flow-map-nodes.css';
+@import './full-bleed-and-sticky-notes.css';
+@import './templates-page.css';
+@import './mcp-page.css';
+@import './color-modes.css';
+@import './flow-map-wiring.css';
+@import './regions-and-controls.css';
+@import './add-element-modal.css';
+@import './element-animations.css';
+@import './motion-presets.css';

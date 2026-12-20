@@ -1,0 +1,171 @@
+/* Flow map canvas: pan and zoom. */
+
+/* ==========================================================================
+   Multi-Phone Flow Map Canvas (Pan & Zoom)
+   ========================================================================== */
+
+.flowmap-viewport {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+}
+
+.flowmap-viewport.dragging {
+  cursor: grabbing;
+}
+
+.flowmap-hud {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.flowmap-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+
+.flowmap-hud-btns {
+  display: inline-flex;
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+
+.flowmap-world {
+  position: relative;
+}
+
+.flowmap-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.flowmap-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flowmap-node-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.flowmap-step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.flowmap-node.selected .flowmap-step-num {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.flowmap-node-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 148px;
+}
+
+.flowmap-open-btn {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--panel-elevated);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.flowmap-open-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.flowmap-phone-btn {
+  padding: 4px;
+  border-radius: 26px;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.flowmap-node.selected .flowmap-phone-btn {
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 4px var(--accent-tint);
+}
+
+.flowmap-terminal {
+  position: absolute;
+  width: 168px;
+  height: 90px;
+  border-radius: var(--radius-xl);
+  background: var(--panel);
+  border: 1.5px dashed var(--accent);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.flowmap-terminal span {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.terminal-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+}
