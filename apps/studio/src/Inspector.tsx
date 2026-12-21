@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
 import type { SavedColorStyle } from './shell/colorMath';
+import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
 import { FigSection } from './shell/FigSection';
 import { collectColorAssets } from './shell/flowAssets';
 import { collectSelectionColors, replaceSelectionColor } from './shell/selectionColors';
 import {
   COMPLETE_TARGET,
+  ELEMENT_OFFSET_X_LIMIT,
+  ELEMENT_OFFSET_Y_LIMIT,
   getBlockOverrideFields,
   getScreenOverrideFields,
   resolveFlowTheme,
@@ -89,6 +92,91 @@ interface InspectorProps {
   savedColorStyles?: SavedColorStyle[];
   onSaveColorStyle?: (name: string, color: string) => void;
   onDeleteColorStyle?: (id: string) => void;
+  /** Lightweight 60fps drag coordinate bus so X/Y inputs stay live during drag without re-rendering the editor. */
+  dragPositionBus?: DragPositionBus;
+}
+
+/**
+ * Isolated leaf inputs subscribed to the drag bus so dragging an element on
+ * the phone updates X and Y live in the Style panel without re-rendering Inspector.
+ */
+function LiveOffsetFields({
+  bus,
+  screenId,
+  selection,
+  offsetX,
+  offsetY,
+  xTag,
+  yTag,
+  onChangeX,
+  onChangeY,
+}: {
+  bus?: DragPositionBus;
+  screenId: string;
+  selection: SelectionTarget;
+  offsetX: number;
+  offsetY: number;
+  xTag: React.ReactNode;
+  yTag: React.ReactNode;
+  onChangeX: (v: number) => void;
+  onChangeY: (v: number) => void;
+}) {
+  const [live, setLive] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!bus) return;
+    const sync = (pos: ReturnType<DragPositionBus['getSnapshot']>) => {
+      if (pos && pos.screenId === screenId && selectionMatchesTarget(selection, pos.target)) {
+        setLive({ x: pos.offsetX, y: pos.offsetY });
+      } else {
+        setLive(null);
+      }
+    };
+    sync(bus.getSnapshot());
+    return bus.subscribe(sync);
+  }, [bus, screenId, selection]);
+
+  const displayX = live ? live.x : offsetX;
+  const displayY = live ? live.y : offsetY;
+
+  return (
+    <div className="fig-grid-2">
+      <label className="fig-num-input">
+        <span>X {xTag}</span>
+        <input
+          aria-label="Horizontal offset X"
+          type="number"
+          min={-ELEMENT_OFFSET_X_LIMIT}
+          max={ELEMENT_OFFSET_X_LIMIT}
+          value={displayX}
+          onChange={(e) => {
+            const v = Math.max(
+              -ELEMENT_OFFSET_X_LIMIT,
+              Math.min(ELEMENT_OFFSET_X_LIMIT, Number(e.target.value) || 0),
+            );
+            onChangeX(v);
+          }}
+        />
+      </label>
+      <label className="fig-num-input">
+        <span>Y {yTag}</span>
+        <input
+          aria-label="Vertical offset Y"
+          type="number"
+          min={-ELEMENT_OFFSET_Y_LIMIT}
+          max={ELEMENT_OFFSET_Y_LIMIT}
+          value={displayY}
+          onChange={(e) => {
+            const v = Math.max(
+              -ELEMENT_OFFSET_Y_LIMIT,
+              Math.min(ELEMENT_OFFSET_Y_LIMIT, Number(e.target.value) || 0),
+            );
+            onChangeY(v);
+          }}
+        />
+      </label>
+    </div>
+  );
 }
 
 const DEFAULT_ELEMENT_ANIMATION: ElementAnimation = {
@@ -491,6 +579,7 @@ export function Inspector({
   savedColorStyles = [],
   onSaveColorStyle,
   onDeleteColorStyle,
+  dragPositionBus,
 }: InspectorProps) {
   const [copiedKey, setCopiedKey] = useState<'json' | 'sdk' | null>(null);
 
@@ -1988,42 +2077,23 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     )}
                   </div>
 
-                  <div className="fig-grid-2">
-                    <label className="fig-num-input">
-                      <span>
-                        X {renderModeTag(selection.kind === 'cta' ? 'ctaStyle.offsetX' : 'layout.offsetX')}
-                      </span>
-                      <input
-                        aria-label="Horizontal offset X"
-                        type="number"
-                        min={-160}
-                        max={160}
-                        value={offsetX}
-                        onChange={(e) => {
-                          const v = Math.max(-160, Math.min(160, Number(e.target.value) || 0));
-                          if (selection.kind === 'cta') updateCtaStyle((c) => ({ ...c, offsetX: v }));
-                          else updateSelectedBlockLayout((l) => ({ ...l, offsetX: v }));
-                        }}
-                      />
-                    </label>
-                    <label className="fig-num-input">
-                      <span>
-                        Y {renderModeTag(selection.kind === 'cta' ? 'ctaStyle.offsetY' : 'layout.offsetY')}
-                      </span>
-                      <input
-                        aria-label="Vertical offset Y"
-                        type="number"
-                        min={-160}
-                        max={160}
-                        value={offsetY}
-                        onChange={(e) => {
-                          const v = Math.max(-160, Math.min(160, Number(e.target.value) || 0));
-                          if (selection.kind === 'cta') updateCtaStyle((c) => ({ ...c, offsetY: v }));
-                          else updateSelectedBlockLayout((l) => ({ ...l, offsetY: v }));
-                        }}
-                      />
-                    </label>
-                  </div>
+                  <LiveOffsetFields
+                    bus={dragPositionBus}
+                    screenId={screen.id}
+                    selection={selection}
+                    offsetX={offsetX}
+                    offsetY={offsetY}
+                    xTag={renderModeTag(selection.kind === 'cta' ? 'ctaStyle.offsetX' : 'layout.offsetX')}
+                    yTag={renderModeTag(selection.kind === 'cta' ? 'ctaStyle.offsetY' : 'layout.offsetY')}
+                    onChangeX={(v) => {
+                      if (selection.kind === 'cta') updateCtaStyle((c) => ({ ...c, offsetX: v }));
+                      else updateSelectedBlockLayout((l) => ({ ...l, offsetX: v }));
+                    }}
+                    onChangeY={(v) => {
+                      if (selection.kind === 'cta') updateCtaStyle((c) => ({ ...c, offsetY: v }));
+                      else updateSelectedBlockLayout((l) => ({ ...l, offsetY: v }));
+                    }}
+                  />
                 </FigSection>
 
                 {/* DIMENSIONS & APPEARANCE */}
