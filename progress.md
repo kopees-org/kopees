@@ -812,3 +812,15 @@ User feedback: show official logos wherever the app names a platform, and make t
   - two files attach as chips, and the request carries them with the right types;
   - the chips clear after sending, and the turn shows the attached names.
 
+### Iteration 45: Agent attachments and memory deployed (3.5, part 2)
+
+- Applied D1 migration `0005_agent_memory.sql` to production. It was the only migration pending, and the `agent_memory` table exists.
+- `npm run build` passes, and `npm test` passes all 235 tests.
+- Deployed the API (version a0aa6da5) and Studio (version 32cb7ac3).
+- Smoke test:
+  - `/health` is ok, and `GET /v1/flows/main_onboarding` returns `200`;
+  - `/v1/agent/status` reports `enabled: true` with `claude-opus-5-5` and 0 of 50 used: the turn that failed earlier was given back;
+  - `/v1/agent/memory` returns an empty list;
+  - the App chunk contains the Attach and Memory controls.
+- Waiting on: the maintainer trying a real chat. If it fails again, the error now names the reason.
+
