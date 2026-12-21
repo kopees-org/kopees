@@ -691,3 +691,19 @@ User feedback: show official logos wherever the app names a platform, and make t
   - build, typecheck and tests pass, including new FigSection tests;
   - Playwright: the tabs read Style/Prototype/Theme/Code, collapsing Position & Alignment survives a reload, and "Add element animation" reveals the presets;
   - screenshots checked.
+
+### Iteration 39: The launch plan moves into the repo
+
+- New `docs/LAUNCH_PLAN.md`, the single source of truth for the plan:
+  - how we work;
+  - a status table per phase;
+  - open items waiting on the maintainer;
+  - a decisions log;
+  - every phase with its steps and PR numbers;
+  - the detailed Phase 3 plan (3.1–3.5).
+
+  It replaces a plan file kept outside the repo.
+- Fixed stale items: Phase 5 no longer mentions a paywall handoff (onboarding only); ROADMAP ticks what has shipped (Changesets releases, `npm run dev`, self-hosting guide, contract tests, edge key cache and read replicas, Kopees Cloud basics) and adds the AI agent and email invites.
+- `docs/DELIVERABLES_AND_ACCEPTANCE.md` points to the plan, puts Deliverables 10 and 11 in order, ticks 2.6 (all its parts were done) and adds Deliverable 12 (Phase 3).
+- `CLAUDE.md` lists `docs/LAUNCH_PLAN.md` first among the docs.
+- Docs only, so nothing to build.

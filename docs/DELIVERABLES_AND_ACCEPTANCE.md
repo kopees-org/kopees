@@ -1,5 +1,7 @@
 # Deliverables & Acceptance Criteria Checklist
 
+What "done" means for each step. The plan, order and status live in `docs/LAUNCH_PLAN.md`; each merged step is logged in `progress.md`.
+
 ## Deliverable 1: Composable Atomic Block Schema (`@kopees/core`)
 - [x] Add standalone atomic blocks: `heading`, `subtext`, `badge`, `media`, `button`, `spacer` (divider/gap).
 - [x] Add `TypographyStyleSchema` (`fontSize`, `fontWeight`, `textColor`, `align`, `lineHeight`) for text elements.
@@ -89,7 +91,7 @@
   - Virtualized lists deferred: the longest lists are capped (MCP activity 60, SDK installs 200) or short (35 MCP tools, ~40 elements). Revisit if a list grows unbounded.
 - [x] 2.5 Split `styles.css` into tokens and per-component files.
   - Now 19 files in `apps/studio/src/styles/` (`theme.css` holds the color tokens), imported in cascade order by `index.css`. The built CSS is byte-identical to before.
-- [ ] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
+- [x] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
   - [x] Lighthouse (local production build, 2026-12-21):
     - Sign-in screen, mobile: Performance 98, Accessibility 100.
     - Editor, mobile: Performance 92, Accessibility 96.
@@ -97,6 +99,20 @@
     - Production sign-in measured 85 / 100 before these fixes; re-measure after the deploy.
   - [x] Walkthrough with the maintainer (2026-12-21: "its fast"; Phase 2 closed).
   - [x] Production after deploy: sign-in Performance 90 (median of 89, 92 and 90), Accessibility 100, Best Practices 93.
+
+## Deliverable 10: Regional data and latency (launch plan, Phase 1b)
+
+Goal: every request is fast wherever the app's users and the Studio's editors are, and workspaces can choose where their data lives.
+
+- [x] R.1 Measure: `Server-Timing` (auth, kv, do, edge with data centre) on every Worker response; `scripts/latency.mjs`; a manual **Latency** workflow for a second region (GitHub runners); baseline in `docs/DEPLOY_CLOUDFLARE.md`. The edge also resolves the workspace once per request (KV misses no longer look the key up twice).
+- [x] R.2 Edge key cache in KV (`src/kvKeyCache.ts`: filled on first use, purged on revoke, re-checked against D1 in the background every 5 minutes), so app traffic doesn't wait on D1. `/health` is answered at the edge; `?deep=1` checks the Durable Object.
+- [x] R.3 D1 global read replication with the Sessions API for reads.
+  - [x] Code: the edge reads sessions and keys through `withSession('first-unconstrained')`, and a miss is checked again on the primary.
+  - [x] `read_replication` is `auto` on the prod `kopees` database (2026-12-20). The latency script shows no regression.
+- [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.
+  - Folded into R.5 (decided 2026-12-20). Cloudflare already creates a new workspace's object near its first request, which is the creator's own Studio session: sign-in never contacts the new object. So the hint would rarely change placement. The region column lands with R.5 residency, where it is needed. Existing objects, including Kopees Demo in APAC, can't move without a data copy.
+- [ ] R.5 Data residency: region choice (Asia-Pacific, EU, US) at setup; per-jurisdiction D1 and Durable Objects; a global workspace → region directory. A Proposal issue first, covering the edge flow cache (KV is global).
+- [ ] R.6 Docs: regions in SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
 
 ## Deliverable 11: Studio UX v2, modelled on pro design tools (launch plan, Phase 2b)
 
@@ -115,17 +131,16 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] Onboarding-only scope: "Finish" replaces "Paywall Handoff" across Studio, core messages and MCP. The trial timeline block is legacy (renders and edits, not offered). Demo flow, starter flows and templates have no paywall screens.
 - [ ] U.11 Analytics page: chart types (Flow, Engagement, Delivery), platform switch, grain and range, Filter, Breakdown by variant or platform, annotations, hover tooltips, screen funnel; Ask bar wired in Phase 3. Built on `POST /v1/events` and `/v1/studio/analytics`.
 
-## Deliverable 10: Regional data and latency (launch plan, Phase 1b)
+## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
 
-Goal: every request is fast wherever the app's users and the Studio's editors are, and workspaces can choose where their data lives.
+The agent edits flows through the MCP tools on the workspace's live session. It never publishes without confirmation, and it is off without `ANTHROPIC_API_KEY`.
 
-- [x] R.1 Measure: `Server-Timing` (auth, kv, do, edge with data centre) on every Worker response; `scripts/latency.mjs`; a manual **Latency** workflow for a second region (GitHub runners); baseline in `docs/DEPLOY_CLOUDFLARE.md`. The edge also resolves the workspace once per request (KV misses no longer look the key up twice).
-- [x] R.2 Edge key cache in KV (`src/kvKeyCache.ts`: filled on first use, purged on revoke, re-checked against D1 in the background every 5 minutes), so app traffic doesn't wait on D1. `/health` is answered at the edge; `?deep=1` checks the Durable Object.
-- [x] R.3 D1 global read replication with the Sessions API for reads.
-  - [x] Code: the edge reads sessions and keys through `withSession('first-unconstrained')`, and a miss is checked again on the primary.
-  - [x] `read_replication` is `auto` on the prod `kopees` database (2026-12-20). The latency script shows no regression.
-- [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.
-  - Folded into R.5 (decided 2026-12-20). Cloudflare already creates a new workspace's object near its first request, which is the creator's own Studio session: sign-in never contacts the new object. So the hint would rarely change placement. The region column lands with R.5 residency, where it is needed. Existing objects, including Kopees Demo in APAC, can't move without a data copy.
-- [ ] R.5 Data residency: region choice (Asia-Pacific, EU, US) at setup; per-jurisdiction D1 and Durable Objects; a global workspace → region directory. A Proposal issue first, covering the edge flow cache (KV is global).
-- [ ] R.6 Docs: regions in SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
-
+- [ ] 3.1 API:
+  - `GET /v1/agent/status` and streaming `POST /v1/agent/chat` (SSE);
+  - per-workspace daily quota in D1 (default 50, `AGENT_DAILY_LIMIT`);
+  - a tool-call cap and timeouts, with one undo per turn;
+  - tests with a mocked model.
+- [ ] 3.2 Studio Agent tab: streaming answer, inline tool steps, stop, "Undo all", "Publish?" with confirmation, quota line; hidden when the agent is off.
+- [ ] 3.3 Reliability rules in the system prompt (`block.id`, onboarding only, `validate_flow` before finishing); `agent.eval.ts` with about 20 scripted requests, run on demand.
+- [ ] 3.4 Docs: SELF_HOSTING, DEPLOY_CLOUDFLARE, ARCHITECTURE, README.
+- [ ] 3.5 Production: secret set by the maintainer, deploy, smoke test, phase review.

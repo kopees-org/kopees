@@ -1,0 +1,187 @@
+# Launch plan
+
+This is the working plan for launching kopees.com, the managed cloud, on top of the open-source project. It's the single source of truth for **what we're building next, in what order, and where each step stands**.
+
+| Document | What it's for |
+|---|---|
+| `docs/LAUNCH_PLAN.md` (this file) | The plan: phases, steps, decisions, status and open items |
+| `docs/DELIVERABLES_AND_ACCEPTANCE.md` | Acceptance checklist: what "done" means for each step, ticked as steps merge |
+| `progress.md` | Iteration log: what changed in each PR and how it was verified |
+| `ROADMAP.md` | Public direction for users and contributors (Now / Next / Later) |
+| `DESIGN.md` | Visual and interaction spec, including "Studio UX v2" |
+
+**How we work:**
+- One phase at a time, one PR per step.
+- Every PR passes the 7 required CI checks and the `verify-and-log` skill (build, typecheck, tests, self-review, `progress.md`, deliverables). Schema changes also follow the `sdui-block-change` parity checklist.
+- Each phase ends with a review by the maintainer before the next phase starts.
+- Production deploys, OTA publishes, `wrangler secret` changes and npm releases (the "version packages" PR) wait for the maintainer's explicit OK.
+
+**Scope:** Kopees is **onboarding only**. It has no paywalls, prices, trials or billing, and no wording about them in Studio, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next.
+
+Last updated: 2026-12-21.
+
+---
+
+## Status
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Housekeeping (deploy, first npm releases, repo governance) | ✅ Done |
+| 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
+| 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
+| 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
+| 2b | Studio UX v2 | 🟡 U.1–U.4 done and deployed; U.5–U.11 interleave with Phase 3 |
+| **3** | **AI chat agent in Studio** | **▶ Next** |
+| 4 | SDK speed and smoothness | Planned |
+| 5 | Original, launch-quality templates | Planned |
+| 6 | Launch hardening and checklist | Planned |
+| — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
+
+### Open items waiting on the maintainer
+
+- **Phase 3 setup:**
+  - confirm the agent's daily limit per workspace (default **50 requests a day**, configurable by `AGENT_DAILY_LIMIT`);
+  - add `ANTHROPIC_API_KEY` as a Wrangler secret at step 3.5 (never paste it in chat).
+- **Release:** approve or hold PR #59 "version packages" (`@kopees/core` patch, `@kopees/mcp` minor).
+- **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
+- **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
+- **U.7 invites:** choose an email-sending provider for email invites.
+
+---
+
+## Decisions
+
+| Date | Decision |
+|---|---|
+| 2026-12-20 | kopees.com is **multi-tenant**: OAuth sign-in, a workspace per team, secret and publishable API keys, D1 as the system of record, and a Durable Object per workspace. Self-hosting stays single-workspace and zero-config. |
+| 2026-12-20 | AI agent: a **hosted Claude key with per-workspace daily limits**. Self-hosters bring their own `ANTHROPIC_API_KEY`, and the agent is hidden without one. |
+| 2026-12-20 | Studio: a new shell in the style of Figma and Framer, with existing features ported into it. |
+| 2026-12-20 | Templates must be original: remove brand-named templates (trademark risk). |
+| 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. |
+| 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
+| 2026-12-21 | Studio UX v2 (Phase 2b) is adopted from reference patterns (no third-party branding). Publish is the one blue fill. Invites go out by email. Modes: Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5. |
+| 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
+
+---
+
+## Phase 0: Housekeeping ✅
+
+The API was deployed to Cloudflare. `@kopees/*` is on npm through trusted publishing (0.2.0, 0.3.0, 0.4.0), with a GitHub App for the release PR. The `protect-main` ruleset and the 7 required checks are on.
+
+## Phase 1: Multi-tenant foundation and security ✅
+
+Deliverable 8. Steps 1.1–1.8 are merged and deployed (#33–#44):
+- SQL storage on D1 and `node:sqlite`;
+- secret and publishable keys;
+- a Durable Object per workspace;
+- GitHub and Google sign-in;
+- the Studio sign-in screen and keys dialog;
+- the security baseline (rate limits, body limits, CSP, HSTS, CORS, audit log);
+- the production D1 migration with the "Kopees Demo" workspace;
+- first-run workspace setup.
+
+Open: the maintainer's real browser sign-in check (see Open items).
+
+## Phase 1b: Regional data and latency 🟡
+
+Deliverable 10. Goal: every request is fast wherever users and editors are, and workspaces can choose where their data lives.
+
+| Step | What | Status |
+|---|---|---|
+| R.1 | `Server-Timing`, latency script, baseline in `docs/DEPLOY_CLOUDFLARE.md` | ✅ #49 |
+| R.2 | Edge key cache in KV (app traffic never waits on D1) | ✅ #50 |
+| R.3 | D1 global read replication through the Sessions API | ✅ #51, #52 |
+| R.4 | Durable Object placement | Folded into R.5 |
+| R.5 | Data residency: Asia-Pacific, EU or US at setup; per-jurisdiction D1 and Durable Objects; global directory. **A Proposal issue first** (the KV flow cache is global). | Before Phase 6 |
+| R.6 | Docs: regions in SELF_HOSTING and ARCHITECTURE | With R.5 |
+
+## Phase 2: Studio shell ✅
+
+Deliverable 9. Steps 2.1–2.6 are merged and deployed (#42–#55):
+- the editor spec and self-hosted fonts;
+- the shell layout and Studio menu;
+- shortcuts and the ⌘K palette;
+- on-demand loading (initial JS 81 kB gzip, budget enforced in CI);
+- CSS split into per-component files;
+- a Lighthouse pass (production sign-in Performance 90, Accessibility 100).
+
+The maintainer signed off on 2026-12-21.
+
+## Phase 2b: Studio UX v2 🟡
+
+Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
+
+| Step | What | Status |
+|---|---|---|
+| U.1 | Spec and clickable mockup, signed off | ✅ #57 |
+| U.2 | Top bar v2, Studio menu mode shortcuts, floating view bar, blue Publish | ✅ #60, deployed |
+| U.3 | Left panel tabs (Screens, Layers, Assets) with search; resizable panels | ✅ #61, deployed |
+| U.4 | Collapsible Style sections; "Design" renamed "Style" | ✅ #62, deployed |
+| U.5 | Color picker v2 and saved color styles | Planned |
+| U.6 | Device frame headers; drag elements on the phone with snapping guides (schema change, parity checklist) | Planned |
+| U.7 | Publish and Share popovers; email invites (needs an email provider) | Planned |
+| U.8 | Workspace home (flow cards) | Planned |
+| U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone) | Planned |
+| U.10 | A/B tests page (Setup and Results), mode ⌥2 | Planned |
+| U.11 | Analytics page (chart types, breakdowns, funnel, Ask bar), mode ⌥3 | Planned |
+
+U.5–U.11 interleave with Phase 3. U.9 Usage shows the agent quota from Phase 3.
+
+## Phase 3: AI chat agent in Studio ▶
+
+Deliverable 12. People ask for changes in plain words ("add a 3-question goal quiz after Welcome"), and the agent edits the flow through the same tools that MCP clients use.
+
+**Architecture:**
+- **Tools:** the agent reuses `MCP_TOOL_DEFINITIONS` and `executeMcpTool` from `@kopees/mcp`, run against the workspace's live session (`ws.live`), just as `/mcp` and `/v1/mcp/execute` do. Studio already receives those edits over SSE. There is no duplicate tool code.
+- **Publishing:** the agent never publishes. `publish_flow_ota` is excluded, and the agent can only suggest publishing, which shows a "Publish?" button that asks for confirmation (invariant 6).
+- **Model:** Claude, through the official `@anthropic-ai/sdk` (MIT). Load the `claude-api` skill when implementing, for current model IDs, the tool runner, streaming and prompt caching (system prompt and tool definitions).
+- **Keys and limits:**
+  - `ANTHROPIC_API_KEY` is a Wrangler secret on kopees.com, or env for self-hosters.
+  - With no key, the agent is off: `GET /v1/agent/status` says so and Studio hides the Agent tab.
+  - Each workspace gets a daily request quota stored in D1 (default 50, `AGENT_DAILY_LIMIT`).
+
+| Step | What | Acceptance |
+|---|---|---|
+| 3.1 | **API:** `GET /v1/agent/status`; `POST /v1/agent/chat` streaming SSE (text deltas, tool steps, done or error); quota table and migration; tool-call cap and per-call timeout; checkpoint before each turn so one undo reverts the whole turn. | Tests with a mocked model client: streaming events, tool execution against a workspace, quota exhaustion `429`, no key = disabled, isolation between workspaces, `publish_flow_ota` unreachable |
+| 3.2 | **Studio Agent tab** (first tab in the right panel when enabled): chat list, streaming answer, tool steps inline ("Added screen 'Goal quiz'"), stop button, "Undo all", "Publish?" with confirmation, quota line. | Hidden without a key; keyboard and screen-reader friendly; Playwright run against a mocked stream |
+| 3.3 | **Reliability and evals:** system prompt rules (address blocks by `block.id`, onboarding-only scope, run `validate_flow` before finishing); compact tool results; `apps/api/src/agent.eval.ts` with about 20 scripted requests and deterministic checks. | Evals run on demand (they cost money), not in CI; results recorded in `progress.md` |
+| 3.4 | **Docs:** SELF_HOSTING (`ANTHROPIC_API_KEY`, `AGENT_DAILY_LIMIT`), DEPLOY_CLOUDFLARE (the secret), ARCHITECTURE (agent data flow), the README feature list. | A fresh clone without a key still runs with zero config |
+| 3.5 | **Production:** the maintainer sets the secret; deploy the API and Studio; smoke test; phase review with the maintainer. | Maintainer sign-off |
+
+## Phase 4: SDK speed and smoothness
+
+- **Speed:**
+  - prefetch the next screen's images;
+  - de-duplicate in-flight fetches in `KopeesClient`;
+  - an optional loading component within the 700 ms budget (invariant 3).
+- **Animation:** pure TS with the native driver (invariant 4), staggered entrances, tuned springs, and transitions that never block the JS thread.
+- **Reliability:** memoized block renderers, and timeouts on host-injected callbacks.
+- **Metrics:** performance events for time to first screen and dropped transitions.
+- **Schema:** new animation fields follow the parity checklist.
+- **Verification:** the Expo demo on a low-end Android with network throttling, the 60 fps check, and the offline fallback.
+
+## Phase 5: Original, launch-quality templates
+
+- **What:** replace the templates named after real apps with about 10 original category templates: nutrition, fitness, meditation and sleep, finance, language learning, habits and productivity, recipes, dating, journaling, and SaaS activation. Each gets an original name, copy and color system.
+- **What each shows off:** quizzes, personalization, a loader, social proof, permission prompts, a plan-ready finish, and tasteful motion. No paywalls.
+- **Assets:** licensed or self-made illustrations, self-hosted, served as AVIF/WebP.
+- **Where they live:** in `packages/mcp/src/catalog.ts`, so MCP and Studio share one source. Rename the theme presets that carry third-party names.
+- **Verification:** `templates.test.ts` validates every template, each one renders in the Expo demo, and the maintainer reviews them for design.
+
+## Phase 6: Launch hardening
+
+- **Performance:** Lighthouse and Web Vitals budgets in CI, real-user Web Vitals, Workers Observability traces, a load test of `GET /v1/flows` and `POST /v1/events`, and Smart Placement.
+- **Background work:** analytics ingestion through Cloudflare Queues, rolled up daily.
+- **Hygiene:** `knip` for unused code, `npm audit` gating, and the secret scan (already in CI).
+- **Product:** a landing page, docs (quick start and block reference), privacy policy and terms, a status page, and `security.txt`.
+- **Not in launch scope:** billing and native Kotlin or Flutter SDKs.
+
+---
+
+## Verification (every step)
+
+- **Every step:** `npm run build && npm run typecheck && npm test`, the 7 required CI checks, and the `verify-and-log` skill.
+- **Studio:** the bundle budget (`npm run size --workspace=@kopees/studio`) and a Playwright check of the changed UI.
+- **SDK:** the Expo demo on a device.
+- **Agent:** the eval script.
+- **Published packages:** a changeset.

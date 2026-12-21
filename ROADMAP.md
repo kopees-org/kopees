@@ -1,16 +1,16 @@
 # Roadmap
 
-This is the direction Kopees is heading. It's a plan, not a promise, and it changes with feedback. Want to influence it? Open a discussion or a Proposal issue. Want to help build it? Items marked 🙋 are good places for contributors to start.
+This is the direction Kopees is heading. The step-by-step plan with status is in [`docs/LAUNCH_PLAN.md`](docs/LAUNCH_PLAN.md). It's a plan, not a promise, and it changes with feedback. Want to influence it? Open a discussion or a Proposal issue. Want to help build it? Items marked 🙋 are good places for contributors to start.
 
 ## Now: open-source foundations
 
 - [x] Apache-2.0 SDK, core and MCP; AGPL-3.0 API and Studio
 - [x] Contributor guide, code of conduct, security policy, governance
 - [x] CI on every PR (build, typecheck, tests, DCO, secret scan)
-- [ ] Automated npm releases of `@kopees/*` with Changesets
-- [ ] One-command local stack (`npm run dev`)
-- [ ] Self-hosting guide: Node, your own Cloudflare account, and Docker
-- [ ] Contract tests for the public API, plus old-flow fixtures that must always parse
+- [x] Automated npm releases of `@kopees/*` with Changesets
+- [x] One-command local stack (`npm run dev`)
+- [x] Self-hosting guide: Node, your own Cloudflare account, and Docker
+- [x] Contract tests for the public API, plus old-flow fixtures that must always parse
 
 ## Next: make it easy to adopt
 
@@ -22,11 +22,13 @@ This is the direction Kopees is heading. It's a plan, not a promise, and it chan
 - [x] Workspace API keys: secret and publishable, stored hashed, revocable
 - [x] Live "is my app connected?" check in Studio (Connect app), plus SDK `debug` logs and `verifyKopeesSetup()`
 - [ ] Example apps: bare React Native, Expo Router 🙋
-- [ ] Regional speed on Cloudflare: edge key cache, D1 read replicas, Durable Objects placed near each workspace
+- [x] Regional speed on Cloudflare: edge key cache and D1 read replicas (Durable Object placement comes with data residency)
 
 ## Later: grow the platform
 
-- [ ] Kopees Cloud: teams, multiple workspaces and per-workspace keys on kopees.com
+- [x] Kopees Cloud basics: sign-in, workspaces and per-workspace keys on kopees.com
+- [ ] AI agent in Studio: describe a change, and it edits the flow with the MCP tools (bring your own key when self-hosting)
+- [ ] Team invites by email
 - [ ] Data residency: choose where a workspace's data lives (Asia-Pacific, EU, US)
 - [ ] Richer experiments: targeting rules, statistical significance in analytics
 - [ ] Native SDKs: Swift (iOS), Kotlin (Android), Flutter 🙋
