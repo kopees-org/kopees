@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { resolveFlowTheme, type ColorMode, type Flow } from '@kopees/core';
+import type { SavedColorStyle } from './colorMath';
 import { collectColorAssets, collectMediaAssets, mediaKindLabel, type MediaAsset } from './flowAssets';
 import { matchesQuery } from './panelLayout';
 
@@ -11,15 +12,27 @@ export interface AssetsPanelProps {
   onSelectMedia: (asset: MediaAsset) => void;
   /** Copy a color value; the caller reports the result. */
   onCopyColor: (label: string, value: string) => void;
+  /** User-saved color styles from Color Picker v2. */
+  savedStyles?: SavedColorStyle[];
+  onDeleteStyle?: (id: string) => void;
 }
 
-/** The left panel's Assets tab: media used in the flow and the theme's colors. */
-export function AssetsPanel({ flow, colorMode, query, onSelectMedia, onCopyColor }: AssetsPanelProps) {
+/** The left panel's Assets tab: media used in the flow, theme colors, and saved color styles. */
+export function AssetsPanel({
+  flow,
+  colorMode,
+  query,
+  onSelectMedia,
+  onCopyColor,
+  savedStyles = [],
+  onDeleteStyle,
+}: AssetsPanelProps) {
   const media = useMemo(() => collectMediaAssets(flow), [flow]);
   const colors = useMemo(() => collectColorAssets(resolveFlowTheme(flow, colorMode)), [flow, colorMode]);
 
   const shownMedia = media.filter((a) => matchesQuery(`${a.label} ${mediaKindLabel(a.kind)} ${a.screenName}`, query));
   const shownColors = colors.filter((c) => matchesQuery(`${c.label} ${c.value}`, query));
+  const shownSaved = savedStyles.filter((s) => matchesQuery(`${s.name} ${s.color}`, query));
 
   return (
     <div className="assets-panel">
@@ -73,6 +86,46 @@ export function AssetsPanel({ flow, colorMode, query, onSelectMedia, onCopyColor
           </ul>
         )}
       </section>
+
+      {savedStyles.length > 0 && (
+        <section aria-labelledby="assets-saved-styles-title">
+          <h3 id="assets-saved-styles-title" className="assets-section-title">
+            Saved styles <span className="count-badge tabular">{shownSaved.length}</span>
+          </h3>
+          {shownSaved.length === 0 ? (
+            <p className="assets-empty">No saved styles match.</p>
+          ) : (
+            <ul className="assets-list">
+              {shownSaved.map((style) => (
+                <li key={style.id} className="asset-row-wrap">
+                  <button
+                    type="button"
+                    className="asset-row"
+                    aria-label={`Copy ${style.name} ${style.color}`}
+                    onClick={() => onCopyColor(style.name, style.color)}
+                  >
+                    <span className="asset-swatch" style={{ background: style.color }} aria-hidden="true" />
+                    <span className="asset-label">{style.name}</span>
+                    <span className="asset-where tabular" translate="no">
+                      {style.color}
+                    </span>
+                  </button>
+                  {onDeleteStyle && (
+                    <button
+                      type="button"
+                      className="cp-saved-remove"
+                      aria-label={`Delete saved style ${style.name}`}
+                      onClick={() => onDeleteStyle(style.id)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -7,6 +7,12 @@ import { AccountMenu } from './AccountMenu';
 import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
 import { CanvasViewBar } from './shell/CanvasViewBar';
 import { AssetsPanel } from './shell/AssetsPanel';
+import {
+  createSavedColorStyle,
+  loadSavedColorStyles,
+  saveSavedColorStyles,
+  type SavedColorStyle,
+} from './shell/colorMath';
 import { PanelResizer } from './shell/PanelResizer';
 import {
   loadLeftTab,
@@ -214,6 +220,24 @@ export function App() {
   // Left panel tabs and side panel widths, remembered per browser (DESIGN.md → Studio UX v2).
   const [leftTab, setLeftTabState] = useState<LeftTab>(loadLeftTab);
   const [leftQuery, setLeftQuery] = useState<string>('');
+  const [savedColorStyles, setSavedColorStyles] = useState<SavedColorStyle[]>(loadSavedColorStyles);
+  const handleSaveColorStyle = useCallback((name: string, color: string) => {
+    const created = createSavedColorStyle(name, color);
+    if (!created) return;
+    setSavedColorStyles((prev) => {
+      const next = [...prev, created];
+      saveSavedColorStyles(next);
+      return next;
+    });
+    setToast({ kind: 'ok', msg: `Saved color style “${created.name}” (${created.color}).` });
+  }, []);
+  const handleDeleteColorStyle = useCallback((id: string) => {
+    setSavedColorStyles((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveSavedColorStyles(next);
+      return next;
+    });
+  }, []);
   const [panelWidths, setPanelWidths] = useState<Record<PanelSide, number>>(() => ({
     left: loadPanelWidth('left'),
     right: loadPanelWidth('right'),
@@ -2401,6 +2425,8 @@ export function App() {
               flow={flow}
               colorMode={previewColorMode}
               query={leftQuery}
+              savedStyles={savedColorStyles}
+              onDeleteStyle={handleDeleteColorStyle}
               onSelectMedia={(asset) => {
                 setInteractive(false);
                 setCanvasView('single');
@@ -2601,6 +2627,9 @@ export function App() {
           onDeleteBlock={deleteBlock}
           onOpenAddElement={openAddElementModal}
           onReplayAnimations={() => setAnimationReplayKey((n) => n + 1)}
+          savedColorStyles={savedColorStyles}
+          onSaveColorStyle={handleSaveColorStyle}
+          onDeleteColorStyle={handleDeleteColorStyle}
         />
       </main>
       )}

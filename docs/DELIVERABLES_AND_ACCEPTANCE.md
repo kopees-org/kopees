@@ -122,7 +122,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.2 Top bar v2 (insert tools; flow name and placement; undo/redo, issue count, Preview, blue Publish at AA contrast), Studio menu with mode shortcuts (Editor ⌥1 and Connect ⌥4 now; A/B tests ⌥2, Analytics ⌥3 and Settings ⌥5 reserved for U.9–U.11) plus Quick actions, and the floating view bar (Device/Canvas, light/dark, zoom).
 - [x] U.3 Left panel tabs (Screens, Layers, Assets) with search; resizable panels (drag, keyboard, double-click reset), widths and tab remembered. Assets lists the flow's media (selects where it is used) and theme colors (copy hex).
 - [x] U.4 Right panel: "Design" renamed "Style"; all 17 Inspector sections collapsible with remembered state; Element Animation is a "+" until used. The Agent tab lands with Phase 3 (hidden without an AI key, so no placeholder now).
-- [ ] U.5 Color picker v2 (solid and gradients, eyedropper, saved color styles) and Selection colors.
+- [x] U.5 Color picker v2 (Solid/Linear/Radial tabs, 2D saturation/brightness square, hue & alpha sliders, editable HEX & alpha, eyedropper, flow & saved color styles in `shell/ColorPicker.tsx` and `AssetsPanel.tsx`) and Style-tab **Selection colors** (`shell/selectionColors.ts`) replacing all native `<input type="color">` inputs.
 - [ ] U.6 Device frame headers; drag-to-move elements on the phone (pointer capture, `translate3d` per frame, 160ms settle, centre snapping with guides, arrow-key nudge, one undo per drag) at 60 fps; positions through the `sdui-block-change` checklist.
 - [ ] U.7 Publish popover (last published, warnings, confirm) and Share popover.
 - [ ] U.8 Workspace home: flow cards grid.
