@@ -98,11 +98,22 @@ describe('@kopees/mcp safe action engine', () => {
       {
         screenId: 'cmp_custom',
         blockId: 'agent_badge',
-        layout: { verticalAlign: 'top', offsetY: 6, opacity: 95 },
+        layout: { verticalAlign: 'top', offsetX: -220, offsetY: 360, opacity: 95 },
       },
       adapter,
     );
     expect(layoutEl.ok).toBe(true);
+
+    const resetLayoutEl = await executeMcpTool(
+      'update_element_layout',
+      {
+        screenId: 'cmp_custom',
+        blockId: 'agent_badge',
+        resetPosition: true,
+      },
+      adapter,
+    );
+    expect(resetLayoutEl.ok).toBe(true);
 
     const dupEl = await executeMcpTool(
       'duplicate_layer',

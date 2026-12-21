@@ -592,4 +592,48 @@ describe('@kopees/core', () => {
     expect(resolveScreenForMode(diffed, 'dark').blocks[0]?.layout?.animation?.entrance).toBe('pop');
     expect(resolveScreenForMode(diffed, 'dark').blocks[0]?.layout?.animation?.loop).toBe('float');
   });
+
+  it('supports full-screen safe-area element and CTA offsets while defaulting older flows to 0', () => {
+    const flow = structuredClone(DEMO_FLOW);
+    const screen = flow.screens[0]!;
+    // Legacy block without layout keeps stacked position defaults (0, 0)
+    const legacyBlock = structuredClone(screen.blocks[0]!);
+    delete legacyBlock.layout;
+    // Repositioned block across full safe area (beyond old ±180px cap)
+    const movedBlock = structuredClone(screen.blocks[1]!);
+    movedBlock.layout = {
+      horizontalAlign: 'center',
+      verticalAlign: 'flow',
+      offsetX: -260,
+      offsetY: 520,
+      widthMode: 'hug',
+      paddingX: 0,
+      paddingY: 0,
+      opacity: 100,
+      effect: 'none',
+    };
+    screen.blocks = [legacyBlock, movedBlock, ...screen.blocks.slice(2)];
+    screen.ctaStyle = {
+      horizontalAlign: 'center',
+      offsetX: 120,
+      offsetY: -360,
+      widthMode: 'fill',
+      heightPx: 52,
+      opacity: 100,
+      effect: 'drop_shadow',
+    };
+
+    const parsed = FlowSchema.safeParse(flow);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.screens[0]!.blocks[0]!.layout).toBeUndefined();
+    expect(parsed.data.screens[0]!.blocks[1]!.layout?.offsetX).toBe(-260);
+    expect(parsed.data.screens[0]!.blocks[1]!.layout?.offsetY).toBe(520);
+    expect(parsed.data.screens[0]!.ctaStyle?.offsetY).toBe(-360);
+
+    // Out-of-bounds offsets still reject
+    const invalidFlow = structuredClone(flow);
+    invalidFlow.screens[0]!.blocks[1]!.layout!.offsetY = 950;
+    expect(FlowSchema.safeParse(invalidFlow).success).toBe(false);
+  });
 });

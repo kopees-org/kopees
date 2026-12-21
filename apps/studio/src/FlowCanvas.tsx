@@ -14,6 +14,7 @@ import {
   IconCopy,
   IconCursor,
   IconHand,
+  IconPlay,
   IconPlus,
   IconRotate,
   IconTrash,
@@ -39,6 +40,8 @@ interface FlowCanvasProps {
   graphIssues: FlowGraphIssue[];
   onSelectScreen: (screenId: string) => void;
   onOpenSingleView: (screenId: string) => void;
+  onPreviewScreen?: (screenId: string) => void;
+  onAddElementToScreen?: (screenId: string) => void;
   onMoveNodesStart: () => void;
   onMoveScreenNodes: (
     screenUpdates: Array<{ screenId: string; x: number; y: number }>,
@@ -139,6 +142,8 @@ export function FlowCanvas({
   graphIssues,
   onSelectScreen,
   onOpenSingleView,
+  onPreviewScreen,
+  onAddElementToScreen,
   onMoveNodesStart,
   onMoveScreenNodes,
   onResetLayout,
@@ -1178,13 +1183,49 @@ export function FlowCanvas({
                 <span className="flowmap-drag-dots" aria-hidden="true">
                   ⋮⋮
                 </span>
+                <button
+                  type="button"
+                  className="flowmap-node-icon-btn"
+                  aria-label={`Preview ${node.screen.name}`}
+                  title={`Preview ${node.screen.name}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onPreviewScreen) onPreviewScreen(node.screen.id);
+                    else onOpenSingleView(node.screen.id);
+                  }}
+                >
+                  <IconPlay size={10} />
+                </button>
                 <span className="flowmap-step-num tabular">{idx + 1}</span>
                 <span className="flowmap-node-name">{node.screen.name}</span>
+                <span
+                  className="flowmap-device-chip tabular"
+                  title={`${device.label} · ${device.width} × ${device.height}`}
+                >
+                  {device.width}
+                </span>
+                {onAddElementToScreen && (
+                  <button
+                    type="button"
+                    className="flowmap-node-icon-btn"
+                    aria-label={`Add element to ${node.screen.name}`}
+                    title={`Add element to ${node.screen.name}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAddElementToScreen(node.screen.id);
+                    }}
+                  >
+                    <IconPlus size={11} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="flowmap-node-icon-btn"
                   aria-label={`Duplicate ${node.screen.name}`}
                   title="Duplicate screen"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     onDuplicateScreen(node.screen, { x: node.x + 36, y: node.y + 44 });
@@ -1195,6 +1236,7 @@ export function FlowCanvas({
                 <button
                   type="button"
                   className="flowmap-open-btn"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenSingleView(node.screen.id);

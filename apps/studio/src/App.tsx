@@ -6,6 +6,8 @@ import { revertScreenFromTurn } from './agent/screenDiff';
 import { AccountMenu } from './AccountMenu';
 import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
 import { CanvasViewBar } from './shell/CanvasViewBar';
+import { DeviceFrameHeader } from './shell/DeviceFrameHeader';
+import { createDragPositionBus, NUDGE_RUN_IDLE_MS } from './shell/dragSnap';
 import { AssetsPanel } from './shell/AssetsPanel';
 import {
   createSavedColorStyle,
@@ -31,6 +33,8 @@ import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from 
 import {
   COMPLETE_TARGET,
   DEMO_FLOW,
+  ELEMENT_OFFSET_X_LIMIT,
+  ELEMENT_OFFSET_Y_LIMIT,
   FlowSchema,
   applyScreenDiffToMode,
   clearBlockModeOverride,
@@ -394,14 +398,25 @@ export function App() {
     [flow, selectedScreenId],
   );
 
+  const dragPositionBusRef = useRef(createDragPositionBus());
+  const nudgeRunRef = useRef<{ key: string; timer: number | null } | null>(null);
+
+  const clearNudgeRun = useCallback(() => {
+    if (nudgeRunRef.current?.timer !== null && nudgeRunRef.current?.timer !== undefined) {
+      window.clearTimeout(nudgeRunRef.current.timer);
+    }
+    nudgeRunRef.current = null;
+  }, []);
+
   const commitFlow = useCallback((updater: (prev: Flow) => Flow) => {
+    clearNudgeRun();
     setHistory((h) => ({
       past: [...h.past.slice(-49), h.present],
       present: updater(h.present),
       future: [],
     }));
     setIsDirty(true);
-  }, []);
+  }, [clearNudgeRun]);
 
   const pushHistorySnapshot = useCallback(() => {
     setHistory((h) => ({
@@ -539,6 +554,7 @@ export function App() {
   );
 
   const undo = useCallback(() => {
+    clearNudgeRun();
     setHistory((h) => {
       if (h.past.length === 0) return h;
       const previous = h.past[h.past.length - 1]!;
@@ -548,9 +564,10 @@ export function App() {
         future: [h.present, ...h.future],
       };
     });
-  }, []);
+  }, [clearNudgeRun]);
 
   const redo = useCallback(() => {
+    clearNudgeRun();
     setHistory((h) => {
       if (h.future.length === 0) return h;
       const next = h.future[0]!;
@@ -560,7 +577,7 @@ export function App() {
         future: h.future.slice(1),
       };
     });
-  }, []);
+  }, [clearNudgeRun]);
 
   const applyRemoteStudioPatch = useCallback(
     (patch: Partial<StudioViewState>, targetFlow: Flow, allowPageSwitch = false) => {
@@ -1030,70 +1047,11 @@ export function App() {
     [updateRawSelectedScreen],
   );
 
-  // Global keyboard shortcuts: Undo/Redo + Arrow-key nudging for selected layer/CTA
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isEditingField =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT');
-      if (isEditingField) return;
-
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-        return;
-      }
-
-      if (
-        !interactive &&
-        canvasView === 'single' &&
-        (selection.kind === 'block' || selection.kind === 'cta') &&
-        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)
-      ) {
-        e.preventDefault();
-        const step = e.shiftKey ? 10 : 2;
-        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
-        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
-
-        if (selection.kind === 'cta') {
-          updateSelectedScreen((s) => {
-            const c = s.ctaStyle ?? DEFAULT_CTA;
-            return {
-              ...s,
-              ctaStyle: {
-                ...c,
-                offsetX: Math.max(-140, Math.min(140, c.offsetX + dx)),
-                offsetY: Math.max(-140, Math.min(140, c.offsetY + dy)),
-              },
-            };
-          });
-        } else {
-          const bid = selection.blockId;
-          updateSelectedScreen((s) => ({
-            ...s,
-            blocks: s.blocks.map((b) => {
-              if (b.id !== bid) return b;
-              const l = b.layout ?? DEFAULT_LAYOUT;
-              return {
-                ...b,
-                layout: {
-                  ...l,
-                  offsetX: Math.max(-180, Math.min(180, l.offsetX + dx)),
-                  offsetY: Math.max(-180, Math.min(180, l.offsetY + dy)),
-                },
-              };
-            }),
-          }));
-        }
-      }
+    return () => {
+      clearNudgeRun();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, interactive, canvasView, selection, updateSelectedScreen]);
+  }, [clearNudgeRun]);
 
   const handleDragOffset = useCallback(
     (target: SelectionTarget, offsetX: number, offsetY: number) => {
@@ -1127,6 +1085,139 @@ export function App() {
     },
     [selectedScreen.id, updateFlowLive, editModeScope],
   );
+
+  const handleDragCommit = useCallback(
+    (target: SelectionTarget, offsetX: number, offsetY: number) => {
+      if (nudgeRunRef.current?.timer !== null && nudgeRunRef.current?.timer !== undefined) {
+        window.clearTimeout(nudgeRunRef.current.timer);
+      }
+      nudgeRunRef.current = null;
+      const applyOffset = (s: Screen): Screen => {
+        if (target.kind === 'cta') {
+          return { ...s, ctaStyle: { ...(s.ctaStyle ?? DEFAULT_CTA), offsetX, offsetY } };
+        }
+        if (target.kind === 'block') {
+          return {
+            ...s,
+            blocks: s.blocks.map((b) =>
+              b.id === target.blockId
+                ? { ...b, layout: { ...(b.layout ?? DEFAULT_LAYOUT), offsetX, offsetY } }
+                : b,
+            ),
+          };
+        }
+        return s;
+      };
+
+      commitFlow((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          if (s.id !== selectedScreen.id) return s;
+          if (editModeScope === 'both') return applyOffset(s);
+          const prevResolved = resolveScreenForMode(s, editModeScope);
+          const nextResolved = applyOffset(prevResolved);
+          return applyScreenDiffToMode(s, prevResolved, nextResolved, editModeScope);
+        }),
+      }));
+    },
+    [selectedScreen.id, commitFlow, editModeScope],
+  );
+
+  const handleNudgeTarget = useCallback(
+    (target: SelectionTarget, dx: number, dy: number) => {
+      if (target.kind !== 'block' && target.kind !== 'cta') return;
+      const runKey = `${selectedScreen.id}:${target.kind === 'block' ? target.blockId : 'cta'}`;
+      if (nudgeRunRef.current?.key !== runKey) {
+        if (nudgeRunRef.current?.timer !== null && nudgeRunRef.current?.timer !== undefined) {
+          window.clearTimeout(nudgeRunRef.current.timer);
+        }
+        pushHistorySnapshot();
+      } else if (nudgeRunRef.current.timer !== null) {
+        window.clearTimeout(nudgeRunRef.current.timer);
+      }
+
+      const timer = window.setTimeout(() => {
+        nudgeRunRef.current = null;
+      }, NUDGE_RUN_IDLE_MS);
+      nudgeRunRef.current = { key: runKey, timer };
+
+      const applyNudge = (s: Screen): Screen => {
+        if (target.kind === 'cta') {
+          const c = s.ctaStyle ?? DEFAULT_CTA;
+          return {
+            ...s,
+            ctaStyle: {
+              ...c,
+              offsetX: Math.max(-ELEMENT_OFFSET_X_LIMIT, Math.min(ELEMENT_OFFSET_X_LIMIT, c.offsetX + dx)),
+              offsetY: Math.max(-ELEMENT_OFFSET_Y_LIMIT, Math.min(ELEMENT_OFFSET_Y_LIMIT, c.offsetY + dy)),
+            },
+          };
+        }
+        return {
+          ...s,
+          blocks: s.blocks.map((b) => {
+            if (b.id !== target.blockId) return b;
+            const l = b.layout ?? DEFAULT_LAYOUT;
+            return {
+              ...b,
+              layout: {
+                ...l,
+                offsetX: Math.max(-ELEMENT_OFFSET_X_LIMIT, Math.min(ELEMENT_OFFSET_X_LIMIT, l.offsetX + dx)),
+                offsetY: Math.max(-ELEMENT_OFFSET_Y_LIMIT, Math.min(ELEMENT_OFFSET_Y_LIMIT, l.offsetY + dy)),
+              },
+            };
+          }),
+        };
+      };
+
+      updateFlowLive((prev) => ({
+        ...prev,
+        screens: prev.screens.map((s) => {
+          if (s.id !== selectedScreen.id) return s;
+          if (editModeScope === 'both') return applyNudge(s);
+          const prevResolved = resolveScreenForMode(s, editModeScope);
+          const nextResolved = applyNudge(prevResolved);
+          return applyScreenDiffToMode(s, prevResolved, nextResolved, editModeScope);
+        }),
+      }));
+    },
+    [selectedScreen.id, pushHistorySnapshot, updateFlowLive, editModeScope],
+  );
+
+  // Global keyboard shortcuts: Undo/Redo + Arrow-key nudging for selected layer/CTA
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingField =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT');
+      if (isEditingField) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+
+      if (
+        !interactive &&
+        canvasView === 'single' &&
+        (selection.kind === 'block' || selection.kind === 'cta') &&
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        handleNudgeTarget(selection, dx, dy);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undo, redo, interactive, canvasView, selection, handleNudgeTarget]);
 
   const handleMoveFlowNodes = useCallback(
     (
@@ -2519,23 +2610,44 @@ export function App() {
 
           {canvasView === 'single' ? (
             <div ref={singleStageRef} className="center-stage">
-              <PhonePreview
-                flow={flow}
-                device={device}
-                scale={zoom}
-                colorMode={previewColorMode}
-                onColorModeChange={setPreviewColorMode}
-                editModeScope={editModeScope}
-                selectedScreenId={selectedScreen.id}
-                interactive={interactive}
-                resetSignal={resetSignal}
-                animationReplayKey={animationReplayKey}
-                selection={selection}
-                onSelectTarget={handleSelectTarget}
-                onDragStart={pushHistorySnapshot}
-                onDragOffset={handleDragOffset}
-                onSelectScreen={setSelectedScreenId}
-              />
+              <div className="device-frame-stack">
+                <DeviceFrameHeader
+                  screenName={selectedScreen.name}
+                  device={device}
+                  widthPx={Math.round((device.width + 24) * zoom)}
+                  interactive={interactive}
+                  frameSelected={!interactive && selection.kind === 'frame'}
+                  onTogglePreview={togglePreview}
+                  onSelectFrame={() => {
+                    setInteractive(false);
+                    setSelection({ kind: 'frame' });
+                  }}
+                  onAddElement={() => {
+                    setInteractive(false);
+                    openAddElementModal();
+                  }}
+                />
+                <PhonePreview
+                  flow={flow}
+                  device={device}
+                  scale={zoom}
+                  colorMode={previewColorMode}
+                  onColorModeChange={setPreviewColorMode}
+                  editModeScope={editModeScope}
+                  selectedScreenId={selectedScreen.id}
+                  interactive={interactive}
+                  resetSignal={resetSignal}
+                  animationReplayKey={animationReplayKey}
+                  selection={selection}
+                  onSelectTarget={handleSelectTarget}
+                  onDragStart={pushHistorySnapshot}
+                  onDragOffset={handleDragOffset}
+                  onDragCommit={handleDragCommit}
+                  onNudgeTarget={handleNudgeTarget}
+                  dragPositionBus={dragPositionBusRef.current}
+                  onSelectScreen={setSelectedScreenId}
+                />
+              </div>
             </div>
           ) : (
             <FlowCanvas
@@ -2552,6 +2664,19 @@ export function App() {
                 setSelectedScreenId(id);
                 setSelection({ kind: 'frame' });
                 setCanvasView('single');
+              }}
+              onPreviewScreen={(id) => {
+                setSelectedScreenId(id);
+                setSelection({ kind: 'frame' });
+                setCanvasView('single');
+                setInteractive(true);
+                setResetSignal((n) => n + 1);
+              }}
+              onAddElementToScreen={(id) => {
+                setSelectedScreenId(id);
+                setCanvasView('single');
+                setInteractive(false);
+                openAddElementModal();
               }}
               onMoveNodesStart={pushHistorySnapshot}
               onMoveScreenNodes={handleMoveFlowNodes}
@@ -2630,6 +2755,7 @@ export function App() {
           savedColorStyles={savedColorStyles}
           onSaveColorStyle={handleSaveColorStyle}
           onDeleteColorStyle={handleDeleteColorStyle}
+          dragPositionBus={dragPositionBusRef.current}
         />
       </main>
       )}
