@@ -34,6 +34,7 @@ Last updated: 2026-12-21.
 | **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API (#64) and 3.2 Agent tab (#65) done; 3.3 reliability and evals next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
+| 5b | Analytics storage at scale | Planned (before Phase 6) |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
 
@@ -61,6 +62,7 @@ Last updated: 2026-12-21.
 | 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
 | 2026-12-21 | Studio UX v2 (Phase 2b) is adopted from reference patterns (no third-party branding). Publish is the one blue fill. Invites go out by email. Modes: Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5. |
 | 2026-12-21 | Agent model: **`claude-opus-5-5` at `medium` effort**, overridable with `AGENT_MODEL` and `AGENT_EFFORT`. The loop runs on the Messages API inside the workspace's Durable Object (the tools act on the live draft there), with server-side refusal fallbacks on. The daily limit counts **replies (turns)**, not model calls. |
+| 2026-12-22 | **Storage split.** D1 stays the store for the control plane (accounts, sessions, workspaces, keys, agent usage): small, edge-close and serverless. Analytics events get their own store built for large append-heavy data (Phase 5b), instead of the 50,000-event cap per workspace in Durable Object storage. Which store is decided in step A.1. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
 
 ---
@@ -183,10 +185,22 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Where they live:** in `packages/mcp/src/catalog.ts`, so MCP and Studio share one source. Rename the theme presets that carry third-party names.
 - **Verification:** `templates.test.ts` validates every template, each one renders in the Expo demo, and the maintainer reviews them for design.
 
+## Phase 5b: Analytics storage at scale
+
+**Why:** today each workspace's Durable Object keeps only its latest 50,000 analytics events (`MAX_STORED_EVENTS` in `apps/api/worker/index.ts`; the same cap in memory and SQLite), and funnels are computed by scanning them. A busy app fills that in days. D1 isn't the answer either: it's built for many small databases (10 GB each), not one large event table. Accounts and keys stay in D1 (see the decisions log).
+
+| Step | What | Acceptance |
+|---|---|---|
+| A.1 | **Choose the store:** compare Cloudflare Workers Analytics Engine, ClickHouse, and Postgres through Hyperdrive (partitioned by day) on cost per million events, retention, the queries we need (funnel by placement, variant and day; A/B comparison), latency from the edge, data residency (R.5), and what self-hosters run. Write it up as `docs/adr/0001-analytics-store.md`. | The maintainer picks one |
+| A.2 | **Ingestion:** `POST /v1/events` validates and enqueues to Cloudflare Queues, and answers right away. A consumer writes batches to the chosen store and archives raw events to R2 (NDJSON per workspace and day), so nothing is lost if the store changes. Retries and a dead-letter queue. | A failing consumer loses no events; `/v1/events` p95 doesn't regress |
+| A.3 | **`AnalyticsStore` interface** (record, funnel and A/B queries by date range) with two adapters: SQLite for self-hosting (zero config stays) and the chosen cloud store. Shared contract tests, like `store.contract.test.ts`. | Both adapters pass the same tests |
+| A.4 | **Daily rollups** for funnels and A/B results, read by the Analytics page and the `get_funnel_analytics` MCP tool. Backfill existing Durable Object events, then remove the 50,000 cap. | Analytics page reads rollups; no event cap |
+| A.5 | **Scale and privacy:** a load test (about 1 million events a day for one workspace), retention settings, deleting a workspace's events on request, and docs (SELF_HOSTING, ARCHITECTURE). | Funnel query for 90 days under 500 ms p95; deletion verified |
+
 ## Phase 6: Launch hardening
 
 - **Performance:** Lighthouse and Web Vitals budgets in CI, real-user Web Vitals, Workers Observability traces, a load test of `GET /v1/flows` and `POST /v1/events`, and Smart Placement.
-- **Background work:** analytics ingestion through Cloudflare Queues, rolled up daily.
+- **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** `knip` for unused code, `npm audit` gating, and the secret scan (already in CI).
 - **Product:** a landing page, docs (quick start and block reference), privacy policy and terms, a status page, and `security.txt`.
 - **Not in launch scope:** billing and native Kotlin or Flutter SDKs.

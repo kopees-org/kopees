@@ -771,3 +771,17 @@ User feedback: show official logos wherever the app names a platform, and make t
   - the deployed App chunk contains the Agent tab.
 - Waiting on the maintainer: `wrangler secret put ANTHROPIC_API_KEY`, then a real chat check.
 
+### Iteration 43: Plan: analytics storage at scale (Phase 5b)
+
+- The maintainer asked whether D1 is healthy for very large production data. The answer, recorded in the decisions log of `docs/LAUNCH_PLAN.md`:
+  - D1 holds only control-plane data and stays.
+  - The real gap is analytics events: a cap of 50,000 per workspace in Durable Object storage.
+- Added Phase 5b (A.1–A.5) before Phase 6:
+  - choose the store (an ADR);
+  - Queues ingestion with an R2 archive;
+  - an `AnalyticsStore` interface with SQLite and cloud adapters;
+  - daily rollups and removing the cap;
+  - a load test, retention and deletion.
+- Phase 6's Queues bullet now points to 5b.
+- Docs only.
+
