@@ -883,6 +883,26 @@ User feedback: show official logos wherever the app names a platform, and make t
 - Deferred **Mascots, workspace media hosting (R2) & motion graphics** to post-launch in `docs/LAUNCH_PLAN.md` per maintainer direction.
 - Waiting on: maintainer smoke-testing a real chat on `app.kopees.com` to confirm live screen updates + per-screen Accept/Decline/Revise, then Phase 3 sign-off.
 
+### Iteration 49: Color picker v2, saved color styles & Selection colors (Phase 2b, step U.5)
+
+- **Color math & saved styles (`apps/studio/src/shell/colorMath.ts`):**
+  - Lossless floating-point HSVA ↔ RGBA ↔ HEX (`#RGB`, `#RRGGBB`, `#RRGGBBAA`) conversion so adjusting alpha or opening the picker never drifts brand hex values.
+  - Browser-persisted saved color styles (`kopees.colorStyles.v1`) with validation and delete support.
+- **Color picker v2 (`apps/studio/src/shell/ColorPicker.tsx`, `shell.css`, `icons.tsx`):**
+  - Anchored popover (`ColorPickerTrigger` & `FillPickerTrigger`) replacing all 19 native `<input type="color">` controls across `Inspector.tsx`.
+  - Features: Solid / Linear / Radial tabs (with live gradient bar, stop selector, stop position, and angle controls), 2D saturation/brightness square (pointer capture + keyboard arrows), Hue and Alpha sliders, editable HEX and Alpha % inputs, screen Eyedropper (`window.EyeDropper` with `IconEyedropper`), clickable flow color swatches, and Saved color styles with inline **New color style** creation.
+- **Selection colors (`apps/studio/src/shell/selectionColors.ts`, `Inspector.tsx`, `AssetsPanel.tsx`):**
+  - Added collapsible **Selection colors** section on the Style tab showing every distinct effective color in the selected frame, block, or CTA, with one-click in-place replacement across all matching elements via Color Picker v2.
+  - Surfaced saved color styles under **Saved styles** in the left **Assets** panel (click to copy hex, or delete).
+- **Self-review findings & fixes:**
+  - Caught HSV integer-rounding drift (`#FF5577` → `#FF5476`) in unit tests and switched `rgbToHsv` and `emitColor` to preserve floating-point HSV precision so all 24-bit hex colors round-trip bit-for-bit.
+  - Removed now-unused `buildBackgroundFillCss` import from `Inspector.tsx`.
+- **Verification:**
+  - `npm run build` and `npm run typecheck` pass across all 5 workspaces (plus `worker/tsconfig.json`).
+  - `npm test`: **255 tests in 33 files pass** (8 new tests in `apps/studio/src/shell/colorPicker.test.tsx`).
+  - Studio bundle: initial `81.2 kB` gzip, editor `183.0 kB` gzip (budget `250 kB`).
+
+
 
 
 

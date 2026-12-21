@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
+import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
+import type { SavedColorStyle } from './shell/colorMath';
 import { FigSection } from './shell/FigSection';
+import { collectColorAssets } from './shell/flowAssets';
+import { collectSelectionColors, replaceSelectionColor } from './shell/selectionColors';
 import {
   COMPLETE_TARGET,
   getBlockOverrideFields,
@@ -51,7 +55,6 @@ import {
 import { PUBLIC_API_URL } from './apiConfig';
 import { MediaPicker } from './MediaPicker';
 import {
-  buildBackgroundFillCss,
   buildThemeBackground,
   type SelectionTarget,
 } from './PhonePreview';
@@ -82,6 +85,10 @@ interface InspectorProps {
   onReplayAnimations?: () => void;
   /** The Agent tab, first in the strip. Absent when the server has no AI key configured. */
   agentTab?: { active: boolean; onSelect: () => void; panel: React.ReactNode };
+  /** Saved color styles shared between Color Picker v2 and the Assets tab. */
+  savedColorStyles?: SavedColorStyle[];
+  onSaveColorStyle?: (name: string, color: string) => void;
+  onDeleteColorStyle?: (id: string) => void;
 }
 
 const DEFAULT_ELEMENT_ANIMATION: ElementAnimation = {
@@ -481,6 +488,9 @@ export function Inspector({
   onOpenAddElement,
   onReplayAnimations,
   agentTab,
+  savedColorStyles = [],
+  onSaveColorStyle,
+  onDeleteColorStyle,
 }: InspectorProps) {
   const [copiedKey, setCopiedKey] = useState<'json' | 'sdk' | null>(null);
 
@@ -489,10 +499,13 @@ export function Inspector({
     editModeScope === 'both' ? colorMode : editModeScope,
   );
   const themeTabTheme = resolveFlowTheme(flow, colorMode);
+  const activeFlowColors = collectColorAssets(activeTheme);
+  const themeFlowColors = collectColorAssets(themeTabTheme);
 
   // Display resolved mode values when editing Light/Dark, or shared base values when editing Both
   const screen =
     editModeScope === 'both' ? rawScreen : resolveScreenForMode(rawScreen, editModeScope);
+  const selectionColors = collectSelectionColors(screen, selection, activeTheme);
 
   const rawSelectedBlock =
     selection.kind === 'block'
@@ -1488,29 +1501,38 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       })}
                     </div>
 
-                    <div
-                      className="gradient-preview-bar"
-                      style={{ background: buildBackgroundFillCss(screen.backgroundFill) }}
-                      aria-hidden="true"
+                    <FillPickerTrigger
+                      id="scr-bg-fill-picker"
+                      fill={screen.backgroundFill}
+                      onFillChange={(nextFill) =>
+                        onUpdateScreen((s) => ({ ...s, backgroundFill: nextFill }))
+                      }
+                      gradientFallbackHex={activeTheme.surface}
+                      flowColors={activeFlowColors}
+                      savedStyles={savedColorStyles}
+                      onSaveStyle={onSaveColorStyle}
+                      onDeleteStyle={onDeleteColorStyle}
+                      ariaLabel="Edit screen background fill"
                     />
 
                     {screen.backgroundFill.kind === 'solid' ? (
                       <div className="color-field">
                         <label htmlFor="scr-bg-solid">Fill Color</label>
                         <div className="color-control">
-                          <span className="color-hex" translate="no">
-                            {screen.backgroundFill.color}
-                          </span>
-                          <input
+                          <ColorPickerTrigger
                             id="scr-bg-solid"
-                            type="color"
                             value={screen.backgroundFill.color}
-                            onChange={(e) =>
+                            onChange={(hex) =>
                               onUpdateScreen((s) => ({
                                 ...s,
-                                backgroundFill: { kind: 'solid', color: e.target.value },
+                                backgroundFill: { kind: 'solid', color: hex },
                               }))
                             }
+                            flowColors={activeFlowColors}
+                            savedStyles={savedColorStyles}
+                            onSaveStyle={onSaveColorStyle}
+                            onDeleteStyle={onDeleteColorStyle}
+                            ariaLabel="Screen fill color"
                           />
                         </div>
                       </div>
@@ -1598,11 +1620,12 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                                   });
                                 }}
                               />
-                              <input
-                                aria-label={`Screen stop ${idx + 1} color`}
-                                type="color"
+                              <ColorPickerTrigger
+                                compact
+                                showHex={false}
                                 value={stop.color}
-                                onChange={(e) =>
+                                alpha={stop.opacity}
+                                onChange={(hex) =>
                                   onUpdateScreen((s) => {
                                     if (!s.backgroundFill || s.backgroundFill.kind === 'solid') return s;
                                     return {
@@ -1610,12 +1633,31 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                                       backgroundFill: {
                                         ...s.backgroundFill,
                                         stops: s.backgroundFill.stops.map((st, i) =>
-                                          i === idx ? { ...st, color: e.target.value } : st,
+                                          i === idx ? { ...st, color: hex } : st,
                                         ),
                                       },
                                     };
                                   })
                                 }
+                                onAlphaChange={(opacity) =>
+                                  onUpdateScreen((s) => {
+                                    if (!s.backgroundFill || s.backgroundFill.kind === 'solid') return s;
+                                    return {
+                                      ...s,
+                                      backgroundFill: {
+                                        ...s.backgroundFill,
+                                        stops: s.backgroundFill.stops.map((st, i) =>
+                                          i === idx ? { ...st, opacity } : st,
+                                        ),
+                                      },
+                                    };
+                                  })
+                                }
+                                flowColors={activeFlowColors}
+                                savedStyles={savedColorStyles}
+                                onSaveStyle={onSaveColorStyle}
+                                onDeleteStyle={onDeleteColorStyle}
+                                ariaLabel={`Screen stop ${idx + 1} color`}
                               />
                               <span className="color-hex" translate="no">
                                 {stop.color}
@@ -2171,16 +2213,20 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                                   Theme
                                 </button>
                               )}
-                              <input
+                              <ColorPickerTrigger
                                 id={`el-col-${colorKey}`}
-                                type="color"
                                 value={val ?? fallbackHex}
-                                onChange={(e) =>
+                                onChange={(hex) =>
                                   updateSelectedBlockLayout((l) => ({
                                     ...l,
-                                    [colorKey]: e.target.value,
+                                    [colorKey]: hex,
                                   }))
                                 }
+                                flowColors={activeFlowColors}
+                                savedStyles={savedColorStyles}
+                                onSaveStyle={onSaveColorStyle}
+                                onDeleteStyle={onDeleteColorStyle}
+                                ariaLabel={label}
                               />
                             </div>
                           </div>
@@ -2226,13 +2272,17 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                         Theme
                       </button>
                     )}
-                    <input
+                    <ColorPickerTrigger
                       id="cta-bg"
-                      type="color"
                       value={activeCta.backgroundColor ?? activeTheme.primary}
-                      onChange={(e) =>
-                        updateCtaStyle((c) => ({ ...c, backgroundColor: e.target.value }))
+                      onChange={(hex) =>
+                        updateCtaStyle((c) => ({ ...c, backgroundColor: hex }))
                       }
+                      flowColors={activeFlowColors}
+                      savedStyles={savedColorStyles}
+                      onSaveStyle={onSaveColorStyle}
+                      onDeleteStyle={onDeleteColorStyle}
+                      ariaLabel="CTA button fill color"
                     />
                   </div>
                 </div>
@@ -2250,11 +2300,15 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                         Theme
                       </button>
                     )}
-                    <input
+                    <ColorPickerTrigger
                       id="cta-fg"
-                      type="color"
                       value={activeCta.textColor ?? activeTheme.primaryText}
-                      onChange={(e) => updateCtaStyle((c) => ({ ...c, textColor: e.target.value }))}
+                      onChange={(hex) => updateCtaStyle((c) => ({ ...c, textColor: hex }))}
+                      flowColors={activeFlowColors}
+                      savedStyles={savedColorStyles}
+                      onSaveStyle={onSaveColorStyle}
+                      onDeleteStyle={onDeleteColorStyle}
+                      ariaLabel="CTA button text color"
                     />
                   </div>
                 </div>
@@ -2375,22 +2429,26 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="txt-color"
-                          type="color"
                           value={
                             selectedBlock.textColor ??
                             (selectedBlock.type === 'heading'
                               ? activeTheme.textPrimary
                               : activeTheme.textSecondary)
                           }
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
                               b.type === 'heading' || b.type === 'subtext'
-                                ? { ...b, textColor: e.target.value }
+                                ? { ...b, textColor: hex }
                                 : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Text color"
                         />
                       </div>
                     </div>
@@ -2433,15 +2491,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="badge-fg"
-                          type="color"
                           value={selectedBlock.textColor ?? activeTheme.accent}
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'badge' ? { ...b, textColor: e.target.value } : b,
+                              b.type === 'badge' ? { ...b, textColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Badge text color"
                         />
                       </div>
                     </div>
@@ -2463,15 +2525,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="badge-bg"
-                          type="color"
                           value={selectedBlock.bgColor ?? activeTheme.surface}
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'badge' ? { ...b, bgColor: e.target.value } : b,
+                              b.type === 'badge' ? { ...b, bgColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Badge pill fill color"
                         />
                       </div>
                     </div>
@@ -2493,15 +2559,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="badge-bd"
-                          type="color"
                           value={selectedBlock.borderColor ?? activeTheme.border}
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'badge' ? { ...b, borderColor: e.target.value } : b,
+                              b.type === 'badge' ? { ...b, borderColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Badge border color"
                         />
                       </div>
                     </div>
@@ -2802,20 +2872,24 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="icon-fg"
-                          type="color"
                           value={
                             selectedBlock.iconColor ??
                             (selectedBlock.variant === 'filled'
                               ? activeTheme.primaryText
                               : activeTheme.textPrimary)
                           }
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'icon' ? { ...b, iconColor: e.target.value } : b,
+                              b.type === 'icon' ? { ...b, iconColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Icon color"
                         />
                       </div>
                     </div>
@@ -2838,20 +2912,24 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="icon-bg"
-                          type="color"
                           value={
                             selectedBlock.bgColor ??
                             (selectedBlock.variant === 'filled'
                               ? activeTheme.primary
                               : activeTheme.surface)
                           }
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'icon' ? { ...b, bgColor: e.target.value } : b,
+                              b.type === 'icon' ? { ...b, bgColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Icon background fill"
                         />
                       </div>
                     </div>
@@ -2874,15 +2952,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="icon-bd"
-                          type="color"
                           value={selectedBlock.borderColor ?? activeTheme.border}
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'icon' ? { ...b, borderColor: e.target.value } : b,
+                              b.type === 'icon' ? { ...b, borderColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Icon border color"
                         />
                       </div>
                     </div>
@@ -3060,15 +3142,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                                 Theme
                               </button>
                             )}
-                            <input
+                            <ColorPickerTrigger
                               id={`sw-${fieldKey}`}
-                              type="color"
                               value={val ?? fallback}
-                              onChange={(e) =>
+                              onChange={(hex) =>
                                 updateSelectedBlock((b) =>
-                                  b.type === 'switch' ? { ...b, [fieldKey]: e.target.value } : b,
+                                  b.type === 'switch' ? { ...b, [fieldKey]: hex } : b,
                                 )
                               }
+                              flowColors={activeFlowColors}
+                              savedStyles={savedColorStyles}
+                              onSaveStyle={onSaveColorStyle}
+                              onDeleteStyle={onDeleteColorStyle}
+                              ariaLabel={label}
                             />
                           </div>
                         </div>
@@ -3263,20 +3349,24 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="btn-bg"
-                          type="color"
                           value={
                             selectedBlock.bgColor ??
                             (selectedBlock.variant === 'primary'
                               ? activeTheme.primary
                               : activeTheme.surface)
                           }
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'button' ? { ...b, bgColor: e.target.value } : b,
+                              b.type === 'button' ? { ...b, bgColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Button fill color"
                         />
                       </div>
                     </div>
@@ -3298,20 +3388,24 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="btn-fg"
-                          type="color"
                           value={
                             selectedBlock.textColor ??
                             (selectedBlock.variant === 'primary'
                               ? activeTheme.primaryText
                               : activeTheme.textPrimary)
                           }
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'button' ? { ...b, textColor: e.target.value } : b,
+                              b.type === 'button' ? { ...b, textColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Button text color"
                         />
                       </div>
                     </div>
@@ -3333,15 +3427,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             Theme
                           </button>
                         )}
-                        <input
+                        <ColorPickerTrigger
                           id="btn-bd"
-                          type="color"
                           value={selectedBlock.borderColor ?? activeTheme.border}
-                          onChange={(e) =>
+                          onChange={(hex) =>
                             updateSelectedBlock((b) =>
-                              b.type === 'button' ? { ...b, borderColor: e.target.value } : b,
+                              b.type === 'button' ? { ...b, borderColor: hex } : b,
                             )
                           }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Button border color"
                         />
                       </div>
                     </div>
@@ -3400,17 +3498,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                               Theme
                             </button>
                           )}
-                          <input
+                          <ColorPickerTrigger
                             id="sp-div-col"
-                            type="color"
                             value={selectedBlock.dividerColor ?? activeTheme.border}
-                            onChange={(e) =>
+                            onChange={(hex) =>
                               updateSelectedBlock((b) =>
-                                b.type === 'spacer'
-                                  ? { ...b, dividerColor: e.target.value }
-                                  : b,
+                                b.type === 'spacer' ? { ...b, dividerColor: hex } : b,
                               )
                             }
+                            flowColors={activeFlowColors}
+                            savedStyles={savedColorStyles}
+                            onSaveStyle={onSaveColorStyle}
+                            onDeleteStyle={onDeleteColorStyle}
+                            ariaLabel="Divider color"
                           />
                         </div>
                       </div>
@@ -4363,6 +4463,45 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 )}
               </FigSection>
             )}
+
+            {/* SELECTION COLORS (Figma-style in-place color swaps for the active screen/element) */}
+            {selectionColors.length > 0 && (
+              <FigSection
+                id="selection-colors"
+                title={
+                  <>
+                    Selection colors <span className="count-badge tabular">{selectionColors.length}</span>
+                  </>
+                }
+              >
+                <div className="sel-colors-list">
+                  {selectionColors.map((group) => (
+                    <div key={group.color} className="sel-color-row">
+                      <div className="sel-color-meta">
+                        <span className="sel-color-labels" title={group.labels.join(', ')}>
+                          {group.labels.slice(0, 2).join(', ')}
+                          {group.labels.length > 2 ? ` +${group.labels.length - 2}` : ''}
+                          {group.count > 1 ? ` (${group.count})` : ''}
+                        </span>
+                      </div>
+                      <ColorPickerTrigger
+                        value={group.color}
+                        onChange={(nextHex) =>
+                          onUpdateScreen((s) =>
+                            replaceSelectionColor(s, selection, activeTheme, group.color, nextHex),
+                          )
+                        }
+                        flowColors={activeFlowColors}
+                        savedStyles={savedColorStyles}
+                        onSaveStyle={onSaveColorStyle}
+                        onDeleteStyle={onDeleteColorStyle}
+                        ariaLabel={`Replace selection color ${group.color}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </FigSection>
+            )}
           </div>
         )}
 
@@ -4818,24 +4957,31 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 ))}
               </div>
 
-              <div
-                className="gradient-preview-bar"
-                style={{ background: buildThemeBackground(themeTabTheme) }}
-                aria-hidden="true"
+              <FillPickerTrigger
+                id="bg-fill-picker"
+                fill={bgFill}
+                onFillChange={setBgFill}
+                gradientFallbackHex={colorMode === 'light' ? '#E9EEEC' : '#141715'}
+                flowColors={themeFlowColors}
+                savedStyles={savedColorStyles}
+                onSaveStyle={onSaveColorStyle}
+                onDeleteStyle={onDeleteColorStyle}
+                ariaLabel="Edit canvas background fill"
               />
 
               {bgFill.kind === 'solid' ? (
                 <div className="color-field">
                   <label htmlFor="bg-solid-color">Background Color</label>
                   <div className="color-control">
-                    <span className="color-hex" translate="no">
-                      {bgFill.color}
-                    </span>
-                    <input
+                    <ColorPickerTrigger
                       id="bg-solid-color"
-                      type="color"
                       value={bgFill.color}
-                      onChange={(e) => setBgFill({ kind: 'solid', color: e.target.value })}
+                      onChange={(hex) => setBgFill({ kind: 'solid', color: hex })}
+                      flowColors={themeFlowColors}
+                      savedStyles={savedColorStyles}
+                      onSaveStyle={onSaveColorStyle}
+                      onDeleteStyle={onDeleteColorStyle}
+                      ariaLabel="Canvas background color"
                     />
                   </div>
                 </div>
@@ -4896,18 +5042,32 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             });
                           }}
                         />
-                        <input
-                          aria-label={`Stop ${idx + 1} color`}
-                          type="color"
+                        <ColorPickerTrigger
+                          compact
+                          showHex={false}
                           value={stop.color}
-                          onChange={(e) =>
+                          alpha={stop.opacity}
+                          onChange={(hex) =>
                             setBgFill({
                               ...bgFill,
                               stops: bgFill.stops.map((s, i) =>
-                                i === idx ? { ...s, color: e.target.value } : s,
+                                i === idx ? { ...s, color: hex } : s,
                               ),
                             })
                           }
+                          onAlphaChange={(opacity) =>
+                            setBgFill({
+                              ...bgFill,
+                              stops: bgFill.stops.map((s, i) =>
+                                i === idx ? { ...s, opacity } : s,
+                              ),
+                            })
+                          }
+                          flowColors={themeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel={`Stop ${idx + 1} color`}
                         />
                         <span className="color-hex" translate="no">
                           {stop.color}
@@ -4968,14 +5128,15 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 <div key={key} className="color-field">
                   <label htmlFor={`tok-${key}`}>{label}</label>
                   <div className="color-control">
-                    <span className="color-hex" translate="no">
-                      {themeTabTheme[key]}
-                    </span>
-                    <input
+                    <ColorPickerTrigger
                       id={`tok-${key}`}
-                      type="color"
                       value={themeTabTheme[key]}
-                      onChange={(e) => onUpdateTheme((t) => ({ ...t, [key]: e.target.value }))}
+                      onChange={(hex) => onUpdateTheme((t) => ({ ...t, [key]: hex }))}
+                      flowColors={themeFlowColors}
+                      savedStyles={savedColorStyles}
+                      onSaveStyle={onSaveColorStyle}
+                      onDeleteStyle={onDeleteColorStyle}
+                      ariaLabel={`${label} color`}
                     />
                   </div>
                 </div>
