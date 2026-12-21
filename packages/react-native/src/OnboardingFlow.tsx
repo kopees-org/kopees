@@ -845,6 +845,7 @@ function BlockRenderer({
 
   const vAlign = inSlot === 'body' ? layout?.verticalAlign ?? 'flow' : 'flow';
   const isPinned = vAlign !== 'flow';
+  const hasOffset = Boolean(layout && (layout.offsetX !== 0 || layout.offsetY !== 0));
 
   const wrapperStyle = {
     opacity: layout ? layout.opacity / 100 : 1,
@@ -865,9 +866,11 @@ function BlockRenderer({
       : inSlot === 'header'
         ? {
             alignSelf: 'center' as const,
+            ...(hasOffset ? { zIndex: 2 } : {}),
           }
         : {
             alignSelf,
+            ...(hasOffset ? { zIndex: 2 } : {}),
             width:
               layout?.widthMode === 'fixed' && layout.widthPx
                 ? layout.widthPx

@@ -24,6 +24,14 @@ import {
   type Theme,
 } from '@kopees/core';
 import type { DevicePreset } from './devices';
+import {
+  buildElementTransform,
+  computeDragPosition,
+  DRAG_ACTIVATION_PX,
+  type DragPositionBus,
+  type RectBox,
+  type SafeAreaBounds,
+} from './shell/dragSnap';
 import { VectorIcon } from './VectorIcons';
 import { MediaRenderer } from './VisualAssets';
 
@@ -32,6 +40,33 @@ export type SelectionTarget =
   | { kind: 'header' }
   | { kind: 'cta' }
   | { kind: 'block'; blockId: string };
+
+const BLOCK_ACCESSIBLE_LABELS: Record<Block['type'], string> = {
+  heading: 'Heading',
+  subtext: 'Subtext',
+  badge: 'Badge',
+  media: 'Media',
+  icon: 'Icon',
+  switch: 'Switch',
+  button: 'Button',
+  spacer: 'Spacer',
+  hero: 'Hero',
+  quiz_single: 'Single Choice Quiz',
+  quiz_multi: 'Multi Choice Quiz',
+  text_input: 'Text Input',
+  social_proof: 'Social Proof',
+  loader: 'Loader',
+  permission: 'Permission',
+  feature_list: 'Feature List',
+  media_showcase: 'Media Showcase',
+  comparison: 'Comparison',
+  paywall_handoff: 'Trial Timeline',
+  custom: 'Custom Block',
+};
+
+export function getDragAccessibleLabel(block: Block): string {
+  return BLOCK_ACCESSIBLE_LABELS[block.type] ?? block.type;
+}
 
 export function hexWithOpacity(hex: string, opacityPct: number): string {
   const clean = hex.replace('#', '');
@@ -170,7 +205,29 @@ interface PhonePreviewProps {
   onSelectTarget?: (target: SelectionTarget) => void;
   onDragStart?: () => void;
   onDragOffset?: (target: SelectionTarget, offsetX: number, offsetY: number) => void;
+  onDragCommit?: (target: SelectionTarget, offsetX: number, offsetY: number) => void;
+  onNudgeTarget?: (target: SelectionTarget, dx: number, dy: number) => void;
+  dragPositionBus?: DragPositionBus;
   onSelectScreen?: (screenId: string) => void;
+}
+
+interface ActiveDragState {
+  target: SelectionTarget;
+  zoneEl: HTMLElement;
+  pointerId: number;
+  startClientX: number;
+  startClientY: number;
+  origX: number;
+  origY: number;
+  lastX: number;
+  lastY: number;
+  baseRect: RectBox;
+  safeArea: SafeAreaBounds;
+  screenCenterX: number;
+  siblingCenterYs: number[];
+  centerXPin: boolean;
+  centerYPin: boolean;
+  activated: boolean;
 }
 
 function getBlockHeaderZone(block: Block): 'left' | 'center' | 'right' {
@@ -194,23 +251,45 @@ export function PhonePreview({
   onSelectTarget,
   onDragStart,
   onDragOffset,
+  onDragCommit,
+  onNudgeTarget,
+  dragPositionBus,
   onSelectScreen,
 }: PhonePreviewProps) {
   const [session, setSession] = useState<FlowSessionState>(() => createFlowSession(flow));
   const [uncontrolledColorMode, setUncontrolledColorMode] = useState<ColorMode | null>(null);
-  const dragRef = useRef<{
-    target: SelectionTarget;
-    startClientX: number;
-    startClientY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
+  const phoneScreenRef = useRef<HTMLDivElement>(null);
+  const statusBarRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const bottomBarRef = useRef<HTMLDivElement>(null);
+  const vGuideRef = useRef<HTMLDivElement>(null);
+  const hGuideRef = useRef<HTMLDivElement>(null);
+  const coordReadoutRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<ActiveDragState | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const pendingClientRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
+  const settleTimersRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     if (interactive) {
       setSession(createFlowSession(flow));
     }
   }, [interactive, flow.id, resetSignal]);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(rafIdRef.current);
+      }
+      for (const id of settleTimersRef.current) {
+        if (typeof window !== 'undefined') window.clearTimeout(id);
+      }
+      settleTimersRef.current.clear();
+      dragPositionBus?.emit(null);
+    };
+  }, [dragPositionBus]);
 
   const activeScreenId = interactive ? session.currentScreenId : selectedScreenId;
   const rawScreen = getScreenById(flow, activeScreenId) ?? flow.screens[0];
@@ -325,10 +404,83 @@ export function PhonePreview({
   const outerHeight = device.height + bezelPad * 2;
 
   const canDirectSelect = !interactive && Boolean(onSelectTarget);
+  const canDragElements = canDirectSelect && Boolean(onDragCommit || onDragOffset);
   const selectZone = (e: React.MouseEvent, target: SelectionTarget) => {
     if (!canDirectSelect) return;
     e.stopPropagation();
+    if (suppressClickRef.current) return;
     onSelectTarget?.(target);
+  };
+
+  const hideDragOverlays = () => {
+    if (vGuideRef.current) vGuideRef.current.style.opacity = '0';
+    if (hGuideRef.current) hGuideRef.current.style.opacity = '0';
+    if (coordReadoutRef.current) coordReadoutRef.current.style.opacity = '0';
+  };
+
+  const applyDragFrame = (drag: ActiveDragState, clientX: number, clientY: number) => {
+    const rawDeltaX = (clientX - drag.startClientX) / scale;
+    const rawDeltaY = (clientY - drag.startClientY) / scale;
+    const res = computeDragPosition({
+      origOffsetX: drag.origX,
+      origOffsetY: drag.origY,
+      rawDeltaX,
+      rawDeltaY,
+      baseRect: drag.baseRect,
+      safeArea: drag.safeArea,
+      screenCenterX: drag.screenCenterX,
+      siblingCenterYs: drag.siblingCenterYs,
+    });
+
+    drag.lastX = res.offsetX;
+    drag.lastY = res.offsetY;
+
+    drag.zoneEl.style.transform =
+      buildElementTransform({
+        centerXPin: drag.centerXPin,
+        centerYPin: drag.centerYPin,
+        offsetX: res.offsetX,
+        offsetY: res.offsetY,
+        lifted: true,
+      }) ?? '';
+
+    const vGuide = vGuideRef.current;
+    if (vGuide) {
+      if (res.snapVerticalCenterX !== null) {
+        vGuide.style.transform = `translate3d(${Math.round(res.snapVerticalCenterX)}px, 0, 0)`;
+        vGuide.style.opacity = '1';
+      } else {
+        vGuide.style.opacity = '0';
+      }
+    }
+
+    const hGuide = hGuideRef.current;
+    if (hGuide) {
+      if (res.snapHorizontalCenterY !== null) {
+        hGuide.style.transform = `translate3d(0, ${Math.round(res.snapHorizontalCenterY)}px, 0)`;
+        hGuide.style.opacity = '1';
+      } else {
+        hGuide.style.opacity = '0';
+      }
+    }
+
+    const readout = coordReadoutRef.current;
+    if (readout) {
+      readout.textContent = `${res.offsetX}  ${res.offsetY}`;
+      const rx = Math.max(38, Math.min(device.width - 38, Math.round(res.visualCenterX)));
+      const ry = Math.max(48, Math.min(device.height - 32, Math.round(res.visualBottomY + 8)));
+      readout.style.transform = `translate3d(${rx}px, ${ry}px, 0) translateX(-50%)`;
+      readout.style.opacity = '1';
+    }
+
+    dragPositionBus?.emit({
+      screenId: screen.id,
+      target: drag.target,
+      offsetX: res.offsetX,
+      offsetY: res.offsetY,
+    });
+
+    return res;
   };
 
   const startDrag = (
@@ -336,34 +488,208 @@ export function PhonePreview({
     target: SelectionTarget,
     origX: number,
     origY: number,
+    slot: BlockSlot | 'cta',
   ) => {
-    if (!canDirectSelect || !onDragOffset) return;
+    if (!canDragElements || e.button !== 0) return;
     e.stopPropagation();
-    e.preventDefault();
-    onDragStart?.();
+
+    const triggerEl = e.currentTarget as HTMLElement;
+    const zoneEl = triggerEl.closest<HTMLElement>('[data-drag-id]');
+    const screenEl = phoneScreenRef.current;
+    if (!zoneEl || !screenEl) return;
+
+    // Clear any in-flight settle transition before measuring true resting bounds
+    zoneEl.classList.remove('is-settling');
+
+    const screenRect = screenEl.getBoundingClientRect();
+    const zoneRect = zoneEl.getBoundingClientRect();
+    const localLeft = (zoneRect.left - screenRect.left) / scale;
+    const localTop = (zoneRect.top - screenRect.top) / scale;
+    const baseRect: RectBox = {
+      left: localLeft - origX,
+      top: localTop - origY,
+      width: zoneRect.width / scale,
+      height: zoneRect.height / scale,
+    };
+
+    const statusBottom = statusBarRef.current
+      ? (statusBarRef.current.getBoundingClientRect().bottom - screenRect.top) / scale
+      : 44;
+    const bottomBarTop = bottomBarRef.current
+      ? (bottomBarRef.current.getBoundingClientRect().top - screenRect.top) / scale
+      : device.height - 24;
+    const footerTop = footerRef.current
+      ? (footerRef.current.getBoundingClientRect().top - screenRect.top) / scale
+      : bottomBarTop;
+    const bodyTop = bodyRef.current
+      ? (bodyRef.current.getBoundingClientRect().top - screenRect.top) / scale
+      : statusBottom + 4;
+    const bodyBottom = bodyRef.current
+      ? (bodyRef.current.getBoundingClientRect().bottom - screenRect.top) / scale
+      : footerTop - 4;
+
+    const safeArea: SafeAreaBounds = {
+      left: 8,
+      right: device.width - 8,
+      top: slot === 'body' ? Math.max(statusBottom + 4, bodyTop + 2) : slot === 'header' ? statusBottom : statusBottom + 4,
+      bottom:
+        slot === 'footer' || slot === 'cta'
+          ? bottomBarTop - 2
+          : slot === 'body'
+            ? Math.max(bodyTop + 40, Math.min(footerTop - 4, bodyBottom - 2))
+            : Math.max(statusBottom + 48, footerTop - 4),
+    };
+
+    const siblingCenterYs: number[] = [];
+    const siblings = screenEl.querySelectorAll<HTMLElement>('[data-drag-id]');
+    siblings.forEach((sib) => {
+      if (sib === zoneEl) return;
+      const r = sib.getBoundingClientRect();
+      if (r.height <= 0) return;
+      siblingCenterYs.push((r.top + r.height / 2 - screenRect.top) / scale);
+    });
+
     dragRef.current = {
       target,
+      zoneEl,
+      pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX,
       origY,
+      lastX: origX,
+      lastY: origY,
+      baseRect,
+      safeArea,
+      screenCenterX: device.width / 2,
+      siblingCenterYs,
+      centerXPin: zoneEl.dataset.centerXPin === '1',
+      centerYPin: zoneEl.dataset.centerYPin === '1',
+      activated: false,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+
+    try {
+      triggerEl.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events in tests may not support capture
+    }
   };
 
   const moveDrag = (e: React.PointerEvent) => {
-    if (!dragRef.current || !onDragOffset) return;
-    const dx = Math.round((e.clientX - dragRef.current.startClientX) / scale);
-    const dy = Math.round((e.clientY - dragRef.current.startClientY) / scale);
-    const nextX = Math.max(-160, Math.min(160, dragRef.current.origX + dx));
-    const nextY = Math.max(-160, Math.min(160, dragRef.current.origY + dy));
-    onDragOffset(dragRef.current.target, nextX, nextY);
+    const drag = dragRef.current;
+    if (!drag) return;
+    pendingClientRef.current = { x: e.clientX, y: e.clientY };
+
+    if (!drag.activated) {
+      const dist = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
+      if (dist < DRAG_ACTIVATION_PX) return;
+      drag.activated = true;
+      suppressClickRef.current = true;
+      onSelectTarget?.(drag.target);
+      drag.zoneEl.classList.remove('is-settling');
+      drag.zoneEl.classList.add('is-dragging');
+      phoneScreenRef.current?.classList.add('is-phone-dragging');
+    }
+
+    if (rafIdRef.current === null && typeof window !== 'undefined') {
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        const active = dragRef.current;
+        const pt = pendingClientRef.current;
+        if (!active || !pt || !active.activated) return;
+        applyDragFrame(active, pt.x, pt.y);
+      });
+    }
   };
 
-  const endDrag = (e: React.PointerEvent) => {
-    if (!dragRef.current) return;
+  const finishDrag = (e: React.PointerEvent, cancelled: boolean) => {
+    const drag = dragRef.current;
+    if (!drag) return;
     dragRef.current = null;
-    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    pendingClientRef.current = null;
+
+    if (rafIdRef.current !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+
+    const triggerEl = e.currentTarget as HTMLElement;
+    try {
+      if (triggerEl.hasPointerCapture?.(drag.pointerId)) {
+        triggerEl.releasePointerCapture(drag.pointerId);
+      }
+    } catch {
+      // Ignore if capture was already released
+    }
+
+    hideDragOverlays();
+    phoneScreenRef.current?.classList.remove('is-phone-dragging');
+    dragPositionBus?.emit(null);
+    drag.zoneEl.classList.remove('is-dragging');
+
+    if (drag.activated) {
+      const finalRes = cancelled
+        ? null
+        : computeDragPosition({
+            origOffsetX: drag.origX,
+            origOffsetY: drag.origY,
+            rawDeltaX: (e.clientX - drag.startClientX) / scale,
+            rawDeltaY: (e.clientY - drag.startClientY) / scale,
+            baseRect: drag.baseRect,
+            safeArea: drag.safeArea,
+            screenCenterX: drag.screenCenterX,
+            siblingCenterYs: drag.siblingCenterYs,
+          });
+      const finalX = finalRes ? finalRes.offsetX : drag.origX;
+      const finalY = finalRes ? finalRes.offsetY : drag.origY;
+
+      drag.zoneEl.classList.add('is-settling');
+      drag.zoneEl.style.transform =
+        buildElementTransform({
+          centerXPin: drag.centerXPin,
+          centerYPin: drag.centerYPin,
+          offsetX: finalX,
+          offsetY: finalY,
+          lifted: false,
+        }) ?? '';
+
+      const zoneEl = drag.zoneEl;
+      if (typeof window !== 'undefined') {
+        const timerId = window.setTimeout(() => {
+          zoneEl.classList.remove('is-settling');
+          settleTimersRef.current.delete(timerId);
+        }, 175);
+        settleTimersRef.current.add(timerId);
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      } else {
+        suppressClickRef.current = false;
+      }
+
+      if (!cancelled && (finalX !== drag.origX || finalY !== drag.origY)) {
+        if (onDragCommit) {
+          onDragCommit(drag.target, finalX, finalY);
+        } else {
+          onDragStart?.();
+          onDragOffset?.(drag.target, finalX, finalY);
+        }
+      }
+    }
+  };
+
+  const endDrag = (e: React.PointerEvent) => finishDrag(e, false);
+  const cancelDrag = (e: React.PointerEvent) => finishDrag(e, true);
+
+  const handleElementKeyDown = (e: React.KeyboardEvent, target: SelectionTarget) => {
+    if (!canDirectSelect || !onNudgeTarget) return;
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const step = e.shiftKey ? 10 : 1;
+    const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+    const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+    onNudgeTarget(target, dx, dy);
   };
 
   const animClass = `anim-${screen.animation?.transition ?? 'slide_left'}`;
@@ -407,6 +733,7 @@ export function PhonePreview({
         aria-label={`${device.label} (${device.platform === 'ios' ? 'iOS' : 'Android'}) preview`}
       >
         <div
+          ref={phoneScreenRef}
           className="phone-screen"
           style={{
             borderRadius: device.screenRadius,
@@ -451,7 +778,7 @@ export function PhonePreview({
           )}
 
           {/* OS Status Bar */}
-          <div className={`os-statusbar ${device.platform}`} aria-hidden="true">
+          <div ref={statusBarRef} className={`os-statusbar ${device.platform}`} aria-hidden="true">
             <span className="os-time">{device.platform === 'ios' ? '9:41' : '12:00'}</span>
             {device.notchStyle === 'island' && <div className="os-island" />}
             {device.notchStyle === 'punchhole' && <div className="os-punchhole" />}
@@ -544,16 +871,20 @@ export function PhonePreview({
                       }
                       modePillPrefix={modePillPrefix}
                       onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
+                      onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                       onStartDrag={(e) =>
                         startDrag(
                           e,
                           { kind: 'block', blockId: block.id },
                           block.layout?.offsetX ?? 0,
                           block.layout?.offsetY ?? 0,
+                          'header',
                         )
                       }
                       onMoveDrag={moveDrag}
                       onEndDrag={endDrag}
+                      onCancelDrag={cancelDrag}
+                      onKeyDown={(e) => handleElementKeyDown(e, { kind: 'block', blockId: block.id })}
                       t={t}
                       onSetAnswer={setAnswer}
                       onNext={handleNext}
@@ -582,16 +913,20 @@ export function PhonePreview({
                         }
                         modePillPrefix={modePillPrefix}
                         onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
+                        onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                         onStartDrag={(e) =>
                           startDrag(
                             e,
                             { kind: 'block', blockId: block.id },
                             block.layout?.offsetX ?? 0,
                             block.layout?.offsetY ?? 0,
+                            'header',
                           )
                         }
                         onMoveDrag={moveDrag}
                         onEndDrag={endDrag}
+                        onCancelDrag={cancelDrag}
+                        onKeyDown={(e) => handleElementKeyDown(e, { kind: 'block', blockId: block.id })}
                         t={t}
                         onSetAnswer={setAnswer}
                         onNext={handleNext}
@@ -638,16 +973,20 @@ export function PhonePreview({
                       }
                       modePillPrefix={modePillPrefix}
                       onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
+                      onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                       onStartDrag={(e) =>
                         startDrag(
                           e,
                           { kind: 'block', blockId: block.id },
                           block.layout?.offsetX ?? 0,
                           block.layout?.offsetY ?? 0,
+                          'header',
                         )
                       }
                       onMoveDrag={moveDrag}
                       onEndDrag={endDrag}
+                      onCancelDrag={cancelDrag}
+                      onKeyDown={(e) => handleElementKeyDown(e, { kind: 'block', blockId: block.id })}
                       t={t}
                       onSetAnswer={setAnswer}
                       onNext={handleNext}
@@ -675,6 +1014,7 @@ export function PhonePreview({
 
               {/* Composable Independent Body Layers */}
               <div
+                ref={bodyRef}
                 key={`${screen.id}-${screen.animation?.transition ?? 'none'}-${animationReplayKey}`}
                 data-slot="body"
                 className={`phone-body ${animClass}`}
@@ -702,16 +1042,20 @@ export function PhonePreview({
                       isSelected={isBlockSelected}
                       modePillPrefix={modePillPrefix}
                       onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
+                      onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                       onStartDrag={(e) =>
                         startDrag(
                           e,
                           { kind: 'block', blockId: block.id },
                           block.layout?.offsetX ?? 0,
                           block.layout?.offsetY ?? 0,
+                          'body',
                         )
                       }
                       onMoveDrag={moveDrag}
                       onEndDrag={endDrag}
+                      onCancelDrag={cancelDrag}
+                      onKeyDown={(e) => handleElementKeyDown(e, { kind: 'block', blockId: block.id })}
                       t={t}
                       onSetAnswer={setAnswer}
                       onNext={handleNext}
@@ -723,7 +1067,7 @@ export function PhonePreview({
 
               {/* Selectable & Draggable Footer Dock (Custom Footer Blocks + Built-In CTA) */}
               {showFooterRegion && (
-                <div data-slot="footer" className="phone-footer">
+                <div ref={footerRef} data-slot="footer" className="phone-footer">
                   {footerBlocks.map((block) => {
                     const isBlockSelected =
                       canDirectSelect && selection.kind === 'block' && selection.blockId === block.id;
@@ -741,16 +1085,20 @@ export function PhonePreview({
                         isSelected={isBlockSelected}
                         modePillPrefix={modePillPrefix}
                         onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
+                        onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                         onStartDrag={(e) =>
                           startDrag(
                             e,
                             { kind: 'block', blockId: block.id },
                             block.layout?.offsetX ?? 0,
                             block.layout?.offsetY ?? 0,
+                            'footer',
                           )
                         }
                         onMoveDrag={moveDrag}
                         onEndDrag={endDrag}
+                        onCancelDrag={cancelDrag}
+                        onKeyDown={(e) => handleElementKeyDown(e, { kind: 'block', blockId: block.id })}
                         t={t}
                         onSetAnswer={setAnswer}
                         onNext={handleNext}
@@ -762,6 +1110,7 @@ export function PhonePreview({
                   {!screen.hideCta && (
                     <div className="phone-footer-cta-row" style={{ justifyContent: ctaJustify }}>
                       <div
+                        data-drag-id="cta"
                         className={`cta-wrap ${canDirectSelect ? 'selectable-zone' : ''} ${
                           canDirectSelect && selection.kind === 'cta' ? 'zone-selected' : ''
                         }`}
@@ -772,22 +1121,57 @@ export function PhonePreview({
                               : ctaStyle?.widthMode === 'hug'
                                 ? 'auto'
                                 : '100%',
-                          transform: `translate(${ctaStyle?.offsetX ?? 0}px, ${ctaStyle?.offsetY ?? 0}px)`,
+                          transform: buildElementTransform({
+                            offsetX: ctaStyle?.offsetX ?? 0,
+                            offsetY: ctaStyle?.offsetY ?? 0,
+                          }),
                         }}
                         onClick={(e) => selectZone(e, { kind: 'cta' })}
                       >
+                        {canDirectSelect && (
+                          <button
+                            type="button"
+                            className="zone-move-btn"
+                            aria-label="Move Primary CTA (arrow keys nudge)"
+                            onClick={(e) => selectZone(e, { kind: 'cta' })}
+                            onFocus={() => onSelectTarget?.({ kind: 'cta' })}
+                            onKeyDown={(e) => handleElementKeyDown(e, { kind: 'cta' })}
+                            onPointerDown={(e) =>
+                              startDrag(
+                                e,
+                                { kind: 'cta' },
+                                ctaStyle?.offsetX ?? 0,
+                                ctaStyle?.offsetY ?? 0,
+                                'cta',
+                              )
+                            }
+                            onPointerMove={moveDrag}
+                            onPointerUp={endDrag}
+                            onPointerCancel={cancelDrag}
+                          />
+                        )}
                         {canDirectSelect && selection.kind === 'cta' && (
                           <div className="zone-pill-bar">
                             <span
                               className="zone-drag-handle"
                               title="Drag to move CTA"
                               onPointerDown={(e) =>
-                                startDrag(e, { kind: 'cta' }, ctaStyle?.offsetX ?? 0, ctaStyle?.offsetY ?? 0)
+                                startDrag(
+                                  e,
+                                  { kind: 'cta' },
+                                  ctaStyle?.offsetX ?? 0,
+                                  ctaStyle?.offsetY ?? 0,
+                                  'cta',
+                                )
                               }
                               onPointerMove={moveDrag}
                               onPointerUp={endDrag}
+                              onPointerCancel={cancelDrag}
                             >
-                              ⋮⋮ {modePillPrefix}CTA ({ctaStyle?.offsetX ?? 0}, {ctaStyle?.offsetY ?? 0})
+                              ⋮⋮ {modePillPrefix}CTA
+                              {(ctaStyle?.offsetX ?? 0) !== 0 || (ctaStyle?.offsetY ?? 0) !== 0
+                                ? ` (${ctaStyle?.offsetX ?? 0}, ${ctaStyle?.offsetY ?? 0})`
+                                : ''}
                             </span>
                           </div>
                         )}
@@ -797,6 +1181,7 @@ export function PhonePreview({
                         >
                           <button
                             type="button"
+                            tabIndex={canDirectSelect ? -1 : undefined}
                             disabled={interactive && !canContinue}
                             onClick={(e) => {
                               if (canDirectSelect) {
@@ -829,7 +1214,15 @@ export function PhonePreview({
             </>
           )}
 
-          <div className="os-bottom-bar" aria-hidden="true">
+          {canDirectSelect && (
+            <>
+              <div ref={vGuideRef} className="drag-snap-guide is-vertical" aria-hidden="true" />
+              <div ref={hGuideRef} className="drag-snap-guide is-horizontal" aria-hidden="true" />
+              <div ref={coordReadoutRef} className="drag-coord-readout tabular" aria-hidden="true" />
+            </>
+          )}
+
+          <div ref={bottomBarRef} className="os-bottom-bar" aria-hidden="true">
             <div className={`os-home-pill ${device.platform}`} />
           </div>
         </div>
@@ -850,9 +1243,12 @@ function PreviewBlock({
   isSelected,
   modePillPrefix,
   onSelect,
+  onFocusSelect,
   onStartDrag,
   onMoveDrag,
   onEndDrag,
+  onCancelDrag,
+  onKeyDown,
   t,
   onSetAnswer,
   onNext,
@@ -869,9 +1265,12 @@ function PreviewBlock({
   isSelected: boolean;
   modePillPrefix: string;
   onSelect: (e: React.MouseEvent) => void;
+  onFocusSelect: () => void;
   onStartDrag: (e: React.PointerEvent) => void;
   onMoveDrag: (e: React.PointerEvent) => void;
   onEndDrag: (e: React.PointerEvent) => void;
+  onCancelDrag: (e: React.PointerEvent) => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
   t: (s: string) => string;
   onSetAnswer: (key: string, val: string | string[] | boolean) => void;
   onNext: (override?: AnswerMap) => void;
@@ -917,11 +1316,7 @@ function PreviewBlock({
     isPinned &&
     (layout?.widthMode === 'fixed' || layout?.widthMode === 'hug') &&
     layout?.horizontalAlign === 'center';
-
-  const pinTransformParts: string[] = [];
-  if (isHorizCenteredPin) pinTransformParts.push('translateX(-50%)');
-  if (isPinned && vAlign === 'center') pinTransformParts.push('translateY(-50%)');
-  if (ox !== 0 || oy !== 0) pinTransformParts.push(`translate(${ox}px, ${oy}px)`);
+  const isVertCenteredPin = isPinned && vAlign === 'center';
 
   const blockStyle: React.CSSProperties = {
     opacity: layout ? layout.opacity / 100 : 1,
@@ -934,6 +1329,7 @@ function PreviewBlock({
               ? `${layout.widthPx}px`
               : 'fit-content',
           flexShrink: 0,
+          ...(isSelected ? { zIndex: 20 } : ox !== 0 || oy !== 0 ? { zIndex: 4 } : {}),
         }
       : isPinned
         ? {
@@ -949,6 +1345,7 @@ function PreviewBlock({
                   : 'auto',
           }
         : {
+            ...(isSelected ? { zIndex: 20 } : ox !== 0 || oy !== 0 ? { zIndex: 4 } : {}),
             width:
               layout?.widthMode === 'fixed' && layout.widthPx
                 ? `${layout.widthPx}px`
@@ -962,7 +1359,12 @@ function PreviewBlock({
                   ? 'flex-end'
                   : 'center',
           }),
-    transform: pinTransformParts.length > 0 ? pinTransformParts.join(' ') : undefined,
+    transform: buildElementTransform({
+      centerXPin: isHorizCenteredPin,
+      centerYPin: isVertCenteredPin,
+      offsetX: ox,
+      offsetY: oy,
+    }),
     ...buildEffectStyle(layout?.effect),
   };
 
@@ -1849,22 +2251,42 @@ function PreviewBlock({
     }
   })();
 
+  const accessibleName = getDragAccessibleLabel(block);
+
   return (
     <div
+      data-drag-id={block.id}
+      data-center-x-pin={isHorizCenteredPin ? '1' : undefined}
+      data-center-y-pin={isVertCenteredPin ? '1' : undefined}
       className={`block-zone ${canDirectSelect ? 'selectable-zone' : ''} ${
         isSelected ? 'zone-selected' : ''
       }`}
       style={blockStyle}
       onClick={onSelect}
     >
+      {canDirectSelect && (
+        <button
+          type="button"
+          className="zone-move-btn"
+          aria-label={`Move ${accessibleName} (arrow keys nudge)`}
+          onClick={onSelect}
+          onFocus={onFocusSelect}
+          onKeyDown={onKeyDown}
+          onPointerDown={onStartDrag}
+          onPointerMove={onMoveDrag}
+          onPointerUp={onEndDrag}
+          onPointerCancel={onCancelDrag}
+        />
+      )}
       {isSelected && (
         <div className={`zone-pill-bar ${inHeader ? 'zone-pill-below' : ''}`}>
           <span
             className="zone-drag-handle"
-            title="Drag to move this element"
+            title={`Drag to move ${accessibleName}`}
             onPointerDown={onStartDrag}
             onPointerMove={onMoveDrag}
             onPointerUp={onEndDrag}
+            onPointerCancel={onCancelDrag}
             translate="no"
           >
             ⋮⋮ {modePillPrefix}
@@ -1873,12 +2295,17 @@ function PreviewBlock({
           </span>
         </div>
       )}
-      <ElementMotionShell
-        animation={layout?.animation}
-        replayKey={`${block.id}-${screenReplayBase}-${layout?.animation?.entrance ?? 'none'}-${layout?.animation?.durationMs ?? 0}-${layout?.animation?.delayMs ?? 0}-${layout?.animation?.easing ?? 'ease_out'}`}
+      <div
+        className={canDirectSelect ? 'zone-preview-inert' : undefined}
+        inert={canDirectSelect ? true : undefined}
       >
-        {inner}
-      </ElementMotionShell>
+        <ElementMotionShell
+          animation={layout?.animation}
+          replayKey={`${block.id}-${screenReplayBase}-${layout?.animation?.entrance ?? 'none'}-${layout?.animation?.durationMs ?? 0}-${layout?.animation?.delayMs ?? 0}-${layout?.animation?.easing ?? 'ease_out'}`}
+        >
+          {inner}
+        </ElementMotionShell>
+      </div>
     </div>
   );
 }

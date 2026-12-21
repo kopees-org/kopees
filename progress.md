@@ -902,6 +902,31 @@ User feedback: show official logos wherever the app names a platform, and make t
   - `npm test`: **255 tests in 33 files pass** (8 new tests in `apps/studio/src/shell/colorPicker.test.tsx`).
   - Studio bundle: initial `81.2 kB` gzip, editor `183.0 kB` gzip (budget `250 kB`).
 
+### Iteration 50: Device frame headers & 60 fps drag-to-move with snapping guides (Phase 2b, step U.6)
+
+- **Schema parity (`sdui-block-change` checklist):**
+  - `packages/core/src/schema.ts`: exported `ELEMENT_OFFSET_X_LIMIT` (`480`) and `ELEMENT_OFFSET_Y_LIMIT` (`800`) and expanded `ElementLayoutSchema`, `ElementLayoutOverrideSchema`, `CtaStyleSchema`, and `CtaStyleOverrideSchema` `offsetX`/`offsetY` bounds (keeping `.default(0)` so older flows preserve their stacked layout).
+  - `packages/react-native/src/OnboardingFlow.tsx`: elevated `zIndex: 2` for blocks with non-zero offsets alongside `translateX`/`translateY` parity with Studio.
+  - `packages/mcp`: `update_element_layout` inherits expanded limits automatically; verified full-screen safe-area offsets + `resetPosition` in `packages/mcp/src/mcp.test.ts`.
+  - Added patch changeset `.changeset/u6-expanded-element-offsets.md` for `@kopees/core` and `@kopees/react-native`.
+- **Device frame headers (`apps/studio/src/shell/DeviceFrameHeader.tsx`, `App.tsx`, `FlowCanvas.tsx`):**
+  - Added compact header bar above the phone frame in Device view (`▷ Screen name`, `Device · width`, quick `+` add-element button).
+  - Upgraded Flow Map artboard headers in `FlowCanvas.tsx` with matching Play preview trigger, tabular device width chip, and quick `+` add-element action.
+- **60 fps drag-to-move, snapping guides, live readout & accessible keyboard nudging (`apps/studio/src/shell/dragSnap.ts`, `PhonePreview.tsx`, `Inspector.tsx`, `App.tsx`, `shell.css`):**
+  - Pointer capture directly on each element's semantic `<button class="zone-move-btn" aria-label="Move <Name> (arrow keys nudge)">` in Edit mode (`!interactive`), with 3px drag activation threshold so clicks select cleanly without pushing undo snapshots.
+  - Zero React re-renders during drag: DOM rects measured once on `pointerdown`, updates written once per `requestAnimationFrame` as GPU-composited `translate3d(...) scale(1.03)` with soft lift shadow, `grabbing` cursor, `1.5px` accent outline, and a `160ms cubic-bezier(.2,.8,.2,1)` settle transition on drop (`transition: none` under `prefers-reduced-motion`).
+  - Pure snapping & clamping (`computeDragPosition`): snaps element horizontal centre to screen vertical centre within `6px`, snaps element vertical centre to closest sibling horizontal centre line within `5px`, displays 1px `#ff5577` guide lines only while snapped, clamps strictly inside the phone safe area, and shows a live accent `x  y` readout below the dragged element.
+  - `DragPositionBus` + `LiveOffsetFields` in `Inspector.tsx` keep Style panel X/Y inputs live during drag without re-rendering the editor.
+  - Keyboard nudging: `1px` (`10px` with `Shift`), collapsing consecutive nudges on the same target (within 650ms idle) into one undo snapshot; one drag = one undo snapshot.
+- **Self-review findings & fixes:**
+  - Tightened body-block safe-area clamping in `PhonePreview.tsx` to measure the visible `.phone-body` viewport so dragged elements never clip under `.phone-topbar` or `.phone-footer`.
+  - Cleared any in-flight `.is-settling` transition before measuring `zoneEl.getBoundingClientRect()` on drag start so rapid consecutive drags measure true un-scaled bounds.
+  - Marked Edit-mode inner preview content `inert` + `pointer-events: none` so Tab order lands cleanly once per element on `.zone-move-btn`.
+- **Verification:**
+  - `npm run build`, `npm run typecheck` (including `worker/tsconfig.json`), and `examples/expo-demo` `npx tsc --noEmit` pass cleanly.
+  - `npm test`: **265 tests in 34 files pass** (9 new tests in `apps/studio/src/shell/dragAndHeaders.test.tsx`, plus new offset parity tests in `@kopees/core` and `@kopees/mcp`).
+  - Studio bundle: initial `81.2 kB` gzip, editor `186.5 kB` gzip (budget `250 kB`).
+
 
 
 

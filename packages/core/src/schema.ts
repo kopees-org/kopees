@@ -125,11 +125,14 @@ export const ElementAnimationSchema = z.object({
 });
 export type ElementAnimation = z.infer<typeof ElementAnimationSchema>;
 
+export const ELEMENT_OFFSET_X_LIMIT = 480;
+export const ELEMENT_OFFSET_Y_LIMIT = 800;
+
 export const ElementLayoutSchema = z.object({
   horizontalAlign: z.enum(['left', 'center', 'right']).default('center'),
   verticalAlign: z.enum(['flow', 'top', 'center', 'bottom']).default('flow'),
-  offsetX: z.number().min(-180).max(180).default(0),
-  offsetY: z.number().min(-180).max(180).default(0),
+  offsetX: z.number().min(-ELEMENT_OFFSET_X_LIMIT).max(ELEMENT_OFFSET_X_LIMIT).default(0),
+  offsetY: z.number().min(-ELEMENT_OFFSET_Y_LIMIT).max(ELEMENT_OFFSET_Y_LIMIT).default(0),
   widthMode: z.enum(['fill', 'hug', 'fixed']).default('fill'),
   widthPx: z.number().min(48).max(440).optional(),
   heightPx: z.number().min(20).max(520).optional(),
@@ -150,8 +153,8 @@ export type ElementLayout = z.infer<typeof ElementLayoutSchema>;
 export const ElementLayoutOverrideSchema = z.object({
   horizontalAlign: z.enum(['left', 'center', 'right']).optional(),
   verticalAlign: z.enum(['flow', 'top', 'center', 'bottom']).optional(),
-  offsetX: z.number().min(-180).max(180).optional(),
-  offsetY: z.number().min(-180).max(180).optional(),
+  offsetX: z.number().min(-ELEMENT_OFFSET_X_LIMIT).max(ELEMENT_OFFSET_X_LIMIT).optional(),
+  offsetY: z.number().min(-ELEMENT_OFFSET_Y_LIMIT).max(ELEMENT_OFFSET_Y_LIMIT).optional(),
   widthMode: z.enum(['fill', 'hug', 'fixed']).optional(),
   widthPx: z.number().min(48).max(440).nullable().optional(),
   heightPx: z.number().min(20).max(520).nullable().optional(),
@@ -179,8 +182,8 @@ export type ScreenAnimation = z.infer<typeof ScreenAnimationSchema>;
 
 export const CtaStyleSchema = z.object({
   horizontalAlign: z.enum(['left', 'center', 'right']).default('center'),
-  offsetX: z.number().min(-140).max(140).default(0),
-  offsetY: z.number().min(-140).max(140).default(0),
+  offsetX: z.number().min(-ELEMENT_OFFSET_X_LIMIT).max(ELEMENT_OFFSET_X_LIMIT).default(0),
+  offsetY: z.number().min(-ELEMENT_OFFSET_Y_LIMIT).max(ELEMENT_OFFSET_Y_LIMIT).default(0),
   widthMode: z.enum(['fill', 'hug', 'fixed']).default('fill'),
   widthPx: z.number().min(96).max(400).optional(),
   heightPx: z.number().min(40).max(76).default(52),
@@ -196,8 +199,8 @@ export type CtaStyle = z.infer<typeof CtaStyleSchema>;
 
 export const CtaStyleOverrideSchema = z.object({
   horizontalAlign: z.enum(['left', 'center', 'right']).optional(),
-  offsetX: z.number().min(-140).max(140).optional(),
-  offsetY: z.number().min(-140).max(140).optional(),
+  offsetX: z.number().min(-ELEMENT_OFFSET_X_LIMIT).max(ELEMENT_OFFSET_X_LIMIT).optional(),
+  offsetY: z.number().min(-ELEMENT_OFFSET_Y_LIMIT).max(ELEMENT_OFFSET_Y_LIMIT).optional(),
   widthMode: z.enum(['fill', 'hug', 'fixed']).optional(),
   widthPx: z.number().min(96).max(400).nullable().optional(),
   heightPx: z.number().min(40).max(76).optional(),

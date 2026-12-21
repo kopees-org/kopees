@@ -2150,3 +2150,231 @@ body.is-resizing-panel {
   flex: 1;
   min-width: 0;
 }
+
+/* ==========================================================================
+   U.6: Device Frame Headers & 60fps Drag-to-Move with Snapping Guides
+   ========================================================================== */
+
+.center-stage {
+  padding: 18px 24px 80px;
+}
+
+.device-frame-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto 0;
+}
+
+.device-frame-stack > .phone-stage-box {
+  margin: 0;
+}
+
+.device-frame-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 2px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+}
+
+.device-frame-header.is-selected .device-frame-title {
+  color: var(--accent-bright);
+}
+
+.device-frame-header-left,
+.device-frame-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.device-frame-title {
+  border: 0;
+  padding: 2px 5px;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.device-frame-title:hover {
+  background: var(--panel-hover);
+}
+
+.device-frame-title:focus-visible,
+.device-frame-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.device-frame-spec {
+  font-size: var(--ui-text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.device-frame-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease), border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.device-frame-icon-btn:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.device-frame-icon-btn.is-active {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.flowmap-device-chip {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--panel-elevated);
+  border: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+
+/* Direct selection, accessible move button & 60fps drag lift/settle */
+.phone-screen.is-phone-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.selectable-zone {
+  outline: 1.5px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 110ms var(--ui-ease), box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.selectable-zone:hover {
+  outline: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.selectable-zone.zone-selected {
+  outline: 1.5px solid var(--accent);
+}
+
+.selectable-zone.is-dragging {
+  outline: 1.5px solid var(--accent);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+  z-index: 40 !important;
+  cursor: grabbing;
+  transition: none;
+  will-change: transform;
+}
+
+.selectable-zone.is-dragging .zone-move-btn {
+  cursor: grabbing;
+}
+
+.selectable-zone.is-dragging .zone-pill-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.selectable-zone.is-settling {
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.zone-move-btn {
+  position: absolute;
+  inset: -2px;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.zone-move-btn:active {
+  cursor: grabbing;
+}
+
+.zone-move-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.zone-preview-inert {
+  pointer-events: none;
+}
+
+/* 1px #ff5577 snap guides & live accent x y readout (GPU-composited only) */
+.drag-snap-guide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  background: #ff5577;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.drag-snap-guide.is-vertical {
+  width: 1px;
+  height: 100%;
+}
+
+.drag-snap-guide.is-horizontal {
+  width: 100%;
+  height: 1px;
+}
+
+.drag-coord-readout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 55;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #0074e0;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: pre;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selectable-zone.is-settling {
+    transition: none;
+  }
+}
