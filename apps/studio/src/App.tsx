@@ -1,5 +1,7 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import { AgentPanel, type AgentTurnHooks } from './agent/AgentPanel';
+import { fetchAgentStatus, type AgentStatus } from './agent/agentClient';
 import { AccountMenu } from './AccountMenu';
 import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
 import { CanvasViewBar } from './shell/CanvasViewBar';
@@ -264,6 +266,9 @@ export function App() {
   const [publishing, setPublishing] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState>({ kind: 'idle', msg: '' });
   const [mcpLiveConnected, setMcpLiveConnected] = useState<boolean>(false);
+  // Studio AI agent: the tab shows only when the server has an AI key (GET /v1/agent/status).
+  const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
+  const [agentOpen, setAgentOpen] = useState<boolean>(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const closeKeys = useCallback(() => setKeysOpen(false), []);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
@@ -379,6 +384,44 @@ export function App() {
     setIsDirty(true);
   }, []);
 
+  const refreshAgentStatus = useCallback(() => {
+    void fetchAgentStatus().then((status) => setAgentStatus(status?.enabled ? status : null));
+  }, []);
+
+  // Asks again whenever the live connection comes up (a key may have just been entered).
+  useEffect(() => {
+    refreshAgentStatus();
+  }, [mcpLiveConnected, refreshAgentStatus]);
+
+  /** An agent turn's edits become one Studio undo step, and "Undo all" restores the draft from before it. */
+  const agentTurnHooks = useMemo<AgentTurnHooks<{ before: Flow; pastBefore: Flow[] }>>(
+    () => ({
+      beginTurn: async () => {
+        const h = historyRef.current;
+        // The agent reads the server's draft: send the latest canvas edits first.
+        await apiFetch('/v1/workspace', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            flow: h.present,
+            source: 'studio',
+            actor: 'studio',
+            summary: 'Studio canvas edit',
+            studioState: studioStateRef.current,
+            pushHistory: false,
+          }),
+        }).catch(() => undefined);
+        return { before: h.present, pastBefore: h.past };
+      },
+      endTurn: (token, changed) => {
+        if (!changed) return;
+        setHistory((h) => ({ past: [...token.pastBefore.slice(-49), token.before], present: h.present, future: [] }));
+      },
+      revertTurn: (token) => commitFlow(() => token.before),
+    }),
+    [commitFlow],
+  );
+
   const undo = useCallback(() => {
     setHistory((h) => {
       if (h.past.length === 0) return h;
@@ -481,10 +524,13 @@ export function App() {
           payload.summary.startsWith('Updated Studio view'),
         );
         setIsDirty(true);
-        setToast({
-          kind: 'undo',
-          msg: `MCP (${payload.actor}): ${payload.summary}`,
-        });
+        // The Agent tab shows its own steps; other MCP clients get a toast.
+        if (payload.actor !== 'studio-agent') {
+          setToast({
+            kind: 'undo',
+            msg: `MCP (${payload.actor}): ${payload.summary}`,
+          });
+        }
         setTimeout(() => {
           suppressOutboundRef.current = false;
         }, 120);
@@ -2405,7 +2451,29 @@ export function App() {
           onChangeColorMode={handleThemeColorModeChange}
           onChangeEditModeScope={handleChangeEditModeScope}
           onSelectTarget={handleSelectTarget}
-          onChangeTab={setTab}
+          onChangeTab={(next) => {
+            setAgentOpen(false);
+            setTab(next);
+          }}
+          agentTab={
+            agentStatus
+              ? {
+                  active: agentOpen,
+                  onSelect: () => setAgentOpen(true),
+                  panel: (
+                    <AgentPanel
+                      status={agentStatus}
+                      live={mcpLiveConnected}
+                      turns={agentTurnHooks as AgentTurnHooks<unknown>}
+                      onTurnFinished={refreshAgentStatus}
+                      canPublish={isFlowPublishable}
+                      publishing={publishing}
+                      onPublish={() => void publishOta()}
+                    />
+                  ),
+                }
+              : undefined
+          }
           onUpdateScreen={updateSelectedScreen}
           onResetModeOverrides={handleResetModeOverrides}
           onCopyModeOverrides={handleCopyModeOverrides}

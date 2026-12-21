@@ -80,6 +80,8 @@ interface InspectorProps {
   onDeleteBlock: (blockId: string) => void;
   onOpenAddElement: (placement?: ElementPlacementPreset) => void;
   onReplayAnimations?: () => void;
+  /** The Agent tab, first in the strip. Absent when the server has no AI key configured. */
+  agentTab?: { active: boolean; onSelect: () => void; panel: React.ReactNode };
 }
 
 const DEFAULT_ELEMENT_ANIMATION: ElementAnimation = {
@@ -478,6 +480,7 @@ export function Inspector({
   onDeleteBlock,
   onOpenAddElement,
   onReplayAnimations,
+  agentTab,
 }: InspectorProps) {
   const [copiedKey, setCopiedKey] = useState<'json' | 'sdk' | null>(null);
 
@@ -1038,29 +1041,54 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
     );
   };
 
+  const agentActive = Boolean(agentTab?.active);
+  const tabStrip = (
+    <div className="tabs" role="tablist" aria-label="Inspector Modes">
+      {agentTab && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={agentActive}
+          className={`tab-btn ${agentActive ? 'active' : ''}`}
+          onClick={agentTab.onSelect}
+        >
+          Agent
+        </button>
+      )}
+      {(
+        [
+          ['design', 'Style'],
+          ['prototype', 'Prototype'],
+          ['theme', 'Theme'],
+          ['code', 'Code'],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={!agentActive && tab === id}
+          className={`tab-btn ${!agentActive && tab === id ? 'active' : ''}`}
+          onClick={() => onChangeTab(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (agentTab && agentActive) {
+    return (
+      <aside className="pane right-pane" aria-label="Design Inspector">
+        {tabStrip}
+        {agentTab.panel}
+      </aside>
+    );
+  }
+
   return (
     <aside className="pane right-pane" aria-label="Design Inspector">
-      <div className="tabs" role="tablist" aria-label="Inspector Modes">
-        {(
-          [
-            ['design', 'Style'],
-            ['prototype', 'Prototype'],
-            ['theme', 'Theme'],
-            ['code', 'Code'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`tab-btn ${tab === id ? 'active' : ''}`}
-            onClick={() => onChangeTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {tabStrip}
 
       {/* Quick Selection Strip */}
       {tab === 'design' && (
