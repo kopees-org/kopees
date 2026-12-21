@@ -42,7 +42,8 @@ Last updated: 2026-12-21.
 
 - **Phase 3 setup:**
   - confirm the agent's daily limit per workspace (default **50 requests a day**, configurable by `AGENT_DAILY_LIMIT`);
-  - add `ANTHROPIC_API_KEY` as a Wrangler secret (never paste it in chat): `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml`. Migration 0004 is applied and the agent code is deployed (2026-12-22), so the Agent tab appears as soon as the key is set.
+  - ~~add `ANTHROPIC_API_KEY` as a Wrangler secret~~ done (2026-12-22); the agent is on in production;
+  - try a real chat at app.kopees.com. The first attempt returned a `400`; Studio now shows the API's own reason, so check the message (often a low credit balance on the key's Console organization).
 - **Release:** approve or hold PR #59 "version packages" (`@kopees/core` patch, `@kopees/mcp` minor).
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
@@ -165,8 +166,12 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - Before each reply, Studio pushes its latest canvas edits to the server draft. Afterwards, the reply's edits become one Studio undo step (`⌘Z`). "Undo all" restores the draft from before the reply, and that is itself undoable.
 - Agent edits don't raise the MCP toast; the tab shows them as steps.
 - One chat per browser (localStorage) with "New chat". A picker for older chats is left for later.
-- **Before the next deploy:** apply D1 migration `0005_agent_memory.sql`.
-- **3.5 progress (2026-12-22):** D1 migration 0004 applied; API (version 69607e2d) and Studio (version 741693ea) deployed. `/v1/agent/status` answers `enabled: false` until the maintainer sets the key.
+- **3.5 progress (2026-12-22):**
+  - D1 migration 0004 applied. Deployed API 69607e2d and Studio 741693ea.
+  - The maintainer set `ANTHROPIC_API_KEY`.
+  - D1 migration 0005 applied. Deployed API a0aa6da5 and Studio 32cb7ac3, with attachments, memory and readable `400`s.
+  - Smoke test: `/v1/agent/status` reports `enabled: true` (`claude-opus-5-5`, 0 of 50 used), `/v1/agent/memory` answers, and the Studio bundle has Attach and Memory.
+  - Left for 3.5: a successful real chat, then the phase review.
 
 ## Phase 4: SDK speed and smoothness
 
