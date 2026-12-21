@@ -18,7 +18,7 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 
 **Scope:** Kopees is **onboarding only**. It has no paywalls, prices, trials or billing, and no wording about them in Studio, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next.
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-22.
 
 ---
 
@@ -31,12 +31,13 @@ Last updated: 2026-12-21.
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | 2b | Studio UX v2 | 🟡 U.1–U.4 done and deployed; U.5–U.11 interleave with Phase 3 |
-| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API (#64), 3.2 Agent tab (#65), 3.2b attachments and memory (#68) done; 3.3 reliability and evals next** |
+| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 (#64), 3.2 (#65), 3.2b (#68), 3.3 reliability/evals, 3.3b live sync fix & per-screen review, 3.4 docs built & deployed (`21b8ba47` / `f0de8195`); 3.5 phase review next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
+| — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
 
 ### Open items waiting on the maintainer
 
@@ -150,8 +151,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 | 3.1 ✅ #64 | **API:** `GET /v1/agent/status`; `POST /v1/agent/chat` streaming SSE (text deltas, tool steps, done or error); quota table and migration; tool-call cap and per-call timeout; checkpoint before each turn so one undo reverts the whole turn. | Tests with a mocked model client: streaming events, tool execution against a workspace, quota exhaustion `429`, no key = disabled, isolation between workspaces, `publish_flow_ota` unreachable |
 | 3.2 ✅ #65 | **Studio Agent tab** (first tab in the right panel when enabled): chat list, streaming answer, tool steps inline ("Added screen 'Goal quiz'"), stop button, "Undo all", "Publish?" with confirmation, quota line. | Hidden without a key; keyboard and screen-reader friendly; Playwright run against a mocked stream |
 | 3.2b ✅ #68 | **Attachments and memory** (asked for by the maintainer): attach images, PDFs and text files (button, paste or drop; photos scaled to 1568 px); the agent's memory tool per workspace (migration 0005) with a Memory view to read and forget notes; the API's own message shown for `400` errors (such as a low credit balance). | Tests for attachment checks, memory commands and isolation, the 400 message, the 20 MB chat body limit; Playwright run |
-| 3.3 | **Reliability and evals:** system prompt rules (address blocks by `block.id`, onboarding-only scope, run `validate_flow` before finishing); compact tool results; `apps/api/src/agent.eval.ts` with about 20 scripted requests and deterministic checks. | Evals run on demand (they cost money), not in CI; results recorded in `progress.md` |
-| 3.4 | **Docs:** SELF_HOSTING (`ANTHROPIC_API_KEY`, `AGENT_DAILY_LIMIT`), DEPLOY_CLOUDFLARE (the secret), ARCHITECTURE (agent data flow), the README feature list. | A fresh clone without a key still runs with zero config |
+| 3.3 🟡 | **Reliability and evals:** system prompt rules (address blocks by `block.id`, explicit transition rewiring, onboarding-only scope, run `validate_flow` before finishing) + cached block/template reference; `paywall_handoff` schema and runtime guard; compact tool results (`compact.ts`, with `validateFlowGraph` issues); `apps/api/src/agent.eval.ts` with 21 scripted requests and deterministic checks (`npm run eval:agent --workspace=@kopees/api`). | Harness and checks tested in `agent.test.ts` (not run live in CI); live eval run with `ANTHROPIC_API_KEY` pending maintainer |
+| 3.3b ✅ | **Live canvas sync fix & per-screen review** (from real dogfooding): stream updated `flow` in-band on `/v1/agent/chat` + `done`, pause Studio outbound `PUT /v1/workspace` during agent turns, cancel overlapping suppression timers, enforce monotonic revisions; per-screen review UI in Agent tab (jump to screen, Accept/Decline per screen with safe single-screen revert, Accept/Decline all, multi-screen follow-up selection chips). | Unit tests for in-band `flow` SSE events, per-screen diff, single-screen revert (modified/added/removed), and multi-screen prompt targeting |
+| 3.4 ✅ | **Docs:** SELF_HOSTING (`ANTHROPIC_API_KEY`, `AGENT_DAILY_LIMIT`), DEPLOY_CLOUDFLARE (migrations + secret + status check), ARCHITECTURE (agent data flow), the README feature list. | A fresh clone without a key still runs with zero config |
 | 3.5 | **Production:** the maintainer sets the secret; deploy the API and Studio; smoke test; phase review with the maintainer. | Maintainer sign-off |
 
 **3.1 as built** (`apps/api/src/agent/`):
@@ -170,8 +172,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
   - D1 migration 0004 applied. Deployed API 69607e2d and Studio 741693ea.
   - The maintainer set `ANTHROPIC_API_KEY`.
   - D1 migration 0005 applied. Deployed API a0aa6da5 and Studio 32cb7ac3, with attachments, memory and readable `400`s.
-  - Smoke test: `/v1/agent/status` reports `enabled: true` (`claude-opus-5-5`, 0 of 50 used), `/v1/agent/memory` answers, and the Studio bundle has Attach and Memory.
-  - Left for 3.5: a successful real chat, then the phase review.
+  - Deployed API `21b8ba47` and Studio `f0de8195`, with step 3.3 reliability/compaction, in-band `/v1/agent/chat` flow sync fix, and per-screen Accept/Decline/Revise review.
+  - Smoke test: `/health`, `/v1/flows/main_onboarding`, `/v1/agent/status` (`enabled: true`, `claude-opus-5-5`, 0 of 50 used), `/v1/agent/memory` (`enabled: true`), and `app.kopees.com` (`App-BgtMonoX.js` includes per-screen review) all pass.
+  - Left for 3.5: confirm live screen edits + per-screen review in a real chat at app.kopees.com, then Phase 3 sign-off.
 
 ## Phase 4: SDK speed and smoothness
 
@@ -211,7 +214,14 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** `knip` for unused code, `npm audit` gating, and the secret scan (already in CI).
 - **Product:** a landing page, docs (quick start and block reference), privacy policy and terms, a status page, and `security.txt`.
-- **Not in launch scope:** billing and native Kotlin or Flutter SDKs.
+- **Not in launch scope:** billing, native Kotlin or Flutter SDKs, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
+
+## Later (after launch): Mascots, media hosting & motion graphics
+
+Deferred so it doesn't delay the core launch path:
+- **Workspace asset hosting (R2 + local fallback):** upload PNG/WebP/SVG/Lottie JSON in Studio (or save agent-attached images directly into flows) served via `/v1/assets/:id` with immutable caching.
+- **AI mascot & illustration generation for the Studio agent:** an artwork tool that keeps character consistency across screen reactions (using attached references or the first mascot) and stores outputs in workspace R2.
+- **Live motion graphics in Studio & SDK:** lazy-loaded `lottie-web` preview in Studio (replacing the dashed Lottie placeholder card), richer native-driver reaction choreography, and curated built-in mascot & Lottie packs.
 
 ---
 

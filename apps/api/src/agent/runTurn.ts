@@ -1,11 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { executeMcpTool } from '@kopees/mcp';
+import type { Flow } from '@kopees/core';
+import { executeMcpTool, type StudioViewState } from '@kopees/mcp';
 import type { LiveWorkspaceService } from '../workspace.js';
 import { attachmentBlocks, type AgentAttachment } from './attachments.js';
+import { compactToolResult, flowGraphIssues } from './compact.js';
 import { MEMORY_TOOL_DEFINITION, describeMemoryCommand, type workspaceMemoryTool } from './memory.js';
 import type { AgentModel } from './model.js';
 import { AGENT_SYSTEM_PROMPT, describeStudioContext } from './prompt.js';
-import { buildAgentTools, isAgentTool } from './tools.js';
+import { blockedAgentToolInput, buildAgentTools, isAgentTool } from './tools.js';
 
 /** A previous message of the chat, as plain text (Studio keeps the transcript). */
 export interface AgentHistoryMessage {
@@ -27,8 +29,6 @@ export const DEFAULT_AGENT_LIMITS: AgentTurnLimits = { maxToolCalls: 40, maxMode
 /** Limits on what a client may send. */
 export const AGENT_INPUT_LIMITS = { messageChars: 4_000, historyMessages: 20, historyChars: 4_000 };
 
-/** Characters of one tool result passed back to the model; longer results are cut with a note. */
-const MAX_TOOL_RESULT_CHARS = 24_000;
 /** Consecutive unparseable responses (eager tool input streaming) retried before giving up. */
 const MAX_STREAM_RETRIES = 2;
 
@@ -49,13 +49,15 @@ export interface AgentUsageTotals {
   cacheWriteTokens: number;
 }
 
-/** Events streamed to Studio (SSE). Thinking is never sent; text and tool activity are. */
+/** Events streamed to Studio (SSE). Thinking is never sent; text, tool activity and flow snapshots are. */
 export type AgentEvent =
   | { type: 'text'; delta: string }
   /** The current response is being retried: drop the text it streamed since the last tool round. */
   | { type: 'retry' }
   | { type: 'tool_call'; id: string; name: string }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; error?: string }
+  /** Live draft snapshot sent in-band after mutating tools so Studio stays synced even if EventSource drops. */
+  | { type: 'flow'; flow: Flow; revision: number; studioState?: StudioViewState }
   | {
       type: 'done';
       stopReason: AgentStopReason;
@@ -63,6 +65,8 @@ export type AgentEvent =
       /** True when the draft changed. One Studio Undo (POST /v1/workspace/undo) reverts the whole turn. */
       changed: boolean;
       revision: number;
+      /** Final draft flow when `changed` is true, so Studio never misses the end state. */
+      flow?: Flow;
       usage: AgentUsageTotals;
     }
   | { type: 'error'; message: string };
@@ -97,17 +101,6 @@ export function normalizeHistory(history: AgentHistoryMessage[] | undefined): An
   return recent.map((m) => ({ role: m.role, content: m.text.slice(0, AGENT_INPUT_LIMITS.historyChars) }));
 }
 
-function toolResultText(result: Awaited<ReturnType<typeof executeMcpTool>>): string {
-  const text = JSON.stringify({
-    ok: result.ok,
-    summary: result.summary,
-    ...(result.ok ? { data: result.data, warnings: result.warnings } : { error: result.error }),
-    revision: result.revision,
-  });
-  if (text.length <= MAX_TOOL_RESULT_CHARS) return text;
-  return `${text.slice(0, MAX_TOOL_RESULT_CHARS)}… [cut at ${MAX_TOOL_RESULT_CHARS} characters: call a narrower tool, such as get_screen_details, for the rest]`;
-}
-
 /**
  * Runs one chat turn: Claude reads and edits the live draft through the Kopees MCP tools until
  * it answers, a limit is hit, or the client goes away. Every edit in the turn collapses into one
@@ -137,6 +130,7 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
 
   const checkpoint = workspace.beginCheckpoint();
   const snapshot = await workspace.getSnapshot();
+  let lastEmittedRevision = snapshot.revision;
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...normalizeHistory(options.history),
     {
@@ -230,20 +224,37 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
           results.push({ type: 'tool_result', tool_use_id: use.id, is_error: true, content: error });
           continue;
         }
+        const blocked = blockedAgentToolInput(use.name, use.input);
+        if (blocked) {
+          await emit({ type: 'tool_result', id: use.id, name: use.name, ok: false, summary: blocked, error: blocked });
+          results.push({ type: 'tool_result', tool_use_id: use.id, is_error: true, content: blocked });
+          continue;
+        }
         // executeMcpTool validates the input against the tool's Zod schema before running it.
         const result = await executeMcpTool(use.name, use.input, workspace, { actor });
+        const graphIssues = flowGraphIssues(result);
+        const summary = graphIssues.length > 0 ? `Flow has ${graphIssues.length} graph issue(s)` : result.summary;
         await emit({
           type: 'tool_result',
           id: use.id,
           name: use.name,
           ok: result.ok,
-          summary: result.summary,
+          summary,
           ...(result.error ? { error: result.error } : {}),
         });
+        if (result.ok && result.flow && result.revision > lastEmittedRevision) {
+          lastEmittedRevision = result.revision;
+          await emit({
+            type: 'flow',
+            flow: result.flow,
+            revision: result.revision,
+            ...(result.studioState ? { studioState: result.studioState } : {}),
+          });
+        }
         results.push({
           type: 'tool_result',
           tool_use_id: use.id,
-          content: toolResultText(result),
+          content: compactToolResult(result),
           ...(result.ok ? {} : { is_error: true }),
         });
       }
@@ -269,12 +280,14 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
   }
 
   const changed = workspace.endCheckpoint(checkpoint);
+  const finalSnapshot = await workspace.getSnapshot();
   const done = {
     type: 'done' as const,
     stopReason,
     toolCalls,
     changed,
-    revision: (await workspace.getSnapshot()).revision,
+    revision: finalSnapshot.revision,
+    ...(changed ? { flow: finalSnapshot.flow } : {}),
     usage,
   };
   await emit(done);

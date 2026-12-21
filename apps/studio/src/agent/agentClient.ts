@@ -2,6 +2,8 @@
  * Talks to the Studio AI agent API (apps/api/src/agent): GET /v1/agent/status and the SSE
  * stream of POST /v1/agent/chat. EventSource can't POST, so the stream is read with fetch.
  */
+import type { Flow } from '@kopees/core';
+import type { StudioViewState, WorkspaceSnapshot } from '@kopees/mcp/engine';
 import { apiFetch } from '../apiConfig';
 
 export interface AgentStatus {
@@ -30,7 +32,8 @@ export type AgentStreamEvent =
   | { type: 'retry' }
   | { type: 'tool_call'; id: string; name: string }
   | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string; error?: string }
-  | { type: 'done'; stopReason: AgentStopReason; toolCalls: number; changed: boolean; revision: number }
+  | { type: 'flow'; flow: Flow; revision: number; studioState?: StudioViewState }
+  | { type: 'done'; stopReason: AgentStopReason; toolCalls: number; changed: boolean; revision: number; flow?: Flow }
   | { type: 'error'; message: string };
 
 export interface AgentHistoryMessage {
@@ -44,6 +47,17 @@ export async function fetchAgentStatus(): Promise<AgentStatus | null> {
     const res = await apiFetch('/v1/agent/status');
     if (!res.ok) return null;
     return (await res.json()) as AgentStatus;
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches the server's current draft snapshot as a fallback when an agent turn finishes. */
+export async function fetchWorkspaceSnapshot(): Promise<WorkspaceSnapshot | null> {
+  try {
+    const res = await apiFetch('/v1/workspace');
+    if (!res.ok) return null;
+    return (await res.json()) as WorkspaceSnapshot;
   } catch {
     return null;
   }

@@ -24,9 +24,9 @@ Onboarding is the screen sequence you change most and can ship least often. With
 - **Native, not a WebView.** `@kopees/react-native` renders with real React Native components.
 - **Never blocks your app.** A 700 ms network budget, then the cached flow, then a bundled fallback. Every payload is schema-validated.
 - **Visual Studio.** A Figma-like editor with a live phone preview, a flow map with branching, themes, light and dark modes, and undo.
-- **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders, trial timelines and more.
+- **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders and more — focused on onboarding only.
 - **Experiments built in.** Weighted variants with deterministic per-user bucketing, plus funnel analytics per screen.
-- **AI-agent ready.** A built-in [MCP](https://modelcontextprotocol.io) server lets Claude, Cursor, Codex and others build and edit flows safely.
+- **AI-native editing.** Chat with a built-in Claude agent right inside Studio (with attachments, workspace memory, and per-screen accept/decline review), or connect external agents like Claude Code, Cursor, and Codex over [MCP](https://modelcontextprotocol.io).
 - **Self-host or use the cloud.** Run it on Node, your own Cloudflare account, or use the hosted kopees.com.
 
 ## Quick start

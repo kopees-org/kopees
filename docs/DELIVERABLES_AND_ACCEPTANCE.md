@@ -142,6 +142,11 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
   - tests with a mocked model (`apps/api/src/agent/agent.test.ts`, 23 tests).
 - [x] 3.2 Studio Agent tab (#65): streaming answer, inline tool steps, stop, "Undo all", "Publish?" with confirmation, quota line; hidden when the agent is off. Tests in `apps/studio/src/agent/agentPanel.test.tsx`; Playwright run against a mocked stream.
 - [x] 3.2b Attachments and memory (#68): images, PDFs and text files on chat messages; Claude's memory tool per workspace in D1 (migration 0005) with a Memory view; the API's own message for `400` errors.
-- [ ] 3.3 Reliability rules in the system prompt (`block.id`, onboarding only, `validate_flow` before finishing); `agent.eval.ts` with about 20 scripted requests, run on demand.
-- [ ] 3.4 Docs: SELF_HOSTING, DEPLOY_CLOUDFLARE, ARCHITECTURE, README.
+- [x] 3.3 Reliability rules, compact tool results, and eval suite (`apps/api/src/agent/prompt.ts`, `tools.ts`, `compact.ts`, `apps/api/src/agent.eval.ts`):
+  - [x] System prompt rules (`block.id` addressing, explicit transition rewiring, onboarding-only scope, `validate_flow` before finishing) plus cached block/template/theme reference; legacy `paywall_handoff` stripped from agent tool schemas and blocked at runtime; compact tool results with `validateFlowGraph` issues surfaced on `validate_flow`; 21 scripted eval cases in `apps/api/src/agent.eval.ts` (excluded from CI; harness and checks tested in `agent.test.ts`).
+  - [ ] On-demand live eval run with `ANTHROPIC_API_KEY` (`npm run eval:agent --workspace=@kopees/api`) and results recorded in `progress.md` (costs API credits; owner: maintainer).
+- [x] 3.3b Reliable live canvas sync & per-screen review (maintainer dogfooding fix):
+  - [x] `/v1/agent/chat` streams updated `flow` snapshots in-band after mutating tools and on `done`; Studio pauses outbound `PUT /v1/workspace` during agent turns, clears overlapping suppression timers, guards monotonic revisions, and falls back to `GET /v1/workspace` so edits always appear before and after Publish.
+  - [x] Per-screen review card in Studio's Agent tab (`screenDiff.ts`, `AgentPanel.tsx`): jump to any changed screen, Accept or Decline individual screens (clean single-screen revert keeping transitions valid), Accept/Decline all, and multi-screen selection chips (`Changes for: …`) for targeted follow-up edits.
+- [x] 3.4 Docs: `SELF_HOSTING.md`, `DEPLOY_CLOUDFLARE.md`, `ARCHITECTURE.md` (agent data flow), and `README.md` updated; fresh clone without `ANTHROPIC_API_KEY` still runs with zero config.
 - [ ] 3.5 Production: secret set by the maintainer, deploy, smoke test, phase review.

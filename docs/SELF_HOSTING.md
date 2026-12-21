@@ -169,6 +169,22 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 - Studio and the API must share a site (for example `studio.example.com` and `api.example.com`), because the session cookie is `SameSite=Lax`.
 - On first sign-in, the owner of a new workspace gets a short setup: workspace name, app name and platforms, what they'll build first, and where to start (templates, editor or connecting an app). It can be skipped. It's saved with `PATCH /v1/auth/workspaces/:id` (owners and admins), and applying migration `0003_workspace_setup` is required before upgrading.
 
+## Studio AI agent (optional)
+
+Studio includes a built-in AI assistant (the **Agent** tab in the right panel) that edits the live draft using the same tools as `/mcp`. Without an Anthropic key, the agent is off (`GET /v1/agent/status` returns `{ enabled: false }`), Studio hides the Agent tab, and a fresh clone still runs with zero config.
+
+To turn it on, set `ANTHROPIC_API_KEY`:
+
+- **Locally:** add `ANTHROPIC_API_KEY=sk-ant-…` to `.env.local` (gitignored; `npm run dev` loads it).
+- **Node / Docker:** pass `ANTHROPIC_API_KEY` in the API container or process environment.
+- **Cloudflare:** `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY` (and apply migrations `0004_agent_usage.sql` and `0005_agent_memory.sql` if using D1).
+
+Optional tuning:
+- `AGENT_DAILY_LIMIT` — replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.
+- `AGENT_MODEL` / `AGENT_EFFORT` — Claude model ID and effort level (`low` | `medium` | `high` | `xhigh` | `max`; defaults `claude-opus-5-5`, `medium`).
+
+Safety defaults: the agent cannot publish live (`publish_flow_ota` is excluded), cannot create legacy `paywall_handoff` blocks, collapses each reply into one Studio Undo step, and lets you accept, decline, or request follow-up edits per screen. Workspace memory notes live under `/memories` in SQLite (`DATABASE_PATH`) or D1 and can be viewed or cleared in Studio's **Memory** panel.
+
 ## Check that your app is connected
 
 Open **Connect app** in Studio, then launch your app. Each app version shows up within a second of loading its flow, with a checklist:

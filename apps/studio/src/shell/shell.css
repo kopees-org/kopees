@@ -1402,6 +1402,209 @@ body.is-resizing-panel {
   gap: var(--ui-gap-2);
 }
 
+.agent-composer-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-gap-1);
+}
+
+.agent-focus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-gap-1);
+  padding: var(--ui-gap-1) var(--ui-gap-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+}
+
+.agent-focus-label {
+  font-size: var(--ui-text-xs);
+  color: var(--text-secondary);
+}
+
+.agent-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-2);
+  padding: var(--ui-gap-2);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+}
+
+.agent-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+}
+
+.agent-review-title {
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.agent-review-bulk {
+  display: inline-flex;
+  gap: var(--ui-gap-1);
+}
+
+.agent-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-1);
+}
+
+.agent-review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+  padding: 4px 6px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid transparent;
+  background: var(--panel);
+  transition: border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+
+.agent-review-row.is-viewing {
+  border-color: var(--accent);
+}
+
+.agent-review-row.is-declined {
+  opacity: 0.65;
+}
+
+.agent-review-main {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.agent-review-pick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease);
+}
+
+.agent-review-pick.is-picked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.agent-review-pick:focus-visible,
+.agent-review-screen:focus-visible,
+.agent-review-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.agent-review-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-review-screen:disabled {
+  cursor: default;
+}
+
+.agent-review-name {
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.agent-review-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.agent-review-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.agent-review-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--panel-elevated);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+
+.agent-review-btn.is-accept:hover {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.agent-review-btn.is-decline:hover {
+  color: var(--err);
+  border-color: var(--err);
+}
+
+.agent-review-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.agent-review-badge.is-accepted {
+  color: var(--ok);
+}
+
+.agent-review-badge.is-declined {
+  color: var(--text-secondary);
+}
+
 .agent-memory > .ghost-sm-btn {
   align-self: flex-start;
 }

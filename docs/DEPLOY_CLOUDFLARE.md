@@ -50,7 +50,8 @@ npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml
 npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
 npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
 
-# Studio AI agent: off until this secret is set. Daily limit: AGENT_DAILY_LIMIT in [vars] (default 50).
+# Studio AI agent: off until this secret is set. Migrations 0004_agent_usage.sql and
+# 0005_agent_memory.sql must be applied first. Daily limit: AGENT_DAILY_LIMIT in [vars] (default 50).
 npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 ```
 
@@ -70,7 +71,8 @@ npm run deploy:studio   # Studio only
 curl https://api.kopees.com/health
 curl "https://api.kopees.com/v1/flows/main_onboarding?userId=test"
 curl -i https://api.kopees.com/v1/workspace                                   # 401 without key
-curl -H "X-API-Key: $KOPEES_API_KEY" https://api.kopees.com/v1/workspace     # 200
+curl -H "X-API-Key: $KOPEES_API_KEY" https://api.kopees.com/v1/workspace      # 200
+curl -H "X-API-Key: $KOPEES_API_KEY" https://api.kopees.com/v1/agent/status   # enabled: true when ANTHROPIC_API_KEY is set
 ```
 
 Then open https://app.kopees.com. The Studio asks for the workspace key once and keeps it in the browser's localStorage. If a key is rejected, it asks again.

@@ -1,8 +1,10 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_FLOW, FlowSchema, validateFlowGraph } from '@kopees/core';
 import { AgentPanel, applyAgentEvent, historyOf, type AgentTurn, type AgentTurnHooks } from './AgentPanel';
 import { parseSseFrames, readAttachment, streamAgentChat, toolLabel, type AgentStatus, type AgentStreamEvent } from './agentClient';
+import { diffFlowScreens, formatScreenFocusPrompt, revertScreenFromTurn } from './screenDiff';
 
 const hooks: AgentTurnHooks<unknown> = {
   beginTurn: async () => null,
@@ -183,10 +185,118 @@ describe('agent attachments', () => {
     expect(JSON.parse(String(init.body)).attachments).toEqual([{ name: 'a.md', mediaType: 'text/markdown', data: 'IyBB' }]);
   });
 
-  it('shows Attach and Memory controls', () => {
+  it('shows Attach, This screen, and Memory controls', () => {
     const html = render({ enabled: true, dailyLimit: 50, usedToday: 0, remainingToday: 50 });
     expect(html).toContain('Attach images, PDFs or text files');
     expect(html).toMatch(/aria-expanded="false"[^>]*>Memory/);
+  });
+});
+
+describe('per-screen diff and selective revert', () => {
+  it('summarizes modified, added, and removed screens cleanly', () => {
+    const before = structuredClone(DEMO_FLOW);
+    const after = structuredClone(DEMO_FLOW);
+    // Modify Welcome Hero: add media + badge
+    after.screens[0]!.blocks.unshift({ id: 'mascot_1', type: 'media', media: { kind: 'emoji', value: '🤩' }, align: 'center' });
+    after.screens[0]!.blocks.push({ id: 'pill_1', type: 'badge', text: 'Ready!', align: 'center' });
+    // Remove Calm Social Proof
+    after.screens = after.screens.filter((s) => s.id !== 'calm_proof');
+    // Add a new screen
+    after.screens.splice(1, 0, {
+      id: 'new_checkin',
+      name: 'Daily Check-in',
+      showProgress: true,
+      showBack: true,
+      skipAllowed: false,
+      contentAlign: 'center',
+      contentGap: 12,
+      animation: { transition: 'slide_left', durationMs: 260, easing: 'ease_out' },
+      ctaLabel: 'Continue',
+      hideCta: false,
+      blocks: [{ id: 'h_new', type: 'heading', text: 'Hi', fontSize: 25, fontWeight: '700', align: 'left', lineHeight: 1.2 }],
+      next: [{ target: 'goal_quiz' }],
+    });
+
+    const changes = diffFlowScreens(before, after);
+    expect(changes.map((c) => [c.screenId, c.status])).toEqual([
+      ['welcome', 'modified'],
+      ['new_checkin', 'added'],
+      ['calm_proof', 'removed'],
+    ]);
+    expect(changes[0]!.summary).toContain('+1 media');
+    expect(changes[0]!.summary).toContain('+1 badge');
+    expect(changes[1]!.summary).toContain('New screen');
+  });
+
+  it('reverts only one modified screen while keeping edits on all other screens', () => {
+    const before = structuredClone(DEMO_FLOW);
+    const after = structuredClone(DEMO_FLOW);
+    after.screens[0]!.ctaLabel = 'Changed Welcome';
+    after.screens[1]!.ctaLabel = 'Changed Goal';
+
+    const partial = revertScreenFromTurn(after, before, 'welcome');
+    expect(partial.screens[0]!.ctaLabel).toBe(before.screens[0]!.ctaLabel);
+    expect(partial.screens[1]!.ctaLabel).toBe('Changed Goal');
+    expect(FlowSchema.safeParse(partial).success).toBe(true);
+  });
+
+  it('reverts an added screen and rewires incoming transitions cleanly', () => {
+    const before = structuredClone(DEMO_FLOW);
+    const after = structuredClone(DEMO_FLOW);
+    after.screens.splice(1, 0, {
+      id: 'inserted_step',
+      name: 'Inserted Step',
+      showProgress: true,
+      showBack: true,
+      skipAllowed: false,
+      contentAlign: 'center',
+      contentGap: 12,
+      animation: { transition: 'slide_left', durationMs: 260, easing: 'ease_out' },
+      ctaLabel: 'Next',
+      hideCta: false,
+      blocks: [{ id: 'h1', type: 'heading', text: 'Step', fontSize: 25, fontWeight: '700', align: 'left', lineHeight: 1.2 }],
+      next: [{ target: 'goal_quiz' }],
+    });
+    after.screens[0]!.next = [{ target: 'inserted_step' }];
+    after.screens[2]!.ctaLabel = 'Keep Goal Change';
+
+    const reverted = revertScreenFromTurn(after, before, 'inserted_step');
+    expect(reverted.screens.some((s) => s.id === 'inserted_step')).toBe(false);
+    expect(reverted.screens[0]!.next).toEqual([{ target: 'goal_quiz' }]);
+    expect(reverted.screens.find((s) => s.id === 'goal_quiz')?.ctaLabel).toBe('Keep Goal Change');
+    expect(FlowSchema.safeParse(reverted).success).toBe(true);
+    expect(validateFlowGraph(reverted)).toEqual([]);
+  });
+
+  it('reverts a removed screen back into place with its incoming branch restored', () => {
+    const before = structuredClone(DEMO_FLOW);
+    const after = structuredClone(DEMO_FLOW);
+    after.screens = after.screens
+      .filter((s) => s.id !== 'calm_proof')
+      .map((s) => ({ ...s, next: s.next.filter((r) => r.target !== 'calm_proof') }));
+
+    const restored = revertScreenFromTurn(after, before, 'calm_proof');
+    expect(restored.screens.some((s) => s.id === 'calm_proof')).toBe(true);
+    const goal = restored.screens.find((s) => s.id === 'goal_quiz')!;
+    expect(goal.next.some((r) => r.target === 'calm_proof')).toBe(true);
+    expect(FlowSchema.safeParse(restored).success).toBe(true);
+    expect(validateFlowGraph(restored)).toEqual([]);
+  });
+
+  it('formats single-screen and multi-screen follow-up prompts unambiguously', () => {
+    expect(formatScreenFocusPrompt([], '  Make copy shorter  ')).toBe('Make copy shorter');
+    expect(formatScreenFocusPrompt([{ id: 'welcome', name: 'Welcome Hero' }], 'Make it warmer')).toBe(
+      '[Focus on screen "Welcome Hero" (id: welcome)]\n\nMake it warmer',
+    );
+    expect(
+      formatScreenFocusPrompt(
+        [
+          { id: 'welcome', name: 'Welcome Hero' },
+          { id: 'goal_quiz', name: 'Primary Goal Quiz' },
+        ],
+        'Swap the mascots',
+      ),
+    ).toBe('[Focus on these screens: "Welcome Hero" (id: welcome), "Primary Goal Quiz" (id: goal_quiz)]\n\nSwap the mascots');
   });
 });
 

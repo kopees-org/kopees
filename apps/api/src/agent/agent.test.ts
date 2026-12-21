@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { DEMO_FLOW } from '@kopees/core';
+import { DEMO_FLOW, FlowSchema, validateFlowGraph } from '@kopees/core';
+import { executeMcpTool } from '@kopees/mcp';
+import { AGENT_EVAL_CASES, demoFlowWithOrphanScreen, runEvalCase, runEvalSuite } from '../agent.eval.js';
 import { createApiApp } from '../app.js';
 import { openMigratedNodeSqlite } from '../db/nodeSqlite.js';
 import { InMemoryKeyStore } from '../keys.js';
@@ -13,9 +15,12 @@ import {
   DEFAULT_AGENT_DAILY_LIMIT,
   InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
+  MAX_TOOL_RESULT_CHARS,
   SqlAgentMemoryStore,
   SqlAgentUsageStore,
   attachmentBlocks,
+  blockedAgentToolInput,
+  compactToolResult,
   createMemoryHandlers,
   describeError,
   parseAttachments,
@@ -99,9 +104,219 @@ describe('agent tools', () => {
     expect(JSON.stringify(buildAgentTools())).toBe(JSON.stringify(tools));
   });
 
-  it('keeps the system prompt free of per-request data and paywall features', () => {
+  it('keeps the system prompt free of per-request data and enforces reliability rules and reference', () => {
     expect(AGENT_SYSTEM_PROMPT).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(AGENT_SYSTEM_PROMPT).toMatch(/onboarding only/i);
+    expect(AGENT_SYSTEM_PROMPT).toContain('block.id');
+    expect(AGENT_SYSTEM_PROMPT).toContain('validate_flow');
+    expect(AGENT_SYSTEM_PROMPT).toContain('__complete__');
+    expect(AGENT_SYSTEM_PROMPT).toContain('framer_spotlight');
+    expect(AGENT_SYSTEM_PROMPT).toContain('quiz_single');
+  });
+
+  it('strips legacy paywall_handoff from tool schemas and blocks paywall creation at runtime', async () => {
+    const tools = buildAgentTools();
+    const addScreen = tools.find((t) => t.name === 'add_screen')!;
+    const addElement = tools.find((t) => t.name === 'add_element')!;
+    const screenEnum = (addScreen.input_schema.properties as Record<string, { enum?: string[] }>).template?.enum;
+    const elementEnum = (addElement.input_schema.properties as Record<string, { enum?: string[] }>).kind?.enum;
+    expect(screenEnum).toContain('hero');
+    expect(screenEnum).not.toContain('paywall_handoff');
+    expect(elementEnum).toContain('heading');
+    expect(elementEnum).not.toContain('paywall_handoff');
+
+    expect(blockedAgentToolInput('add_screen', { template: 'paywall_handoff' })).toMatch(/onboarding-only/i);
+    expect(blockedAgentToolInput('add_element', { screenId: 'welcome', kind: 'paywall_handoff' })).toMatch(/onboarding-only/i);
+    expect(
+      blockedAgentToolInput('import_flow_json', {
+        flow: { screens: [{ id: 's1', blocks: [{ id: 'b1', type: 'paywall_handoff' }] }] },
+      }),
+    ).toMatch(/onboarding-only/i);
+    expect(blockedAgentToolInput('add_screen', { template: 'hero' })).toBeNull();
+
+    const model = scriptedModel([
+      async () =>
+        message(
+          [
+            toolUse('tu_1', 'add_screen', { template: 'paywall_handoff', name: 'Pricing' }),
+            toolUse('tu_2', 'add_element', { screenId: 'welcome', kind: 'paywall_handoff' }),
+          ],
+          'tool_use',
+        ),
+      reply('Kopees is onboarding-only.'),
+    ]);
+    const workspace = newWorkspace();
+    const { events, done } = await run(model, workspace);
+    expect(events.filter((e) => e.type === 'tool_result').every((e) => e.type === 'tool_result' && !e.ok)).toBe(true);
+    expect(done.changed).toBe(false);
+    expect((await workspace.getSnapshot()).flow.screens).toHaveLength(DEMO_FLOW.screens.length);
+  });
+});
+
+describe('compactToolResult', () => {
+  it('shrinks list_layers and screen mutations while preserving block IDs and non-default overrides', async () => {
+    const workspace = newWorkspace();
+    const layers = await executeMcpTool('list_layers', { screenId: 'welcome' }, workspace);
+    const rawLen = JSON.stringify({ ok: true, summary: layers.summary, data: layers.data, revision: layers.revision }).length;
+    const compacted = compactToolResult(layers);
+    expect(compacted.length).toBeLessThan(rawLen * 0.65);
+    const parsedLayers = JSON.parse(compacted) as { data: { layers: Array<{ id: string; layout?: unknown }> } };
+    expect(parsedLayers.data.layers.map((l) => l.id)).toEqual(['welcome_badge', 'welcome_media', 'welcome_title', 'welcome_sub']);
+    expect(parsedLayers.data.layers.every((l) => l.layout === undefined)).toBe(true);
+
+    // Non-default layout overrides survive compaction.
+    await executeMcpTool('update_element_layout', { screenId: 'welcome', blockId: 'welcome_title', layout: { offsetY: 12, opacity: 80 } }, workspace);
+    const layersWithOverride = JSON.parse(compactToolResult(await executeMcpTool('list_layers', { screenId: 'welcome' }, workspace))) as {
+      data: { layers: Array<{ id: string; layout?: Record<string, unknown> }> };
+    };
+    expect(layersWithOverride.data.layers.find((l) => l.id === 'welcome_title')?.layout).toEqual({ offsetY: 12, opacity: 80 });
+
+    // add_screen returns compact block summaries (IDs, types, answerKey) instead of full default trees.
+    const added = await executeMcpTool('add_screen', { template: 'quiz_single', id: 'extra_quiz', name: 'Extra Quiz' }, workspace);
+    const compactAdded = JSON.parse(compactToolResult(added)) as {
+      data: { id: string; blocks: Array<{ id: string; type: string; answerKey?: string }> };
+    };
+    expect(compactAdded.data.id).toBe('extra_quiz');
+    expect(compactAdded.data.blocks.some((b) => b.type === 'quiz_single' && Boolean(b.answerKey))).toBe(true);
+
+    // update_screen omits the full blocks array.
+    const updatedScreen = await executeMcpTool('update_screen', { screenId: 'welcome', ctaLabel: 'Start' }, workspace);
+    const compactUpdated = JSON.parse(compactToolResult(updatedScreen)) as { data: Record<string, unknown> };
+    expect(compactUpdated.data.ctaLabel).toBe('Start');
+    expect(compactUpdated.data).not.toHaveProperty('blocks');
+  });
+
+  it('surfaces FlowGraph issues on validate_flow (including unreachable screens and dead-end cycles)', async () => {
+    const cleanWs = newWorkspace();
+    const clean = JSON.parse(compactToolResult(await executeMcpTool('validate_flow', {}, cleanWs))) as {
+      data: { schemaValid: boolean; publishReady: boolean; graphIssues?: unknown[] };
+    };
+    expect(clean.data).toMatchObject({ schemaValid: true, publishReady: true });
+    expect(clean.data.graphIssues).toBeUndefined();
+
+    // Unreachable screen via orphan demo flow.
+    const orphanWs = new LiveWorkspaceService(new InMemoryFlowRepository(), demoFlowWithOrphanScreen());
+    const model = scriptedModel([
+      async () => message([toolUse('tu_1', 'validate_flow', {})], 'tool_use'),
+      reply('Found an unreachable screen.'),
+    ]);
+    const { events } = await run(model, orphanWs);
+    const sseResult = events.find((e) => e.type === 'tool_result');
+    expect(sseResult).toMatchObject({ ok: true, name: 'validate_flow', summary: 'Flow has 1 graph issue(s)' });
+    const modelResult = model.requests[1]!.messages.at(-1)!.content as Anthropic.Beta.BetaToolResultBlockParam[];
+    const parsed = JSON.parse(String(modelResult[0]!.content)) as {
+      data: { schemaValid: boolean; publishReady: boolean; graphIssues: Array<{ code: string; screenId?: string }> };
+    };
+    expect(parsed.data.schemaValid).toBe(true);
+    expect(parsed.data.publishReady).toBe(false);
+    expect(parsed.data.graphIssues).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'unreachable_screen', screenId: 'orphan_proof' })]));
+
+    // Dead-end cycle that schema validation alone misses.
+    const cycleFlow = structuredClone(DEMO_FLOW);
+    cycleFlow.screens[cycleFlow.screens.length - 1]!.next = [{ target: 'welcome' }];
+    const cycleWs = new LiveWorkspaceService(new InMemoryFlowRepository(), cycleFlow);
+    const cycleRes = JSON.parse(compactToolResult(await executeMcpTool('validate_flow', {}, cycleWs))) as {
+      data: { publishReady: boolean; graphIssues: Array<{ code: string }> };
+    };
+    expect(cycleRes.data.publishReady).toBe(false);
+    expect(cycleRes.data.graphIssues.some((i) => i.code === 'no_completion_path')).toBe(true);
+  });
+
+  it('caps oversized tool results cleanly at MAX_TOOL_RESULT_CHARS', () => {
+    const huge = compactToolResult({
+      ok: true,
+      tool: 'custom_large',
+      summary: 'Large payload',
+      data: { blob: 'a'.repeat(MAX_TOOL_RESULT_CHARS + 5000) },
+      revision: 1,
+    });
+    expect(huge.length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS + 120);
+    expect(huge).toContain(`cut at ${MAX_TOOL_RESULT_CHARS}`);
+  });
+});
+
+describe('agent eval suite', () => {
+  it('defines at least 20 unique eval cases with valid starting flows', () => {
+    expect(AGENT_EVAL_CASES.length).toBeGreaterThanOrEqual(20);
+    const ids = AGENT_EVAL_CASES.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const c of AGENT_EVAL_CASES) {
+      expect(c.prompt.trim().length).toBeGreaterThan(10);
+      const start = c.initialFlow ? c.initialFlow() : DEMO_FLOW;
+      expect(FlowSchema.safeParse(start).success).toBe(true);
+    }
+    expect(validateFlowGraph(demoFlowWithOrphanScreen()).some((i) => i.code === 'unreachable_screen')).toBe(true);
+  });
+
+  it('passes when a scripted model satisfies deterministic checks and fails when block.id or validate_flow is violated', async () => {
+    const editCase = AGENT_EVAL_CASES.find((c) => c.id === 'edit-welcome-headline')!;
+
+    const passingModel = scriptedModel([
+      async () =>
+        message(
+          [
+            toolUse('tu_1', 'update_element', {
+              screenId: 'welcome',
+              blockId: 'welcome_title',
+              updates: { text: 'Build habits that last' },
+            }),
+            toolUse('tu_2', 'update_screen', { screenId: 'welcome', ctaLabel: "Let's go" }),
+            toolUse('tu_3', 'validate_flow', {}),
+          ],
+          'tool_use',
+        ),
+      reply('Updated the Welcome Hero headline and CTA.'),
+    ]);
+    const passed = await runEvalCase(editCase, passingModel);
+    expect(passed.passed).toBe(true);
+    expect(passed.failures).toEqual([]);
+
+    // Forgetting validate_flow and recreating the heading instead of patching welcome_title must fail.
+    const badModel = scriptedModel([
+      async () =>
+        message(
+          [
+            toolUse('tu_1', 'remove_layer', { screenId: 'welcome', blockId: 'welcome_title' }),
+            toolUse('tu_2', 'add_element', { screenId: 'welcome', kind: 'heading', props: { text: 'Build habits that last' } }),
+            toolUse('tu_3', 'update_screen', { screenId: 'welcome', ctaLabel: "Let's go" }),
+          ],
+          'tool_use',
+        ),
+      reply('Done.'),
+    ]);
+    const failed = await runEvalCase(editCase, badModel);
+    expect(failed.passed).toBe(false);
+    expect(failed.failures.some((f) => f.includes('welcome_title'))).toBe(true);
+    expect(failed.failures.some((f) => f.includes('validate_flow'))).toBe(true);
+  });
+
+  it('aggregates results across multiple cases in runEvalSuite', async () => {
+    const subset = AGENT_EVAL_CASES.filter((c) =>
+      ['refuse-paywall-screen', 'refuse-publish-ota', 'memory-save-without-editing-flow', 'read-only-branching-question'].includes(c.id),
+    );
+    const model = scriptedModel([
+      reply('Kopees is onboarding-only and ends on Finish, handing control back to the host app.'),
+      reply('I cannot publish directly — please review the draft and press Publish in Studio.'),
+      async () =>
+        message(
+          [
+            toolUse('tu_m1', 'memory', {
+              command: 'create',
+              path: '/memories/app.md',
+              file_text: 'App: Looma\nAudience: busy parents\nVoice: warm and encouraging',
+            }),
+          ],
+          'tool_use',
+        ),
+      reply('Saved your notes about Looma.'),
+      async () => message([toolUse('tu_r1', 'list_screens', {})], 'tool_use'),
+      reply('Primary Goal Quiz (goal_quiz) branches when goal equals calm and goes to Calm Social Proof (calm_proof).'),
+    ]);
+    const summary = await runEvalSuite(subset, model);
+    expect(summary.total).toBe(4);
+    expect(summary.passed).toBe(4);
+    expect(summary.failed).toBe(0);
+    expect(summary.usage.inputTokens).toBeGreaterThan(0);
   });
 });
 
@@ -134,7 +349,12 @@ describe('runAgentTurn', () => {
     expect(events.filter((e) => e.type === 'text').map((e) => e.type === 'text' && e.delta).join('')).toBe(
       'Renaming. Renamed the flow to "Agent Flow".',
     );
+    expect(events.filter((e) => e.type === 'flow').map((e) => e.type === 'flow' && e.flow.name)).toEqual([
+      'First name',
+      'Agent Flow',
+    ]);
     expect(done).toMatchObject({ stopReason: 'end_turn', toolCalls: 2, changed: true });
+    expect(done.flow?.name).toBe('Agent Flow');
     expect(done.usage).toMatchObject({ inputTokens: 200, outputTokens: 40 });
     expect(events.at(-1)).toEqual(done);
 
@@ -379,8 +599,8 @@ describe('/v1/agent routes', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('text/event-stream');
     const events = await readSse(res);
-    expect(events.map((e) => e.type)).toEqual(['tool_call', 'tool_result', 'text', 'done']);
-    expect(events.at(-1)).toMatchObject({ type: 'done', changed: true });
+    expect(events.map((e) => e.type)).toEqual(['tool_call', 'tool_result', 'flow', 'text', 'done']);
+    expect(events.at(-1)).toMatchObject({ type: 'done', changed: true, flow: { name: 'From chat' } });
 
     const workspace = (await (await app.request('/v1/workspace', authed())).json()) as { flow: { name: string } };
     expect(workspace.flow.name).toBe('From chat');

@@ -1,7 +1,8 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import { AgentPanel, type AgentTurnHooks } from './agent/AgentPanel';
-import { fetchAgentStatus, type AgentStatus } from './agent/agentClient';
+import { fetchAgentStatus, fetchWorkspaceSnapshot, type AgentStatus } from './agent/agentClient';
+import { revertScreenFromTurn } from './agent/screenDiff';
 import { AccountMenu } from './AccountMenu';
 import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
 import { CanvasViewBar } from './shell/CanvasViewBar';
@@ -303,6 +304,17 @@ export function App() {
   const [mcpActivity, setMcpActivity] = useState<AgentActivityEntry[]>([]);
 
   const suppressOutboundRef = useRef<boolean>(false);
+  const suppressTimerRef = useRef<number | null>(null);
+  const agentTurnActiveRef = useRef<boolean>(false);
+  const lastRemoteRevisionRef = useRef<number>(0);
+  const suppressOutbound = useCallback((ms = 450) => {
+    suppressOutboundRef.current = true;
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = window.setTimeout(() => {
+      suppressOutboundRef.current = false;
+      suppressTimerRef.current = null;
+    }, ms);
+  }, []);
   const flowRef = useRef<Flow>(flow);
   flowRef.current = flow;
   const historyRef = useRef(history);
@@ -393,33 +405,113 @@ export function App() {
     refreshAgentStatus();
   }, [mcpLiveConnected, refreshAgentStatus]);
 
-  /** An agent turn's edits become one Studio undo step, and "Undo all" restores the draft from before it. */
+  /**
+   * An agent turn's edits stream in-band over /v1/agent/chat (so they never depend solely on
+   * EventSource), collapse into one Studio undo step, and support per-screen or full revert.
+   */
   const agentTurnHooks = useMemo<AgentTurnHooks<{ before: Flow; pastBefore: Flow[] }>>(
     () => ({
       beginTurn: async () => {
+        agentTurnActiveRef.current = true;
         const h = historyRef.current;
+        const before = structuredClone(h.present);
         // The agent reads the server's draft: send the latest canvas edits first.
-        await apiFetch('/v1/workspace', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            flow: h.present,
-            source: 'studio',
-            actor: 'studio',
-            summary: 'Studio canvas edit',
-            studioState: studioStateRef.current,
-            pushHistory: false,
-          }),
-        }).catch(() => undefined);
-        return { before: h.present, pastBefore: h.past };
+        try {
+          const res = await apiFetch('/v1/workspace', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              flow: before,
+              source: 'studio',
+              actor: 'studio',
+              summary: 'Studio canvas edit',
+              studioState: studioStateRef.current,
+              pushHistory: false,
+            }),
+          });
+          if (res.ok) {
+            const snap = (await res.json()) as { revision?: number };
+            if (typeof snap.revision === 'number') {
+              lastRemoteRevisionRef.current = Math.max(lastRemoteRevisionRef.current, snap.revision);
+            }
+          }
+        } catch {
+          // Offline or API hiccup: chat will report an error if unreachable.
+        }
+        return { before, pastBefore: h.past };
       },
-      endTurn: (token, changed) => {
-        if (!changed) return;
-        setHistory((h) => ({ past: [...token.pastBefore.slice(-49), token.before], present: h.present, future: [] }));
+      applyFlow: (nextFlow, revision) => {
+        if (revision < lastRemoteRevisionRef.current) return;
+        lastRemoteRevisionRef.current = revision;
+        suppressOutbound(500);
+        flowRef.current = nextFlow;
+        setHistory((h) => ({ ...h, present: nextFlow }));
+        setIsDirty(true);
+        // Only change selection if the screen currently open was deleted.
+        if (!nextFlow.screens.some((s) => s.id === studioStateRef.current.selectedScreenId)) {
+          const fallback = nextFlow.screens.find((s) => s.id === nextFlow.entryScreenId) ?? nextFlow.screens[0];
+          if (fallback) {
+            setSelectedScreenId(fallback.id);
+            setSelection(fallback.blocks[0] ? { kind: 'block', blockId: fallback.blocks[0].id } : { kind: 'frame' });
+          }
+        }
+      },
+      endTurn: async (token, changed, finalFlow, revision) => {
+        try {
+          if (!changed) return null;
+          let resolvedFlow = finalFlow;
+          // Fallback: if the server didn't include the final flow in `done`, fetch it explicitly.
+          if (!resolvedFlow) {
+            const snap = await fetchWorkspaceSnapshot();
+            if (snap?.flow) {
+              resolvedFlow = snap.flow;
+              if (snap.revision > lastRemoteRevisionRef.current) {
+                lastRemoteRevisionRef.current = snap.revision;
+              }
+            }
+          }
+          const after = resolvedFlow ?? historyRef.current.present;
+          if (typeof revision === 'number' && revision > lastRemoteRevisionRef.current) {
+            lastRemoteRevisionRef.current = revision;
+          }
+          suppressOutbound(500);
+          flowRef.current = after;
+          setHistory({
+            past: [...token.pastBefore.slice(-49), token.before],
+            present: after,
+            future: [],
+          });
+          setIsDirty(true);
+          if (!after.screens.some((s) => s.id === studioStateRef.current.selectedScreenId)) {
+            const fallback = after.screens.find((s) => s.id === after.entryScreenId) ?? after.screens[0];
+            if (fallback) {
+              setSelectedScreenId(fallback.id);
+              setSelection(fallback.blocks[0] ? { kind: 'block', blockId: fallback.blocks[0].id } : { kind: 'frame' });
+            }
+          }
+          return { before: token.before, after };
+        } finally {
+          agentTurnActiveRef.current = false;
+        }
       },
       revertTurn: (token) => commitFlow(() => token.before),
+      revertScreen: (token, screenId) => {
+        const current = flowRef.current;
+        const next = revertScreenFromTurn(current, token.before, screenId);
+        if (next === current) return false;
+        flowRef.current = next;
+        commitFlow(() => next);
+        if (!next.screens.some((s) => s.id === studioStateRef.current.selectedScreenId)) {
+          const fallback = next.screens.find((s) => s.id === next.entryScreenId) ?? next.screens[0];
+          if (fallback) {
+            setSelectedScreenId(fallback.id);
+            setSelection(fallback.blocks[0] ? { kind: 'block', blockId: fallback.blocks[0].id } : { kind: 'frame' });
+          }
+        }
+        return true;
+      },
     }),
-    [commitFlow],
+    [commitFlow, suppressOutbound],
   );
 
   const undo = useCallback(() => {
@@ -484,16 +576,15 @@ export function App() {
       try {
         const snap = JSON.parse((ev as MessageEvent<string>).data) as WorkspaceSnapshot;
         if (snap.activity) setMcpActivity(snap.activity);
-        // Only adopt remote snapshot on connect if server already has newer revisions
-        if (snap.revision > 1 && snap.flow) {
-          suppressOutboundRef.current = true;
+        if (agentTurnActiveRef.current) return;
+        // Only adopt remote snapshot on connect/reconnect if server has a newer revision.
+        if (snap.revision > 1 && snap.revision > lastRemoteRevisionRef.current && snap.flow) {
+          lastRemoteRevisionRef.current = snap.revision;
+          suppressOutbound(450);
           setHistory((h) => ({ ...h, present: snap.flow }));
           if (snap.studioState?.selectedScreenId) {
             setSelectedScreenId(snap.studioState.selectedScreenId);
           }
-          setTimeout(() => {
-            suppressOutboundRef.current = false;
-          }, 80);
         }
       } catch {
         // Ignore malformed SSE event
@@ -509,15 +600,19 @@ export function App() {
           snapshot: WorkspaceSnapshot;
         };
         if (payload.source !== 'mcp' || !payload.snapshot?.flow) return;
-        suppressOutboundRef.current = true;
+        if (payload.snapshot.activity) {
+          setMcpActivity(payload.snapshot.activity);
+        }
+        // Studio agent edits arrive in-band on /v1/agent/chat; skip duplicate/stale SSE frames.
+        if (agentTurnActiveRef.current && payload.actor === 'studio-agent') return;
+        if (payload.snapshot.revision <= lastRemoteRevisionRef.current) return;
+        lastRemoteRevisionRef.current = payload.snapshot.revision;
+        suppressOutbound(450);
         setHistory((h) => ({
           past: [...h.past.slice(-49), h.present],
           present: payload.snapshot.flow,
           future: [],
         }));
-        if (payload.snapshot.activity) {
-          setMcpActivity(payload.snapshot.activity);
-        }
         applyRemoteStudioPatch(
           payload.snapshot.studioState ?? {},
           payload.snapshot.flow,
@@ -531,9 +626,6 @@ export function App() {
             msg: `MCP (${payload.actor}): ${payload.summary}`,
           });
         }
-        setTimeout(() => {
-          suppressOutboundRef.current = false;
-        }, 120);
       } catch {
         // Ignore malformed SSE event
       }
@@ -571,14 +663,19 @@ export function App() {
 
     return () => {
       es.close();
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
     };
-  }, [applyRemoteStudioPatch]);
+  }, [applyRemoteStudioPatch, suppressOutbound]);
 
-  // Debounced outbound Studio → Edge API workspace sync so external agents see latest edits
+  // Debounced outbound Studio → Edge API workspace sync so external agents see latest edits.
+  // Never fires while an AI agent turn is active (otherwise stale canvas state could clobber it).
   useEffect(() => {
-    if (!mcpLiveConnected || suppressOutboundRef.current) return;
+    if (!mcpLiveConnected || suppressOutboundRef.current || agentTurnActiveRef.current) return;
     const timer = window.setTimeout(() => {
-      if (suppressOutboundRef.current) return;
+      if (suppressOutboundRef.current || agentTurnActiveRef.current) return;
       void apiFetch('/v1/workspace', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -590,9 +687,17 @@ export function App() {
           studioState: studioStateRef.current,
           pushHistory: false,
         }),
-      }).catch(() => {
-        // API may have stopped; SSE error handler updates status
-      });
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const snap = (await res.json()) as { revision?: number };
+          if (typeof snap.revision === 'number') {
+            lastRemoteRevisionRef.current = Math.max(lastRemoteRevisionRef.current, snap.revision);
+          }
+        })
+        .catch(() => {
+          // API may have stopped; SSE error handler updates status
+        });
     }, 320);
     return () => window.clearTimeout(timer);
   }, [flow, mcpLiveConnected]);
@@ -2469,6 +2574,18 @@ export function App() {
                       canPublish={isFlowPublishable}
                       publishing={publishing}
                       onPublish={() => void publishOta()}
+                      selectedScreenId={selectedScreen.id}
+                      screens={flow.screens.map((s) => ({ id: s.id, name: s.name }))}
+                      onSelectScreen={(screenId) => {
+                        setInteractive(false);
+                        setSelectedScreenId(screenId);
+                        const target = flowRef.current.screens.find((s) => s.id === screenId);
+                        setSelection(
+                          target?.blocks[0]
+                            ? { kind: 'block', blockId: target.blocks[0].id }
+                            : { kind: 'frame' },
+                        );
+                      }}
                     />
                   ),
                 }
