@@ -41,6 +41,13 @@ export interface LiveWorkspaceState {
   activity: AgentActivityEntry[];
 }
 
+/** Where a group of edits started (see LiveWorkspaceService.beginCheckpoint). */
+export interface WorkspaceCheckpoint {
+  readonly past: Flow[];
+  readonly present: Flow;
+  readonly revision: number;
+}
+
 /**
  * Shared live draft workspace coordinating Kopees Studio (browser SSE)
  * and external MCP Agents (Streamable HTTP + Stdio Bridge).
@@ -212,6 +219,27 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
       snapshot: snap,
     });
     return snap;
+  }
+
+  /**
+   * Starts grouping edits into one undo step (an AI agent turn). Pass the result to
+   * `endCheckpoint`. Studio edits made while the group is open join the same step.
+   */
+  beginCheckpoint(): WorkspaceCheckpoint {
+    return { past: this.past, present: structuredClone(this.present), revision: this.revision };
+  }
+
+  /**
+   * Collapses every edit since `checkpoint` into one undo step, so a single undo restores the
+   * draft as it was. Returns true when the flow changed.
+   */
+  endCheckpoint(checkpoint: WorkspaceCheckpoint): boolean {
+    if (this.revision === checkpoint.revision) return false;
+    const changed = JSON.stringify(this.present) !== JSON.stringify(checkpoint.present);
+    this.past = changed ? [...checkpoint.past.slice(-49), checkpoint.present] : checkpoint.past;
+    if (changed) this.future = [];
+    this.changeHandler?.();
+    return changed;
   }
 
   async undo(actor = 'mcp-agent'): Promise<{ changed: boolean; snapshot: WorkspaceSnapshot }> {

@@ -18,6 +18,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
+import { InMemoryAgentUsageStore, SqlAgentUsageStore, agentFromEnv, type AgentEnv } from '../src/agent/index.js';
 import { createApiApp, flowFetchHeartbeat, requestedWorkspace, respondWithFlow } from '../src/app.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
@@ -37,7 +38,8 @@ import { InMemoryFlowRepository, type FlowRepositoryState } from '../src/store.j
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
 
-export interface Env {
+/** AgentEnv adds the Studio AI agent's settings: ANTHROPIC_API_KEY (secret), AGENT_MODEL, AGENT_EFFORT, AGENT_DAILY_LIMIT. */
+export interface Env extends AgentEnv {
   HUB: DurableObjectNamespace<KopeesHub>;
   FLOWS: KVNamespace;
   /** Workspaces and API keys. Optional: without it the Worker serves only `default`. */
@@ -257,6 +259,11 @@ export class KopeesHub extends DurableObject<Env> {
       auth: authOptionsFor(this.env),
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
+      // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.
+      agent: agentFromEnv(
+        this.env,
+        this.env.DB ? new SqlAgentUsageStore(asSqlDatabase(this.env.DB)) : new InMemoryAgentUsageStore(),
+      ),
       requireAuth: true,
     });
   }

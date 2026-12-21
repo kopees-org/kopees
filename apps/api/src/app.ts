@@ -26,6 +26,7 @@ import {
   registerAuthRoutes,
   type AuthOptions,
 } from './auth.js';
+import { runAgentTurn, utcDay, AGENT_INPUT_LIMITS, type AgentEvent, type AgentHistoryMessage, type AgentServices } from './agent/index.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
@@ -56,6 +57,11 @@ export interface ApiOptions {
   rateLimiter?: RateLimiter;
   /** The client's IP for per-IP limits. Defaults to CF-Connecting-IP (Cloudflare). */
   clientIp?: (c: Context) => string;
+  /**
+   * The Studio AI agent (/v1/agent/*). Off when absent: status says so and chat answers 503.
+   * Build it with `agentFromEnv` (needs ANTHROPIC_API_KEY).
+   */
+  agent?: AgentServices;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
    * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events.
@@ -318,6 +324,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/events', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.events, clientIp)));
   app.use('/v1/keys', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
+  app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute']) {
     app.use(path, onlyMethods(['POST', 'PUT', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
@@ -423,6 +430,108 @@ export function createApiApp(options: ApiOptions = {}) {
       actor: body.actor ?? 'mcp-playground',
     });
     return c.json(result, result.ok ? 200 : 400);
+  });
+
+  // -------------------------------------------------------------------------
+  // Studio AI agent (/v1/agent/*): Claude edits the live draft through the MCP tools
+  // -------------------------------------------------------------------------
+  const agent = options.agent;
+  /** Workspaces with a turn in progress: one at a time, so two turns never interleave edits. */
+  const agentBusy = new Set<string>();
+
+  app.get('/v1/agent/status', async (c) => {
+    if (!agent) return c.json({ enabled: false, reason: 'ANTHROPIC_API_KEY is not set on this server' });
+    const used = await agent.usage.turnsUsed(c.get('ws').id, utcDay());
+    return c.json({
+      enabled: true,
+      model: agent.model.id,
+      dailyLimit: agent.dailyLimit,
+      usedToday: used,
+      remainingToday: Math.max(0, agent.dailyLimit - used),
+      busy: agentBusy.has(c.get('ws').id),
+    });
+  });
+
+  app.post('/v1/agent/chat', async (c) => {
+    if (!agent) {
+      return c.json({ error: 'The AI agent is off on this server (ANTHROPIC_API_KEY is not set)', code: 'agent_disabled' }, 503);
+    }
+    let body: { message?: unknown; history?: unknown };
+    try {
+      body = (await c.req.json()) as typeof body;
+    } catch {
+      return c.json({ error: 'Invalid JSON body' }, 400);
+    }
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    if (!message) return c.json({ error: 'Missing "message"' }, 400);
+    if (message.length > AGENT_INPUT_LIMITS.messageChars) {
+      return c.json({ error: `"message" is longer than ${AGENT_INPUT_LIMITS.messageChars} characters` }, 400);
+    }
+    const history = Array.isArray(body.history) ? (body.history as AgentHistoryMessage[]) : [];
+
+    const ws = c.get('ws');
+    if (agentBusy.has(ws.id)) {
+      return c.json({ error: 'The agent is already working on this workspace. Wait for it to finish.', code: 'agent_busy' }, 409);
+    }
+    const day = utcDay();
+    const used = await agent.usage.takeTurn(ws.id, day, agent.dailyLimit);
+    if (used === null) {
+      return c.json(
+        { error: `This workspace has used its ${agent.dailyLimit} agent replies for today. The limit resets at 00:00 UTC.`, code: 'agent_quota', dailyLimit: agent.dailyLimit },
+        429,
+      );
+    }
+    agentBusy.add(ws.id);
+
+    const encoder = new TextEncoder();
+    const disconnect = new AbortController();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: AgentEvent) => {
+          controller.enqueue(encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
+        };
+        try {
+          const done = await runAgentTurn({
+            model: agent.model,
+            workspace: ws.live,
+            message,
+            history,
+            emit: send,
+            signal: disconnect.signal,
+            limits: agent.limits,
+          });
+          const tokens = { inputTokens: done.usage.inputTokens + done.usage.cacheReadTokens + done.usage.cacheWriteTokens, outputTokens: done.usage.outputTokens };
+          if (tokens.inputTokens === 0 && tokens.outputTokens === 0) {
+            // The model was never reached (or answered nothing billable): give the turn back.
+            await agent.usage.returnTurn(ws.id, day);
+          } else {
+            await agent.usage.addTokens(ws.id, day, tokens);
+          }
+        } catch (err) {
+          console.error('Agent turn failed', err);
+        } finally {
+          agentBusy.delete(ws.id);
+          try {
+            controller.close();
+          } catch {
+            // Already closed by the client
+          }
+        }
+      },
+      cancel() {
+        disconnect.abort();
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+        'X-Agent-Turns-Used': String(used),
+      },
+    });
   });
 
   // -------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
+import { InMemoryAgentUsageStore, SqlAgentUsageStore, agentFromEnv } from './agent/index.js';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
@@ -68,7 +69,10 @@ const clientIp = (c: Context): string => {
 };
 
 const keys = db ? new SqlKeyStore(db) : new InMemoryKeyStore();
+// Studio AI agent: on when ANTHROPIC_API_KEY is set (e.g. in .env.local). See docs/SELF_HOSTING.md.
+const agent = agentFromEnv(process.env, db ? new SqlAgentUsageStore(db) : new InMemoryAgentUsageStore());
 const app = createApiApp({
+  agent,
   repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }) : undefined,
   openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio' }) : inMemoryWorkspaceRepo,
   keys,
@@ -82,4 +86,5 @@ serve({ fetch: app.fetch, port }, (info) => {
   console.log(databasePath ? `Storage: SQLite at ${databasePath}` : 'Storage: in memory (set DATABASE_PATH to persist)');
   const signIn = (Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]);
   console.log(signIn.length ? `Sign-in: ${signIn.join(', ')}` : 'Sign-in: off (set GITHUB_/GOOGLE_CLIENT_ID and _SECRET to enable)');
+  console.log(agent ? `AI agent: ${agent.model.id}, ${agent.dailyLimit} replies per workspace per day` : 'AI agent: off (set ANTHROPIC_API_KEY to enable)');
 });

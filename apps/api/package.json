@@ -20,10 +20,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p worker/tsconfig.json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@hono/node-server": "^2.1.13",
     "@kopees/core": "^0.3.0",
     "@kopees/mcp": "^0.4.0",
-    "hono": "^5.0.3"
+    "hono": "^5.0.3",
+    "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",
