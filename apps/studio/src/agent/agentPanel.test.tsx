@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentPanel, applyAgentEvent, historyOf, type AgentTurn, type AgentTurnHooks } from './AgentPanel';
-import { parseSseFrames, streamAgentChat, toolLabel, type AgentStatus, type AgentStreamEvent } from './agentClient';
+import { parseSseFrames, readAttachment, streamAgentChat, toolLabel, type AgentStatus, type AgentStreamEvent } from './agentClient';
 
 const hooks: AgentTurnHooks<unknown> = {
   beginTurn: async () => null,
@@ -150,3 +150,43 @@ describe('agent stream client', () => {
     expect(result).toEqual({ ok: false, status: 429, code: 'agent_quota', error: 'Used today' });
   });
 });
+
+describe('agent attachments', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads text files and PDFs as base64, and refuses other types and oversized files', async () => {
+    const text = await readAttachment(new File(['# Brief'], 'brief.md', { type: '' }));
+    expect(text).toEqual({ ok: true, attachment: { name: 'brief.md', mediaType: 'text/markdown', data: btoa('# Brief') } });
+    const pdf = await readAttachment(new File(['%PDF'], 'deck.pdf', { type: 'application/pdf' }));
+    expect(pdf).toMatchObject({ ok: true, attachment: { mediaType: 'application/pdf' } });
+    expect(await readAttachment(new File(['x'], 'app.exe', { type: 'application/x-msdownload' }))).toMatchObject({ ok: false });
+    expect(await readAttachment(new File(['x'.repeat(201 * 1024)], 'big.txt', { type: 'text/plain' }))).toMatchObject({ ok: false });
+  });
+
+  it('mentions earlier attachments by name in the history', () => {
+    expect(
+      historyOf([{ id: 't', user: 'Match this', attachments: ['shot.png'], assistant: 'Done.', steps: [], status: 'done' }])[0],
+    ).toEqual({ role: 'user', text: 'Match this\n[Attached: shot.png]' });
+  });
+
+  it('sends attachments with the message', async () => {
+    const fetchMock = vi.fn(async () => new Response('', { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    await streamAgentChat({
+      message: 'Look',
+      history: [],
+      attachments: [{ name: 'a.md', mediaType: 'text/markdown', data: 'IyBB' }],
+      signal: new AbortController().signal,
+      onEvent: () => {},
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).attachments).toEqual([{ name: 'a.md', mediaType: 'text/markdown', data: 'IyBB' }]);
+  });
+
+  it('shows Attach and Memory controls', () => {
+    const html = render({ enabled: true, dailyLimit: 50, usedToday: 0, remainingToday: 50 });
+    expect(html).toContain('Attach images, PDFs or text files');
+    expect(html).toMatch(/aria-expanded="false"[^>]*>Memory/);
+  });
+});
+

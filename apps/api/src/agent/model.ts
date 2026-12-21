@@ -4,7 +4,7 @@ export type AgentEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface AgentModelRequest {
   system: string;
-  tools: Anthropic.Beta.BetaTool[];
+  tools: Anthropic.Beta.BetaToolUnion[];
   messages: Anthropic.Beta.BetaMessageParam[];
   signal: AbortSignal;
 }

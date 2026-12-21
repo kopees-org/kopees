@@ -1,7 +1,10 @@
 import { createAnthropicAgentModel, type AgentEffort, type AgentModel } from './model.js';
 import type { AgentTurnLimits } from './runTurn.js';
+import type { AgentMemoryStore } from './memory.js';
 import type { AgentUsageStore } from './usage.js';
 
+export * from './attachments.js';
+export * from './memory.js';
 export * from './model.js';
 export * from './prompt.js';
 export * from './runTurn.js';
@@ -15,6 +18,8 @@ export const DEFAULT_AGENT_DAILY_LIMIT = 50;
 export interface AgentServices {
   model: AgentModel;
   usage: AgentUsageStore;
+  /** The workspace memory behind Claude's memory tool. Without it the agent has no memory. */
+  memory?: AgentMemoryStore;
   /** Turns per workspace per UTC day. */
   dailyLimit: number;
   limits?: Partial<AgentTurnLimits>;
@@ -40,7 +45,10 @@ export function parseDailyLimit(raw: string | undefined): number {
 }
 
 /** The agent's services from the environment, or undefined (agent off) without ANTHROPIC_API_KEY. */
-export function agentFromEnv(env: AgentEnv, usage: AgentUsageStore): AgentServices | undefined {
+export function agentFromEnv(
+  env: AgentEnv,
+  stores: { usage: AgentUsageStore; memory?: AgentMemoryStore },
+): AgentServices | undefined {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return undefined;
   const effort = env.AGENT_EFFORT?.trim() as AgentEffort | undefined;
@@ -50,7 +58,8 @@ export function agentFromEnv(env: AgentEnv, usage: AgentUsageStore): AgentServic
       model: env.AGENT_MODEL?.trim() || undefined,
       effort: effort && EFFORTS.has(effort) ? effort : undefined,
     }),
-    usage,
+    usage: stores.usage,
+    memory: stores.memory,
     dailyLimit: parseDailyLimit(env.AGENT_DAILY_LIMIT),
   };
 }
