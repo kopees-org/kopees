@@ -26,7 +26,17 @@ import {
   registerAuthRoutes,
   type AuthOptions,
 } from './auth.js';
-import { runAgentTurn, utcDay, AGENT_INPUT_LIMITS, type AgentEvent, type AgentHistoryMessage, type AgentServices } from './agent/index.js';
+import {
+  ATTACHMENT_LIMITS,
+  AGENT_INPUT_LIMITS,
+  parseAttachments,
+  runAgentTurn,
+  utcDay,
+  workspaceMemoryTool,
+  type AgentEvent,
+  type AgentHistoryMessage,
+  type AgentServices,
+} from './agent/index.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
@@ -248,13 +258,19 @@ export function createApiApp(options: ApiOptions = {}) {
       onError: (c) => c.json({ error: 'Analytics batch is too large' }, 413),
     }),
   );
+  // Agent messages may carry attachments (images, PDFs), so they get a larger limit of their own.
   app.use(
-    '*',
+    '/v1/agent/chat',
     bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) => c.json({ error: `Request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB` }, 413),
+      maxSize: ATTACHMENT_LIMITS.requestBytes,
+      onError: (c) => c.json({ error: 'Attachments are too large: keep the total under 20 MB' }, 413),
     }),
   );
+  const generalBodyLimit = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (c) => c.json({ error: `Request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB` }, 413),
+  });
+  app.use('*', (c, next) => (c.req.path === '/v1/agent/chat' ? next() : generalBodyLimit(c, next)));
 
   /**
    * Resolves the caller's key to a workspace. Public routes accept no key (the `default`
@@ -452,11 +468,25 @@ export function createApiApp(options: ApiOptions = {}) {
     });
   });
 
+  // What the agent remembers about this workspace (Claude's memory tool), so people can check and clear it.
+  app.get('/v1/agent/memory', async (c) => {
+    if (!agent?.memory) return c.json({ enabled: false, files: [] });
+    return c.json({ enabled: true, files: await agent.memory.list(c.get('ws').id) });
+  });
+
+  app.delete('/v1/agent/memory', async (c) => {
+    if (!agent?.memory) return c.json({ error: 'The agent has no memory on this server', code: 'agent_disabled' }, 503);
+    const path = c.req.query('path');
+    if (path) await agent.memory.delete(c.get('ws').id, path);
+    else await agent.memory.clear(c.get('ws').id);
+    return c.body(null, 204);
+  });
+
   app.post('/v1/agent/chat', async (c) => {
     if (!agent) {
       return c.json({ error: 'The AI agent is off on this server (ANTHROPIC_API_KEY is not set)', code: 'agent_disabled' }, 503);
     }
-    let body: { message?: unknown; history?: unknown };
+    let body: { message?: unknown; history?: unknown; attachments?: unknown };
     try {
       body = (await c.req.json()) as typeof body;
     } catch {
@@ -468,6 +498,8 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: `"message" is longer than ${AGENT_INPUT_LIMITS.messageChars} characters` }, 400);
     }
     const history = Array.isArray(body.history) ? (body.history as AgentHistoryMessage[]) : [];
+    const attachments = parseAttachments(body.attachments);
+    if (!attachments.ok) return c.json({ error: attachments.error, code: 'bad_attachment' }, 400);
 
     const ws = c.get('ws');
     if (agentBusy.has(ws.id)) {
@@ -496,6 +528,8 @@ export function createApiApp(options: ApiOptions = {}) {
             workspace: ws.live,
             message,
             history,
+            attachments: attachments.attachments,
+            memory: agent.memory ? workspaceMemoryTool(agent.memory, ws.id) : undefined,
             emit: send,
             signal: disconnect.signal,
             limits: agent.limits,

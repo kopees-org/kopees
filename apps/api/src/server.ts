@@ -1,7 +1,13 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
-import { InMemoryAgentUsageStore, SqlAgentUsageStore, agentFromEnv } from './agent/index.js';
+import {
+  InMemoryAgentMemoryStore,
+  InMemoryAgentUsageStore,
+  SqlAgentMemoryStore,
+  SqlAgentUsageStore,
+  agentFromEnv,
+} from './agent/index.js';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
@@ -70,7 +76,12 @@ const clientIp = (c: Context): string => {
 
 const keys = db ? new SqlKeyStore(db) : new InMemoryKeyStore();
 // Studio AI agent: on when ANTHROPIC_API_KEY is set (e.g. in .env.local). See docs/SELF_HOSTING.md.
-const agent = agentFromEnv(process.env, db ? new SqlAgentUsageStore(db) : new InMemoryAgentUsageStore());
+const agent = agentFromEnv(
+  process.env,
+  db
+    ? { usage: new SqlAgentUsageStore(db), memory: new SqlAgentMemoryStore(db) }
+    : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
+);
 const app = createApiApp({
   agent,
   repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }) : undefined,

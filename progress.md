@@ -785,3 +785,30 @@ User feedback: show official logos wherever the app names a platform, and make t
 - Phase 6's Queues bullet now points to 5b.
 - Docs only.
 
+### Iteration 44: Agent attachments, memory, and readable 400 errors (3.2b)
+
+- The maintainer set the key and got "The AI service returned an error (400)". The handler had thrown away the API's message, so the cause couldn't be seen.
+  - Studio now shows the API's own explanation for a `400`, such as "Your credit balance is too low". API error bodies never contain the key.
+  - The status code, request id and message are logged for `wrangler tail`.
+- **Attachments:**
+  - Up to 4 images (PNG, JPEG, WebP, GIF, at most 5 MB each), PDFs (at most 10 MB) or text files (Markdown, CSV, JSON or plain text, at most 200 KB).
+  - The API validates them (`agent/attachments.ts`) and sends them as image and document blocks before the text.
+  - The chat route has its own 24 MB body limit; every other route keeps 2 MB.
+  - Studio offers an Attach button, paste and drag-and-drop, and shows chips with thumbnails. Photos are scaled to a longest side of 1568 px.
+  - The chat history keeps file names only.
+- **Memory:**
+  - Claude's memory tool (`memory_20250818`) through the SDK's `betaMemoryTool`, with our own handlers (`agent/memory.ts`).
+  - Files live under `/memories`, one set per workspace, in D1 or SQLite (`migrations/0005_agent_memory.sql`).
+  - Limits: 50 files, 20,000 characters each, 200,000 in total. Paths outside `/memories` are refused.
+  - New routes `GET` and `DELETE /v1/agent/memory`. Studio's Memory view lists the notes, and each one, or all of them, can be forgotten.
+  - The system prompt tells the agent to check its memory, keep notes short, and never save secrets or end-user data.
+- **RAG:** not added. The decisions log explains why.
+- Verification:
+  - `npm run build` and `npm run typecheck` pass;
+  - `npm test`: 235 tests pass;
+  - Studio editor 174.7 kB gzip; the Worker bundle is 457 KiB gzip.
+- Playwright run against mocked endpoints:
+  - Memory lists the notes and Forget works;
+  - two files attach as chips, and the request carries them with the right types;
+  - the chips clear after sending, and the turn shows the attached names.
+

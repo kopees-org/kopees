@@ -11,8 +11,15 @@ import {
   AGENT_EXCLUDED_TOOLS,
   AGENT_SYSTEM_PROMPT,
   DEFAULT_AGENT_DAILY_LIMIT,
+  InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
+  SqlAgentMemoryStore,
   SqlAgentUsageStore,
+  attachmentBlocks,
+  createMemoryHandlers,
+  describeError,
+  parseAttachments,
+  workspaceMemoryTool,
   agentFromEnv,
   buildAgentTools,
   normalizeHistory,
@@ -311,8 +318,8 @@ describe('agent usage', () => {
     expect(parseDailyLimit('0')).toBe(0);
     expect(parseDailyLimit('-3')).toBe(DEFAULT_AGENT_DAILY_LIMIT);
     expect(parseDailyLimit('lots')).toBe(DEFAULT_AGENT_DAILY_LIMIT);
-    expect(agentFromEnv({}, new InMemoryAgentUsageStore())).toBeUndefined();
-    const on = agentFromEnv({ ANTHROPIC_API_KEY: 'test', AGENT_DAILY_LIMIT: '7' }, new InMemoryAgentUsageStore());
+    expect(agentFromEnv({}, { usage: new InMemoryAgentUsageStore() })).toBeUndefined();
+    const on = agentFromEnv({ ANTHROPIC_API_KEY: 'test', AGENT_DAILY_LIMIT: '7' }, { usage: new InMemoryAgentUsageStore() });
     expect(on).toMatchObject({ dailyLimit: 7, model: { id: 'claude-opus-5-5' } });
   });
 });
@@ -453,3 +460,131 @@ describe('/v1/agent routes', () => {
     expect(await (await app.request('/v1/agent/status', as(b))).json()).toMatchObject({ usedToday: 0, remainingToday: 1 });
   });
 });
+
+const b64 = (text: string) => Buffer.from(text).toString('base64');
+const PNG_1PX =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+describe('attachments', () => {
+  it('accepts images, PDFs and text files, and turns them into content blocks', () => {
+    const parsed = parseAttachments([
+      { name: 'shot.png', mediaType: 'image/png', data: PNG_1PX },
+      { name: 'brief.md', mediaType: 'text/markdown', data: b64('# Brief\nCalm tone') },
+      { name: 'deck.pdf', mediaType: 'application/pdf', data: b64('%PDF-1.4') },
+    ]);
+    expect(parsed.ok).toBe(true);
+    const blocks = attachmentBlocks(parsed.ok ? parsed.attachments : []);
+    expect(blocks.map((b) => b.type)).toEqual(['image', 'document', 'document']);
+    expect(blocks[1]).toMatchObject({ title: 'brief.md', source: { type: 'text', data: '# Brief\nCalm tone' } });
+    expect(blocks[2]).toMatchObject({ source: { type: 'base64', media_type: 'application/pdf' } });
+  });
+
+  it('rejects unsupported types, bad base64, too many files and oversized files', () => {
+    expect(parseAttachments([{ name: 'a.exe', mediaType: 'application/x-msdownload', data: b64('x') }])).toMatchObject({ ok: false });
+    expect(parseAttachments([{ name: 'a.png', mediaType: 'image/png', data: 'not base64!' }])).toMatchObject({ ok: false });
+    expect(parseAttachments(Array.from({ length: 5 }, () => ({ name: 'a.png', mediaType: 'image/png', data: PNG_1PX })))).toMatchObject({ ok: false });
+    expect(parseAttachments([{ name: 'big.txt', mediaType: 'text/plain', data: b64('x'.repeat(201 * 1024)) }])).toMatchObject({ ok: false });
+    expect(parseAttachments(undefined)).toEqual({ ok: true, attachments: [] });
+  });
+
+  it('sends attachments before the text of the current message', async () => {
+    const model = scriptedModel([reply('Looked at it.')]);
+    const parsed = parseAttachments([{ name: 'shot.png', mediaType: 'image/png', data: PNG_1PX }]);
+    await run(model, newWorkspace(), { attachments: parsed.ok ? parsed.attachments : [] });
+    const content = model.requests[0]!.messages.at(-1)!.content as Array<{ type: string }>;
+    expect(content.map((b) => b.type)).toEqual(['image', 'text']);
+  });
+});
+
+describe('agent memory', () => {
+  it('implements the memory tool commands per workspace, inside /memories', async () => {
+    const store = new SqlAgentMemoryStore(await openMigratedNodeSqlite(':memory:'));
+    const m = createMemoryHandlers(store, 'ws_a');
+    expect(await m.view({ command: 'view', path: '/memories' })).toContain('(empty)');
+    await m.create({ command: 'create', path: '/memories/app.md', file_text: 'Audience: runners\nTone: calm' });
+    expect(await m.view({ command: 'view', path: '/memories/app.md' })).toContain('1\tAudience: runners');
+    await m.str_replace({ command: 'str_replace', path: '/memories/app.md', old_str: 'calm', new_str: 'upbeat' });
+    await m.insert({ command: 'insert', path: '/memories/app.md', insert_line: 0, insert_text: '# App' });
+    expect((await store.get('ws_a', '/memories/app.md'))!.content).toBe('# App\nAudience: runners\nTone: upbeat');
+    await m.rename({ command: 'rename', old_path: '/memories/app.md', new_path: '/memories/notes/app.md' });
+    expect(await m.view({ command: 'view', path: '/memories' })).toContain('/memories/notes/app.md');
+    // Another workspace sees nothing.
+    expect(await createMemoryHandlers(store, 'ws_b').view({ command: 'view', path: '/memories' })).toContain('(empty)');
+    await m.delete({ command: 'delete', path: '/memories/notes' });
+    expect(await store.list('ws_a')).toEqual([]);
+  });
+
+  it('refuses paths outside /memories and oversized notes', async () => {
+    const m = createMemoryHandlers(new InMemoryAgentMemoryStore(), 'ws');
+    await expect(m.create({ command: 'create', path: '/etc/passwd', file_text: 'x' })).rejects.toThrow(/Invalid path/);
+    await expect(m.create({ command: 'create', path: '/memories/../x', file_text: 'x' })).rejects.toThrow(/Invalid path/);
+    await expect(m.create({ command: 'create', path: '/memories/big.md', file_text: 'x'.repeat(20_001) })).rejects.toThrow(/at most/);
+    await expect(m.str_replace({ command: 'str_replace', path: '/memories/none.md', old_str: 'a', new_str: 'b' })).rejects.toThrow(/does not exist/);
+  });
+
+  it('lets the agent use memory during a turn and shows the step in Studio', async () => {
+    const store = new InMemoryAgentMemoryStore();
+    const model = scriptedModel([
+      async () =>
+        message([toolUse('tu_1', 'memory', { command: 'create', path: '/memories/style.md', file_text: 'Tone: calm' })], 'tool_use'),
+      reply('Noted.'),
+    ]);
+    const { events } = await run(model, newWorkspace(), { memory: workspaceMemoryTool(store, 'ws_a') });
+    expect(events.find((e) => e.type === 'tool_result')).toMatchObject({ name: 'memory', ok: true, summary: 'Saved note /memories/style.md' });
+    expect((await store.get('ws_a', '/memories/style.md'))!.content).toBe('Tone: calm');
+    expect(model.requests[0]!.tools.some((t) => 'type' in t && t.type === 'memory_20250818')).toBe(true);
+  });
+
+  it('has no memory tool without a store', async () => {
+    const model = scriptedModel([reply('Hi.')]);
+    await run(model);
+    expect(model.requests[0]!.tools.some((t) => 'name' in t && t.name === 'memory')).toBe(false);
+  });
+});
+
+describe('agent errors', () => {
+  it("shows the API's explanation for a 400, such as a low credit balance", () => {
+    const err = new Anthropic.BadRequestError(
+      400,
+      { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } },
+      'bad',
+      new Headers(),
+    );
+    expect(describeError(err)).toBe('The AI service rejected the request: Your credit balance is too low to access the Anthropic API.');
+  });
+});
+
+describe('/v1/agent memory and attachment routes', () => {
+  it('lists and clears what the agent remembers for the workspace', async () => {
+    const memory = new InMemoryAgentMemoryStore();
+    await memory.put('default', '/memories/app.md', 'Audience: runners');
+    const app = appWith({ model: scriptedModel([]), usage: new InMemoryAgentUsageStore(), memory, dailyLimit: 5 });
+    const listed = (await (await app.request('/v1/agent/memory', authed())).json()) as { files: Array<{ path: string }> };
+    expect(listed.files.map((f) => f.path)).toEqual(['/memories/app.md']);
+    expect((await app.request('/v1/agent/memory?path=/memories/app.md', { ...authed(), method: 'DELETE' })).status).toBe(204);
+    expect(await memory.list('default')).toEqual([]);
+    expect((await app.request('/v1/agent/memory')).status).toBe(401);
+  });
+
+  it('takes attachments on chat and rejects bad ones with 400', async () => {
+    const model = scriptedModel([reply('Seen.')]);
+    const app = appWith({ model, usage: new InMemoryAgentUsageStore(), dailyLimit: 5 });
+    const bad = await app.request('/v1/agent/chat', authed({ message: 'Look', attachments: [{ name: 'x.exe', mediaType: 'application/x-msdownload', data: 'AAAA' }] }));
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ code: 'bad_attachment' });
+    const ok = await app.request('/v1/agent/chat', authed({ message: 'Look', attachments: [{ name: 'a.png', mediaType: 'image/png', data: PNG_1PX }] }));
+    expect((await readSse(ok)).at(-1)).toMatchObject({ type: 'done', stopReason: 'end_turn' });
+  });
+
+  it('allows large attachment bodies on chat but keeps the 2 MB limit elsewhere', async () => {
+    const model = scriptedModel([reply('Seen.')]);
+    const app = appWith({ model, usage: new InMemoryAgentUsageStore(), dailyLimit: 5 });
+    const big = Buffer.alloc(3 * 1024 * 1024, 1).toString('base64');
+    const chat = await app.request('/v1/agent/chat', authed({ message: 'Big', attachments: [{ name: 'deck.pdf', mediaType: 'application/pdf', data: big }] }));
+    expect(chat.status).toBe(200);
+    await readSse(chat);
+    const put = await app.request('/v1/workspace', { ...authed({ flow: { pad: big } }), method: 'PUT' });
+    expect(put.status).toBe(413);
+  });
+});
+

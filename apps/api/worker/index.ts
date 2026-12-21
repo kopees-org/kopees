@@ -18,7 +18,14 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
-import { InMemoryAgentUsageStore, SqlAgentUsageStore, agentFromEnv, type AgentEnv } from '../src/agent/index.js';
+import {
+  InMemoryAgentMemoryStore,
+  InMemoryAgentUsageStore,
+  SqlAgentMemoryStore,
+  SqlAgentUsageStore,
+  agentFromEnv,
+  type AgentEnv,
+} from '../src/agent/index.js';
 import { createApiApp, flowFetchHeartbeat, requestedWorkspace, respondWithFlow } from '../src/app.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
@@ -262,7 +269,9 @@ export class KopeesHub extends DurableObject<Env> {
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.
       agent: agentFromEnv(
         this.env,
-        this.env.DB ? new SqlAgentUsageStore(asSqlDatabase(this.env.DB)) : new InMemoryAgentUsageStore(),
+        this.env.DB
+          ? { usage: new SqlAgentUsageStore(asSqlDatabase(this.env.DB)), memory: new SqlAgentMemoryStore(asSqlDatabase(this.env.DB)) }
+          : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
       ),
       requireAuth: true,
     });

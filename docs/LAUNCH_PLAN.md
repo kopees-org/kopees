@@ -31,7 +31,7 @@ Last updated: 2026-12-21.
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | 2b | Studio UX v2 | 🟡 U.1–U.4 done and deployed; U.5–U.11 interleave with Phase 3 |
-| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API (#64) and 3.2 Agent tab (#65) done; 3.3 reliability and evals next** |
+| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API (#64), 3.2 Agent tab (#65), 3.2b attachments and memory (#68) done; 3.3 reliability and evals next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
@@ -61,6 +61,7 @@ Last updated: 2026-12-21.
 | 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. |
 | 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
 | 2026-12-21 | Studio UX v2 (Phase 2b) is adopted from reference patterns (no third-party branding). Publish is the one blue fill. Invites go out by email. Modes: Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5. |
+| 2026-12-22 | Agent **memory** uses Claude's memory tool (`memory_20250818`, the SDK's `betaMemoryTool` with our own handlers), stored per workspace in D1, visible and clearable in Studio. **No RAG for now:** the agent reads the flow through tools, and the block and template reference is small enough for the cached system prompt (step 3.3). Revisit RAG if a large knowledge base appears (docs, many flows per workspace). |
 | 2026-12-21 | Agent model: **`claude-opus-5-5` at `medium` effort**, overridable with `AGENT_MODEL` and `AGENT_EFFORT`. The loop runs on the Messages API inside the workspace's Durable Object (the tools act on the live draft there), with server-side refusal fallbacks on. The daily limit counts **replies (turns)**, not model calls. |
 | 2026-12-22 | **Storage split.** D1 stays the store for the control plane (accounts, sessions, workspaces, keys, agent usage): small, edge-close and serverless. Analytics events get their own store built for large append-heavy data (Phase 5b), instead of the 50,000-event cap per workspace in Durable Object storage. Which store is decided in step A.1. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
@@ -147,6 +148,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 |---|---|---|
 | 3.1 ✅ #64 | **API:** `GET /v1/agent/status`; `POST /v1/agent/chat` streaming SSE (text deltas, tool steps, done or error); quota table and migration; tool-call cap and per-call timeout; checkpoint before each turn so one undo reverts the whole turn. | Tests with a mocked model client: streaming events, tool execution against a workspace, quota exhaustion `429`, no key = disabled, isolation between workspaces, `publish_flow_ota` unreachable |
 | 3.2 ✅ #65 | **Studio Agent tab** (first tab in the right panel when enabled): chat list, streaming answer, tool steps inline ("Added screen 'Goal quiz'"), stop button, "Undo all", "Publish?" with confirmation, quota line. | Hidden without a key; keyboard and screen-reader friendly; Playwright run against a mocked stream |
+| 3.2b ✅ #68 | **Attachments and memory** (asked for by the maintainer): attach images, PDFs and text files (button, paste or drop; photos scaled to 1568 px); the agent's memory tool per workspace (migration 0005) with a Memory view to read and forget notes; the API's own message shown for `400` errors (such as a low credit balance). | Tests for attachment checks, memory commands and isolation, the 400 message, the 20 MB chat body limit; Playwright run |
 | 3.3 | **Reliability and evals:** system prompt rules (address blocks by `block.id`, onboarding-only scope, run `validate_flow` before finishing); compact tool results; `apps/api/src/agent.eval.ts` with about 20 scripted requests and deterministic checks. | Evals run on demand (they cost money), not in CI; results recorded in `progress.md` |
 | 3.4 | **Docs:** SELF_HOSTING (`ANTHROPIC_API_KEY`, `AGENT_DAILY_LIMIT`), DEPLOY_CLOUDFLARE (the secret), ARCHITECTURE (agent data flow), the README feature list. | A fresh clone without a key still runs with zero config |
 | 3.5 | **Production:** the maintainer sets the secret; deploy the API and Studio; smoke test; phase review with the maintainer. | Maintainer sign-off |
@@ -163,6 +165,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - Before each reply, Studio pushes its latest canvas edits to the server draft. Afterwards, the reply's edits become one Studio undo step (`⌘Z`). "Undo all" restores the draft from before the reply, and that is itself undoable.
 - Agent edits don't raise the MCP toast; the tab shows them as steps.
 - One chat per browser (localStorage) with "New chat". A picker for older chats is left for later.
+- **Before the next deploy:** apply D1 migration `0005_agent_memory.sql`.
 - **3.5 progress (2026-12-22):** D1 migration 0004 applied; API (version 69607e2d) and Studio (version 741693ea) deployed. `/v1/agent/status` answers `enabled: false` until the maintainer sets the key.
 
 ## Phase 4: SDK speed and smoothness

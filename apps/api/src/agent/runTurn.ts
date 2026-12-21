@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { executeMcpTool } from '@kopees/mcp';
 import type { LiveWorkspaceService } from '../workspace.js';
+import { attachmentBlocks, type AgentAttachment } from './attachments.js';
+import { MEMORY_TOOL_DEFINITION, describeMemoryCommand, type workspaceMemoryTool } from './memory.js';
 import type { AgentModel } from './model.js';
 import { AGENT_SYSTEM_PROMPT, describeStudioContext } from './prompt.js';
 import { buildAgentTools, isAgentTool } from './tools.js';
@@ -70,6 +72,10 @@ export interface RunAgentTurnOptions {
   workspace: LiveWorkspaceService;
   message: string;
   history?: AgentHistoryMessage[];
+  /** Files sent with this message (images, PDFs, text), already validated by parseAttachments. */
+  attachments?: AgentAttachment[];
+  /** The workspace's memory tool (see memory.ts). Without it the agent has no memory tool. */
+  memory?: ReturnType<typeof workspaceMemoryTool>;
   emit: (event: AgentEvent) => void | Promise<void>;
   /** Aborts the turn (the client disconnected). */
   signal?: AbortSignal;
@@ -79,6 +85,8 @@ export interface RunAgentTurnOptions {
 }
 
 const AGENT_TOOLS = buildAgentTools();
+/** Built once, so the tool list is byte-identical on every request and the cache keeps hitting. */
+const AGENT_TOOLS_WITH_MEMORY: Anthropic.Beta.BetaToolUnion[] = [...AGENT_TOOLS, MEMORY_TOOL_DEFINITION];
 
 /** Plain-text history, trimmed to the input limits, starting with a user message. */
 export function normalizeHistory(history: AgentHistoryMessage[] | undefined): Anthropic.Beta.BetaMessageParam[] {
@@ -133,9 +141,13 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
     ...normalizeHistory(options.history),
     {
       role: 'user',
-      content: `<studio_context>\n${describeStudioContext(snapshot)}\n</studio_context>\n\n${options.message.slice(0, AGENT_INPUT_LIMITS.messageChars)}`,
+      content: userContent(
+        `<studio_context>\n${describeStudioContext(snapshot)}\n</studio_context>\n\n${options.message.slice(0, AGENT_INPUT_LIMITS.messageChars)}`,
+        options.attachments ?? [],
+      ),
     },
   ];
+  const tools = options.memory ? AGENT_TOOLS_WITH_MEMORY : AGENT_TOOLS;
 
   try {
     let modelCalls = 0;
@@ -150,7 +162,7 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
       let response: Anthropic.Beta.BetaMessage;
       try {
         response = await model.respond(
-          { system: AGENT_SYSTEM_PROMPT, tools: AGENT_TOOLS, messages, signal: controller.signal },
+          { system: AGENT_SYSTEM_PROMPT, tools, messages, signal: controller.signal },
           (delta) => void emit({ type: 'text', delta }),
         );
         streamRetries = 0;
@@ -199,6 +211,19 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
         if (controller.signal.aborted) throw new Error('aborted');
         toolCalls += 1;
         await emit({ type: 'tool_call', id: use.id, name: use.name });
+        if (use.name === 'memory' && options.memory) {
+          const summary = describeMemoryCommand(use.input);
+          try {
+            const content = await options.memory.run(options.memory.parse(use.input));
+            await emit({ type: 'tool_result', id: use.id, name: use.name, ok: true, summary });
+            results.push({ type: 'tool_result', tool_use_id: use.id, content });
+          } catch (err) {
+            const error = err instanceof Error ? err.message : String(err);
+            await emit({ type: 'tool_result', id: use.id, name: use.name, ok: false, summary, error });
+            results.push({ type: 'tool_result', tool_use_id: use.id, is_error: true, content: error });
+          }
+          continue;
+        }
         if (!isAgentTool(use.name)) {
           const error = `"${use.name}" isn't available to the Studio agent.`;
           await emit({ type: 'tool_result', id: use.id, name: use.name, ok: false, summary: error, error });
@@ -230,6 +255,12 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
       stopReason = reason instanceof Error && reason.message === 'timeout' ? 'timeout' : 'aborted';
     } else {
       stopReason = 'error';
+      if (err instanceof Anthropic.APIError) {
+        // Logged for `wrangler tail` / Workers Observability. API errors never include the key.
+        console.error('Agent model call failed', err.status, err.requestID ?? '', apiErrorMessage(err));
+      } else {
+        console.error('Agent turn failed', err);
+      }
       await emit({ type: 'error', message: describeError(err) });
     }
   } finally {
@@ -250,11 +281,28 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
   return done;
 }
 
+/** The message from the API's error body (`{ error: { message } }`), cut to a readable length. */
+function apiErrorMessage(err: InstanceType<typeof Anthropic.APIError>): string {
+  const body = err.error as { error?: { message?: unknown } } | undefined;
+  const message = typeof body?.error?.message === 'string' ? body.error.message : err.message;
+  return message.slice(0, 300);
+}
+
+/** The user message: attachments first, then the text. */
+function userContent(text: string, attachments: AgentAttachment[]): string | Anthropic.Beta.BetaContentBlockParam[] {
+  if (attachments.length === 0) return text;
+  return [...attachmentBlocks(attachments), { type: 'text', text }];
+}
+
 /** A message safe to show in Studio (no keys, no stack traces). */
-function describeError(err: unknown): string {
+export function describeError(err: unknown): string {
   if (err instanceof Anthropic.RateLimitError) return 'The AI service is busy right now. Try again in a minute.';
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
     return "The server's AI key was rejected. Ask the workspace admin to check ANTHROPIC_API_KEY.";
+  }
+  if (err instanceof Anthropic.BadRequestError) {
+    // The API's own explanation (e.g. a low credit balance or an invalid request), never the key.
+    return `The AI service rejected the request: ${apiErrorMessage(err)}`;
   }
   if (err instanceof Anthropic.APIError) {
     return `The AI service returned an error${err.status ? ` (${err.status})` : ''}. Try again.`;

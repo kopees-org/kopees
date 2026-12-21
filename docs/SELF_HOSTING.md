@@ -221,7 +221,7 @@ You get these without configuring anything:
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-or-google-optional). |
 | `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |
 | `ANTHROPIC_API_KEY` | API | empty = agent off | Turns on the Studio AI agent, which edits the draft through the MCP tools and never publishes. Keep it in `.env.local` or a secret store; on Cloudflare, `wrangler secret put ANTHROPIC_API_KEY`. |
-| `AGENT_DAILY_LIMIT` | API | `50` | Agent replies per workspace per UTC day. Counts are kept in SQLite with `DATABASE_PATH` (or D1 on Cloudflare), otherwise in memory. |
+| `AGENT_DAILY_LIMIT` | API | `50` | Agent replies per workspace per UTC day. Counts and the agent's memory notes are kept in SQLite with `DATABASE_PATH` (or D1 on Cloudflare), otherwise in memory. |
 | `AGENT_MODEL`, `AGENT_EFFORT` | API | `claude-opus-5-5`, `medium` | The Claude model and effort level the agent uses. |
 | `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |
 | `KOPEES_API_URL`, `KOPEES_API_KEY` | MCP CLI | `localhost:8787`, dev key | |
