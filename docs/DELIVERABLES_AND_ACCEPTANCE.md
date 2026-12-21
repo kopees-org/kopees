@@ -140,7 +140,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
   - per-workspace daily quota in D1 (default 50, `AGENT_DAILY_LIMIT`);
   - a tool-call cap and timeouts, with one undo per turn;
   - tests with a mocked model (`apps/api/src/agent/agent.test.ts`, 23 tests).
-- [ ] 3.2 Studio Agent tab: streaming answer, inline tool steps, stop, "Undo all", "Publish?" with confirmation, quota line; hidden when the agent is off.
+- [x] 3.2 Studio Agent tab (#65): streaming answer, inline tool steps, stop, "Undo all", "Publish?" with confirmation, quota line; hidden when the agent is off. Tests in `apps/studio/src/agent/agentPanel.test.tsx`; Playwright run against a mocked stream.
 - [ ] 3.3 Reliability rules in the system prompt (`block.id`, onboarding only, `validate_flow` before finishing); `agent.eval.ts` with about 20 scripted requests, run on demand.
 - [ ] 3.4 Docs: SELF_HOSTING, DEPLOY_CLOUDFLARE, ARCHITECTURE, README.
 - [ ] 3.5 Production: secret set by the maintainer, deploy, smoke test, phase review.

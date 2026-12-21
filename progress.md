@@ -729,3 +729,33 @@ User feedback: show official logos wherever the app names a platform, and make t
   - `npm test`: 210 tests in 31 files pass, 23 of them new in `agent.test.ts`;
   - `wrangler deploy --dry-run` bundles the Worker at 453 KiB gzip.
 
+### Iteration 41: Studio Agent tab (Phase 3, step 3.2)
+
+- New `apps/studio/src/agent/`:
+  - `agentClient.ts`: the status call, and the chat stream read with `fetch` (SSE frames can split across chunks);
+  - `AgentPanel.tsx`: the tab, with the quota line, "New chat", suggestions, tool steps, the streamed answer, Stop, "Undo all", and "Publish…" with an inline confirmation.
+- `Inspector.tsx` takes an optional `agentTab` and puts Agent first. `App.tsx` shows it only when `GET /v1/agent/status` reports the agent is on.
+- How edits behave:
+  - Studio pushes its latest canvas edits to the server draft before each reply.
+  - A reply's edits become one Studio undo step.
+  - "Undo all" restores the draft from before the reply (itself undoable).
+  - Agent edits no longer raise the MCP toast.
+- The chat is kept per browser (localStorage, last 30 replies). Earlier replies go to the API as plain text.
+- Accessibility:
+  - one `role="status"` announcement per reply, instead of every streamed word;
+  - a labelled textarea, and Enter sends;
+  - steps carry hidden "running", "done" or "failed" text;
+  - the spinner stops for reduced motion, and there is no `transition: all`.
+- `DESIGN.md`: the right panel and Agent tab spec now describe what shipped.
+- Verification:
+  - `npm run build` and `npm run typecheck` pass;
+  - `npm test`: 220 tests in 32 files pass, 10 of them new in `agentPanel.test.tsx`;
+  - Studio size: editor 172.7 kB gzip (+3.2 kB), initial 81.1 kB, budget 250 kB.
+- Playwright run against the local Studio with a mocked agent API and mocked draft writes:
+  - the tabs are Agent, Style, Prototype, Theme and Code, and the quota reads "12 of 50 today";
+  - Enter sends, and Stop shows while the reply runs;
+  - the steps and answer stream in, and the quota updates to 13;
+  - focus returns to the input;
+  - "Publish…" asks for confirmation, "Undo all" works, and the chat survives a reload;
+  - choosing Style leaves Agent.
+

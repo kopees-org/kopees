@@ -1058,3 +1058,226 @@ body.is-resizing-panel {
 .fig-section.is-empty .fig-title {
   padding-left: 16px;
 }
+
+/* ==========================================================================
+   Agent tab (right panel): chat with the Studio AI agent (Phase 3).
+   ========================================================================== */
+
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.agent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+  padding: var(--ui-gap-2) var(--ui-gap-3);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.agent-quota {
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}
+
+.agent-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ui-gap-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-4);
+}
+
+.agent-empty p {
+  margin: 0 0 var(--ui-gap-3);
+  color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+  line-height: 1.5;
+}
+
+.agent-suggestions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-2);
+}
+
+.agent-suggestion {
+  width: 100%;
+  text-align: left;
+  padding: var(--ui-gap-2) var(--ui-gap-3);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease);
+}
+
+.agent-suggestion:hover:not(:disabled) {
+  background: var(--panel-hover);
+  border-color: var(--border-strong);
+}
+
+.agent-suggestion:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.agent-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-2);
+}
+
+.agent-msg {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-msg-user {
+  align-self: flex-end;
+  max-width: 90%;
+  padding: var(--ui-gap-2) var(--ui-gap-3);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+  border: 1px solid var(--border-soft);
+}
+
+.agent-msg-assistant {
+  color: var(--text);
+}
+
+.agent-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-1);
+}
+
+.agent-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-gap-2);
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+}
+
+.agent-step.is-error {
+  color: var(--err);
+}
+
+.agent-step-icon {
+  flex: none;
+  width: 14px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ok);
+}
+
+.agent-step.is-error .agent-step-icon {
+  color: var(--err);
+}
+
+.agent-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: agent-spin 0.8s linear infinite;
+}
+
+@keyframes agent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-spinner {
+    animation: none;
+  }
+}
+
+.agent-thinking,
+.agent-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+}
+
+.agent-note.is-error {
+  color: var(--err);
+}
+
+.agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  padding: var(--ui-gap-2) var(--ui-gap-3);
+  border-top: 1px solid var(--border-soft);
+}
+
+.agent-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  font-size: var(--ui-text-xs);
+  color: var(--text);
+}
+
+.agent-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-2);
+  padding: var(--ui-gap-3);
+  border-top: 1px solid var(--border-soft);
+}
+
+.agent-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 64px;
+  max-height: 200px;
+  padding: var(--ui-gap-2);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+}
+
+.agent-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.agent-send {
+  align-self: flex-end;
+}

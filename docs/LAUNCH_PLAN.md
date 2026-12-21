@@ -31,7 +31,7 @@ Last updated: 2026-12-21.
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | 2b | Studio UX v2 | 🟡 U.1–U.4 done and deployed; U.5–U.11 interleave with Phase 3 |
-| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API done (#64); 3.2 Studio Agent tab next** |
+| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API (#64) and 3.2 Agent tab (#65) done; 3.3 reliability and evals next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
 | 6 | Launch hardening and checklist | Planned |
@@ -144,7 +144,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 | Step | What | Acceptance |
 |---|---|---|
 | 3.1 ✅ #64 | **API:** `GET /v1/agent/status`; `POST /v1/agent/chat` streaming SSE (text deltas, tool steps, done or error); quota table and migration; tool-call cap and per-call timeout; checkpoint before each turn so one undo reverts the whole turn. | Tests with a mocked model client: streaming events, tool execution against a workspace, quota exhaustion `429`, no key = disabled, isolation between workspaces, `publish_flow_ota` unreachable |
-| 3.2 | **Studio Agent tab** (first tab in the right panel when enabled): chat list, streaming answer, tool steps inline ("Added screen 'Goal quiz'"), stop button, "Undo all", "Publish?" with confirmation, quota line. | Hidden without a key; keyboard and screen-reader friendly; Playwright run against a mocked stream |
+| 3.2 ✅ #65 | **Studio Agent tab** (first tab in the right panel when enabled): chat list, streaming answer, tool steps inline ("Added screen 'Goal quiz'"), stop button, "Undo all", "Publish?" with confirmation, quota line. | Hidden without a key; keyboard and screen-reader friendly; Playwright run against a mocked stream |
 | 3.3 | **Reliability and evals:** system prompt rules (address blocks by `block.id`, onboarding-only scope, run `validate_flow` before finishing); compact tool results; `apps/api/src/agent.eval.ts` with about 20 scripted requests and deterministic checks. | Evals run on demand (they cost money), not in CI; results recorded in `progress.md` |
 | 3.4 | **Docs:** SELF_HOSTING (`ANTHROPIC_API_KEY`, `AGENT_DAILY_LIMIT`), DEPLOY_CLOUDFLARE (the secret), ARCHITECTURE (agent data flow), the README feature list. | A fresh clone without a key still runs with zero config |
 | 3.5 | **Production:** the maintainer sets the secret; deploy the API and Studio; smoke test; phase review with the maintainer. | Maintainer sign-off |
@@ -156,6 +156,11 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - One undo per turn: `LiveWorkspaceService.beginCheckpoint()` and `endCheckpoint()` collapse the turn's edits into one undo step.
 - `usage.ts` with `migrations/0004_agent_usage.sql`: turns and tokens per workspace per UTC day, in D1 (or SQLite when self-hosting; in memory without a database). A turn that never reached the model is given back.
 - Routes: `GET /v1/agent/status`; `POST /v1/agent/chat` (SSE events `text`, `retry`, `tool_call`, `tool_result`, `error`, `done`). `409` while a turn is running in the workspace, `429` with `code: agent_quota` at the daily limit, `503` with `code: agent_disabled` without a key. Rate limit 10 messages a minute per caller.
+**3.2 as built** (`apps/studio/src/agent/`):
+- `agentClient.ts` reads the SSE stream with `fetch` (EventSource can't POST). `AgentPanel.tsx` is the tab. `App.tsx` shows the tab only when `/v1/agent/status` says the agent is on.
+- Before each reply, Studio pushes its latest canvas edits to the server draft. Afterwards, the reply's edits become one Studio undo step (`⌘Z`). "Undo all" restores the draft from before the reply, and that is itself undoable.
+- Agent edits don't raise the MCP toast; the tab shows them as steps.
+- One chat per browser (localStorage) with "New chat". A picker for older chats is left for later.
 - **Before 3.5:** apply migration 0004 to D1 (`npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml`) before deploying.
 
 ## Phase 4: SDK speed and smoothness
