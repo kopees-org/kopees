@@ -759,3 +759,15 @@ User feedback: show official logos wherever the app names a platform, and make t
   - "Publish…" asks for confirmation, "Undo all" works, and the chat survives a reload;
   - choosing Style leaves Agent.
 
+### Iteration 42: Agent deployed (Phase 3, step 3.5, part 1)
+
+- Applied D1 migration `0004_agent_usage.sql` to production. `wrangler d1 migrations list` showed only 0004 pending, and the `agent_usage` table exists.
+- `npm run build` passes, and `npm test` passes all 220 tests.
+- Deployed the API (version 69607e2d) and Studio (version 741693ea).
+- Smoke test:
+  - `/health` is ok;
+  - `GET /v1/flows/main_onboarding` returns `200`;
+  - `/v1/agent/status` with the workspace key returns `enabled: false` (no key yet), and `401` without the key;
+  - the deployed App chunk contains the Agent tab.
+- Waiting on the maintainer: `wrangler secret put ANTHROPIC_API_KEY`, then a real chat check.
+

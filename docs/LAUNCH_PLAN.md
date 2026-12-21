@@ -41,7 +41,7 @@ Last updated: 2026-12-21.
 
 - **Phase 3 setup:**
   - confirm the agent's daily limit per workspace (default **50 requests a day**, configurable by `AGENT_DAILY_LIMIT`);
-  - add `ANTHROPIC_API_KEY` as a Wrangler secret at step 3.5 (never paste it in chat).
+  - add `ANTHROPIC_API_KEY` as a Wrangler secret (never paste it in chat): `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml`. Migration 0004 is applied and the agent code is deployed (2026-12-22), so the Agent tab appears as soon as the key is set.
 - **Release:** approve or hold PR #59 "version packages" (`@kopees/core` patch, `@kopees/mcp` minor).
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
@@ -161,7 +161,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - Before each reply, Studio pushes its latest canvas edits to the server draft. Afterwards, the reply's edits become one Studio undo step (`⌘Z`). "Undo all" restores the draft from before the reply, and that is itself undoable.
 - Agent edits don't raise the MCP toast; the tab shows them as steps.
 - One chat per browser (localStorage) with "New chat". A picker for older chats is left for later.
-- **Before 3.5:** apply migration 0004 to D1 (`npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml`) before deploying.
+- **3.5 progress (2026-12-22):** D1 migration 0004 applied; API (version 69607e2d) and Studio (version 741693ea) deployed. `/v1/agent/status` answers `enabled: false` until the maintainer sets the key.
 
 ## Phase 4: SDK speed and smoothness
 
