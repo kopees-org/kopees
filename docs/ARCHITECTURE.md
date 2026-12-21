@@ -34,8 +34,28 @@ flowchart LR
 | **Core** | `packages/core` | `FlowSchema` (Zod) defines what a flow is: screens, blocks, theme, transitions, variants. It also holds the deterministic engine (navigation, conditions, `{{variable}}` interpolation, graph validation) and `DEMO_FLOW`. Every other piece imports it. |
 | **SDK** | `packages/react-native` | `KopeesClient` fetches and caches flows. `<OnboardingFlow>` renders them with React Native primitives and runs the engine on the device. |
 | **MCP** | `packages/mcp` | 35 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
-| **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, publishing, analytics, `/mcp`, and the Server-Sent Events stream that keeps Studio live. |
+| **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, publishing, analytics, `/mcp`, `/v1/agent/*` (built-in Studio AI agent), and the Server-Sent Events stream that keeps Studio live. |
 | **Studio** | `apps/studio` | Vite + React visual editor with a live phone preview that mirrors the SDK renderer. |
+
+## Studio AI agent data flow
+
+When `ANTHROPIC_API_KEY` is configured, Studio exposes an **Agent** tab backed by `apps/api/src/agent/`:
+
+```mermaid
+flowchart LR
+  U["Studio Agent tab"] -- "1. PUT /v1/workspace (latest draft)" --> LIVE[("LiveWorkspaceService")]
+  U -- "2. POST /v1/agent/chat (SSE)" --> LOOP["runAgentTurn"]
+  LOOP -- "messages.stream (cached tools + prompt)" --> CLAUDE["Anthropic API"]
+  LOOP -- "executeMcpTool (no publish, undo or paywall)" --> LIVE
+  LOOP -- "memory_20250818" --> MEM[("D1 / SQLite agent_memory")]
+  LOOP -- "quota and tokens" --> USAGE[("D1 / SQLite agent_usage")]
+  LOOP -- "SSE: text, tool_call, tool_result, flow, done" --> U
+```
+
+- **Shared tool executor:** the agent converts `MCP_TOOL_DEFINITIONS` to sorted, cache-stable Claude tools (`tools.ts`), excluding `publish_flow_ota`, `undo_last_change`, `redo_last_change`, and legacy `paywall_handoff` creation. Tool outputs are compacted (`compact.ts`) and `validate_flow` includes `validateFlowGraph` issues (`publishReady`).
+- **In-band canvas sync & per-screen review:** after each mutating tool call (and on `done`), `/v1/agent/chat` streams the updated `flow` directly to Studio so the canvas never goes stale even if the separate workspace `EventSource` reconnects. Studio pauses outbound `PUT /v1/workspace` sync while a turn is running, collapses the turn into one undo step, and diffs changed screens so the user can accept, decline, or request follow-up edits per screen.
+- **Attachments & workspace memory:** users can attach images, PDFs or text files (validated in `attachments.ts`, sent before the prompt text). Persistent workspace notes live in `agent_memory` (D1 or SQLite) behind Claude's `memory_20250818` tool and can be inspected or cleared via `GET`/`DELETE /v1/agent/memory`.
+- **Limits & isolation:** turns run inside each workspace's Durable Object (one concurrent turn per workspace; `409` if busy), with per-turn tool/model/time limits and a per-workspace daily quota in `agent_usage` (`429` at limit; turns that fail before reaching the model are refunded).
 
 ## The flow schema is the contract
 

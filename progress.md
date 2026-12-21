@@ -824,3 +824,65 @@ User feedback: show official logos wherever the app names a platform, and make t
   - the App chunk contains the Attach and Memory controls.
 - Waiting on: the maintainer trying a real chat. If it fails again, the error now names the reason.
 
+### Iteration 46: Agent reliability and evals (Phase 3, step 3.3)
+
+- **System prompt reliability rules and cached reference (`apps/api/src/agent/prompt.ts`):**
+  - Tightened the static, cache-friendly system prompt with explicit rules to address blocks by `block.id` and screens by `screen.id` (never by index), patch existing blocks with `update_element` instead of recreating them, explicitly rewire `set_screen_transitions` when adding or reordering screens, run `validate_flow` before finishing any edit turn, keep onboarding-only scope (no paywalls, pricing, trials or `paywall_handoff`), and use safe media only.
+  - Added the compact Kopees reference (screen templates, flow templates, theme presets, all 16 composable element types and key props, copy interpolation tokens, transition operators, color modes, and limits) directly in the cached prompt.
+  - Included `previewColorMode` in the per-turn `<studio_context>` block.
+- **Onboarding-only tool guards (`apps/api/src/agent/tools.ts`, `runTurn.ts`):**
+  - Stripped legacy `paywall_handoff` from the JSON Schema enums sent to Claude on `add_screen` and `add_element`.
+  - Added runtime guard `blockedAgentToolInput` blocking `paywall_handoff` creation via `add_screen`, `add_element`, or `import_flow_json`.
+- **Compact tool results (`apps/api/src/agent/compact.ts`, `runTurn.ts`):**
+  - Strips default layout, CTA style, and animation fields, drops redundant `revision` and empty `warnings`, summarizes created blocks on `add_screen`/`duplicate_screen`, omits full block echoes on `update_screen`, and lowers the single-result cap from 24,000 to 12,000 characters.
+  - Enriches `validate_flow` with `validateFlowGraph` from `@kopees/core` so the agent (and Studio's step summary) immediately sees `publishReady: false` and structured `graphIssues` (`unreachable_screen`, `disconnected_screen`, `no_completion_path`, `dead_end_screen`, `missing_target`).
+- **On-demand eval suite (`apps/api/src/agent.eval.ts`, `npm run eval:agent --workspace=@kopees/api`):**
+  - 21 scripted requests across 6 categories (copy & elements, screens & graph integrity, conditional branching & copy interpolation, theme & motion, full flow creation, and guardrails) with deterministic checks (`FlowSchema`, `validateFlowGraph`, `block.id` preservation, `simulatePath`, `interpolateCopy`, onboarding-only and publish refusal, workspace memory, read-only Q&A).
+  - Excluded from Vitest / CI (`*.eval.ts`, costs API credits). Supports `--dry-run`, `--filter=`, `--model=`, `--effort=`, and `--json`.
+- **Self-review findings & fixes:**
+  - Verified `add_screen`/`add_element` enum assertions also check positive entries (`'hero'`, `'heading'`) so an accidental `undefined` enum can't silently pass.
+  - Updated `add-two-step-checkin-sequence` and `build-fresh-running-flow` simulations to read the first real option ID from the created quiz block rather than assuming a hardcoded ID.
+  - Added CLI `--effort` validation against the allowed effort levels.
+- **Verification:**
+  - `npm run build` and `npm run typecheck` (including `worker/tsconfig.json`) pass.
+  - `npm test`: **242 tests in 32 files pass** (41 in `agent.test.ts`, 7 new covering prompt rules, paywall schema/runtime guards, compact tool results, `validateFlowGraph` surfacing, and the eval suite harness).
+  - `npm run eval:agent --workspace=@kopees/api -- --dry-run` (all 21 cases) and `--filter=guardrails` (4 cases) run cleanly.
+  - Studio bundle: initial 81.1 kB gzip, editor 174.7 kB gzip (budget 250 kB); Worker dry-run bundle: 462 KiB gzip.
+  - Live eval run against Claude pending local `ANTHROPIC_API_KEY` (`ANTHROPIC_API_KEY=... npm run eval:agent --workspace=@kopees/api`).
+
+### Iteration 47: Agent live canvas sync fix, per-screen Accept/Decline/Revise, and Phase 3.4 docs
+
+- **Root cause investigated from production dogfooding (`app.kopees.com`):**
+  - The user's real chat completed 25 tool steps cleanly on `/v1/agent/chat`, yet none of the edits appeared on Studio's screens (before or after Publish).
+  - Three bugs caused this: (1) `/v1/agent/chat` never streamed the updated `flow` in-band and `endTurn` never fetched `GET /v1/workspace`, relying 100% on the separate `EventSource('/v1/workspace/events')` connection; (2) Studio's `workspace_updated` listener scheduled uncancelled `setTimeout(..., 120)` resets of `suppressOutboundRef` while the agent was still running, letting Studio's 320 ms debounced `PUT /v1/workspace` overwrite newer agent edits mid-turn; (3) no monotonic revision check prevented stale SSE frames from reverting newer snapshots.
+- **Sync fix (`apps/api/src/agent/runTurn.ts`, `apps/studio/src/agent/agentClient.ts`, `AgentPanel.tsx`, `App.tsx`):**
+  - `/v1/agent/chat` now emits `{ type: 'flow', flow, revision, studioState }` after every mutating tool call and includes the final `flow` on `done` whenever `changed` is true.
+  - Studio applies those `flow` events live, pauses outbound `PUT /v1/workspace` while an agent turn is in flight (`agentTurnActiveRef`), clears overlapping suppression timers (`suppressTimerRef`), ignores older revisions (`lastRemoteRevisionRef`), and falls back to `GET /v1/workspace` in `endTurn` if `done.flow` is absent.
+- **Per-screen review & multi-screen follow-up (`apps/studio/src/agent/screenDiff.ts`, `AgentPanel.tsx`, `shell.css`):**
+  - After any turn that modifies screens, the Agent tab shows a **Changed screens** checklist with **Accept all** / **Decline all** and per-screen actions: click a screen name to preview it immediately, **Accept** (keep), **Decline** (reverts only that screen while preserving all other screens and keeping transitions schema-valid; undoable via `⌘Z`), or select one or **multiple** screens (`Revise` / checkbox / `+ This screen`) to scope the next prompt via `Changes for:` chips.
+- **Self-review findings & fixes:**
+  - Fixed a leftover CSS fragment at the bottom of `apps/studio/src/shell/shell.css`.
+  - Updated `revertScreen` in `App.tsx` to refresh `flowRef.current` synchronously so rapid consecutive per-screen declines never read stale state.
+  - Handled Stop/abort mid-turn in `AgentPanel.tsx` when `flow` events already arrived so `endTurn` still collapses the undo step and shows changed screens.
+- **Docs (Phase 3, step 3.4):**
+  - Updated `docs/SELF_HOSTING.md`, `docs/DEPLOY_CLOUDFLARE.md`, `docs/ARCHITECTURE.md` (agent data flow diagram and explanation), and `README.md` (AI-native editing + removed legacy "trial timelines" wording).
+- **Verification:**
+  - `npm run build`, `npm run typecheck` (including `worker/tsconfig.json`), and `npm test` (**247 tests in 32 files pass**).
+  - Studio bundle: initial 81.1 kB gzip, editor 176.7 kB gzip (budget 250 kB); Worker dry-run bundle: 462.1 KiB gzip.
+
+### Iteration 48: Agent reliability, live sync fix & per-screen review deployed (3.5, part 3)
+
+- Built production API and Studio bundles (`VITE_API_URL=https://api.kopees.com`; initial 81.1 kB gzip, editor 176.8 kB gzip) with all **247 tests in 32 files passing**.
+- Deployed API (`kopees-api`, version `21b8ba47`) and Studio (`kopees-studio`, version `f0de8195`) with maintainer approval.
+- Smoke test:
+  - `GET https://api.kopees.com/health` returns `200` (`ok: true`, `toolCount: 35`);
+  - `GET https://api.kopees.com/v1/flows/main_onboarding?userId=smoke` returns `200`;
+  - `GET https://api.kopees.com/v1/agent/status` returns `401` without key and `200` with key (`enabled: true`, `claude-opus-5-5`, 0 of 50 used);
+  - `GET https://api.kopees.com/v1/agent/memory` returns `enabled: true`;
+  - `https://app.kopees.com/` returns `200` and `App-BgtMonoX.js` contains the new per-screen review and in-band flow sync controls.
+- Deferred **Mascots, workspace media hosting (R2) & motion graphics** to post-launch in `docs/LAUNCH_PLAN.md` per maintainer direction.
+- Waiting on: maintainer smoke-testing a real chat on `app.kopees.com` to confirm live screen updates + per-screen Accept/Decline/Revise, then Phase 3 sign-off.
+
+
+
+

@@ -4,6 +4,7 @@ import type { AgentMemoryStore } from './memory.js';
 import type { AgentUsageStore } from './usage.js';
 
 export * from './attachments.js';
+export * from './compact.js';
 export * from './memory.js';
 export * from './model.js';
 export * from './prompt.js';
