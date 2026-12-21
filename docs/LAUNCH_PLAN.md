@@ -31,7 +31,7 @@ Last updated: 2026-12-21.
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | 2b | Studio UX v2 | 🟡 U.1–U.4 done and deployed; U.5–U.11 interleave with Phase 3 |
-| **3** | **AI chat agent in Studio** | **▶ Next** |
+| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 API done (#64); 3.2 Studio Agent tab next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
 | 6 | Launch hardening and checklist | Planned |
@@ -60,6 +60,7 @@ Last updated: 2026-12-21.
 | 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. |
 | 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
 | 2026-12-21 | Studio UX v2 (Phase 2b) is adopted from reference patterns (no third-party branding). Publish is the one blue fill. Invites go out by email. Modes: Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5. |
+| 2026-12-21 | Agent model: **`claude-opus-5-5` at `medium` effort**, overridable with `AGENT_MODEL` and `AGENT_EFFORT`. The loop runs on the Messages API inside the workspace's Durable Object (the tools act on the live draft there), with server-side refusal fallbacks on. The daily limit counts **replies (turns)**, not model calls. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
 
 ---
@@ -134,7 +135,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 **Architecture:**
 - **Tools:** the agent reuses `MCP_TOOL_DEFINITIONS` and `executeMcpTool` from `@kopees/mcp`, run against the workspace's live session (`ws.live`), just as `/mcp` and `/v1/mcp/execute` do. Studio already receives those edits over SSE. There is no duplicate tool code.
 - **Publishing:** the agent never publishes. `publish_flow_ota` is excluded, and the agent can only suggest publishing, which shows a "Publish?" button that asks for confirmation (invariant 6).
-- **Model:** Claude, through the official `@anthropic-ai/sdk` (MIT). Load the `claude-api` skill when implementing, for current model IDs, the tool runner, streaming and prompt caching (system prompt and tool definitions).
+- **Model:** Claude, through the official `@anthropic-ai/sdk` (Apache-2.0). See the decisions log for the model and effort.
 - **Keys and limits:**
   - `ANTHROPIC_API_KEY` is a Wrangler secret on kopees.com, or env for self-hosters.
   - With no key, the agent is off: `GET /v1/agent/status` says so and Studio hides the Agent tab.
@@ -142,11 +143,20 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 | Step | What | Acceptance |
 |---|---|---|
-| 3.1 | **API:** `GET /v1/agent/status`; `POST /v1/agent/chat` streaming SSE (text deltas, tool steps, done or error); quota table and migration; tool-call cap and per-call timeout; checkpoint before each turn so one undo reverts the whole turn. | Tests with a mocked model client: streaming events, tool execution against a workspace, quota exhaustion `429`, no key = disabled, isolation between workspaces, `publish_flow_ota` unreachable |
+| 3.1 ✅ #64 | **API:** `GET /v1/agent/status`; `POST /v1/agent/chat` streaming SSE (text deltas, tool steps, done or error); quota table and migration; tool-call cap and per-call timeout; checkpoint before each turn so one undo reverts the whole turn. | Tests with a mocked model client: streaming events, tool execution against a workspace, quota exhaustion `429`, no key = disabled, isolation between workspaces, `publish_flow_ota` unreachable |
 | 3.2 | **Studio Agent tab** (first tab in the right panel when enabled): chat list, streaming answer, tool steps inline ("Added screen 'Goal quiz'"), stop button, "Undo all", "Publish?" with confirmation, quota line. | Hidden without a key; keyboard and screen-reader friendly; Playwright run against a mocked stream |
 | 3.3 | **Reliability and evals:** system prompt rules (address blocks by `block.id`, onboarding-only scope, run `validate_flow` before finishing); compact tool results; `apps/api/src/agent.eval.ts` with about 20 scripted requests and deterministic checks. | Evals run on demand (they cost money), not in CI; results recorded in `progress.md` |
 | 3.4 | **Docs:** SELF_HOSTING (`ANTHROPIC_API_KEY`, `AGENT_DAILY_LIMIT`), DEPLOY_CLOUDFLARE (the secret), ARCHITECTURE (agent data flow), the README feature list. | A fresh clone without a key still runs with zero config |
 | 3.5 | **Production:** the maintainer sets the secret; deploy the API and Studio; smoke test; phase review with the maintainer. | Maintainer sign-off |
+
+**3.1 as built** (`apps/api/src/agent/`):
+- `tools.ts`: the MCP tools as Claude tools (Zod → JSON Schema, sorted, byte-identical on every request). `publish_flow_ota`, `undo_last_change` and `redo_last_change` are excluded; a call to one comes back to the model as an error.
+- `runTurn.ts`: a streaming manual loop (`client.beta.messages.stream`). Tools run one at a time, in order. Limits per turn: 40 tool calls, 20 model calls, 180 s. A refused or truncated response never runs its tools. Thinking is never sent to Studio.
+- History: Studio sends the earlier messages as plain text (the last 20). The system prompt and tools never change, and per-turn Studio context goes in the user message, so the prompt cache keeps hitting.
+- One undo per turn: `LiveWorkspaceService.beginCheckpoint()` and `endCheckpoint()` collapse the turn's edits into one undo step.
+- `usage.ts` with `migrations/0004_agent_usage.sql`: turns and tokens per workspace per UTC day, in D1 (or SQLite when self-hosting; in memory without a database). A turn that never reached the model is given back.
+- Routes: `GET /v1/agent/status`; `POST /v1/agent/chat` (SSE events `text`, `retry`, `tool_call`, `tool_result`, `error`, `done`). `409` while a turn is running in the workspace, `429` with `code: agent_quota` at the daily limit, `503` with `code: agent_disabled` without a key. Rate limit 10 messages a minute per caller.
+- **Before 3.5:** apply migration 0004 to D1 (`npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml`) before deploying.
 
 ## Phase 4: SDK speed and smoothness
 

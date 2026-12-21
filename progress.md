@@ -707,3 +707,25 @@ User feedback: show official logos wherever the app names a platform, and make t
 - `docs/DELIVERABLES_AND_ACCEPTANCE.md` points to the plan, puts Deliverables 10 and 11 in order, ticks 2.6 (all its parts were done) and adds Deliverable 12 (Phase 3).
 - `CLAUDE.md` lists `docs/LAUNCH_PLAN.md` first among the docs.
 - Docs only, so nothing to build.
+
+### Iteration 40: Studio AI agent API (Phase 3, step 3.1)
+
+- New `apps/api/src/agent/`:
+  - **tools:** the Kopees MCP tools as Claude tools, minus `publish_flow_ota`, `undo_last_change` and `redo_last_change`;
+  - **turn loop:** streaming, on the official `@anthropic-ai/sdk`; tools run in order through `executeMcpTool` on the workspace's live draft, so Studio sees each edit over SSE;
+  - **limits:** 40 tool calls, 20 model calls and 180 s per turn; refused or truncated responses never run tools;
+  - **model:** `claude-opus-5-5` at `medium` effort with server-side refusal fallbacks, overridable by `AGENT_MODEL` and `AGENT_EFFORT`;
+  - **caching:** a frozen system prompt and sorted tools, plain-text history, and per-turn Studio context in the user message.
+- `LiveWorkspaceService.beginCheckpoint()` and `endCheckpoint()`: all edits in one agent turn are a single undo step.
+- Daily quota: `migrations/0004_agent_usage.sql` and `SqlAgentUsageStore` (D1 in production, SQLite when self-hosting), in memory without a database. Default 50 replies per workspace per UTC day (`AGENT_DAILY_LIMIT`). A turn that never reached the model is given back.
+- Routes: `GET /v1/agent/status`, `POST /v1/agent/chat` (SSE). `409` while busy, `429` at the limit, `503` without `ANTHROPIC_API_KEY`. New rate rule: 10 agent messages a minute per caller.
+- Docs: `.env.example`, the SELF_HOSTING configuration table, DEPLOY_CLOUDFLARE (the secret), and the 3.1 notes in `docs/LAUNCH_PLAN.md`.
+- Self-review:
+  - the agent can't publish: invariant 6;
+  - no key leaks into events or logs: API errors map to fixed messages, and a test checks this;
+  - a fresh clone still runs with zero config: the agent is simply off.
+- Verification:
+  - `npm run build` and `npm run typecheck` pass;
+  - `npm test`: 210 tests in 31 files pass, 23 of them new in `agent.test.ts`;
+  - `wrangler deploy --dry-run` bundles the Worker at 453 KiB gzip.
+

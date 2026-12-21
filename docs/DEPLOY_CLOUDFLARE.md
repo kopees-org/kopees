@@ -49,6 +49,9 @@ npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml
 # A provider turns on when both its ID and secret are set.
 npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
 npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
+
+# Studio AI agent: off until this secret is set. Daily limit: AGENT_DAILY_LIMIT in [vars] (default 50).
+npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 ```
 
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
