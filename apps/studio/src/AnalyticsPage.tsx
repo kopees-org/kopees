@@ -1,0 +1,305 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { FlowSchema, type Flow } from '@kopees/core';
+import {
+  CHARTS,
+  PLATFORMS,
+  RANGES,
+  addDays,
+  bucketsFor,
+  changeLabel,
+  measure,
+  onPlatform,
+  toFunnel,
+  toSeries,
+  type Breakdown,
+  type ChartId,
+  type DailyRow,
+  type PlatformFilter,
+  type Range,
+} from './analytics';
+import { LineChart, formatBucket, formatValue } from './LineChart';
+import { request } from './request';
+import { biggestDrop, formatCount, isLinear } from './results';
+import './styles/home-page.css';
+import './styles/analytics-page.css';
+
+interface Placement {
+  placement: string;
+  /** Published flows, in published order. */
+  flows: Flow[];
+}
+
+/** Reads the placements response. Flows this Studio can't parse are skipped, not thrown. */
+export function toPlacements(body: unknown): Placement[] {
+  const list = (body as { placements?: Array<{ placement: string; variants: Array<{ id: string; flow: unknown }> }> } | null)?.placements ?? [];
+  return list
+    .map(({ placement, variants }) => ({
+      placement,
+      flows: variants.flatMap(({ id, flow }) => {
+        const parsed = FlowSchema.safeParse(flow);
+        return parsed.success ? [{ ...parsed.data, variantId: id }] : [];
+      }),
+    }))
+    .filter((p) => p.flows.length > 0);
+}
+
+type Data = { key: string; rows: DailyRow[]; today: string };
+
+/** Analytics (DESIGN.md → Studio UX v2): pick a chart on the left, read one big chart on the right. */
+export function AnalyticsPage({
+  chart,
+  onChart,
+  placement: preferred,
+  onOpenConnect,
+}: {
+  chart: ChartId;
+  onChart: (chart: ChartId) => void;
+  /** The open flow's placement: shown first when it has published flows. */
+  placement: string;
+  onOpenConnect: () => void;
+}) {
+  const [placements, setPlacements] = useState<Placement[] | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [range, setRange] = useState<Range>(28);
+  const [platform, setPlatform] = useState<PlatformFilter>('all');
+  const [breakdown, setBreakdown] = useState<Breakdown>('none');
+  const [data, setData] = useState<Data | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    request('/v1/studio/placements', 'GET')
+      .then((body) => setPlacements(toPlacements(body)))
+      .catch(() => setFailed(true));
+  }, [attempt]);
+
+  const current = placements?.find((p) => p.placement === (picked ?? preferred)) ?? placements?.[0];
+  const name = current?.placement;
+  const key = JSON.stringify([name, range]);
+  useEffect(() => {
+    if (!name) return;
+    let active = true;
+    const today = new Date().toISOString().slice(0, 10);
+    // Twice the range: the period before is what the change compares with.
+    request(`/v1/studio/analytics/${encodeURIComponent(name)}/daily?from=${addDays(today, 1 - 2 * range)}&to=${today}`, 'GET')
+      .then((body) => active && setData({ key, rows: (body as { daily: DailyRow[] }).daily, today }))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [name, range, key, attempt]);
+
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return (
+    <main id="studio-main" className="home-page">
+      <aside className="home-sidebar">
+        <h1>Analytics</h1>
+        <nav aria-label="Charts">
+          {(Object.keys(CHARTS) as ChartId[]).map((id) => (
+            <button key={id} type="button" className="home-nav" aria-current={chart === id ? 'page' : undefined} onClick={() => onChart(id)}>
+              {CHARTS[id].label}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <section className="home-main" aria-labelledby="analytics-title">
+        <div className="analytics-body">
+          <header>
+            <h2 id="analytics-title">{CHARTS[chart].label}</h2>
+            <p className="modal-sub">{CHARTS[chart].about}</p>
+          </header>
+          {failed ? (
+            <p className="home-dialog-error" role="alert">
+              Couldn’t load the numbers.{' '}
+              <button type="button" className="ghost-btn" onClick={retry}>
+                Try again
+              </button>
+            </p>
+          ) : placements && !current ? (
+            <p className="modal-sub">Nothing is published yet. Numbers appear here once apps show a published flow.</p>
+          ) : !current || !data ? (
+            <p className="modal-sub" role="status">
+              Loading numbers…
+            </p>
+          ) : (
+            <>
+              <div className="analytics-filters">
+                <Select label="Dates" value={String(range)} onChange={(v) => setRange(Number(v) as Range)} options={Object.entries(RANGES).map(([v, l]) => [v, `Last ${l}`])} />
+                {placements!.length > 1 && (
+                  <Select label="Placement" value={current.placement} onChange={setPicked} options={placements!.map((p) => [p.placement, p.placement])} />
+                )}
+                <Select label="Platform" value={platform} onChange={(v) => setPlatform(v as PlatformFilter)} options={Object.entries(PLATFORMS)} />
+                {chart !== 'funnel' && (
+                  <Select
+                    label="Break down by"
+                    value={breakdown}
+                    onChange={(v) => setBreakdown(v as Breakdown)}
+                    options={[['none', 'Nothing'], ['flow', 'Flow'], ['platform', 'Platform']]}
+                  />
+                )}
+              </div>
+              {/* While new numbers load, the old chart stays, faded. */}
+              <div className="analytics-chart" aria-busy={data.key !== key}>
+                <ChartView
+                  chart={chart}
+                  rows={onPlatform(data.rows, platform)}
+                  range={data.key === key ? range : ((JSON.parse(data.key) as [string, Range])[1])}
+                  today={data.today}
+                  breakdown={breakdown}
+                  flows={current.flows}
+                  onOpenConnect={onOpenConnect}
+                />
+              </div>
+              <p className="modal-sub">
+                Each person counts once per flow, on the day they first got there. Days are in UTC, and today isn’t over yet.
+                {platform !== 'all' && ' People counted before Kopees recorded platforms are only under Everyone.'}
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: Array<readonly [string, string]> }) {
+  return (
+    <label>
+      {label}
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function ChartView({
+  chart,
+  rows,
+  range,
+  today,
+  breakdown,
+  flows,
+  onOpenConnect,
+}: {
+  chart: ChartId;
+  /** This period and the one before it. */
+  rows: DailyRow[];
+  range: Range;
+  today: string;
+  breakdown: Breakdown;
+  flows: Flow[];
+  onOpenConnect: () => void;
+}) {
+  const start = addDays(today, 1 - range);
+  const now = rows.filter((r) => r.day >= start);
+  if (now.length === 0) {
+    return (
+      <div className="analytics-empty">
+        <p>No one reached a flow in this period.</p>
+        <button type="button" className="ghost-btn" onClick={onOpenConnect}>
+          Check the app connection
+        </button>
+      </div>
+    );
+  }
+  if (chart === 'funnel') return <Funnel rows={now} flows={flows} />;
+
+  const percent = chart === 'rate';
+  const buckets = bucketsFor(range, today);
+  const series = toSeries(now, chart, breakdown, buckets, flows.map((f) => ({ id: f.variantId, name: f.name })));
+  const total = measure(now, chart);
+  const change = changeLabel(total, measure(rows.filter((r) => r.day < start), chart), chart);
+  return (
+    <>
+      <p className="analytics-total">
+        <strong>{formatValue(total, percent)}</strong>
+        {change && <span>{change === 'Same as before' ? change : `${change} from the ${RANGES[range]} before`}</span>}
+      </p>
+      {series.length > 1 && (
+        <ul className="chart-legend" aria-label="Lines">
+          {series.map((s) => (
+            <li key={s.id} className={`chart-s${s.slot}`}>
+              <span className="chart-key" aria-hidden="true" />
+              {s.label} <span>{formatValue(s.total, percent)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} percent={percent} />
+      <details className="analytics-table">
+        <summary>Show as a table</summary>
+        <div className="analytics-scroll">
+          <table className="home-traffic">
+            <thead>
+              <tr>
+                <th scope="col">{range > 28 ? 'Week' : 'Day'}</th>
+                {series.map((s) => (
+                  <th key={s.id} scope="col">
+                    {s.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {buckets
+                .map((b, i) => (
+                  <tr key={b.from}>
+                    <th scope="row">{formatBucket(b)}</th>
+                    {series.map((s) => (
+                      <td key={s.id}>{formatValue(s.values[i] ?? null, percent)}</td>
+                    ))}
+                  </tr>
+                ))
+                .reverse()}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  );
+}
+
+function Funnel({ rows, flows }: { rows: DailyRow[]; flows: Flow[] }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const startsOf = (f: Flow) => toFunnel(rows, f).starts;
+  const flow = flows.find((f) => f.variantId === picked) ?? [...flows].sort((a, b) => startsOf(b) - startsOf(a))[0]!;
+  const { starts, completed, steps } = toFunnel(rows, flow);
+  const drop = isLinear(flow) ? biggestDrop(steps) : null;
+  return (
+    <>
+      {flows.length > 1 && (
+        <div className="analytics-filters">
+          <Select label="Flow" value={flow.variantId} onChange={setPicked} options={flows.map((f) => [f.variantId, `${f.name} (${f.variantId})`])} />
+        </div>
+      )}
+      <p className="analytics-total">
+        <strong>{formatCount(starts)}</strong>
+        <span>started, {formatCount(completed)} finished</span>
+      </p>
+      <ol className="funnel">
+        {steps.map((step, i) => (
+          <li key={step.screenId} className={drop?.screenId === step.screenId ? 'drop' : undefined}>
+            <span className="funnel-name">{flow.screens[i]!.name}</span>
+            <span className="funnel-track" aria-hidden="true">
+              <span style={{ width: `${step.conversionFromStart}%` }} />
+            </span>
+            <span className="funnel-value">
+              <strong>{step.conversionFromStart}%</strong> {formatCount(step.views)}
+            </span>
+            {drop?.screenId === step.screenId && <span className="funnel-note">Most people leave here ({formatCount(drop.lost)})</span>}
+          </li>
+        ))}
+      </ol>
+      {!isLinear(flow) && <p className="modal-sub">This flow has branches, so not everyone sees every screen.</p>}
+    </>
+  );
+}

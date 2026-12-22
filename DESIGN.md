@@ -704,24 +704,17 @@ A test compares published flows of one placement, for everyone or for one platfo
 
 The layout follows a product-analytics pattern: pick a chart type on the left, read one big chart on the right.
 
-- **Left:**
-  - a platform switch (All, iOS, Android);
-  - "Chart types" grouped as below;
-  - saved questions for the Ask bar.
-
-  | Group | Charts |
-  |---|---|
-  | Flow | Flow starts, Completion rate, Screen funnel, Time to complete, Completed flows |
-  | Engagement | Quiz answers, Notification opt-in, Skips and back taps |
-  | Delivery | Flow fetches, Fetch latency p95, Fallback rate |
-
-- **Chart card:**
-  - Header: title, a one-sentence description, and the total with its change against the previous period.
-  - Controls: Daily, Weekly or Monthly; a date range; Filter (app version, new installs); Breakdown (None, Variant, Platform); Annotations.
-  - Body: an area chart, or a stacked area when broken down. Annotation lines mark publishes and test starts. Hovering shows a tooltip with the date and each series.
-  - The funnel is horizontal bars per screen with the drop-off between screens. The biggest drop is tinted.
-- **Ask bar:** a floating input at the bottom for questions in plain words ("Which variant completes more?"). Phase 3 answers it.
-- **Dataviz rules:** blue `#0099ff` is the first series and violet `#a78bfa` the second. Gridlines are quiet, numbers use `tabular-nums`, and the chart says "Sample data" until real events arrive.
+- **Left:** the charts: Flow starts, Completed flows, Completion rate, Screen funnel.
+- **Filters:** one row above the chart: dates (7 days, 4, 13 or 52 weeks), placement when there's more than one, platform, and "Break down by" (nothing, flow, platform). Up to four weeks shows days, longer ranges show weeks.
+- **Chart:**
+  - The total with its change against the period before.
+  - A line per series, with a light fill when there's only one. A day nobody started leaves a gap in the rate, not a zero.
+  - Pointing at the chart, or the arrow keys, shows the date and every line's value. "Show as a table" has every number.
+  - With more than four flows, the four with the most starts get a line and the rest share "Other flows".
+- **Funnel:** a horizontal bar per screen for one flow. It names the screen most people leave on only when everyone sees the same screens in order.
+- **No sample data:** without numbers the page says so and links to Connect app.
+- **Dataviz rules:** series are blue, orange, aqua and yellow in that order, and grey for everything else (`--series-*` in `analytics-page.css`). Each interface has its own steps, checked for color blindness. The earlier blue and violet pair looked the same to people with protanopia. A color belongs to a flow or platform, not its rank. Gridlines are quiet and numbers use `tabular-nums`.
+- **Later:** time to complete; engagement charts (quiz answers, notification opt-in, skips and back taps); delivery charts (fetches, latency, fallback rate); filter by app version; lines that mark publishes and tests; an Ask bar for questions in plain words.
 
 ### Popovers and pages
 

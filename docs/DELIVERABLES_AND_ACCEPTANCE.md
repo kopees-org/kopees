@@ -138,7 +138,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.9 Settings page (⌥5): Account, General (name, agent memory), Members (invite, change role, remove), API keys, Usage (agent quota, app versions seen), Danger zone (leave). A workspace logo and deleting a workspace come later.
 - [x] U.10 A/B tests page (⌥2): tests list, setup (flows, control, split, everyone or one platform, goal: finish the flow or reach a screen) and results (verdict, people, rate, chance to beat the control). Starting a test or making a flow live confirms first (invariant 6). A chart over time, new installs only and a notification opt-in goal come later.
 - [x] Onboarding-only scope: "Finish" replaces "Paywall Handoff" across Studio, core messages and MCP. The trial timeline block is legacy (renders and edits, not offered). Demo flow, starter flows and templates have no paywall screens.
-- [ ] U.11 Analytics page: chart types (Flow, Engagement, Delivery), platform switch, grain and range, Filter, Breakdown by variant or platform, annotations, hover tooltips, screen funnel; Ask bar wired in Phase 3. Built on `POST /v1/events` and `/v1/studio/analytics`.
+- [x] U.11 Analytics page (⌥3): flow starts, completed flows, completion rate and screen funnel, from 7 days to 52 weeks, filtered by platform and broken down by flow or platform, with hover and keyboard readings and a table. Built on `GET /v1/studio/analytics/:placement/daily`.
+- [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
 

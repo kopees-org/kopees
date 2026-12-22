@@ -17,7 +17,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { FlowTest } from '../src/flowTests.js';
-import type { FunnelCount, FunnelPlatform } from '../src/funnel.js';
+import type { DailyCount, FunnelCount, FunnelPlatform } from '../src/funnel.js';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
@@ -44,7 +44,7 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { InMemoryFlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
+import { dailyKey, InMemoryFlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
@@ -141,7 +141,7 @@ function replicaReadsOf(db: D1Database): SqlDatabase {
 interface RepoHooks {
   onSave(config: PlacementConfig): void;
   onEvents(events: AnalyticsEvent[]): void;
-  onCounts(changed: FunnelCount[]): void;
+  onCounts(counts: FunnelCount[], daily: DailyCount[]): void;
   onTests(tests: FlowTest[]): void;
 }
 
@@ -180,8 +180,8 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     this.hooks.onTests(await this.listTests());
   }
 
-  protected override onCounts(changed: FunnelCount[]): void {
-    this.hooks.onCounts(changed);
+  protected override onCounts(counts: FunnelCount[], daily: DailyCount[]): void {
+    this.hooks.onCounts(counts, daily);
   }
 }
 
@@ -222,6 +222,8 @@ export class KopeesHub extends DurableObject<Env> {
     // Who reached each step. Never pruned, so a stopped flow keeps its results.
     sql.exec('CREATE TABLE IF NOT EXISTS funnel_counts (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
 
+    sql.exec('CREATE TABLE IF NOT EXISTS funnel_daily (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
+
     const readJson = <T>(key: string): T | undefined => {
       const row = sql.exec<{ value: string }>('SELECT value FROM kv WHERE key = ?', key).toArray()[0];
       return row ? (JSON.parse(row.value) as T) : undefined;
@@ -248,6 +250,20 @@ export class KopeesHub extends DurableObject<Env> {
       .toArray()
       .map((r) => JSON.parse(r.body) as FunnelCount);
     const funnelCounts = storedCounts.length > 0 ? storedCounts : undefined;
+    const storedDaily = sql
+      .exec<{ body: string }>('SELECT body FROM funnel_daily')
+      .toArray()
+      .map((r) => JSON.parse(r.body) as DailyCount);
+    const dailyCounts = storedDaily.length > 0 ? storedDaily : undefined;
+    const saveDaily = (daily: DailyCount[]) => {
+      for (const c of daily) {
+        sql.exec(
+          'INSERT INTO funnel_daily (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body',
+          dailyKey(c),
+          JSON.stringify(c),
+        );
+      }
+    };
     const saveCounts = (counts: FunnelCount[]) => {
       for (const c of counts) {
         sql.exec(
@@ -260,7 +276,7 @@ export class KopeesHub extends DurableObject<Env> {
 
     // `default` is seeded with the demo flow; new workspaces start empty.
     const initialState: FlowRepositoryState | undefined = placements
-      ? { placements, events, funnelCounts, tests: readJson<FlowTest[]>('tests') }
+      ? { placements, events, funnelCounts, dailyCounts, tests: readJson<FlowTest[]>('tests') }
       : isDefault
         ? undefined
         : { placements: [], events: [] };
@@ -284,11 +300,15 @@ export class KopeesHub extends DurableObject<Env> {
           MAX_STORED_EVENTS,
         );
       },
-      onCounts: saveCounts,
+      onCounts: (counts, daily) => {
+        saveCounts(counts);
+        saveDaily(daily);
+      },
       onTests: (tests) => writeJson('tests', tests),
     });
     // First start with counts: keep what the stored events add up to.
     if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);
+    if (!dailyCounts) saveDaily(repo.exportState().dailyCounts ?? []);
     if (!placements) {
       // First boot: persist the initial placements so KV and storage agree.
       writeJson('placements', repo.exportState().placements);

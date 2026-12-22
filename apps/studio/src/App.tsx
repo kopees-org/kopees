@@ -30,6 +30,7 @@ import {
 import { CommandPalette } from './shell/CommandPalette';
 import { LazyBoundary } from './shell/LazyBoundary';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
+import { toChart, type ChartId } from './analytics';
 import { toSettingsSection, type SettingsSection } from './settingsSections';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
 import {
@@ -113,7 +114,7 @@ import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
-type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests';
+type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests' | 'analytics';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
@@ -156,7 +157,7 @@ function readInitialQuery() {
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
   const pageParam = params.get('page');
   const page: StudioPage =
-    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' || pageParam === 'settings' || pageParam === 'tests' ? pageParam : 'home';
+    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' || pageParam === 'settings' || pageParam === 'tests' || pageParam === 'analytics' ? pageParam : 'home';
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -177,6 +178,7 @@ function readInitialQuery() {
     screenId,
     draftId: params.get('flow'),
     settingsSection: toSettingsSection(params.get('section')),
+    chart: toChart(params.get('chart')),
   };
 }
 
@@ -186,6 +188,7 @@ const loadHomePage = () => import('./HomePage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadMcpEngine = () => import('@kopees/mcp/engine');
+const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const TestsPage = lazy(() => import('./TestsPage').then((m) => ({ default: m.TestsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })));
@@ -318,6 +321,7 @@ export function App() {
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [agentOpen, setAgentOpen] = useState<boolean>(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(initial.settingsSection);
+  const [chart, setChart] = useState<ChartId>(initial.chart);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
   const [sdkClock, setSdkClock] = useState(() => Date.now());
@@ -937,6 +941,7 @@ export function App() {
     params.set('page', page);
     if (draftId) params.set('flow', draftId);
     if (page === 'settings') params.set('section', settingsSection);
+    if (page === 'analytics') params.set('chart', chart);
     params.set('screen', selectedScreen.id);
     params.set('tab', tab);
     params.set('platform', platform);
@@ -950,6 +955,7 @@ export function App() {
     page,
     draftId,
     settingsSection,
+    chart,
     selectedScreen.id,
     tab,
     platform,
@@ -1822,7 +1828,7 @@ export function App() {
   };
 
   const commands: Command[] = [
-    ...(['home', 'studio', 'tests', 'templates', 'connect', 'mcp', 'settings'] as const).map(
+    ...(['home', 'studio', 'tests', 'analytics', 'templates', 'connect', 'mcp', 'settings'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
         title: `Go to ${SHELL_PAGE_LABELS[target]}`,
@@ -2239,6 +2245,10 @@ export function App() {
             onChanged={refreshPlacements}
             onOpenHome={() => setPage('home')}
           />
+        </LazyBoundary>
+      ) : page === 'analytics' ? (
+        <LazyBoundary label="Analytics">
+          <AnalyticsPage chart={chart} onChart={setChart} placement={flow.placement} onOpenConnect={() => setPage('connect')} />
         </LazyBoundary>
       ) : page === 'settings' ? (
         <LazyBoundary label="Settings">
