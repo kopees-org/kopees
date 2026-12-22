@@ -1811,9 +1811,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'studio',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Safely steer the live Kopees Studio UI: switch pages (templates/studio/mcp/connect, where connect shows SDK setup and live app status), canvasView (single/map), interactive preview mode, active screen/layer, inspectorTab (design/prototype/theme/code), OS platform (ios/android), device preset, or Studio dark/light UI appearance.',
+      'Safely steer the live Kopees Studio UI: switch pages (home/templates/studio/tests/mcp/connect/settings, where tests shows A/B tests and connect shows SDK setup and live app status), canvasView (single/map), interactive preview mode, active screen/layer, inspectorTab (design/prototype/theme/code), OS platform (ios/android), device preset, or Studio dark/light UI appearance.',
     inputSchema: z.object({
-      page: z.enum(['home', 'templates', 'studio', 'mcp', 'connect', 'settings']).optional(),
+      page: z.enum(['home', 'templates', 'studio', 'mcp', 'connect', 'settings', 'tests']).optional(),
       canvasView: z.enum(['single', 'map']).optional(),
       interactive: z.boolean().optional(),
       selectedScreenId: z.string().min(1).optional(),

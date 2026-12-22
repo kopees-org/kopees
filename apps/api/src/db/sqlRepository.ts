@@ -13,6 +13,7 @@ import {
   type TrafficSplit,
   type VariantFunnel,
 } from '../store.js';
+import type { FlowTest } from '../flowTests.js';
 import { buildFunnel, funnelHits, type FunnelCount, type FunnelPlatform } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
@@ -188,6 +189,21 @@ export class SqlFlowRepository implements FlowRepository {
       .bind(this.workspaceId, placement)
       .all<FunnelCount>();
     return buildFunnel(config, results, platform);
+  }
+
+  async listTests(): Promise<FlowTest[]> {
+    const { results } = await this.db
+      .prepare('SELECT body FROM flow_tests WHERE workspace_id = ?')
+      .bind(this.workspaceId)
+      .all<{ body: string }>();
+    return results.map((r) => JSON.parse(r.body) as FlowTest);
+  }
+
+  async saveTest(test: FlowTest): Promise<void> {
+    await this.db
+      .prepare('INSERT INTO flow_tests (workspace_id, id, body) VALUES (?, ?, ?) ON CONFLICT (workspace_id, id) DO UPDATE SET body = excluded.body')
+      .bind(this.workspaceId, test.id, JSON.stringify(test))
+      .run();
   }
 
   async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {

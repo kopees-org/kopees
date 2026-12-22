@@ -16,6 +16,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
+import type { FlowTest } from '../src/flowTests.js';
 import type { FunnelCount, FunnelPlatform } from '../src/funnel.js';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
@@ -141,6 +142,7 @@ interface RepoHooks {
   onSave(config: PlacementConfig): void;
   onEvents(events: AnalyticsEvent[]): void;
   onCounts(changed: FunnelCount[]): void;
+  onTests(tests: FlowTest[]): void;
 }
 
 class PersistentFlowRepository extends InMemoryFlowRepository {
@@ -171,6 +173,11 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
   override async recordEvents(batch: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void> {
     await super.recordEvents(batch, platform);
     this.hooks.onEvents(batch);
+  }
+
+  override async saveTest(test: FlowTest): Promise<void> {
+    await super.saveTest(test);
+    this.hooks.onTests(await this.listTests());
   }
 
   protected override onCounts(changed: FunnelCount[]): void {
@@ -253,7 +260,7 @@ export class KopeesHub extends DurableObject<Env> {
 
     // `default` is seeded with the demo flow; new workspaces start empty.
     const initialState: FlowRepositoryState | undefined = placements
-      ? { placements, events, funnelCounts }
+      ? { placements, events, funnelCounts, tests: readJson<FlowTest[]>('tests') }
       : isDefault
         ? undefined
         : { placements: [], events: [] };
@@ -278,6 +285,7 @@ export class KopeesHub extends DurableObject<Env> {
         );
       },
       onCounts: saveCounts,
+      onTests: (tests) => writeJson('tests', tests),
     });
     // First start with counts: keep what the stored events add up to.
     if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);

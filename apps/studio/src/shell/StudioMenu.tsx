@@ -2,18 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { IconCheck } from '../icons';
 import { formatShortcut } from './shortcuts';
 
-export type ShellPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings';
+export type ShellPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests';
 
 export const SHELL_PAGE_LABELS: Record<ShellPage, string> = {
   home: 'Home',
   studio: 'Editor',
+  tests: 'A/B tests',
   templates: 'Templates',
   connect: 'Connect app',
   mcp: 'MCP & agents',
   settings: 'Settings',
 };
 
-const PAGE_ORDER: ShellPage[] = ['home', 'studio', 'connect', 'templates', 'mcp', 'settings'];
+const PAGE_ORDER: ShellPage[] = ['home', 'studio', 'tests', 'connect', 'templates', 'mcp', 'settings'];
 
 /**
  * Mode shortcuts (DESIGN.md → Studio UX v2): Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4,
@@ -21,6 +22,7 @@ const PAGE_ORDER: ShellPage[] = ['home', 'studio', 'connect', 'templates', 'mcp'
  */
 export const PAGE_SHORTCUTS: Partial<Record<ShellPage, string>> = {
   studio: 'alt+1',
+  tests: 'alt+2',
   connect: 'alt+4',
   settings: 'alt+5',
 };

@@ -1048,3 +1048,14 @@ User feedback: show official logos wherever the app names a platform, and make t
   - An accepted invite link doesn't let a removed person back in.
 - **Limits:** a removed person's requests can work for up to 30 seconds (the session cache), and a Studio they already have open keeps showing live edits until it reconnects. API keys they made keep working, and the dialog says so. Deleting a workspace and a workspace logo aren't built.
 - **Deploy:** F.1 to F.4 went live on 2026-12-22. Published flows, drafts and earlier analytics carried over.
+
+### Iteration 61: A/B tests page (Phase 2b, step U.10)
+
+- **Tests (`apps/api/src/flowTests.ts`):** `GET` and `POST /v1/studio/tests`, `POST /v1/studio/tests/:id/end`. A test sets the split, remembers each flow's counts at the start, and counts from there. Ending it can make one flow live. Stored in D1 or SQLite (migration `0009_flow_tests.sql`) or in the Durable Object.
+- **Studio (`TestsPage.tsx`, ⌥2):** setup, results and one-sentence verdict.
+- **A fair verdict:** no winner before 1,600 people per flow (enough to see a 5-point difference 4 times out of 5). With more flows, a winner needs stronger evidence. A test with simulated equal flows checks that false winners stay rare.
+- **Self-review findings & fixes:**
+  - Changing the split by hand would silently spoil a running test, so the test ends and keeps its results. The Home dialogs say so. Changing the other platform's split doesn't end it.
+  - The confirm dialog was inside the setup form, so its submit reached both. It moved outside.
+  - The live flow is now the default control.
+- **Limits:** someone who started a flow before the test and finishes during it counts as a finish, which matters only in the first hours. Checking a test again and again after 1,600 people raises the chance of a false winner a little. No chart over time, new-installs filter or notification goal yet. Agents have no tools for tests.

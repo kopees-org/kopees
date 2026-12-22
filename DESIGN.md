@@ -690,19 +690,15 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
 
 ### A/B tests (mode `⌥2`)
 
-Built on the existing experiment config (1–5 weighted variants per placement, bucketed by `userId` in `GET /v1/flows`).
+A test compares published flows of one placement, for everyone or for one platform. One test runs on a placement at a time.
 
-- **Left:** "Tests on this flow" with status chips (Running, Draft, Ended) and "New test".
-- **Setup tab:**
-  - Variant cards (A is the control), each with "Edit" that opens it in the Editor.
-  - A traffic split slider (drag or arrow keys, shows each variant's percentage).
-  - Platform chips (iOS, Android) and a "New installs only" switch.
-  - Goal (Completed onboarding, Notification opt-in, or reaching a chosen screen) and a stop rule.
-  - Pause, and a blue "Save and publish", which confirms first (invariant 6).
-- **Results tab:**
-  - A one-line verdict callout ("B is ahead: +4.1 points on completing onboarding, with a 93% chance to beat A"), followed by how many more users are needed.
-  - Four KPIs, a cumulative chart per variant and the chance to beat control.
-  - "Keep running", and a blue "Promote B to everyone" that confirms first.
+- **Left:** the tests with a status (Running, Ended) and "New test".
+- **New test:** name, flows with their share of users, the control, who's in it (Everyone, only iOS, only Android) and the goal (finish the flow, or reach a screen every flow has). "Start test" confirms first, on a button that says "Update live apps" (invariant 6).
+- **Results:**
+  - A verdict in one sentence, then what it means. Until every flow has 1,600 people it says "Too early to tell" and how many are missing, and never names a leader.
+  - A table with each flow's users, starts, goal count, rate and chance to beat the control. A flow published again during the test says that its numbers mix versions.
+  - "End test" keeps the split; "Make live" on a flow gives it to everyone in the test. Both confirm first.
+- **Later:** a chart over time, new installs only, notification opt-in as a goal.
 
 ### Analytics (mode `⌥3`)
 

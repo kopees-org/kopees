@@ -113,7 +113,7 @@ import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
-type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings';
+type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
@@ -156,7 +156,7 @@ function readInitialQuery() {
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
   const pageParam = params.get('page');
   const page: StudioPage =
-    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' || pageParam === 'settings' ? pageParam : 'home';
+    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' || pageParam === 'settings' || pageParam === 'tests' ? pageParam : 'home';
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -186,6 +186,7 @@ const loadHomePage = () => import('./HomePage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadMcpEngine = () => import('@kopees/mcp/engine');
+const TestsPage = lazy(() => import('./TestsPage').then((m) => ({ default: m.TestsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
@@ -1821,7 +1822,7 @@ export function App() {
   };
 
   const commands: Command[] = [
-    ...(['home', 'studio', 'templates', 'connect', 'mcp', 'settings'] as const).map(
+    ...(['home', 'studio', 'tests', 'templates', 'connect', 'mcp', 'settings'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
         title: `Go to ${SHELL_PAGE_LABELS[target]}`,
@@ -2230,6 +2231,15 @@ export function App() {
           liveConnected={mcpLiveConnected}
           onRefresh={refreshSdkStatus}
         />
+      ) : page === 'tests' ? (
+        <LazyBoundary label="A/B tests">
+          <TestsPage
+            beforeLoad={flushDraft}
+            onOpenDraft={openDraft}
+            onChanged={refreshPlacements}
+            onOpenHome={() => setPage('home')}
+          />
+        </LazyBoundary>
       ) : page === 'settings' ? (
         <LazyBoundary label="Settings">
           <SettingsPage section={settingsSection} onSection={setSettingsSection} installs={sdkInstalls} />

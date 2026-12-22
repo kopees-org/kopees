@@ -1,0 +1,148 @@
+/* A/B tests (DESIGN.md → Studio UX v2). Builds on home-page.css; loads with the page. */
+
+.tests-body,
+.tests-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tests-body {
+  max-width: 860px;
+}
+
+.tests-form {
+  max-width: 520px;
+}
+
+.tests-body h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tests-body .modal-sub {
+  margin: 0;
+  font-size: 12px;
+}
+
+.tests-nav-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-nav[aria-current='page'] {
+  background: var(--panel-elevated);
+  color: var(--text);
+}
+
+.tests-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tests-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tests-verdict {
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+  background: var(--panel);
+}
+
+.tests-verdict.winner {
+  border-color: var(--ok);
+}
+
+.tests-verdict p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tests-scroll {
+  overflow-x: auto;
+}
+
+.tests-body .home-traffic th,
+.tests-body .home-traffic td {
+  padding: 8px 6px;
+}
+
+.tests-row-actions {
+  white-space: nowrap;
+}
+
+.tests-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tests-form > label > input,
+.tests-form select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--canvas-bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.tests-form > label > input:focus-visible,
+.tests-form select:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.tests-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tests-form legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tests-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tests-body .tests-check > span {
+  color: var(--text);
+}
+
+.tests-check input,
+.tests-form input[type='radio'] {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.tests-start {
+  align-self: flex-start;
+}
+
+.tests-confirm {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}

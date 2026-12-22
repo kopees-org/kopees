@@ -6,6 +6,7 @@ import {
   type ExperimentVariant,
   type PlacementConfig,
 } from '@kopees/core';
+import type { FlowTest } from './flowTests.js';
 import { buildFunnel, funnelHits, type FunnelCount, type FunnelPlatform } from './funnel.js';
 import {
   applyHeartbeat,
@@ -35,6 +36,7 @@ export interface FlowRepositoryState {
   events: AnalyticsEvent[];
   /** Left out by state saved before counts existed: they're worked out from the events. */
   funnelCounts?: FunnelCount[];
+  tests?: FlowTest[];
 }
 
 /** Raw events kept, and people remembered so nobody is counted twice. */
@@ -60,6 +62,9 @@ export interface FlowRepository extends SdkInstallStore {
   recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
+  /** A/B tests, running and ended. Use FlowTests to start and end them. */
+  listTests(): Promise<FlowTest[]>;
+  saveTest(test: FlowTest): Promise<void>;
 }
 
 /** Share of users by variant id, in whole percentages that add up to 100. */
@@ -130,6 +135,7 @@ export function publishedShare(
 export class InMemoryFlowRepository implements FlowRepository {
   protected placements = new Map<string, PlacementConfig>();
   protected events: AnalyticsEvent[] = [];
+  private tests = new Map<string, FlowTest>();
   private counts = new Map<string, FunnelCount>();
   private counted = new Set<string>();
   protected sdkInstalls = new Map<string, SdkInstall>();
@@ -141,6 +147,7 @@ export class InMemoryFlowRepository implements FlowRepository {
         this.placements.set(config.placement, config);
       }
       this.events = [...initialState.events];
+      for (const test of initialState.tests ?? []) this.tests.set(test.id, test);
       // Older events don't say which platform they came from.
       this.count(this.events, 'other');
       if (initialState.funnelCounts) {
@@ -170,6 +177,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       placements: Array.from(this.placements.values()),
       events: [...this.events],
       funnelCounts: [...this.counts.values()],
+      tests: [...this.tests.values()],
     };
   }
 
@@ -231,6 +239,14 @@ export class InMemoryFlowRepository implements FlowRepository {
     if (this.events.length > MAX_EVENTS) {
       this.events.splice(0, this.events.length - MAX_EVENTS);
     }
+  }
+
+  async listTests(): Promise<FlowTest[]> {
+    return structuredClone([...this.tests.values()]);
+  }
+
+  async saveTest(test: FlowTest): Promise<void> {
+    this.tests.set(test.id, structuredClone(test));
   }
 
   /** For subclasses that save the counts. */
