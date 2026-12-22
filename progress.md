@@ -970,3 +970,9 @@ User feedback: show official logos wherever the app names a platform, and make t
   - `npm test`: **298 tests in 35 files pass** (20 new, on both auth stores where they touch storage).
   - Studio bundle: initial `81.9 kB` gzip, editor `190.5 kB` gzip (budget `250 kB`).
   - Headless Chromium against an isolated API and Studio with three signed-in users: invite, copy the link, sign-in screen, wrong account, accept, already a member, revoke; no page errors. No real email was sent.
+
+### Iteration 54: Deploy U.7b (invites by link)
+
+- Merged #77 after all required checks passed, applied migration `0006_invites` to prod D1, then deployed API `1cd2906f` and Studio `29f28fe3` from `main` (`ad43537`).
+- Smoke: `/health` ok, `/v1/flows/main_onboarding` 200, the invite routes answer 401 without a session, and the Studio bundle contains the invite form and sign-in copy. No invite was created in production.
+- The email binding stays off until the account is on Workers Paid and kopees.com is onboarded for sending.

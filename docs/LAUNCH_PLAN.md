@@ -24,9 +24,9 @@ Last updated: 2026-12-22 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-22: `main` is at #75 or later, the CI is green, and production runs API `5f002a37` and Studio `ce4e9781` (everything through U.7). No work is in flight; no branch is open except the release PR #59.
+State on 2026-12-22: `main` is at #77 or later, the CI is green, and production runs API `1cd2906f` and Studio `29f28fe3` (everything through U.7b). No work is in flight; no branch is open except the release PR #59.
 
-1. **Ship U.7b.** Built; invites work by link. Before the next API deploy, apply migration `0006_invites` to prod D1 (needs an OK). Real emails also wait on the open item below.
+1. **Turn on invite emails (U.7b).** Invites are live by link. Real emails wait on the open item below.
 2. **U.8: workspace home**, a grid of flow cards (thumbnail, name, placement, last edit, status) with a sidebar. The spec is in `DESIGN.md` → Studio UX v2 → Popovers and pages. A workspace has one draft today; the cards come from `GET /v1/studio/placements` plus the draft.
 3. **U.9: Settings page** (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
 4. **U.10 A/B tests** (⌥2) and **U.11 Analytics** (⌥3).
@@ -45,7 +45,7 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **▶ U.1–U.7 done and deployed; U.7b built, not deployed; next U.8–U.11** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); next U.8–U.11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -143,7 +143,7 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.5 | Color picker v2 (Solid/Linear/Radial, HSVA, eyedropper, saved color styles) and Selection colors | ✅ #71 |
 | U.6 | Device frame headers; drag elements on the phone with snapping guides (schema change, parity checklist) | ✅ Built |
 | U.7 | Publish and Share popovers | ✅ #74, deployed |
-| U.7b | Email invites through Cloudflare Email Service (design below) | ✅ Built, not deployed |
+| U.7b | Email invites through Cloudflare Email Service (design below) | ✅ #77, deployed (by link) |
 | U.8 | Workspace home (flow cards) | Next |
 | U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone) | Planned |
 | U.10 | A/B tests page (Setup and Results), mode ⌥2 | Planned |
@@ -152,6 +152,8 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 U.5–U.11 interleave with Phase 3. U.9 Usage shows the agent quota from Phase 3.
 
 Deployed 2026-12-22: API `5f002a37`, Studio `ce4e9781` (U.5–U.7). No migrations. Smoke: `/health`, `/v1/flows/main_onboarding` 200, `/v1/auth/workspaces/:id/members` 401 without a session, and the Studio bundle includes the popovers.
+
+Deployed 2026-12-22: API `1cd2906f`, Studio `29f28fe3` (U.7b), after migration `0006_invites`.
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.
