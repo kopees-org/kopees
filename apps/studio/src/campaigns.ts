@@ -1,3 +1,4 @@
+import type { FlowUse } from '@kopees/mcp';
 import type { AbTest } from './abTests';
 import type { FlowCard } from './homeCards';
 
@@ -72,4 +73,18 @@ export function cardFor(cards: FlowCard[], placement: string, variantId: string)
 export function variantIn(campaign: Campaign, card: FlowCard): string | undefined {
   const own = card.published ? [{ placement: card.placement, variantId: card.variantId }] : [];
   return [...(card.uses ?? []), ...own].find((u) => u.placement === campaign.placement && campaign.flows.some((f) => f.variantId === u.variantId))?.variantId;
+}
+
+export interface PublishTargets {
+  campaigns: Array<{ placement: string; name: string; live: boolean }>;
+  /** Nothing is published there yet, so this flow goes to everyone. */
+  first: boolean;
+}
+
+/** Where a new version of a flow goes: every campaign it's in, or the one it joins when it's first published. */
+export function publishTargets(flow: { placement: string; uses?: FlowUse[] }, campaigns: Campaign[]): PublishTargets {
+  const nameOf = (placement: string) => campaigns.find((c) => c.placement === placement)?.name ?? placement;
+  if (flow.uses?.length) return { campaigns: flow.uses.map(({ placement, live }) => ({ placement, name: nameOf(placement), live })), first: false };
+  const home = campaigns.find((c) => c.placement === flow.placement);
+  return { campaigns: [{ placement: flow.placement, name: nameOf(flow.placement), live: false }], first: !home || home.flows.length === 0 };
 }

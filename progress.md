@@ -1174,4 +1174,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Audiences** are listed in the order apps check them, with "Everyone else" last. Each has Flows, Results and Settings, and its own address.
 - **Any flow** of the library can be added from the campaign, published if it wasn't, with its share of people in the same dialog.
 - **Bug fixed:** the arrow keys (and undo) changed the open flow from pages that don't show it. Scrolling Settings with the arrow keys moved a layer. They now work only in the editor, and undo also on AI & MCP.
-- **Verified** in Chromium against a local API: created a campaign, added two flows, added an iOS and an Android audience, reordered by keyboard and by dragging, paused, renamed. `GET /v1/flows` gave iOS the test's split, Android its one flow, and everyone else the normal split. axe found no serious issues on any screen or dialog, in either theme.
+- **Verified** in Chromium against a local API: created a campaign, added two flows, added an iOS and an Android audience, reordered by keyboard and by dragging, paused, renamed. `GET /v1/flows` gave iOS the test's split, Android its one flow, and everyone else the normal split. axe found no serious issues on the screens and dialogs in the dark interface, or on the list and campaign page in the light one.
+
+### Iteration 76: a quiet flow library (step N.4)
+
+- **Flows** (`FlowsPage.tsx`) replaces Home. A card has a large preview, a name, when it was edited and one status. Its other actions moved to a menu, and "Make live" and "Split users" are gone: campaigns decide who sees what.
+- **Add to a campaign** opens the campaign with the flow ready in its split, so going live always looks the same.
+- **Editor:** the top bar says how many campaigns show the flow. The Publish popover lists all of them, says when a first publish goes to everyone, and can't publish before it knows.
+- **Results** add up all the campaigns a flow is in.
+- **Bug fixed:** with reduced motion turned on, every change in Studio showed a frame of broken layout. Transitions got a tiny duration instead of none.
+- **Verified** in Chromium by mouse and keyboard: the menu, both layouts, a new flow from nothing to live, the popover for a new and a live flow, and an axe scan in both themes. No serious issues.

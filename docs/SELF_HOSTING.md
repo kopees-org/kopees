@@ -179,8 +179,8 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 
 These work on every setup, with no configuration:
 
-- **Flows:** Studio's **Home** lists every flow in the workspace, each with its own draft. **Make live** gives one flow all users of its placement, and **Split users** shares them by percentage, with separate splits for iOS and Android if you want them.
-- **Campaigns** compare published flows for everyone or one platform. A placement can run several, in order.
+- **Flows:** Studio's **Flows** page lists every flow in the workspace, each with its own draft.
+- **Campaigns** decide who sees which flow. A campaign is one placement with a name. Add flows to it and share its people between them by percentage, with separate splits for iOS and Android if you want them. Audiences give people on one platform their own flows, checked in order, and compare them fairly.
 - **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare. The counts are kept after that.
 
 ## Studio AI agent (optional)

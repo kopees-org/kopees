@@ -31,4 +31,4 @@ The ETag must change. In prod, KV propagation can take about 60 seconds.
 In `examples/expo-demo`, tap **Probe flow**. You should see `source: network` and the new `flowId`/`variantId`. Then tap **Launch onboarding**. If the app shows `cache`, the server returned 304 because nothing changed.
 
 ## A/B
-Publishing a flow doesn't change its share of users: use **Make live** or **Split users** on Studio's Home (or `set_flow_traffic`), or a campaign. Those change live apps too, so confirm first. Flows are bucketed per `userId`, and people keep the flow they got. Use **New user ID** in the demo panel to land in other buckets.
+Publishing a flow doesn't change its share of users: use **Edit split** on the campaign in Studio (or `set_flow_traffic`), or an audience. Those change live apps too, so confirm first. Flows are bucketed per `userId`, and people keep the flow they got. Use **New user ID** in the demo panel to land in other buckets.

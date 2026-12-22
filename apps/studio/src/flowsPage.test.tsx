@@ -2,11 +2,12 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
-import { FlowCardView, HomePage } from './HomePage';
+import { publishTargets, type Campaign } from './campaigns';
+import { FlowCardView, FlowsPage } from './FlowsPage';
 import { TrafficDialog } from './HomeDialogs';
-import { filterFlowCards, toFlowCards, trafficRows } from './homeCards';
+import { filterFlowCards, liveUses, toFlowCards } from './homeCards';
 import { ResultsView } from './ResultsDialog';
-import { biggestDrop, isLinear, resultsLine } from './results';
+import { addResults, biggestDrop, isLinear } from './results';
 import { evenShares, shareLabel, toTraffic, trafficTotal } from './traffic';
 
 const draft = (patch: object) => ({
@@ -36,43 +37,59 @@ const cards = toFlowCards({
   ],
 });
 
-describe('Home cards', () => {
+const use = (placement: string, live: boolean) => ({ placement, variantId: 'control', live });
+
+describe('Flow cards', () => {
   it('reads every flow, and skips what it cannot parse', () => {
-    expect(cards.map((c) => [c.draftId, c.status])).toEqual([
-      ['main', 'live'],
-      ['b', 'stopped'],
-      ['c', 'live'],
-      ['d', 'draft'],
-      ['e', 'stopped'],
-      ['f', 'live'],
-    ]);
+    expect(cards.map((c) => c.draftId)).toEqual(['main', 'b', 'c', 'd', 'e', 'f']);
     expect(toFlowCards(null)).toEqual([]);
+  });
+
+  it('counts the campaigns where people get a flow', () => {
+    expect(liveUses({ published: null, uses: [use('a', true), use('b', false), use('c', true)] })).toBe(2);
+    // Older servers don't send `uses`.
+    expect(cards.map(liveUses)).toEqual([1, 0, 1, 0, 0, 1]);
   });
 
   it('filters, and keeps archived flows to their own list', () => {
     const ids = (...args: [Parameters<typeof filterFlowCards>[1], string?]) => filterFlowCards(cards, ...args).map((c) => c.draftId);
     expect(ids('all')).toEqual(['main', 'b', 'c', 'd', 'f']);
-    expect(ids('live')).toEqual(['main', 'c', 'f']);
-    expect(ids('unpublished')).toEqual(['main', 'd']);
+    expect(ids('used')).toEqual(['main', 'c', 'f']);
+    expect(ids('unused')).toEqual(['b', 'd']);
     expect(ids('archived')).toEqual(['e']);
     expect(ids('all', ' TOUR ')).toEqual(['f']);
   });
+});
 
-  it('offers a split between the published flows of one placement', () => {
-    expect(trafficRows(cards, 'main_onboarding').map((r) => [r.variantId, r.ios, r.android])).toEqual([
-      ['control', 100, 100],
-      ['flow_3', 40, 0],
-      ['flow_2', 0, 0],
-    ]);
+describe('Where a publish goes', () => {
+  const campaign = (placement: string, flows: number): Campaign => ({
+    placement, name: placement.toUpperCase(), audiences: [], ended: [], starts: 0, completions: 0,
+    flows: Array.from({ length: flows }, (_, i) => ({ variantId: `v${i}`, name: '', ios: 0, android: 0, starts: 0, completions: 0 })),
+  });
+
+  it('names every campaign the flow is in', () => {
+    const { campaigns, first } = publishTargets({ placement: 'a', uses: [use('a', true), use('b', false)] }, [campaign('a', 1), campaign('b', 1)]);
+    expect(campaigns.map((c) => [c.name, c.live])).toEqual([['A', true], ['B', false]]);
+    expect(first).toBe(false);
+  });
+
+  it('knows when a first publish goes to everyone', () => {
+    expect(publishTargets({ placement: 'a', uses: [] }, [campaign('a', 0)]).first).toBe(true);
+    expect(publishTargets({ placement: 'new' }, []).first).toBe(true);
+    expect(publishTargets({ placement: 'a', uses: [] }, [campaign('a', 1)]).first).toBe(false);
   });
 });
 
 describe('results', () => {
   const steps = (...views: number[]) => views.map((v, i) => ({ screenId: `s${i}`, views: v, conversionFromStart: v }));
 
-  it('sums up a flow in one line', () => {
-    expect(resultsLine({ variantId: 'a', starts: 0, completions: 0, completionRate: 0, steps: [] })).toBe('No one has started it yet');
-    expect(resultsLine({ variantId: 'a', starts: 1200, completions: 744, completionRate: 62, steps: [] })).toBe('1,200 started · 62% completed');
+  it('adds up a flow’s campaigns', () => {
+    const one = { variantId: 'a', starts: 10, completions: 5, completionRate: 50, steps: steps(10, 5) };
+    expect(addResults([])).toBeNull();
+    expect(addResults([one])).toBe(one);
+    const both = addResults([one, { ...one, variantId: 'b', starts: 30, completions: 7, steps: steps(30, 15) }])!;
+    expect([both.starts, both.completions, both.completionRate]).toEqual([40, 12, 30]);
+    expect(both.steps).toEqual([{ screenId: 's0', views: 40, conversionFromStart: 100 }, { screenId: 's1', views: 20, conversionFromStart: 50 }]);
   });
 
   it('finds the screen most people leave on', () => {
@@ -140,47 +157,32 @@ describe('traffic', () => {
   });
 });
 
-describe('Home page', () => {
-  const card = (id: string, isOpen = false) =>
+describe('Flows page', () => {
+  const noop = () => {};
+  const view = (id: string, patch = {}) =>
     renderToStaticMarkup(
-      <FlowCardView
-        card={cards.find((c) => c.draftId === id)!}
-        now={Date.parse('2026-12-22T00:00:00.000Z')}
-        isOpen={isOpen}
-        canSplit
-        onOpen={() => {}}
-        onAction={() => {}}
-      />,
+      <FlowCardView card={{ ...cards.find((c) => c.draftId === id)!, ...patch }} now={Date.parse('2026-12-22T00:00:00.000Z')} menu={[{ label: 'Rename', onSelect: noop }]} onOpen={noop} />,
     );
 
-  it('says who sees each flow, and hides the preview from assistive tech', () => {
-    expect(card('main', true)).toContain('Live · 100%');
-    expect(card('main', true)).toContain('In the editor · Unpublished changes');
-    expect(card('main', true)).toContain('v3 published 2 days ago');
-    expect(card('main')).toMatch(/class="home-card-stage" aria-hidden="true" inert/);
-    expect(card('c')).toContain('Live · iOS 40% · Android 0%');
-    expect(card('d')).toContain('Not published');
+  it('says one thing about who gets a flow', () => {
+    expect(view('main', { uses: [use('a', true), use('b', true)] })).toContain('In 2 campaigns');
+    expect(view('main')).toContain('Unpublished changes');
+    expect(view('main')).toContain('Edited 2 days ago');
+    expect(view('b')).toContain('Not in use');
+    // Never published: it has no changes to publish on top.
+    expect(view('d')).not.toContain('Unpublished changes');
   });
 
-  it('offers only the actions that would work', () => {
-    const actions = (html: string) => [...html.matchAll(/class="home-card-action"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(actions(card('main', true))).toEqual(['Results', 'Split users', 'Rename', 'Duplicate']);
-    expect(actions(card('b'))).toEqual(['Results', 'Make live', 'Split users', 'Rename', 'Duplicate', 'Archive']);
-    expect(actions(card('d'))).toEqual(['Rename', 'Duplicate', 'Archive']);
-    expect(actions(card('e'))).toEqual(['Results', 'Restore']);
-    expect(card('e')).not.toContain('home-card-open');
+  it('links to the editor, and names the menu', () => {
+    expect(view('main')).toContain('href="?page=studio&amp;flow=main"');
+    expect(view('main')).toMatch(/aria-label="More for Main"[^>]*aria-haspopup="menu"/);
+    expect(view('main')).toMatch(/class="flow-thumb" aria-hidden="true" inert/);
+    expect(view('e')).not.toContain('home-card-open');
   });
 
   it('starts by loading, without claiming anything about the flows', () => {
-    const noop = () => {};
     const html = renderToStaticMarkup(
-      <HomePage
-        openDraftId={null}
-        beforeLoad={async () => {}}
-        onContinueEditing={noop}
-        onOpenDraft={async () => true}
-        onChanged={noop}
-      />,
+      <FlowsPage openDraftId={null} beforeLoad={async () => {}} onContinueEditing={noop} onOpenDraft={async () => true} onOpenTemplates={noop} onAddToCampaign={noop} onChanged={noop} />,
     );
     expect(html).toContain('Loading flows…');
     expect(html).not.toContain('home-card-open');

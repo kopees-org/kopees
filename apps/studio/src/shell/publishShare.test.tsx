@@ -65,19 +65,20 @@ describe('summarizePublish', () => {
   ];
 
   it('finds the live version of the edited variant and the next one', () => {
-    const s = summarizePublish({ placement: 'main_onboarding', variantId: 'b', placements: PLACEMENTS, installs, now: NOW });
-    expect(s).toEqual({ liveVersion: 2, liveAge: '2 days ago', nextVersion: 3, share: '50%', variantCount: 2, recentInstalls: 2 });
+    const s = summarizePublish({ placement: 'main_onboarding', variantId: 'b', placements: PLACEMENTS, installs, reached: ['main_onboarding'], now: NOW });
+    expect(s).toEqual({ liveVersion: 2, liveAge: '2 days ago', nextVersion: 3, recentInstalls: 2 });
+    // A flow in two campaigns reaches both.
+    expect(summarizePublish({ placement: 'main_onboarding', variantId: 'b', placements: PLACEMENTS, installs, reached: ['main_onboarding', 'other'], now: NOW }).recentInstalls).toBe(3);
   });
 
   it('starts at v1 for a placement or variant that was never published', () => {
-    expect(summarizePublish({ placement: 'new_flow', variantId: 'control', placements: PLACEMENTS, installs, now: NOW })).toMatchObject({
+    expect(summarizePublish({ placement: 'new_flow', variantId: 'control', placements: PLACEMENTS, installs, reached: ['new_flow'], now: NOW })).toMatchObject({
       liveVersion: null,
       nextVersion: 1,
-      variantCount: 0,
       recentInstalls: 0,
     });
-    expect(summarizePublish({ placement: 'other', variantId: 'c', placements: PLACEMENTS, installs: [], now: NOW }).nextVersion).toBe(1);
-    expect(summarizePublish({ placement: 'other', variantId: 'c', placements: null, installs: [], now: NOW }).liveVersion).toBeNull();
+    expect(summarizePublish({ placement: 'other', variantId: 'c', placements: PLACEMENTS, installs: [], reached: ['other'], now: NOW }).nextVersion).toBe(1);
+    expect(summarizePublish({ placement: 'other', variantId: 'c', placements: null, installs: [], reached: ['other'], now: NOW }).liveVersion).toBeNull();
   });
 });
 
@@ -86,6 +87,7 @@ const baseProps: PublishPopoverProps = {
   variantId: 'control',
   placements: PLACEMENTS,
   installs: [{ placement: 'main_onboarding', lastSeenAt: ago(MIN) }],
+  targets: { campaigns: [{ placement: 'main_onboarding', name: 'Main', live: true }, { placement: 'tour', name: 'Tour', live: false }], first: false },
   issueCount: 0,
   publishing: false,
   flowUrl: 'http://localhost:8787/v1/flows/main_onboarding',
@@ -104,16 +106,17 @@ describe('Publish popover', () => {
     expect(html).toContain('>Publish<');
   });
 
-  it('shows what is live, who it reaches, the A/B note and a numbered confirm', () => {
+  it('shows what is live, every campaign it reaches and a numbered confirm', () => {
     const html = renderToStaticMarkup(<PublishPopover {...baseProps} initialOpen />);
     expect(html).toContain('role="dialog"');
-    expect(html).toContain('aria-label="Publish main_onboarding"');
+    expect(html).toContain('aria-label="Publish"');
     expect(html).toContain('v7 · 3 h ago');
     expect(html).toContain('1 app install seen in the last 24 h');
-    expect(html).toContain('Publishes this flow (<strong>control</strong>) only, out of 2');
+    expect(html).toContain('Main<span>Live</span>');
+    expect(html).toContain('Tour<span>Nobody gets it yet</span>');
+    expect(html).not.toContain('first flow in');
     expect(html).toContain('Copy flow URL');
     expect(html).toContain('Publish v8');
-    expect(html).toContain('placement-pill-dot');
     expect(html).not.toContain('publish-warning');
     // Onboarding-only scope: no paywall wording.
     expect(html.toLowerCase()).not.toMatch(/paywall|price|trial|subscri/);
@@ -126,11 +129,16 @@ describe('Publish popover', () => {
   });
 
   it('says so when nothing is live yet', () => {
-    const html = renderToStaticMarkup(<PublishPopover {...baseProps} placement="fresh" placements={[]} installs={[]} initialOpen />);
+    const html = renderToStaticMarkup(<PublishPopover {...baseProps} placement="fresh" placements={[]} installs={[]} targets={{ campaigns: [{ placement: 'fresh', name: 'Fresh', live: false }], first: true }} initialOpen />);
     expect(html).toContain('Not published yet');
     expect(html).toContain('No app has fetched it in the last 24 h');
     expect(html).toContain('Publish v1');
-    expect(html).not.toContain('placement-pill-dot');
+    expect(html).toContain('This is the first flow in “Fresh”, so everyone there gets it as soon as you publish.');
+  });
+
+  it('waits until it knows who gets the version', () => {
+    expect(renderToStaticMarkup(<PublishPopover {...baseProps} targets={null} initialOpen />)).toMatch(/disabled=""[^>]*>Publish v8/);
+    expect(renderToStaticMarkup(<PublishPopover {...baseProps} targets="error" initialOpen />)).toContain('Couldn’t load them');
   });
 });
 

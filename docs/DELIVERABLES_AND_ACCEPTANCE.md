@@ -148,7 +148,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] N.1 Campaigns with several audiences, and flows used on any placement (`apps/api/src/campaigns.ts`, migration 0013).
 - [x] N.2 Sidebar on every page but the editor, real links and browser Back (`shell/AppSidebar.tsx`, `shell/route.ts`).
 - [x] N.3 Campaigns list and campaign page, with audiences (`CampaignsPage.tsx`, `CampaignPage.tsx`, `CampaignDialogs.tsx`).
-- [ ] N.4 Flows page instead of Home; flows go live only through campaigns.
+- [x] N.4 Flows page instead of Home; who sees a flow is decided only in campaigns (`FlowsPage.tsx`, `shell/MenuButton.tsx`).
 - [ ] N.5 Overview page.
 - [ ] N.6 Unused code removed; accessibility pass over every page.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.

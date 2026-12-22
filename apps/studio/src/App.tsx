@@ -1,6 +1,9 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
-import type { StudioPage } from '@kopees/mcp';
+import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
+import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
+import { liveUses } from './homeCards';
+import { request } from './request';
 import { PublishPopover, toPlacementSummaries, type PlacementSummary } from './shell/PublishPopover';
 import { SharePopover } from './shell/SharePopover';
 import { AgentPanel, type AgentTurnHooks } from './agent/AgentPanel';
@@ -185,20 +188,20 @@ function readInitialQuery() {
 
 // Pages most sessions never open load on demand, then are preloaded once the browser is
 // idle so switching to them is still instant (docs/DELIVERABLES_AND_ACCEPTANCE.md, 2.4).
-const loadHomePage = () => import('./HomePage');
+const loadFlowsPage = () => import('./FlowsPage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadMcpEngine = () => import('@kopees/mcp/engine');
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })));
+const FlowsPage = lazy(() => loadFlowsPage().then((m) => ({ default: m.FlowsPage })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
 const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadHomePage, loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
+  for (const load of [loadFlowsPage, loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
 }
 
 export function App() {
@@ -308,6 +311,8 @@ export function App() {
   const [publishing, setPublishing] = useState<boolean>(false);
   // What's live per placement, for the Publish popover (GET /v1/studio/placements).
   const [placements, setPlacements] = useState<PlacementSummary[] | null>(null);
+  /** Which campaigns each flow is in, for the top bar and the Publish popover. */
+  const [library, setLibrary] = useState<{ campaigns: Campaign[]; drafts: FlowDraftSummary[] } | 'error' | null>(null);
   const refreshPlacements = useCallback(() => {
     void apiFetch('/v1/studio/placements')
       .then(async (res) => {
@@ -315,6 +320,11 @@ export function App() {
         setPlacements(toPlacementSummaries(await res.json()));
       })
       .catch(() => setPlacements((prev) => prev ?? []));
+    Promise.all([request('/v1/studio/campaigns', 'GET'), request('/v1/studio/drafts', 'GET')])
+      .then(([campaigns, drafts]) =>
+        setLibrary({ campaigns: (campaigns as { campaigns: Campaign[] }).campaigns, drafts: (drafts as { drafts: FlowDraftSummary[] }).drafts }),
+      )
+      .catch(() => setLibrary((prev) => prev ?? 'error'));
   }, []);
   const [toast, setToast] = useState<ToastState>({ kind: 'idle', msg: '' });
   const [mcpLiveConnected, setMcpLiveConnected] = useState<boolean>(false);
@@ -323,6 +333,8 @@ export function App() {
   const [agentOpen, setAgentOpen] = useState<boolean>(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(initial.settingsSection);
   const [chart, setChart] = useState<ChartId>(initial.chart);
+  /** A flow someone picked in Flows to add to the campaign that opens next. */
+  const [addingDraft, setAddingDraft] = useState<string | null>(null);
   const [campaignView, setCampaignView] = useState<Pick<Route, 'campaign' | 'audience' | 'tab'>>(initial.campaignView);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
@@ -941,6 +953,15 @@ export function App() {
     },
     [mcpLiveConnected, commitFlow, undo, redo, applyRemoteStudioPatch],
   );
+
+  const editing = page === 'studio';
+  useEffect(() => {
+    if (editing) refreshPlacements();
+  }, [editing, draftId, refreshPlacements]);
+  const openSummary = library && library !== 'error' ? library.drafts.find((d) => (draftId ? d.draftId === draftId : d.current)) : undefined;
+  const targets = library === null || library === 'error' ? library : publishTargets({ placement: flow.placement, uses: openSummary?.uses }, library.campaigns);
+  const uses = openSummary ? liveUses(openSummary) : 0;
+  const usedIn = openSummary?.uses?.filter((u) => u.live);
 
   const route: Route = { page, section: settingsSection, chart, ...campaignView, flow: draftId };
   const routeRef = useRef(route);
@@ -2141,10 +2162,21 @@ export function App() {
             <span className="topbar-dot" aria-hidden="true">
               ·
             </span>
-            <span className="placement-pill" title="Placement your app requests">
-              <span className="placement-pill-dot" aria-hidden="true" />
-              {flow.placement}
-            </span>
+            {openSummary && (
+              <a
+                className="placement-pill"
+                translate="yes"
+                href={hrefOf(usedIn?.length === 1 ? { page: 'tests', campaign: usedIn[0]!.placement } : { page: 'tests' })}
+                onClick={(e) => {
+                  if (!isPlainClick(e)) return;
+                  e.preventDefault();
+                  navigate(usedIn?.length === 1 ? { page: 'tests', campaign: usedIn[0]!.placement } : { page: 'tests' });
+                }}
+              >
+                {uses > 0 && <span className="placement-pill-dot" aria-hidden="true" />}
+                {uses > 0 ? `In ${uses} ${uses === 1 ? 'campaign' : 'campaigns'}` : 'Not in use'}
+              </a>
+            )}
             <span className="file-version tabular">
               v{flow.version}
               {isDirty ? ' · Unsaved' : ''}
@@ -2220,6 +2252,7 @@ export function App() {
             variantId={flow.variantId}
             placements={placements}
             installs={sdkInstalls}
+            targets={targets}
             issueCount={isFlowPublishable ? 0 : Math.max(1, totalPublishIssues)}
             publishing={publishing}
             flowUrl={`${PUBLIC_API_URL}/v1/flows/${encodeURIComponent(flow.placement)}`}
@@ -2267,12 +2300,17 @@ export function App() {
 
       {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
       {page === 'home' ? (
-        <LazyBoundary label="Home">
-        <HomePage
+        <LazyBoundary label="Flows">
+        <FlowsPage
           openDraftId={draftId}
           beforeLoad={flushDraft}
           onContinueEditing={() => setPage('studio')}
           onOpenDraft={openDraft}
+          onOpenTemplates={() => navigate({ page: 'templates' })}
+          onAddToCampaign={(campaign, id) => {
+            setAddingDraft(id);
+            navigate(campaign ? { page: 'tests', campaign, audience: EVERYONE_ELSE } : { page: 'tests' });
+          }}
           onChanged={refreshPlacements}
         />
         </LazyBoundary>
@@ -2301,6 +2339,8 @@ export function App() {
             beforeLoad={flushDraft}
             onOpenDraft={openDraft}
             onChanged={refreshPlacements}
+            adding={addingDraft}
+            onAdding={() => setAddingDraft(null)}
           />
         </LazyBoundary>
       ) : page === 'analytics' ? (

@@ -58,6 +58,10 @@
   white-space: nowrap;
 }
 
+a.placement-pill {
+  text-decoration: none;
+}
+
 .placement-pill-dot {
   width: 6px;
   height: 6px;
@@ -2492,6 +2496,30 @@ body.is-resizing-panel {
   color: var(--text-secondary);
   font-size: var(--ui-text-xs);
   line-height: 1.45;
+}
+
+.publish-note.strong {
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+}
+
+.publish-campaigns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.publish-campaigns span {
+  color: var(--text-secondary);
+}
+
+.publish-campaigns span::before {
+  content: ' · ';
 }
 
 .publish-actions {

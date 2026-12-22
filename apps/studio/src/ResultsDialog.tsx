@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import type { SplitPlatform } from '@kopees/core';
 import type { FlowCard } from './homeCards';
-import { biggestDrop, fetchResults, formatCount, isLinear, type FlowResults } from './results';
+import { addResults, biggestDrop, fetchResults, formatCount, isLinear, type FlowResults } from './results';
 
 const PLATFORMS: Array<{ id: SplitPlatform | undefined; label: string }> = [
   { id: undefined, label: 'Everyone' },
@@ -21,13 +21,14 @@ export function ResultsDialog({ card, onClose }: { card: FlowCard; onClose: () =
   useEffect(() => {
     let active = true;
     setResults('loading');
-    fetchResults(card.placement, platform)
-      .then((all) => active && setResults(all.find((r) => r.variantId === card.variantId) ?? 'error'))
+    const places = card.uses?.length ? card.uses : [card];
+    Promise.all(places.map(async ({ placement, variantId }) => (await fetchResults(placement, platform)).find((r) => r.variantId === variantId)))
+      .then((all) => active && setResults(addResults(all.filter((r) => r !== undefined)) ?? 'error'))
       .catch(() => active && setResults('error'));
     return () => {
       active = false;
     };
-  }, [card.placement, card.variantId, platform]);
+  }, [card, platform]);
 
   return (
     <dialog ref={ref} className="modal-panel home-dialog" aria-labelledby={titleId} onClose={onClose}>
@@ -47,6 +48,7 @@ export function ResultsDialog({ card, onClose }: { card: FlowCard; onClose: () =
         </div>
         <p className="modal-sub">
           Each person counts once per step, since the flow was first published. The numbers stay when it stops being live.
+          {(card.uses?.length ?? 0) > 1 && ` They’re added up over ${card.uses!.length} campaigns, so someone in two of them counts twice.`}
           {platform && ' People counted before Kopees recorded platforms are only under Everyone.'}
         </p>
         <div className="home-dialog-actions">

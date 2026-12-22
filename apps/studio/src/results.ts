@@ -16,8 +16,17 @@ export async function fetchResults(placement: string, platform?: SplitPlatform):
 const number = new Intl.NumberFormat('en-US');
 export const formatCount = (n: number): string => number.format(n);
 
-export function resultsLine({ starts, completionRate }: FlowResults): string {
-  return starts > 0 ? `${formatCount(starts)} started · ${completionRate}% completed` : 'No one has started it yet';
+/** One flow's results in several places, added up. Someone who got it in two counts twice. */
+export function addResults(all: FlowResults[]): FlowResults | null {
+  const [first, ...rest] = all;
+  if (!first) return null;
+  if (rest.length === 0) return first;
+  const views = new Map<string, number>();
+  for (const { steps } of all) for (const s of steps) views.set(s.screenId, (views.get(s.screenId) ?? 0) + s.views);
+  const starts = all.reduce((n, r) => n + r.starts, 0);
+  const completions = all.reduce((n, r) => n + r.completions, 0);
+  const rate = (n: number) => (starts > 0 ? Math.min(100, Math.round((n / starts) * 1000) / 10) : 0);
+  return { variantId: first.variantId, starts, completions, completionRate: rate(completions), steps: [...views].map(([screenId, v]) => ({ screenId, views: v, conversionFromStart: rate(v) })) };
 }
 
 /** True when everyone sees the same screens in order, so fewer people on the next one means they left. */
