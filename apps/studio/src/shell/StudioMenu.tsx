@@ -2,16 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { IconCheck } from '../icons';
 import { formatShortcut } from './shortcuts';
 
-export type ShellPage = 'templates' | 'studio' | 'mcp' | 'connect';
+export type ShellPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect';
 
 export const SHELL_PAGE_LABELS: Record<ShellPage, string> = {
+  home: 'Home',
   studio: 'Editor',
   templates: 'Templates',
   connect: 'Connect app',
   mcp: 'MCP & agents',
 };
 
-const PAGE_ORDER: ShellPage[] = ['studio', 'connect', 'templates', 'mcp'];
+const PAGE_ORDER: ShellPage[] = ['home', 'studio', 'connect', 'templates', 'mcp'];
 
 /**
  * Mode shortcuts (DESIGN.md → Studio UX v2): Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4,

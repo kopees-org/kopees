@@ -976,3 +976,17 @@ User feedback: show official logos wherever the app names a platform, and make t
 - Merged #77 after all required checks passed, applied migration `0006_invites` to prod D1, then deployed API `1cd2906f` and Studio `29f28fe3` from `main` (`ad43537`).
 - Smoke: `/health` ok, `/v1/flows/main_onboarding` 200, the invite routes answer 401 without a session, and the Studio bundle contains the invite form and sign-in copy. No invite was created in production.
 - The email binding stays off until the account is on Workers Paid and kopees.com is onboarded for sending.
+
+### Iteration 55: Workspace home (Phase 2b, step U.8)
+
+- **Home (`apps/studio/src/HomePage.tsx`, `homeCards.ts`, `styles/home-page.css`):** Studio now opens on a grid of flow cards, one per published variant plus the draft, with All, Live and Unpublished filters, search, and links to Templates and Connect app. Other pages keep their `?page=` links.
+- Opening another flow loads it into the workspace's one draft as a single undo step. If the draft has unpublished changes, the card asks first. "New flow" uses a placement no other flow has, so publishing it can't replace a live flow. Home never publishes.
+- **MCP:** the Studio view-state tool accepts `page: "home"` (changeset: `@kopees/mcp` minor).
+- **Self-review findings & fixes:**
+  - The browser check caught a lost draft: a flow opened within 450 ms of Studio loading was never sent to the server, because that window ignores echoes of the server's own draft. Opening a flow, template or blank flow now always syncs.
+  - If the flows can't be loaded, the page says so instead of claiming nothing is published.
+  - Folders from the spec are left out: there's nowhere to store them yet.
+- **Verification:**
+  - `npm run build`, `npm run typecheck` and `npm test` pass: **305 tests in 36 files** (7 new).
+  - Studio bundle: initial `81.9 kB` gzip, editor `190.7 kB` gzip (budget `250 kB`); Home loads on demand (3.5 kB).
+  - Headless Chromium against an isolated API: cards, cancel, replace, undo, reload, new flow, filters; nothing published and no page errors.
