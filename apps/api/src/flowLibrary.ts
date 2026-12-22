@@ -189,7 +189,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
       }
       const { placement, variantId } = entry.live.exportState().present;
       const [test] = await this.tests.using(placement, variantId);
-      if (test) throw new FlowLibraryError(`This flow is in the running test “${test.name}”. End the test first.`, 409);
+      if (test) throw new FlowLibraryError(`This flow is in the campaign “${test.name}”. End the campaign first.`, 409);
     }
     entry.archived = archived;
     this.saveIndex();

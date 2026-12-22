@@ -155,7 +155,7 @@ export class FlowTests {
     // Refuses unknown flows and shares that don't add up, before anything is saved.
     applyTraffic(config.variants, { shares });
     const running = await this.running(placement);
-    if (running.length >= MAX_RUNNING) throw new FlowTestError(`A placement can hold ${MAX_RUNNING} running tests`, 409);
+    if (running.length >= MAX_RUNNING) throw new FlowTestError(`A placement can hold ${MAX_RUNNING} campaigns`, 409);
     const flows = ids.map((id) => config.variants.find((v) => v.id === id));
     if (goal.type === 'screen' && !flows.every((v) => v?.flow.screens.some((s) => s.id === goal.screenId))) {
       throw new FlowTestError('Every published flow in the test needs the goal screen', 400);

@@ -7,7 +7,7 @@ export type ShellPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 's
 export const SHELL_PAGE_LABELS: Record<ShellPage, string> = {
   home: 'Home',
   studio: 'Editor',
-  tests: 'A/B tests',
+  tests: 'Campaigns',
   analytics: 'Analytics',
   templates: 'Templates',
   connect: 'Connect app',
@@ -18,7 +18,7 @@ export const SHELL_PAGE_LABELS: Record<ShellPage, string> = {
 const PAGE_ORDER: ShellPage[] = ['home', 'studio', 'tests', 'analytics', 'connect', 'templates', 'mcp', 'settings'];
 
 /**
- * Mode shortcuts (DESIGN.md → Studio UX v2): Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4,
+ * Mode shortcuts (DESIGN.md → Studio UX v2): Editor ⌥1, Campaigns ⌥2, Analytics ⌥3, Connect ⌥4,
  * Settings ⌥5. The numbers are fixed now so muscle memory survives as the other modes ship.
  */
 export const PAGE_SHORTCUTS: Partial<Record<ShellPage, string>> = {

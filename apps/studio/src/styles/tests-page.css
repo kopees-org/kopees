@@ -1,4 +1,4 @@
-/* A/B tests (DESIGN.md → Studio UX v2). Builds on home-page.css; loads with the page. */
+/* Campaigns (DESIGN.md → Studio UX v2). Builds on home-page.css; loads with the page. */
 
 .tests-body,
 .tests-form {
@@ -48,6 +48,7 @@
 
 .tests-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -145,4 +146,34 @@
   margin: 0;
   padding-left: 18px;
   font-size: 13px;
+}
+
+.tests-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.tests-nav-group h2 {
+  margin: 0;
+  padding: 0 8px 4px;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tests-body .tests-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+  font-size: 12px;
+}
+
+.tests-actions .ghost-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }

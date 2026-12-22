@@ -165,7 +165,7 @@ export function TrafficDialog({
           </tfoot>
         </table>
       </div>
-      <p className="modal-sub">People may see a different flow after you change the split. People in a running A/B test keep the test’s flows.</p>
+      <p className="modal-sub">People may see a different flow after you change the split. People in a running campaign keep that campaign’s flows.</p>
     </HomeDialog>
   );
 }
