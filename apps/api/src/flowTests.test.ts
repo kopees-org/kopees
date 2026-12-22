@@ -159,14 +159,15 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     expect((await tests.list())[0]!.variants.map((v) => v.starts)).toEqual([got.control, got.b]);
   });
 
-  it('changes the split of a campaign for its own flows only', async () => {
+  it('changes the split of a campaign, and needs a share for each of its flows', async () => {
     const { repo, tests } = await setup();
     const { id } = await tests.start(input);
     const changed = await tests.setShares(id, { control: 25, b: 75 });
     expect(changed.variants.map((v) => v.share)).toEqual([25, 75]);
     expect((await repo.getPlacement(placement))!.campaigns).toEqual([{ id, audience: 'all', shares: { control: 25, b: 75 } }]);
-    for (const bad of [{ control: 25, b: 70 }, { control: 100 }, { control: 0, b: 100 }, { control: 50, c: 50 }, { control: 20, b: 60, c: 20 }]) {
-      await expect(tests.setShares(id, bad as Record<string, number>)).rejects.toMatchObject({ status: 400 });
+    const refused: Array<Record<string, number>> = [{ control: 25, b: 70 }, { control: 100 }, { control: 0, b: 0 }, { control: 50, c: 50 }, { control: 20, b: 60, nope: 20 }];
+    for (const bad of refused) {
+      await expect(tests.setShares(id, bad)).rejects.toMatchObject({ status: 400 });
     }
     await tests.end(id);
     await expect(tests.setShares(id, { control: 50, b: 50 })).rejects.toMatchObject({ status: 409 });
@@ -198,7 +199,7 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
   it('refuses tests that could not work', async () => {
     const { repo, tests } = await setup();
     const status = (patch: Partial<StartTestInput>) => tests.start({ ...input, ...patch }).then(() => 201, (e: { status: number }) => e.status);
-    expect(await status({ shares: { control: 100 } })).toBe(400);
+    expect(await status({ shares: { control: 0 } })).toBe(400);
     expect(await status({ shares: { control: 50, b: 49 } })).toBe(400);
     expect(await status({ shares: { control: 50, nope: 50 } })).toBe(400);
     expect(await status({ controlId: 'c' })).toBe(400);

@@ -15,6 +15,7 @@ import {
   TrafficError,
   withCampaigns,
 } from '../store.js';
+import type { CampaignName, FlowLink } from '../campaigns.js';
 import type { FlowTest } from '../flowTests.js';
 import { attributeEvents, buildFunnel, type CampaignCount, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
@@ -270,6 +271,48 @@ export class SqlFlowRepository implements FlowRepository {
     await this.db
       .prepare('INSERT INTO flow_tests (workspace_id, id, body) VALUES (?, ?, ?) ON CONFLICT (workspace_id, id) DO UPDATE SET body = excluded.body')
       .bind(this.workspaceId, test.id, JSON.stringify(test))
+      .run();
+  }
+
+  async listCampaignNames(): Promise<CampaignName[]> {
+    const { results } = await this.db
+      .prepare('SELECT placement, name FROM campaigns WHERE workspace_id = ?')
+      .bind(this.workspaceId)
+      .all<CampaignName>();
+    return results.map(({ placement, name }) => ({ placement, name }));
+  }
+
+  async saveCampaignName({ placement, name }: CampaignName): Promise<void> {
+    await this.db
+      .prepare('INSERT INTO campaigns (workspace_id, placement, name) VALUES (?, ?, ?) ON CONFLICT (workspace_id, placement) DO UPDATE SET name = excluded.name')
+      .bind(this.workspaceId, placement, name)
+      .run();
+  }
+
+  async deleteCampaignName(placement: string): Promise<void> {
+    await this.db.prepare('DELETE FROM campaigns WHERE workspace_id = ? AND placement = ?').bind(this.workspaceId, placement).run();
+  }
+
+  async listLinks(): Promise<FlowLink[]> {
+    const { results } = await this.db
+      .prepare('SELECT placement, variant_id, home_placement, home_variant_id FROM flow_links WHERE workspace_id = ? ORDER BY rowid')
+      .bind(this.workspaceId)
+      .all<{ placement: string; variant_id: string; home_placement: string; home_variant_id: string }>();
+    return results.map((r) => ({
+      placement: r.placement,
+      variantId: r.variant_id,
+      home: { placement: r.home_placement, variantId: r.home_variant_id },
+    }));
+  }
+
+  async saveLink({ placement, variantId, home }: FlowLink): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO flow_links (workspace_id, placement, variant_id, home_placement, home_variant_id) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (workspace_id, placement, variant_id) DO UPDATE SET
+           home_placement = excluded.home_placement, home_variant_id = excluded.home_variant_id`,
+      )
+      .bind(this.workspaceId, placement, variantId, home.placement, home.variantId)
       .run();
   }
 

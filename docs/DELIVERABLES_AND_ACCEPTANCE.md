@@ -145,6 +145,12 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] C.3 Campaigns page in Studio: several per placement, in order, with pause, resume, reorder and end (`apps/studio/src/TestsPage.tsx`).
 - [x] C.4 People keep their flow when a split changes, also with released SDKs (`apps/api/src/keepFlow.test.ts`); change a campaign's split; MCP tools `list_campaigns`, `start_campaign`, `update_campaign`, `end_campaign`.
 - [x] One slot per flow (#95): two flows on a placement can't share a variant, so their percentages move separately; flows that already did are separated. The campaign form has no Control choice: results compare with the flow that has the most users.
+- [x] N.1 Campaigns with several audiences, and flows used on any placement (`apps/api/src/campaigns.ts`, migration 0013).
+- [ ] N.2 Sidebar on every page, links and browser Back.
+- [ ] N.3 Campaigns list and campaign page, with audiences.
+- [ ] N.4 Flows page instead of Home; flows go live only through campaigns.
+- [ ] N.5 Overview page.
+- [ ] N.6 Unused code removed; accessibility pass over every page.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)

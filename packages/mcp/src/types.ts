@@ -151,6 +151,17 @@ export interface FlowDraftSummary {
   published: PublishedInfo | null;
   /** The draft differs from its published version, or was never published. */
   unpublishedChanges: boolean;
+  /** Every placement the flow is published on, its own included. Absent on older servers. */
+  uses?: FlowUse[];
+}
+
+/** A flow on one placement. */
+export interface FlowUse {
+  placement: string;
+  /** The flow's variantId there. It can differ between placements. */
+  variantId: string;
+  /** Some people get the flow there: from the placement's split or from a campaign that hasn't ended. */
+  live: boolean;
 }
 
 export interface PublishedInfo {

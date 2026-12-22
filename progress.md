@@ -1151,3 +1151,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Updated:** README, roadmap, architecture, self-hosting, deploy guide, contributor and maintainer guides, goals, Studio playbook, MCP README, Expo demo docs, CLAUDE.md and the skills. The launch plan has a new "Next up", and Phase 4 has its own deliverable (13).
 - **Wrong before:** Node 20 as the minimum (it's 22), 40 MCP tools (44), a green accent (it's blue), a "Publish OTA" button (it's Publish, then a confirmation), and an open AI agent item on the roadmap.
 - **Found:** GitHub Discussions is off, but several docs link to it.
+
+### Iteration 73: campaigns with audiences, and flows used anywhere (step N.1)
+
+- **Campaigns** are placements with a name (`apps/api/src/campaigns.ts`, `/v1/studio/campaigns`). What the API called campaigns are now their audiences. Apps, the SDK and stored results don't change.
+- **Any flow, any placement:** adding a published flow to a second placement links it, and every publish updates both. A flow that was never published moves to the placement and is published there.
+- **Audiences** can have one flow, take on more later, and stop one at 0% while keeping its results. A flow at 0% doesn't hold up the verdict.
+- **First flow on an empty placement** goes live for everyone, as before. Later ones get no users until someone gives them a share.
+- **Changed on purpose:** `POST /v1/studio/tests` accepts one flow, and `PUT …/shares` accepts 0%. Two older tests expected errors there.
+- **Not deployed.** Migration 0013 needs the maintainer's OK. In production, names and links live in the workspace's Durable Object.
+

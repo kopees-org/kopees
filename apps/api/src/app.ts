@@ -28,6 +28,7 @@ import {
   registerAuthRoutes,
   type AuthOptions,
 } from './auth.js';
+import { CampaignError, publishEverywhere } from './campaigns.js';
 import {
   ATTACHMENT_LIMITS,
   AGENT_INPUT_LIMITS,
@@ -257,6 +258,11 @@ const StartTestBody = z
   .strict();
 const OrderBody = z.object({ ids: z.array(z.string().max(64)).max(MAX_RUNNING) }).strict();
 const SharesBody = z.object({ shares: Shares }).strict();
+const RenameTestBody = z.object({ name: z.string().trim().min(1).max(100) }).strict();
+/** Apps hold this name in code, so it's kept to what's safe in a URL. */
+const NewPlacement = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
+const CampaignBody = z.object({ name: z.string().trim().min(1).max(100), placement: NewPlacement }).strict();
+const AddFlowBody = z.object({ draftId: z.string().min(1).max(400) }).strict();
 const EndTestBody = z.object({ winner: z.string().min(1).max(64).optional() }).strict();
 const UpdateDraftBody = z
   .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
@@ -1013,6 +1019,75 @@ export function createApiApp(options: ApiOptions = {}) {
     }
   });
 
+  app.patch('/v1/studio/tests/:id', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = RenameTestBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send a "name" of 1 to 100 characters' }, 400);
+    try {
+      return c.json({ test: await c.get('ws').flows.tests.rename(c.req.param('id'), parsed.data.name) });
+    } catch (err) {
+      return testError(c, err);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Campaigns (/v1/studio/campaigns): placements with a name, their audiences (the tests above)
+  // and their flows. Creating or renaming one changes nothing in live apps.
+  // -------------------------------------------------------------------------
+  const campaignError = (c: Context, err: unknown): Response => {
+    if (err instanceof CampaignError || err instanceof FlowLibraryError) return c.json({ error: err.message }, err.status);
+    throw err;
+  };
+
+  app.get('/v1/studio/campaigns', async (c) => c.json({ campaigns: await c.get('ws').flows.overview.list() }));
+
+  app.post('/v1/studio/campaigns', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = CampaignBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'Send a "name" and a "placement" of letters, numbers, dots, dashes and underscores (up to 64)' }, 400);
+    }
+    try {
+      return c.json({ campaign: await c.get('ws').flows.overview.create(parsed.data) }, 201);
+    } catch (err) {
+      return campaignError(c, err);
+    }
+  });
+
+  app.patch('/v1/studio/campaigns/:placement', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = RenameTestBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send a "name" of 1 to 100 characters' }, 400);
+    try {
+      return c.json({ campaign: await c.get('ws').flows.overview.rename(c.req.param('placement'), parsed.data.name) });
+    } catch (err) {
+      return campaignError(c, err);
+    }
+  });
+
+  app.delete('/v1/studio/campaigns/:placement', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    try {
+      await c.get('ws').flows.overview.remove(c.req.param('placement'));
+      return c.json({ deleted: true });
+    } catch (err) {
+      return campaignError(c, err);
+    }
+  });
+
+  /** Makes a flow available in a campaign. On an empty placement it goes live for everyone. */
+  app.post('/v1/studio/campaigns/:placement/flows', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = AddFlowBody.safeParse(await c.req.json().catch(() => null));
+    const placement = z.string().min(1).max(64).safeParse(c.req.param('placement'));
+    if (!parsed.success || !placement.success) return c.json({ error: 'Send a "draftId"' }, 400);
+    try {
+      return c.json({ variantId: (await c.get('ws').flows.addToPlacement(parsed.data.draftId, placement.data)).variantId });
+    } catch (err) {
+      return campaignError(c, err);
+    }
+  });
+
   /** The order campaigns are checked in. A person gets the first one that's for them. */
   app.put('/v1/studio/placements/:placement/campaign-order', async (c) => {
     if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
@@ -1079,7 +1154,7 @@ export function createApiApp(options: ApiOptions = {}) {
         return libraryError(c, err);
       }
     }
-    const updated = await c.get('ws').repo.saveFlow(placement, flow);
+    const updated = await publishEverywhere(c.get('ws').repo, placement, flow);
     return c.json({ placement: updated, variantId: flow.variantId }, 200);
   });
 

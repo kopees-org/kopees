@@ -16,6 +16,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
+import type { CampaignName, FlowLink } from '../src/campaigns.js';
 import type { FlowTest } from '../src/flowTests.js';
 import type { CampaignCount, DailyCount, FunnelCount, FunnelPlatform } from '../src/funnel.js';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
@@ -143,6 +144,8 @@ interface RepoHooks {
   onEvents(events: AnalyticsEvent[]): void;
   onCounts(changed: ChangedCounts): void;
   onTests(tests: FlowTest[]): void;
+  onCampaignNames(names: CampaignName[]): void;
+  onLinks(links: FlowLink[]): void;
 }
 
 class PersistentFlowRepository extends InMemoryFlowRepository {
@@ -183,6 +186,21 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
   override async saveTest(test: FlowTest): Promise<void> {
     await super.saveTest(test);
     this.hooks.onTests(await this.listTests());
+  }
+
+  override async saveCampaignName(campaign: CampaignName): Promise<void> {
+    await super.saveCampaignName(campaign);
+    this.hooks.onCampaignNames(await this.listCampaignNames());
+  }
+
+  override async deleteCampaignName(placement: string): Promise<void> {
+    await super.deleteCampaignName(placement);
+    this.hooks.onCampaignNames(await this.listCampaignNames());
+  }
+
+  override async saveLink(link: FlowLink): Promise<void> {
+    await super.saveLink(link);
+    this.hooks.onLinks(await this.listLinks());
   }
 
   protected override onCounts(changed: ChangedCounts): void {
@@ -285,8 +303,13 @@ export class KopeesHub extends DurableObject<Env> {
     };
 
     // `default` is seeded with the demo flow; new workspaces start empty.
+    const saved = {
+      tests: readJson<FlowTest[]>('tests'),
+      campaignNames: readJson<CampaignName[]>('campaign_names'),
+      links: readJson<FlowLink[]>('flow_links'),
+    };
     const initialState: FlowRepositoryState | undefined = placements
-      ? { placements, events, funnelCounts, dailyCounts, campaignCounts, tests: readJson<FlowTest[]>('tests') }
+      ? { placements, events, funnelCounts, dailyCounts, campaignCounts, ...saved }
       : isDefault
         ? undefined
         : { placements: [], events: [] };
@@ -322,6 +345,8 @@ export class KopeesHub extends DurableObject<Env> {
         }
       },
       onTests: (tests) => writeJson('tests', tests),
+      onCampaignNames: (names) => writeJson('campaign_names', names),
+      onLinks: (links) => writeJson('flow_links', links),
     });
     // First start with counts: keep what the stored events add up to.
     if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);

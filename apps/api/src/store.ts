@@ -7,6 +7,7 @@ import {
   type ExperimentVariant,
   type PlacementConfig,
 } from '@kopees/core';
+import type { CampaignName, FlowLink } from './campaigns.js';
 import type { FlowTest } from './flowTests.js';
 import { attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from './funnel.js';
 import {
@@ -41,6 +42,8 @@ export interface FlowRepositoryState {
   dailyCounts?: DailyCount[];
   campaignCounts?: CampaignCount[];
   tests?: FlowTest[];
+  campaignNames?: CampaignName[];
+  links?: FlowLink[];
 }
 
 /** Raw events kept, and people remembered so nobody is counted twice. */
@@ -77,6 +80,13 @@ export interface FlowRepository extends SdkInstallStore {
   /** A/B tests, running and ended. Use FlowTests to start and end them. */
   listTests(): Promise<FlowTest[]>;
   saveTest(test: FlowTest): Promise<void>;
+  /** Names of campaigns, including ones with nothing published yet. */
+  listCampaignNames(): Promise<CampaignName[]>;
+  saveCampaignName(campaign: CampaignName): Promise<void>;
+  deleteCampaignName(placement: string): Promise<void>;
+  /** Variants that show another variant's flow. Publish with `publishEverywhere` to keep them the same. */
+  listLinks(): Promise<FlowLink[]>;
+  saveLink(link: FlowLink): Promise<void>;
 }
 
 /** Share of users by variant id, in whole percentages that add up to 100. */
@@ -167,6 +177,8 @@ export class InMemoryFlowRepository implements FlowRepository {
   protected placements = new Map<string, PlacementConfig>();
   protected events: AnalyticsEvent[] = [];
   private tests = new Map<string, FlowTest>();
+  private campaignNames = new Map<string, string>();
+  private links = new Map<string, FlowLink>();
   private counts = new Map<string, FunnelCount>();
   private daily = new Map<string, DailyCount>();
   private campaignCounts = new Map<string, CampaignCount>();
@@ -181,6 +193,8 @@ export class InMemoryFlowRepository implements FlowRepository {
       }
       this.events = [...initialState.events];
       for (const test of initialState.tests ?? []) this.tests.set(test.id, test);
+      for (const { placement, name } of initialState.campaignNames ?? []) this.campaignNames.set(placement, name);
+      for (const link of initialState.links ?? []) this.links.set(JSON.stringify([link.placement, link.variantId]), link);
       // Older events don't say which platform they came from.
       this.count(this.events, 'other', (e) => dayOf(Math.min(e.timestamp, Date.now())));
       if (initialState.funnelCounts) {
@@ -215,6 +229,8 @@ export class InMemoryFlowRepository implements FlowRepository {
       dailyCounts: [...this.daily.values()],
       campaignCounts: [...this.campaignCounts.values()],
       tests: [...this.tests.values()],
+      campaignNames: [...this.campaignNames].map(([placement, name]) => ({ placement, name })),
+      links: [...this.links.values()],
     };
   }
 
@@ -298,6 +314,26 @@ export class InMemoryFlowRepository implements FlowRepository {
 
   async saveTest(test: FlowTest): Promise<void> {
     this.tests.set(test.id, structuredClone(test));
+  }
+
+  async listCampaignNames(): Promise<CampaignName[]> {
+    return [...this.campaignNames].map(([placement, name]) => ({ placement, name }));
+  }
+
+  async saveCampaignName({ placement, name }: CampaignName): Promise<void> {
+    this.campaignNames.set(placement, name);
+  }
+
+  async deleteCampaignName(placement: string): Promise<void> {
+    this.campaignNames.delete(placement);
+  }
+
+  async listLinks(): Promise<FlowLink[]> {
+    return structuredClone([...this.links.values()]);
+  }
+
+  async saveLink(link: FlowLink): Promise<void> {
+    this.links.set(JSON.stringify([link.placement, link.variantId]), structuredClone(link));
   }
 
   /** For subclasses that save the counts. */

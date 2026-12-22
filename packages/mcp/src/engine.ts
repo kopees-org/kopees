@@ -445,7 +445,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'flow',
     safetyLevel: 'read_only',
     description:
-      "List the workspace's campaigns (A/B tests) with their results. Open ones come first, in the order apps check them: a person gets the first running campaign on the placement that's for their platform, or else the placement's normal split. The first variant is the control. Don't name a winner while the verdict is collecting.",
+      "List the workspace's campaigns (A/B tests) with their results. Studio groups them by placement and calls each one an audience. Open ones come first, in the order apps check them: a person gets the first running campaign on the placement that's for their platform, or else the placement's normal split. The first variant is the control. Don't name a winner while the verdict is collecting.",
     inputSchema: z.object({ placement: z.string().min(1).max(64).optional().describe('Only campaigns on this placement') }),
     exampleArgs: {},
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -461,7 +461,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'flow',
     safetyLevel: 'guarded_publish',
     description:
-      'Start a campaign (A/B test) between published flows of one placement. Changes what live apps show, so it requires confirm: true: ask the person first. It is checked after the campaigns already on the placement, so an earlier one for the same people keeps them: use update_campaign to move it.',
+      'Give the people on a placement, or one platform, their own flow or a split between several (an A/B test). Studio shows it as an audience of the placement\'s campaign. The flows must be published there. Changes what live apps show, so it requires confirm: true: ask the person first. It is checked after the campaigns already on the placement, so an earlier one for the same people keeps them: use update_campaign to move it.',
     inputSchema: z.object({
       confirm: ConfirmInput,
       name: z.string().trim().min(1).max(100),
@@ -492,7 +492,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       confirm: ConfirmInput,
       campaignId: z.string().min(1).max(64),
       paused: z.boolean().optional().describe('true pauses, false resumes'),
-      shares: SharesInput.optional().describe('New whole percentages for the same flows, adding up to 100'),
+      shares: SharesInput.optional().describe('New whole percentages, adding up to 100. Include every flow the campaign has; 0 stops one. Other published flows of the placement can join'),
       position: z.number().int().min(1).optional().describe('New place in the order; 1 is checked first'),
     }),
     exampleArgs: { confirm: true, campaignId: 'test_1a2b3c', paused: true },
