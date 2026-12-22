@@ -1,6 +1,6 @@
 {
   "name": "@kopees/mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Kopees MCP server: let AI agents design, validate and publish onboarding flows safely.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/kopees-org/kopees/tree/main/packages/mcp#readme",
@@ -56,7 +56,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "@kopees/core": "^0.3.0",
+    "@kopees/core": "^0.5.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
