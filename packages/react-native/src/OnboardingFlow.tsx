@@ -519,6 +519,7 @@ export function OnboardingFlow({
             <View
               accessible
               accessibilityRole="progressbar"
+              accessibilityLabel="Progress"
               accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
               style={[styles.progressTrack, { backgroundColor: theme.surface }]}
             >
@@ -1288,7 +1289,7 @@ function BlockRenderer({
                     key={opt.id}
                     accessibilityRole="radio"
                     accessibilityLabel={optionLabel(t(opt.label), opt.subtitle && t(opt.subtitle))}
-                    accessibilityState={{ checked: isSelected, selected: isSelected }}
+                    accessibilityState={{ checked: isSelected }}
                     onPress={() => {
                       onSetAnswer(block.answerKey, opt.id);
                       if (block.autoAdvance) {
@@ -1352,7 +1353,7 @@ function BlockRenderer({
                     key={opt.id}
                     accessibilityRole="checkbox"
                     accessibilityLabel={optionLabel(t(opt.label), opt.subtitle && t(opt.subtitle))}
-                    accessibilityState={{ checked: isSelected, selected: isSelected }}
+                    accessibilityState={{ checked: isSelected }}
                     onPress={() => toggle(opt.id)}
                     style={[
                       styles.optionCard,

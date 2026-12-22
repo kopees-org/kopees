@@ -231,7 +231,13 @@ export class KopeesClient {
         headers['If-None-Match'] = cached.etag;
       }
 
-      const res = await Promise.race([fetch(this.flowUrl(placement), { headers, signal: controller.signal }), timedOut]);
+      const ask = () => Promise.race([fetch(this.flowUrl(placement), { headers, signal: controller.signal }), timedOut]);
+      const read = async (from: Response) => {
+        const json = (await Promise.race([from.json().catch(() => null), timedOut])) as { flow?: unknown; campaignId?: unknown } | null;
+        if (controller.signal.aborted) throw new Error('Timed out');
+        return { campaignId: json?.campaignId, validated: FlowSchema.safeParse(json?.flow) };
+      };
+      let res = await ask();
       status = res.status;
       const latencyMs = Date.now() - startedAt;
 
@@ -243,11 +249,21 @@ export class KopeesClient {
       }
 
       if (res.ok) {
-        const json = (await Promise.race([res.json(), timedOut])) as { flow?: unknown; campaignId?: unknown };
-        const validated = FlowSchema.safeParse(json.flow);
+        let body = await read(res);
+        if (!body.validated.success) {
+          // The phone's own HTTP cache can keep a broken response and serve it for as long as the
+          // server says "not changed". An ETag that never matches always gets the whole flow.
+          headers['If-None-Match'] = '"none"';
+          const again = await ask();
+          if (again.ok) {
+            res = again;
+            body = await read(res);
+          }
+        }
+        const { validated } = body;
         if (validated.success) {
           clearTimeout(timer);
-          const campaignId = typeof json.campaignId === 'string' || json.campaignId === null ? json.campaignId : undefined;
+          const campaignId = typeof body.campaignId === 'string' || body.campaignId === null ? body.campaignId : undefined;
           this.rememberCampaign(placement, validated.data, campaignId);
           const etag = res.headers.get('ETag') ?? undefined;
           // Not awaited: the person shouldn't wait for the phone to save it.
