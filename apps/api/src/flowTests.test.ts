@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
+import { DEMO_FLOW, chooseVariant, type AnalyticsEvent } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
@@ -34,14 +34,26 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     for (const variantId of ['b', 'c']) await repo.saveFlow(placement, { ...DEMO_FLOW, variantId, name: variantId.toUpperCase() });
     const weights = async () =>
       (await repo.getPlacement(placement))!.variants.map((v) => [v.weight, v.platformWeights?.ios ?? null, v.platformWeights?.android ?? null]);
-    return { repo, tests: new FlowTests(repo), weights };
+    /** How many of 200 people get each flow. */
+    const served = async (platform?: string) => {
+      const config = (await repo.getPlacement(placement))!;
+      const out: Record<string, number> = {};
+      for (let i = 0; i < 200; i++) {
+        const { id } = chooseVariant(config, `p${i}`, platform).variant;
+        out[id] = (out[id] ?? 0) + 1;
+      }
+      return out;
+    };
+    return { repo, tests: new FlowTests(repo), weights, served };
   }
 
   it('counts only people who arrive while it runs', async () => {
-    const { repo, tests, weights } = await setup();
+    const { repo, tests, weights, served } = await setup();
     await repo.recordEvents(people('control', 20, 20));
     const started = await tests.start(input);
-    expect(await weights()).toEqual([[50, null, null], [50, null, null], [0, null, null]]);
+    // On top of the placement's own split, which stays.
+    expect(await weights()).toEqual([[100, null, null], [0, null, null], [0, null, null]]);
+    expect(Object.keys(await served()).sort()).toEqual(['b', 'control']);
     await repo.recordEvents([...people('control', 10, 4), ...people('b', 10, 6)]);
     const [running] = await tests.list();
     expect(running!.variants.map((v) => [v.id, v.starts, v.reached, v.rate])).toEqual([['control', 10, 4, 40], ['b', 10, 6, 60]]);
@@ -53,14 +65,18 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     expect((await tests.list())[0]).toEqual(ended);
     expect(ended).toMatchObject({ winner: 'b', endedBy: 'person' });
     expect(await weights()).toEqual([[0, null, null], [100, null, null], [0, null, null]]);
+    expect(await served()).toEqual({ b: 200 });
+    expect((await repo.getPlacement(placement))!.campaigns).toBeUndefined();
     await expect(tests.end(started.id)).rejects.toMatchObject({ status: 409 });
   });
 
   it('can test one platform, and leaves the other alone', async () => {
-    const { repo, tests, weights } = await setup();
+    const { repo, tests, weights, served } = await setup();
     await repo.setTraffic(placement, { shares: { control: 100 }, android: { c: 100 } });
     const { id } = await tests.start({ ...input, platform: 'ios' });
-    expect(await weights()).toEqual([[100, 50, 0], [0, 50, 0], [0, 0, 100]]);
+    expect(Object.keys(await served('ios')).sort()).toEqual(['b', 'control']);
+    expect(await served('android')).toEqual({ c: 200 });
+    expect(await served()).toEqual({ control: 200 });
     await repo.recordEvents(people('b', 3, 3), 'android');
     await repo.recordEvents(people('b', 2, 1), 'ios');
     expect((await tests.list())[0]!.variants[1]).toMatchObject({ starts: 2, reached: 1 });
@@ -68,16 +84,58 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     expect(await weights()).toEqual([[100, 0, 0], [0, 100, 0], [0, 0, 100]]);
   });
 
-  it('ends when someone changes who sees its flows, and not otherwise', async () => {
-    const { tests } = await setup();
-    await tests.start({ ...input, platform: 'ios' });
+  it('runs several on one placement: people get the first one that is for them', async () => {
+    const { tests, served, repo } = await setup();
+    const everyone = await tests.start({ ...input, name: 'Everyone', shares: { control: 50, c: 50 } });
+    const ios = await tests.start({ ...input, name: 'iOS', platform: 'ios', controlId: 'b', shares: { b: 50, c: 50 } });
+    const order = async () => (await tests.list()).map((t) => t.name);
+    expect(await order()).toEqual(['Everyone', 'iOS']);
+    expect(Object.keys(await served('ios')).sort()).toEqual(['c', 'control']);
+
+    await tests.reorder(placement, [ios.id, everyone.id]);
+    expect(await order()).toEqual(['iOS', 'Everyone']);
+    expect(Object.keys(await served('ios')).sort()).toEqual(['b', 'c']);
+    expect(Object.keys(await served('android')).sort()).toEqual(['c', 'control']);
+    for (const bad of [[ios.id], [ios.id, ios.id], [ios.id, 'nope']]) await expect(tests.reorder(placement, bad)).rejects.toMatchObject({ status: 400 });
+
+    // Paused: its people move on to the next one. A paused test keeps its place.
+    await tests.setPaused(ios.id, true);
+    expect(Object.keys(await served('ios')).sort()).toEqual(['c', 'control']);
+    await tests.setPaused(ios.id, false);
+    expect(Object.keys(await served('ios')).sort()).toEqual(['b', 'c']);
+
+    // Publishing or changing the normal split leaves campaigns alone.
+    await repo.saveFlow(placement, { ...DEMO_FLOW, variantId: 'b' });
+    await tests.setTraffic(placement, { shares: { b: 100 } });
+    expect((await repo.getPlacement(placement))!.campaigns).toHaveLength(2);
+    expect((await repo.listPlacements())[0]!.campaigns).toHaveLength(2);
+
+    await tests.end(ios.id);
+    await tests.end(everyone.id);
+    expect(await served('ios')).toEqual({ b: 200 });
+  });
+
+  it('lets tests from before campaigns finish the way they worked', async () => {
+    const { repo, tests } = await setup();
+    const old = await tests.start({ ...input, platform: 'ios' });
+    // As U.10 stored it: the test had replaced the split itself.
+    const { campaign: _c, order: _o, ...stored } = (await repo.listTests()).find((t) => t.id === old.id)!;
+    await repo.saveTest(stored);
+    await repo.setCampaigns(placement, []);
     const ios = { control: 50, b: 50 };
+    await repo.setTraffic(placement, { shares: { control: 100 }, ios });
+    await expect(tests.setPaused(old.id, true)).rejects.toMatchObject({ status: 409 });
+    // Starting a campaign next to it doesn't serve it twice.
+    await tests.start({ ...input, name: 'New', platform: 'android' });
+    expect((await repo.getPlacement(placement))!.campaigns).toHaveLength(1);
+
     await tests.setTraffic(placement, { shares: { c: 100 }, ios });
-    expect((await tests.list())[0]!.endedAt).toBeNull();
+    const read = async () => (await tests.list()).find((t) => t.id === old.id)!;
+    expect((await read()).endedAt).toBeNull();
     await expect(tests.setTraffic(placement, { shares: { control: 1 } })).rejects.toThrow('add up to 100');
-    expect((await tests.list())[0]!.endedAt).toBeNull();
+    expect((await read()).endedAt).toBeNull();
     await tests.setTraffic(placement, { shares: { c: 100 } });
-    expect((await tests.list())[0]).toMatchObject({ endedBy: 'split_changed', winner: null });
+    expect(await read()).toMatchObject({ endedBy: 'split_changed', winner: null });
   });
 
   it('refuses tests that could not work', async () => {
@@ -90,8 +148,8 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     expect(await status({ goal: { type: 'screen', screenId: 'nope' } })).toBe(400);
     expect(await status({ placement: 'none' })).toBe(404);
     expect((await repo.getPlacement(placement))!.variants.map((v) => v.weight)).toEqual([100, 0, 0]);
+    expect((await repo.listTests())).toEqual([]);
     expect(await status({})).toBe(201);
-    expect(await status({})).toBe(409);
   });
 
   it('says when a flow was published again during the test', async () => {
@@ -154,6 +212,16 @@ describe('A/B test routes', () => {
 
     const restored = new FlowTests(new InMemoryFlowRepository(JSON.parse(JSON.stringify(repo.exportState()))));
     expect((await restored.list()).map((t) => t.id)).toEqual([test.id]);
+    expect((await send(`/${test.id}/pause`, {})).status).toBe(401);
+    expect((await send(`/${test.id}/pause`, {}, 'k')).status).toBe(200);
+    expect((await send(`/${test.id}/resume`, {}, 'k')).status).toBe(200);
+    const order = (ids: string[], key = 'k') =>
+      app.request(`/v1/studio/placements/${placement}/campaign-order`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-API-Key': key }, body: JSON.stringify({ ids }) });
+    expect([(await order([test.id], 'no')).status, (await order([])).status, (await order([test.id])).status]).toEqual([401, 400, 200]);
+    // Apps get the campaign's flows.
+    const flows = new Set<string>();
+    for (let i = 0; i < 30; i++) flows.add((await app.request(`/v1/flows/${placement}?userId=q${i}`)).headers.get('X-Flow-Variant')!);
+    expect([...flows].sort()).toEqual(['b', 'control']);
     expect((await send(`/${test.id}/end`, {})).status).toBe(401);
     expect((await send('/nope/end', {}, 'k')).status).toBe(404);
     expect((await send(`/${test.id}/end`, { winner: 'x' }, 'k')).status).toBe(400);

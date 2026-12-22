@@ -18,7 +18,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { FlowTest } from '../src/flowTests.js';
 import type { DailyCount, FunnelCount, FunnelPlatform } from '../src/funnel.js';
-import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
+import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
   InMemoryAgentMemoryStore,
@@ -166,6 +166,12 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
 
   override async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
     const config = await super.setTraffic(placement, traffic);
+    this.hooks.onSave(config);
+    return config;
+  }
+
+  override async setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig> {
+    const config = await super.setCampaigns(placement, campaigns);
     this.hooks.onSave(config);
     return config;
   }

@@ -1068,3 +1068,11 @@ User feedback: show official logos wherever the app names a platform, and make t
   - The planned blue and violet looked the same to people with protanopia, so the series colors changed.
   - At phone width the chart was cut off on the right. The page's grid column can now shrink, on every page that uses it.
 - **Limits:** the rate compares finishes and starts of the same days, so someone who starts at 23:59 and finishes after midnight counts on two days. Engagement and delivery charts need new counts, and come later (see U.11 follow-ups).
+
+### Iteration 63: Campaigns, serving (step C.1)
+
+- **Core:** `PlacementConfig.campaigns` (optional rules, in order) and `chooseVariant`: a person gets the first campaign that's for their platform, or else the placement's split. Each campaign shuffles people anew. Without campaigns, everyone gets the same flow as before.
+- **API:** an A/B test is now a campaign on top of the split, and no longer replaces it. Several can run on a placement. `POST /v1/studio/tests/:id/pause` and `/resume`, `PUT /v1/studio/placements/:placement/campaign-order`. Running rules are stored with the placement (migration `0011_campaigns.sql`) and mirrored to KV, so the edge serves them.
+- **Behavior changes:** ending a test without a winner returns people to the split. Changing the split by hand no longer ends a test. A flow in a running test can't be archived.
+- **Upgrade:** tests started before this finish the way they worked, and can't be paused.
+- **Limits:** a flow's results still mix its campaigns and the split, so this waits for C.2 before it's deployed. Studio still starts one test per placement, until C.3.

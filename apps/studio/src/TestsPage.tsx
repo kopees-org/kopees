@@ -121,7 +121,7 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
           <p className="modal-sub">
             {winnerName
               ? `The test ends, and ${ending.test.platform === 'all' ? 'everyone' : `everyone on ${PLATFORM_LABEL[ending.test.platform]}`} gets this flow.`
-              : 'The test stops counting and keeps its results. Apps keep the same split until you change it.'}
+              : 'The test stops counting and keeps its results. People go back to the placement’s normal split.'}
           </p>
         </HomeDialog>
       )}

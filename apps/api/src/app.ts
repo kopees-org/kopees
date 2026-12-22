@@ -10,8 +10,7 @@ import {
   type PlacementConfig,
   CURRENT_SCHEMA_VERSION,
   FlowSchema,
-  selectWeightedVariant,
-  variantsForPlatform,
+  chooseVariant,
   validateFlowGraph,
 } from '@kopees/core';
 import {
@@ -43,7 +42,7 @@ import {
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
-import { FlowTestError } from './flowTests.js';
+import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { toFunnelPlatform } from './funnel.js';
 import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
@@ -132,12 +131,7 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
     return c.json({ error: 'Placement not found' }, 404);
   }
 
-  const selected = selectWeightedVariant(
-    variantsForPlatform(config.variants, platformOf((name) => c.req.header(name))),
-    userId,
-    placement,
-  );
-  const flow = selected.flow;
+  const { flow } = chooseVariant({ ...config, placement }, userId, platformOf((name) => c.req.header(name))).variant;
 
   if (Number.isFinite(maxSchemaVersion) && flow.schemaVersion > maxSchemaVersion) {
     return c.json(
@@ -252,6 +246,7 @@ const StartTestBody = z
     shares: Shares,
   })
   .strict();
+const OrderBody = z.object({ ids: z.array(z.string().max(64)).max(MAX_RUNNING) }).strict();
 const EndTestBody = z.object({ winner: z.string().min(1).max(64).optional() }).strict();
 const UpdateDraftBody = z
   .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
@@ -981,6 +976,30 @@ export function createApiApp(options: ApiOptions = {}) {
     if (!parsed.success) return c.json({ error: 'Invalid test', issues: parsed.error.flatten() }, 400);
     try {
       return c.json({ test: await c.get('ws').flows.tests.start(parsed.data) }, 201);
+    } catch (err) {
+      return testError(c, err);
+    }
+  });
+
+  for (const action of ['pause', 'resume'] as const) {
+    app.post(`/v1/studio/tests/:id/${action}`, async (c) => {
+      if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+      try {
+        return c.json({ test: await c.get('ws').flows.tests.setPaused(c.req.param('id'), action === 'pause') });
+      } catch (err) {
+        return testError(c, err);
+      }
+    });
+  }
+
+  /** The order campaigns are checked in. A person gets the first one that's for them. */
+  app.put('/v1/studio/placements/:placement/campaign-order', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = OrderBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send "ids", the campaigns in their new order' }, 400);
+    try {
+      await c.get('ws').flows.tests.reorder(c.req.param('placement'), parsed.data.ids);
+      return c.json({ tests: await c.get('ws').flows.tests.list() });
     } catch (err) {
       return testError(c, err);
     }
