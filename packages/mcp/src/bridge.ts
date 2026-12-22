@@ -2,6 +2,9 @@ import type { Flow } from '@kopees/core';
 import {
   InMemoryWorkspaceAdapter,
   type AgentActivityEntry,
+  type CreateDraftInput,
+  type FlowDraftSummary,
+  type FlowLibraryAdapter,
   type PlacementSummary,
   type StudioViewState,
   type VariantFunnelSummary,
@@ -13,6 +16,8 @@ export interface HttpBridgeOptions {
   apiUrl: string;
   apiKey?: string;
   timeoutMs?: number;
+  /** Work on this flow instead of the workspace's current one. */
+  draftId?: string;
 }
 
 /**
@@ -28,13 +33,39 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
   private readonly timeoutMs: number;
   private readonly fallback = new InMemoryWorkspaceAdapter();
 
-  constructor(options: HttpBridgeOptions) {
+  constructor(private readonly options: HttpBridgeOptions) {
     this.apiUrl = options.apiUrl.replace(/\/+$/, '');
     this.apiKey = options.apiKey ?? process.env.STUDIO_API_KEY ?? 'dev_studio_key';
     this.timeoutMs = options.timeoutMs ?? 4500;
   }
 
+  /** The workspace's flows. Unlike edits, these need the API: there's no local fallback. */
+  readonly library: FlowLibraryAdapter = {
+    list: async () => (await this.requireApi<{ drafts: FlowDraftSummary[] }>('/v1/studio/drafts')).drafts.map(withoutFlow),
+    create: (input: CreateDraftInput) => this.changeDraft('', 'POST', input),
+    open: (id, actor) => this.changeDraft(`/${encodeURIComponent(id)}/open`, 'POST', { actor: actor ?? 'mcp-stdio' }),
+    setArchived: (id, archived) => this.changeDraft(`/${encodeURIComponent(id)}`, 'PATCH', { archived }),
+    draft: async (draftId) => {
+      const adapter = new HttpBridgeWorkspaceAdapter({ ...this.options, draftId });
+      await adapter.requireApi('/v1/workspace'); // An unknown flow fails here, before any edit.
+      return adapter;
+    },
+  };
+
+  private async changeDraft(path: string, method: string, body: object): Promise<FlowDraftSummary> {
+    const init = { method, body: JSON.stringify(body) };
+    return (await this.requireApi<{ draft: FlowDraftSummary }>(`/v1/studio/drafts${path}`, init)).draft;
+  }
+
+  private async requireApi<T>(path: string, init?: RequestInit): Promise<T> {
+    const result = await this.request<T>(path, init);
+    if (!result) throw new Error(`The Kopees API at ${this.apiUrl} can't be reached`);
+    return result;
+  }
+
   private async request<T>(path: string, init?: RequestInit): Promise<T | null> {
+    const { draftId } = this.options;
+    if (draftId && path.startsWith('/v1/workspace')) path += `?draft=${encodeURIComponent(draftId)}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -184,4 +215,10 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
       await this.fallback.recordActivity(entry);
     }
   }
+}
+
+/** The API lists each draft with its whole flow (for Studio's cards); tools only need the summary. */
+function withoutFlow(draft: FlowDraftSummary & { flow?: Flow }): FlowDraftSummary {
+  const { flow: _flow, ...summary } = draft;
+  return summary;
 }

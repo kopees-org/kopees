@@ -27,8 +27,8 @@ Last updated: 2026-12-22 (handoff: see "Next up").
 State on 2026-12-22: `main` is at #77 or later, the CI is green, and production runs API `1cd2906f` and Studio `29f28fe3` (everything through U.7b). No work is in flight; no branch is open except the release PR #59.
 
 1. **Turn on invite emails (U.7b).** Invites are live by link. Real emails wait on the open item below.
-2. **U.8: workspace home.** Built, not deployed (Studio and `@kopees/mcp`, no migration).
-3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. It comes before U.10 and U.11, which build on it.
+2. **U.8: workspace home.** Done and deployed (2026-12-22).
+3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. F.1 is built, not deployed; F.2 is next, and the two ship together. They come before U.10 and U.11, which build on it.
 4. **U.9: Settings page** (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
 5. **U.10 A/B tests** (⌥2) and **U.11 Analytics** (⌥3).
 6. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
@@ -46,7 +46,7 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 built; next U.9–U.11** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1 built; next F.2–F.4, then U.9–U.11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -145,7 +145,7 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.6 | Device frame headers; drag elements on the phone with snapping guides (schema change, parity checklist) | ✅ Built |
 | U.7 | Publish and Share popovers | ✅ #74, deployed |
 | U.7b | Email invites through Cloudflare Email Service (design below) | ✅ #77, deployed (by link) |
-| U.8 | Workspace home (flow cards) | ✅ Built, not deployed |
+| U.8 | Workspace home (flow cards) | ✅ Deployed |
 | U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone) | Next |
 | U.10 | A/B tests page (Setup and Results), mode ⌥2 | Planned |
 | U.11 | Analytics page (chart types, breakdowns, funnel, Ask bar), mode ⌥3 | Planned |
@@ -156,22 +156,22 @@ Deployed 2026-12-22: API `5f002a37`, Studio `ce4e9781` (U.5–U.7). No migration
 
 Deployed 2026-12-22: API `1cd2906f`, Studio `29f28fe3` (U.7b), after migration `0006_invites`.
 
-**Many flows per project (F.1–F.4, proposed design):**
+**Many flows per project (F.1–F.4):**
 
-The maintainer's requirements (2026-12-22): a project holds many onboarding flows; one is live, and the others stay as they are; or traffic is shared by percentage (50/50, 25/75, up to 100% for one flow); and every flow has its own analytics.
+The maintainer's requirements (2026-12-22): a project holds many onboarding flows; one is live, and the others stay as they are; or traffic is shared by percentage (50/50, 25/75, up to 100% for one flow); and every flow has its own analytics. One brand is one workspace, testing 10 to 12 flows or more, and iOS and Android can have separate splits.
 
 *Today:* the API already splits a placement's users by weight and reports a funnel per variant. But a workspace has one draft, nothing in Studio sets the weights, and `saveFlow` stores weight 100 on every publish. So publishing a second variant sends it traffic at once, and republishing resets a variant's share.
 
 | Step | What | Acceptance |
 |---|---|---|
-| F.1 | **Flow library (API and MCP):** each flow has its own draft and undo history. List, create, rename, duplicate and archive. The current draft and published variants carry over, and MCP tools and the Studio agent work on a named flow. | Existing drafts, live flows and analytics survive the upgrade; two flows can be edited without touching each other |
-| F.2 | **Traffic:** shares are whole percentages that add up to 100, saved together for a placement. Making a flow live gives it 100% and the others 0%. Publishing saves a new version and never changes shares, except that the first flow on an empty placement goes live. | The served split matches the shares; republishing keeps them; an inactive flow gets no users |
-| F.3 | **Studio:** Home lists every flow and opens its own draft, so the "replace draft" question goes away. "Make live" and a percentage editor, both confirmed first (invariant 6). | A person can go from one live flow to 25/75 and back without the API |
+| F.1 ✅ | **Flow library (API and MCP):** each flow has its own draft and undo history. List, create, rename, duplicate and archive. The current draft and published variants carry over, and MCP tools and the Studio agent work on a named flow. | Existing drafts, live flows and analytics survive the upgrade; two flows can be edited without touching each other |
+| F.2 | **Traffic:** shares are whole percentages that add up to 100, saved together for a placement. iOS and Android can share one split or have their own (say, 50/50 on iOS and one flow at 100% on Android). The API reads the platform the SDK already sends, and requests without one use the shared split. The limit of 5 variants per placement goes up. Making a flow live gives it 100% and the others 0%. Publishing saves a new version and never changes shares, except that the first flow on an empty placement goes live. | The served split matches the shares on each platform; republishing keeps them; an inactive flow gets no users |
+| F.3 | **Studio:** Home lists every flow and opens its own draft, so the "replace draft" question goes away. "Make live" and a percentage editor, with an iOS and Android switch, both confirmed first (invariant 6). | A person can go from one live flow to 25/75 and back without the API |
 | F.4 | **Analytics per flow:** views, completion and drop-off for each flow, kept when it stops being live. The full page is U.11. | Stopping a flow keeps its numbers |
 
 - Apps don't change: they keep asking for the same placement, and `GET /v1/flows/:placement` keeps its shape.
 - Shares belong to a placement. A project with one placement has one live flow; one with a second placement (say, a feature tour) can have one live there too.
-- **Open question:** is a project the same as a workspace (proposed), or does a workspace hold several projects?
+- A project is a workspace: one brand, with its team, keys and flows (decided 2026-12-22).
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.

@@ -33,7 +33,7 @@ flowchart LR
 |---|---|---|
 | **Core** | `packages/core` | `FlowSchema` (Zod) defines what a flow is: screens, blocks, theme, transitions, variants. It also holds the deterministic engine (navigation, conditions, `{{variable}}` interpolation, graph validation) and `DEMO_FLOW`. Every other piece imports it. |
 | **SDK** | `packages/react-native` | `KopeesClient` fetches and caches flows. `<OnboardingFlow>` renders them with React Native primitives and runs the engine on the device. |
-| **MCP** | `packages/mcp` | 35 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
+| **MCP** | `packages/mcp` | 39 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
 | **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, publishing, analytics, `/mcp`, `/v1/agent/*` (built-in Studio AI agent), and the Server-Sent Events stream that keeps Studio live. |
 | **Studio** | `apps/studio` | Vite + React visual editor with a live phone preview that mirrors the SDK renderer. |
 

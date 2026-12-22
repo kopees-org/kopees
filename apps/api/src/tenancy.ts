@@ -6,7 +6,8 @@
  * That keeps every existing app and the zero-config dev setup working unchanged.
  */
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
-import { LiveWorkspaceService } from './workspace.js';
+import { FlowLibrary } from './flowLibrary.js';
+import type { LiveWorkspaceService } from './workspace.js';
 import { SdkHealthMonitor } from './sdkHealth.js';
 import { kindOfKey, looksLikeKopeesKey, timingSafeEqual, type ApiKeyKind, type KeyStore, type VerifiedKey } from './keys.js';
 
@@ -15,7 +16,10 @@ export const DEFAULT_WORKSPACE_ID = 'default';
 export interface WorkspaceServices {
   id: string;
   repo: FlowRepository;
-  live: LiveWorkspaceService;
+  /** Every flow of the workspace, each with its own draft. */
+  flows: FlowLibrary;
+  /** The current flow's draft: what requests that don't name a draft work on. */
+  readonly live: LiveWorkspaceService;
   health: SdkHealthMonitor;
 }
 
@@ -28,6 +32,8 @@ export interface WorkspaceRouterOptions {
   /** Services for that workspace. */
   defaultRepo: FlowRepository;
   defaultLive?: LiveWorkspaceService;
+  /** The workspace's flow library, when it's kept in storage (Durable Object). Replaces `defaultLive`. */
+  defaultFlows?: FlowLibrary;
   /** Opens another workspace's repository. Without it, only `default` exists. */
   openRepo?: (workspaceId: string) => Promise<FlowRepository>;
 }
@@ -40,7 +46,7 @@ export class WorkspaceRouter {
     const id = options.workspaceId ?? DEFAULT_WORKSPACE_ID;
     this.services.set(
       id,
-      Promise.resolve(this.build(id, options.defaultRepo, options.defaultLive ?? new LiveWorkspaceService(options.defaultRepo))),
+      Promise.resolve(this.build(id, options.defaultRepo, options.defaultFlows ?? new FlowLibrary(options.defaultRepo, options.defaultLive))),
     );
   }
 
@@ -49,7 +55,7 @@ export class WorkspaceRouter {
     if (!services) {
       const open = this.options.openRepo;
       if (!open) return Promise.reject(new UnknownWorkspaceError(workspaceId));
-      services = open(workspaceId).then((repo) => this.build(workspaceId, repo, new LiveWorkspaceService(repo)));
+      services = open(workspaceId).then((repo) => this.build(workspaceId, repo, new FlowLibrary(repo)));
       // Don't cache a failure: the next request retries.
       services.catch(() => this.services.delete(workspaceId));
       this.services.set(workspaceId, services);
@@ -57,9 +63,17 @@ export class WorkspaceRouter {
     return services;
   }
 
-  private build(id: string, repo: FlowRepository, live: LiveWorkspaceService): WorkspaceServices {
-    const health = new SdkHealthMonitor(repo, (install) => live.notify({ type: 'sdk_heartbeat', install }));
-    return { id, repo, live, health };
+  private build(id: string, repo: FlowRepository, flows: FlowLibrary): WorkspaceServices {
+    const health = new SdkHealthMonitor(repo, (install) => flows.notify({ type: 'sdk_heartbeat', install }));
+    return {
+      id,
+      repo,
+      flows,
+      get live() {
+        return flows.current;
+      },
+      health,
+    };
   }
 }
 

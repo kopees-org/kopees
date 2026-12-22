@@ -990,3 +990,16 @@ User feedback: show official logos wherever the app names a platform, and make t
   - `npm run build`, `npm run typecheck` and `npm test` pass: **305 tests in 36 files** (7 new).
   - Studio bundle: initial `81.9 kB` gzip, editor `190.7 kB` gzip (budget `250 kB`); Home loads on demand (3.5 kB).
   - Headless Chromium against an isolated API: cards, cancel, replace, undo, reload, new flow, filters; nothing published and no page errors.
+
+### Iteration 56: Flow library (Phase 2b, step F.1)
+
+- **API (`apps/api/src/flowLibrary.ts`):** a workspace holds up to 200 flows, each with its own draft and undo history. Routes under `/v1/studio/drafts` list, create, copy, rename, archive and open them. `/v1/workspace`, `/mcp`, `/v1/mcp/execute` and `/v1/agent/chat` take `?draft=<id>`; without it they use the current flow, so existing clients keep working.
+- **Upgrade:** the existing draft becomes `main` under its old storage key, so a rollback still finds it. Published flows without a draft get one from their published version. No migration.
+- **MCP:** `list_flows`, `create_flow`, `open_flow`, `archive_flow`, and an optional `draftId` on the other tools (39 tools). The Studio agent stays on the draft its turn started on.
+- **Publishing keeps shares:** a republish no longer resets a variant's weight to 100, and a second flow on a live placement starts at 0 instead of taking users at once. Setting shares comes with F.2, so F.1 and F.2 should be deployed together.
+- **Studio:** follows the current flow and sends each edit to the draft it belongs to.
+- **Self-review findings & fixes:**
+  - `load_flow_template` replaced the flow's placement and variant, so publishing could have overwritten another live flow. It now keeps them.
+  - Undo history and revisions belong to one flow, so Studio starts over when another is opened. Otherwise undo would paste the old flow into the new draft.
+  - Opening another flow during an agent turn is refused, because the turn's edits would land on the wrong canvas.
+- **Known limit:** self-hosted drafts still live in memory (published flows are in SQLite), so an unpublished flow is lost on restart, as the single draft was.

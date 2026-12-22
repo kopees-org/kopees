@@ -6,7 +6,7 @@ import {
   type SdkHeartbeat,
   type SdkInstall,
 } from '../sdkHealth.js';
-import type { FlowRepository, FunnelStepMetric, VariantFunnel } from '../store.js';
+import { publishedShare, type FlowRepository, type FunnelStepMetric, type VariantFunnel } from '../store.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -105,15 +105,14 @@ export class SqlFlowRepository implements FlowRepository {
     placement: string,
     flow: Flow,
     variantId = flow.variantId,
-    weight = 100,
+    weight?: number,
   ): Promise<PlacementConfig> {
     for (let attempt = 1; ; attempt += 1) {
-      const prev = await this.db
-        .prepare(
-          'SELECT version FROM placement_variants WHERE workspace_id = ? AND placement = ? AND variant_id = ?',
-        )
-        .bind(this.workspaceId, placement, variantId)
-        .first<{ version: number }>();
+      const { results: variants } = await this.db
+        .prepare('SELECT variant_id AS id, weight, version FROM placement_variants WHERE workspace_id = ? AND placement = ?')
+        .bind(this.workspaceId, placement)
+        .all<{ id: string; weight: number; version: number }>();
+      const prev = variants.find((v) => v.id === variantId);
       const updated: Flow = {
         ...flow,
         placement,
@@ -122,7 +121,7 @@ export class SqlFlowRepository implements FlowRepository {
         updatedAt: new Date().toISOString(),
       };
       try {
-        await this.db.batch(this.writeVersion(updated, weight, 'publish'));
+        await this.db.batch(this.writeVersion(updated, weight ?? publishedShare(variants, variantId), 'publish'));
         break;
       } catch (err) {
         // flow_versions' primary key rejects a second write of the same version.

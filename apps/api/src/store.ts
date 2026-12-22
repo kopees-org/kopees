@@ -41,9 +41,20 @@ export interface FlowRepositoryState {
 export interface FlowRepository extends SdkInstallStore {
   getPlacement(placement: string): Promise<PlacementConfig | undefined>;
   listPlacements(): Promise<PlacementConfig[]>;
+  /**
+   * Publishes a new version. Without `weight` the variant keeps its share of users; a new one
+   * gets everyone if nothing else is live on the placement, and nobody otherwise.
+   */
   saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
   recordEvents(events: AnalyticsEvent[]): Promise<void>;
   getFunnel(placement: string): Promise<VariantFunnel[]>;
+}
+
+/** The share a publish leaves a variant with when the caller doesn't set one. */
+export function publishedShare(variants: ReadonlyArray<{ id: string; weight: number }> = [], variantId: string): number {
+  const own = variants.find((v) => v.id === variantId);
+  if (own) return own.weight;
+  return variants.some((v) => v.weight > 0) ? 0 : 100;
 }
 
 /**
@@ -99,7 +110,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     placement: string,
     flow: Flow,
     variantId = flow.variantId,
-    weight = 100,
+    weight?: number,
   ): Promise<PlacementConfig> {
     const existing = this.placements.get(placement);
     const prevVariant = existing?.variants.find((v) => v.id === variantId);
@@ -115,7 +126,7 @@ export class InMemoryFlowRepository implements FlowRepository {
 
     // Keep each variant in its original position: weighted bucketing walks the list in
     // order, so moving a republished variant would silently re-bucket users between A and B.
-    const nextVariant = { id: variantId, weight, flow: updatedFlow };
+    const nextVariant = { id: variantId, weight: weight ?? publishedShare(existing?.variants, variantId), flow: updatedFlow };
     const nextVariants = !existing
       ? [nextVariant]
       : prevVariant

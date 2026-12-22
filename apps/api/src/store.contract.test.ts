@@ -57,6 +57,18 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(config?.variants[0]?.flow.name).toBe('A v2');
   });
 
+  it('keeps each share when publishing, and starts a new variant at 0 next to a live one', async () => {
+    const repo = await create();
+    await repo.saveFlow('shares', { ...DEMO_FLOW, variantId: 'a' });
+    await repo.saveFlow('shares', { ...DEMO_FLOW, variantId: 'b' });
+    await repo.saveFlow('shares', { ...DEMO_FLOW, variantId: 'a' }, 'a', 25);
+    const saved = await repo.saveFlow('shares', { ...DEMO_FLOW, variantId: 'a', name: 'Again' });
+    expect(saved.variants.map((v) => [v.id, v.weight])).toEqual([
+      ['a', 25],
+      ['b', 0],
+    ]);
+  });
+
   it('lists every placement', async () => {
     const repo = await create();
     await repo.saveFlow('second', { ...DEMO_FLOW, placement: 'second' });
