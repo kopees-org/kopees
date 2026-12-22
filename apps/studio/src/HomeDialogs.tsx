@@ -165,7 +165,7 @@ export function TrafficDialog({
           </tfoot>
         </table>
       </div>
-      <p className="modal-sub">People may see a different flow after you change the split.</p>
+      <p className="modal-sub">People may see a different flow after you change the split. If an A/B test is running on these users, it ends.</p>
     </HomeDialog>
   );
 }

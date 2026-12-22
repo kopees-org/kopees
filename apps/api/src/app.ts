@@ -43,6 +43,7 @@ import {
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
+import { FlowTestError } from './flowTests.js';
 import { toFunnelPlatform } from './funnel.js';
 import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
@@ -229,6 +230,22 @@ const CreateDraftBody = z.object({
 });
 const Shares = z.record(z.string().max(64), z.number());
 const TrafficBody = z.object({ shares: Shares, ios: Shares.optional(), android: Shares.optional() }).strict();
+const StartTestBody = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    placement: z.string().min(1).max(64),
+    platform: z.enum(['all', ...SPLIT_PLATFORMS]).default('all'),
+    goal: z
+      .discriminatedUnion('type', [
+        z.object({ type: z.literal('completed') }),
+        z.object({ type: z.literal('screen'), screenId: z.string().min(1).max(64) }),
+      ])
+      .default({ type: 'completed' }),
+    controlId: z.string().min(1).max(64),
+    shares: Shares,
+  })
+  .strict();
+const EndTestBody = z.object({ winner: z.string().min(1).max(64).optional() }).strict();
 const UpdateDraftBody = z
   .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
   .refine((b) => b.name !== undefined || b.archived !== undefined);
@@ -925,10 +942,42 @@ export function createApiApp(options: ApiOptions = {}) {
     const parsed = TrafficBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'Send "shares", and optionally "ios" and "android"', issues: parsed.error.flatten() }, 400);
     try {
-      return c.json({ placement: await c.get('ws').repo.setTraffic(c.req.param('placement'), parsed.data) });
+      return c.json({ placement: await c.get('ws').flows.tests.setTraffic(c.req.param('placement'), parsed.data) });
     } catch (err) {
       if (err instanceof TrafficError) return c.json({ error: err.message }, err.status);
       throw err;
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // A/B tests (/v1/studio/tests). Starting one, or ending it with a winner, changes live apps.
+  // -------------------------------------------------------------------------
+  app.get('/v1/studio/tests', async (c) => c.json({ tests: await c.get('ws').flows.tests.list() }));
+
+  const testError = (c: Context, err: unknown): Response => {
+    if (err instanceof FlowTestError || err instanceof TrafficError) return c.json({ error: err.message }, err.status);
+    throw err;
+  };
+
+  app.post('/v1/studio/tests', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = StartTestBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid test', issues: parsed.error.flatten() }, 400);
+    try {
+      return c.json({ test: await c.get('ws').flows.tests.start(parsed.data) }, 201);
+    } catch (err) {
+      return testError(c, err);
+    }
+  });
+
+  app.post('/v1/studio/tests/:id/end', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = EndTestBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send {} or a "winner"' }, 400);
+    try {
+      return c.json({ test: await c.get('ws').flows.tests.end(c.req.param('id'), parsed.data.winner) });
+    } catch (err) {
+      return testError(c, err);
     }
   });
 

@@ -7,6 +7,7 @@ import {
   type PublishedInfo,
   type TrafficInput,
 } from '@kopees/mcp';
+import { FlowTests } from './flowTests.js';
 import { reachesUsers, type FlowRepository } from './store.js';
 import { LiveWorkspaceService, type LiveWorkspaceState, type WorkspaceEvent } from './workspace.js';
 
@@ -58,12 +59,14 @@ export class FlowLibrary implements FlowLibraryAdapter {
   /** Clients on "the current flow": they move along when another flow is opened. */
   private followers = new Set<(event: WorkspaceEvent) => void>();
   private busy = 0;
+  readonly tests: FlowTests;
 
   constructor(
     private readonly repo: FlowRepository,
     main: LiveWorkspaceService = new LiveWorkspaceService(repo),
     private readonly storage?: DraftStorage,
   ) {
+    this.tests = new FlowTests(repo);
     const index = storage?.readIndex();
     const known = new Map(index?.drafts.map((d) => [d.id, d]));
     this.add(MAIN_DRAFT_ID, main, known.get(MAIN_DRAFT_ID));
@@ -191,7 +194,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
   }
 
   async setTraffic(placement: string, traffic: TrafficInput): Promise<void> {
-    await this.repo.setTraffic(placement, traffic);
+    await this.tests.setTraffic(placement, traffic);
   }
 
   /** Follows the current flow, across `open`. Returns the unsubscribe function. */

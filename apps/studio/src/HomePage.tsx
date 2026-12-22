@@ -7,6 +7,7 @@ import { HomeDialog, TrafficDialog } from './HomeDialogs';
 import { IconPlus } from './icons';
 import { PhonePreview } from './PhonePreview';
 import { formatAge } from './shell/PublishPopover';
+import { request } from './request';
 import { ResultsDialog } from './ResultsDialog';
 import { fetchResults, resultsLine, type FlowResults } from './results';
 import { shareLabel } from './traffic';
@@ -135,18 +136,6 @@ export function FlowCardView({
       </div>
     </article>
   );
-}
-
-/** Calls the flow library. Returns the response body, or throws with the reason. */
-async function request(path: string, method: string, body?: unknown): Promise<unknown> {
-  const res = await apiFetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body ?? {}),
-  });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `The request failed (${res.status}).`);
-  return data;
 }
 
 const resultsKey = (placement: string, variantId: string) => JSON.stringify([placement, variantId]);
@@ -335,7 +324,7 @@ export function HomePage({
         >
           <p className="modal-sub">
             Everyone on iOS and Android whose app asks for <strong translate="no">{dialog.card.placement}</strong> gets version{' '}
-            {dialog.card.published?.version} of this flow. Other flows there stop, and keep their drafts.
+            {dialog.card.published?.version} of this flow. Other flows there stop, and keep their drafts. A running A/B test there ends.
             {dialog.card.unpublishedChanges && ' Your unpublished changes aren’t included until you publish them.'}
           </p>
         </HomeDialog>
