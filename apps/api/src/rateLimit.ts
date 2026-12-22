@@ -53,6 +53,8 @@ export class MemoryRateLimiter implements RateLimiter {
 export const RATE_RULES = {
   /** Sign-in start and callback, per IP. */
   auth: { name: 'auth', limit: 30, windowSeconds: 60 },
+  /** Creating workspace invites (each can send an email), per IP. A daily cap per workspace applies too. */
+  invites: { name: 'invites', limit: 10, windowSeconds: 60 },
   /** Analytics batches (up to 100 events each), per IP. Shared NATs still fit comfortably. */
   events: { name: 'events', limit: 300, windowSeconds: 60 },
   /** Creating and revoking API keys, per caller. */

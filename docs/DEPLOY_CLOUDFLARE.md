@@ -55,6 +55,12 @@ npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
 npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 ```
 
+**Invite emails** are off, so Studio shows an invite link to copy. Migration `0006_invites.sql` must be applied before the API that uses it is deployed. To send real emails:
+
+1. Put the account on Workers Paid. The Free plan only sends to verified addresses.
+2. In the dashboard, open **Compute → Email Service → Email Sending** and onboard kopees.com.
+3. Uncomment the `EMAIL` binding and `EMAIL_FROM` in `wrangler.kopees.toml`, then deploy the API.
+
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
 ## Later deploys

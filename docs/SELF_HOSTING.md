@@ -168,7 +168,11 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 - With sign-in on, Studio opens on a sign-in screen. The account menu (top right) switches workspaces, manages API keys and signs out. **Use a workspace key instead** on the sign-in screen keeps the old key-based login, and is remembered in that browser.
 - Studio and the API must share a site (for example `studio.example.com` and `api.example.com`), because the session cookie is `SameSite=Lax`.
 - On first sign-in, the owner of a new workspace gets a short setup: workspace name, app name and platforms, what they'll build first, and where to start (templates, editor or connecting an app). It can be skipped. It's saved with `PATCH /v1/auth/workspaces/:id` (owners and admins), and applying migration `0003_workspace_setup` is required before upgrading.
-- Studio's **Share** button lists the people in the workspace (`GET /v1/auth/workspaces/:id/members`, any member, session only). Without sign-in it explains that everyone with the workspace key shares one workspace. Email invites aren't built yet.
+- Studio's **Share** button lists the people in the workspace (`GET /v1/auth/workspaces/:id/members`, any member, session only). Without sign-in it explains that everyone with the workspace key shares one workspace.
+- **Invites:** owners and admins can invite people by email from **Share**, as an admin or a member. An invite works once, for 7 days, and only for someone who signs in with that verified address. A workspace can create 50 a day. Only a hash of each token is stored.
+  - Without a mailer (the default, and always on Node), Studio shows an invite link for you to send.
+  - On Cloudflare, invites can go out by email through [Email Service](https://developers.cloudflare.com/email-service/). Onboard a sending domain, then add the `EMAIL` binding and `EMAIL_FROM` (see the comments in `wrangler.toml`). Sending to any address needs the Workers Paid plan. If a send fails, Studio falls back to the link.
+  - On D1, apply migration `0006_invites.sql` before upgrading. Node applies it on start.
 
 ## Studio AI agent (optional)
 

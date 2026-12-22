@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../AuthGate';
 import { PublishPopover, formatAge, summarizePublish, toPlacementSummaries, type PlacementSummary, type PublishPopoverProps } from './PublishPopover';
+import { InviteResult, PendingInvites, inviteExpiry } from './InvitePeople';
 import { SharePopover } from './SharePopover';
 
 const NOW = Date.parse('2026-12-22T12:00:00.000Z');
@@ -165,5 +166,56 @@ describe('Share popover', () => {
     const html = renderToStaticMarkup(<SharePopover />);
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('role="dialog"');
+  });
+});
+
+describe('Invites in the Share popover', () => {
+  const as = (role: 'owner' | 'admin' | 'member') =>
+    renderToStaticMarkup(
+      <AuthContext.Provider
+        value={{
+          mode: 'session',
+          user: { id: 'usr_1', email: 'olu@example.com', name: 'Olu', avatarUrl: null },
+          workspaces: [{ id: 'ws_1', name: 'Focus Labs', role }],
+          workspaceId: 'ws_1',
+          switchWorkspace: () => {},
+          signOut: async () => {},
+        }}
+      >
+        <SharePopover initialOpen />
+      </AuthContext.Provider>,
+    );
+
+  it('offers the form to owners and admins only', () => {
+    for (const role of ['owner', 'admin'] as const) {
+      const html = as(role);
+      expect(html).toContain('Invite by email');
+      expect(html).toContain('type="email"');
+      expect(html).toContain('aria-label="Role"');
+      expect(html).not.toContain('>Owner</option>');
+    }
+    expect(as('member')).not.toContain('Invite by email');
+    expect(renderToStaticMarkup(<SharePopover initialOpen />)).not.toContain('Invite by email');
+  });
+
+  it('says "sent", or offers the link when the server has no mailer', () => {
+    const sent = renderToStaticMarkup(<InviteResult notice={{ kind: 'sent', email: 'mia@example.com' }} copied={false} onCopy={() => {}} />);
+    expect(sent).toContain('Invite sent to mia@example.com');
+    expect(sent).not.toContain('Copy invite link');
+    const link = renderToStaticMarkup(
+      <InviteResult notice={{ kind: 'link', email: 'mia@example.com', link: 'https://s.test/?invite=x' }} copied={false} onCopy={() => {}} />,
+    );
+    expect(link).toContain('Copy invite link');
+    expect(link).not.toContain('Invite sent');
+  });
+
+  it('lists pending invites with a named Revoke button', () => {
+    const invite = { id: 'inv_1', email: 'mia@example.com', role: 'admin' as const, createdAt: ago(0), expiresAt: ago(-3 * 24 * HOUR - MIN) };
+    const html = renderToStaticMarkup(<PendingInvites invites={[invite]} busyId={null} onRevoke={() => {}} now={NOW} />);
+    expect(html).toContain('Admin, expires in 3 days');
+    expect(html).toContain('aria-label="Revoke the invite for mia@example.com"');
+    expect(renderToStaticMarkup(<PendingInvites invites={[]} busyId={null} onRevoke={() => {}} />)).toBe('');
+    expect(inviteExpiry(ago(-HOUR), NOW)).toBe('expires today');
+    expect(inviteExpiry(ago(-24 * HOUR), NOW)).toBe('expires in 1 day');
   });
 });

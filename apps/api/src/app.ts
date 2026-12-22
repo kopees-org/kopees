@@ -337,6 +337,8 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/auth/:provider/start', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/:provider/callback', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/workspaces/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  app.use('/v1/auth/invites/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  app.use('/v1/auth/workspaces/:id/invites', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.invites, clientIp)));
   app.use('/v1/events', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.events, clientIp)));
   app.use('/v1/keys', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));

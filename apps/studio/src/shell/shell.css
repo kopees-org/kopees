@@ -2578,3 +2578,56 @@ body.is-resizing-panel {
   color: var(--text-secondary);
   font-size: var(--ui-text-xs);
 }
+
+.invite-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.invite-form .account-group-label {
+  padding: 0;
+}
+
+.invite-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+}
+
+.invite-fields input,
+.invite-fields select {
+  min-width: 0;
+  height: var(--ui-control-h);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--ui-text-sm);
+}
+
+.invite-fields input:focus-visible,
+.invite-fields select:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.invite-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.invite-error {
+  margin: 0;
+  color: var(--err);
+  font-size: var(--ui-text-xs);
+  line-height: 1.45;
+}
+
+.share-member.invite-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

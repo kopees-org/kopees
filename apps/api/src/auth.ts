@@ -15,7 +15,21 @@
  */
 import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import {
+  INVITE_DAILY_LIMIT,
+  INVITE_DAY_MS,
+  INVITE_TTL_MS,
+  inviteEmail,
+  inviteLink,
+  parseInvite,
+  type AcceptInviteResult,
+  type CreateInviteResult,
+  type InviteAccessError,
+  type InviteRecord,
+  type NewInvite,
+} from './invites.js';
 import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
+import type { Mailer } from './mailer.js';
 
 export type OAuthProvider = 'github' | 'google';
 export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
@@ -146,6 +160,17 @@ export interface AuthStore {
   updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult>;
   /** The workspace's members, for someone who belongs to it; `not_found` otherwise. */
   listMembers(userId: string, workspaceId: string): Promise<MemberRecord[] | 'not_found'>;
+  /** Invites an email address, replacing its pending invite if there is one. Owners and admins only. */
+  createInvite(userId: string, workspaceId: string, invite: NewInvite): Promise<CreateInviteResult>;
+  /** Pending invites, newest first. Owners and admins only. */
+  listInvites(userId: string, workspaceId: string): Promise<InviteRecord[] | InviteAccessError>;
+  /** Cancels a pending invite. Owners and admins only; `not_found` when it isn't pending. */
+  revokeInvite(userId: string, workspaceId: string, inviteId: string): Promise<'ok' | InviteAccessError>;
+  /**
+   * Adds the user to the invite's workspace if their email matches. Works once; repeating it
+   * is fine for the person who accepted, while they're still a member.
+   */
+  acceptInvite(userId: string, tokenHash: string): Promise<AcceptInviteResult>;
 }
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
@@ -164,6 +189,7 @@ export class InMemoryAuthStore implements AuthStore {
   private sessions = new Map<string, { userId: string; expiresAt: string }>();
   private workspaces = new Map<string, { name: string; onboarded: boolean; setup: WorkspaceSetup | null }>();
   private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role']; joinedAt: string }> = [];
+  private invites: Array<InviteRecord & { workspaceId: string; tokenHash: string; acceptedBy: string | null; revoked: boolean }> = [];
 
   /** Called when a new user needs a workspace (wire it to the key store's workspaces). */
   constructor(private readonly createWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
@@ -232,6 +258,73 @@ export class InMemoryAuthStore implements AuthStore {
       members.push({ userId: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl, role: m.role, joinedAt: m.joinedAt });
     }
     return sortMembers(members);
+  }
+
+  /** Null when the user may manage the workspace's invites. */
+  private inviteAccess(userId: string, workspaceId: string): InviteAccessError | null {
+    const membership = this.memberships.find((m) => m.userId === userId && m.workspaceId === workspaceId);
+    if (!membership) return 'not_found';
+    return membership.role === 'member' ? 'forbidden' : null;
+  }
+
+  private pendingInvites(workspaceId: string) {
+    return this.invites.filter(
+      (i) => i.workspaceId === workspaceId && !i.acceptedBy && !i.revoked && Date.parse(i.expiresAt) > Date.now(),
+    );
+  }
+
+  async createInvite(userId: string, workspaceId: string, invite: NewInvite): Promise<CreateInviteResult> {
+    const denied = this.inviteAccess(userId, workspaceId);
+    if (denied) return denied;
+    if (this.memberships.some((m) => m.workspaceId === workspaceId && this.users.get(m.userId)?.email === invite.email)) {
+      return 'already_member';
+    }
+    const now = Date.now();
+    const today = this.invites.filter((i) => i.workspaceId === workspaceId && Date.parse(i.createdAt) > now - INVITE_DAY_MS);
+    if (today.length >= INVITE_DAILY_LIMIT) return 'limit';
+    for (const old of this.pendingInvites(workspaceId)) if (old.email === invite.email) old.revoked = true;
+    const record: InviteRecord = {
+      id: newId('inv'),
+      email: invite.email,
+      role: invite.role,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + INVITE_TTL_MS).toISOString(),
+    };
+    this.invites.push({ ...record, workspaceId, tokenHash: invite.tokenHash, acceptedBy: null, revoked: false });
+    return record;
+  }
+
+  async listInvites(userId: string, workspaceId: string): Promise<InviteRecord[] | InviteAccessError> {
+    return (
+      this.inviteAccess(userId, workspaceId) ??
+      this.pendingInvites(workspaceId)
+        .map(({ id, email, role, createdAt, expiresAt }) => ({ id, email, role, createdAt, expiresAt }))
+        .reverse()
+    );
+  }
+
+  async revokeInvite(userId: string, workspaceId: string, inviteId: string): Promise<'ok' | InviteAccessError> {
+    const denied = this.inviteAccess(userId, workspaceId);
+    if (denied) return denied;
+    const invite = this.pendingInvites(workspaceId).find((i) => i.id === inviteId);
+    if (!invite) return 'not_found';
+    invite.revoked = true;
+    return 'ok';
+  }
+
+  async acceptInvite(userId: string, tokenHash: string): Promise<AcceptInviteResult> {
+    const invite = this.invites.find((i) => i.tokenHash === tokenHash);
+    const user = this.users.get(userId);
+    if (!invite || !user || invite.revoked) return 'invalid';
+    if (invite.email !== user.email) return 'wrong_email';
+    const { workspaceId } = invite;
+    const isMember = this.memberships.some((m) => m.userId === userId && m.workspaceId === workspaceId);
+    const accepted = { workspaceId, workspaceName: this.workspaces.get(workspaceId)?.name ?? workspaceId };
+    if (invite.acceptedBy) return invite.acceptedBy === userId && isMember ? accepted : 'invalid';
+    if (Date.parse(invite.expiresAt) <= Date.now()) return 'expired';
+    invite.acceptedBy = userId;
+    if (!isMember) this.memberships.push({ userId, workspaceId, role: invite.role, joinedAt: new Date().toISOString() });
+    return accepted;
   }
 
   /** Test helper: adds someone who already signed in to another workspace. */
@@ -473,6 +566,8 @@ export interface AuthOptions {
   baseUrl?: string;
   /** Studio's origin: where users land after signing in. Defaults to the request's origin. */
   studioUrl?: string;
+  /** Sends invite emails. Without one, creating an invite returns a link to share instead. */
+  mailer?: Mailer;
   /** For tests. */
   fetch?: FetchLike;
 }
@@ -518,12 +613,26 @@ export function isAuthRoute(path: string): boolean {
  * - `GET  /v1/auth/me`                  the signed-in user and their workspaces (401 if none)
  * - `POST /v1/auth/logout`              end the session
  * - `PATCH /v1/auth/workspaces/:id`     rename a workspace or save its first-run setup
+ * - `GET  /v1/auth/workspaces/:id/members`            who is in a workspace
+ * - `GET, POST /v1/auth/workspaces/:id/invites`       list pending invites, or invite someone
+ * - `DELETE /v1/auth/workspaces/:id/invites/:invite`  revoke a pending invite
+ * - `POST /v1/auth/invites/accept`      join a workspace with an invite token
  */
 export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, sessions: SessionResolver): void {
   const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
   const enabled = OAUTH_PROVIDERS.filter((p) => options.providers[p]);
   const base = (c: Context) => (options.baseUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');
   const studio = (c: Context) => (options.studioUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');
+
+  /** Cookies ride along on cross-site requests, so writes must come from Studio itself. */
+  const crossSite = (c: Context): boolean => {
+    const origin = c.req.header('Origin');
+    return !origin || (origin !== studio(c) && origin !== new URL(c.req.url).origin);
+  };
+  const inviteDenied = (c: Context, reason: InviteAccessError) =>
+    reason === 'not_found'
+      ? c.json({ error: 'Workspace not found' }, 404)
+      : c.json({ error: 'Only owners and admins can manage invites' }, 403);
 
   app.get('/v1/auth/providers', (c) => c.json({ providers: enabled }));
 
@@ -610,11 +719,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     const token = readSessionCookie(c);
     const session = await sessions.session(token);
     if (!session) return c.json({ error: 'Not signed in' }, 401);
-    // Cookies ride along on cross-site requests, so writes must come from Studio itself.
-    const origin = c.req.header('Origin');
-    if (!origin || (origin !== studio(c) && origin !== new URL(c.req.url).origin)) {
-      return c.json({ error: 'Cross-site request blocked' }, 403);
-    }
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
     const update = parseWorkspaceUpdate(await c.req.json().catch(() => null));
     if (typeof update === 'string') return c.json({ error: update }, 400);
     const result = await options.store.updateWorkspace(session.user.id, c.req.param('id'), update);
@@ -632,6 +737,79 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (members === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
     c.header('Cache-Control', 'no-store');
     return c.json({ members });
+  });
+
+  app.get('/v1/auth/workspaces/:id/invites', async (c) => {
+    const session = await sessions.session(readSessionCookie(c));
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    const invites = await options.store.listInvites(session.user.id, c.req.param('id'));
+    if (typeof invites === 'string') return inviteDenied(c, invites);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ invites });
+  });
+
+  app.post('/v1/auth/workspaces/:id/invites', async (c) => {
+    const session = await sessions.session(readSessionCookie(c));
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const input = parseInvite(await c.req.json().catch(() => null));
+    if (typeof input === 'string') return c.json({ error: input }, 400);
+
+    const workspaceId = c.req.param('id');
+    const token = randomString(43); // ≈ 256 bits
+    const invite = await options.store.createInvite(session.user.id, workspaceId, { ...input, tokenHash: await hashKey(token) });
+    if (invite === 'already_member') return c.json({ error: `${input.email} is already in this workspace` }, 409);
+    if (invite === 'limit') {
+      return c.json({ error: `This workspace reached its limit of ${INVITE_DAILY_LIMIT} invites a day. Try again tomorrow.` }, 429);
+    }
+    if (typeof invite === 'string') return inviteDenied(c, invite);
+
+    const link = inviteLink(studio(c), token);
+    c.header('Cache-Control', 'no-store');
+    if (options.mailer) {
+      const workspaceName = session.memberships.find((m) => m.workspaceId === workspaceId)?.workspaceName ?? '';
+      try {
+        await options.mailer.send(
+          inviteEmail({ to: invite.email, inviterName: session.user.name, workspaceName, role: invite.role, link }),
+        );
+        return c.json({ invite, sent: true }, 201);
+      } catch (err) {
+        // The invite is valid either way: hand back the link so it can still be shared.
+        // Log the provider's code only: its message can contain the address.
+        console.error(`[kopees] invite email failed: ${(err as { code?: string } | null)?.code ?? 'unknown error'}`);
+      }
+    }
+    return c.json({ invite, sent: false, link }, 201);
+  });
+
+  app.delete('/v1/auth/workspaces/:id/invites/:invite', async (c) => {
+    const session = await sessions.session(readSessionCookie(c));
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const result = await options.store.revokeInvite(session.user.id, c.req.param('id'), c.req.param('invite'));
+    if (result === 'not_found') return c.json({ error: 'Invite not found' }, 404);
+    if (result === 'forbidden') return inviteDenied(c, result);
+    return c.json({ revoked: true });
+  });
+
+  app.post('/v1/auth/invites/accept', async (c) => {
+    const cookie = readSessionCookie(c);
+    const session = await sessions.session(cookie);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const body = (await c.req.json().catch(() => null)) as { token?: unknown } | null;
+    const token = typeof body?.token === 'string' ? body.token : '';
+    const result = token ? await options.store.acceptInvite(session.user.id, await hashKey(token)) : 'invalid';
+    if (result === 'wrong_email') {
+      return c.json({ code: result, error: 'This invite was sent to a different email address. Sign in with that address to accept it.' }, 403);
+    }
+    if (result === 'expired') return c.json({ code: result, error: 'This invite has expired. Ask for a new one.' }, 410);
+    if (result === 'invalid') {
+      return c.json({ code: result, error: 'This invite is no longer valid. It may have been used, revoked or replaced by a newer one.' }, 404);
+    }
+    // The cached session doesn't list the new workspace yet.
+    await sessions.forget(cookie);
+    return c.json(result);
   });
 
   app.post('/v1/auth/logout', async (c) => {

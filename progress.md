@@ -951,3 +951,22 @@ User feedback: show official logos wherever the app names a platform, and make t
 - Deployed API `5f002a37` and Studio `ce4e9781` from `main` (`5c674e0`) after `npm run build` and `npm test` (278 tests pass). No migrations.
 - Smoke: `/health` ok, `/v1/flows/main_onboarding` 200, and the Studio bundle contains the Publish and Share popovers. Right after the deploy `/v1/auth/workspaces/:id/members` briefly answered 404 while a Durable Object still ran the old code; it answered 401 (expected without a session) within a minute.
 - The maintainer chose Cloudflare Email Service for invites. Recorded in the decisions log, with the U.7b design and the Workers Paid requirement for sending to any address, in `docs/LAUNCH_PLAN.md`.
+
+### Iteration 53: Email invites (Phase 2b, step U.7b)
+
+- **API (`apps/api/src/invites.ts`, `auth.ts`, `db/sqlAuthStore.ts`, migration `0006_invites.sql`):**
+  - Owners and admins create, list and revoke invites under `/v1/auth/workspaces/:id/invites`; `POST /v1/auth/invites/accept` joins the workspace. Writes are Origin-checked and rate-limited, and changes go to the audit log.
+  - An invite works once, for 7 days, for the invited verified email only. Only the token's hash is stored. A new invite for an address replaces its pending one, and nobody can be invited as an owner.
+- **Email (`apps/api/src/mailer.ts`):** a `Mailer` interface with a Cloudflare Email Service implementation. With no mailer, or when a send fails, the API returns the link. The production binding is commented out until the plan and sending domain are ready.
+- **Studio (`shell/InvitePeople.tsx`, `InviteProblem.tsx`, `AuthGate.tsx`):** the Share popover has the form, "Copy invite link" and pending invites. An invite link asks for sign-in, joins, opens that workspace and removes the token from the address bar. A link that can't be accepted explains why.
+- **Self-review findings & fixes:**
+  - Open sign-up plus invite emails could be used for spam: added a cap of 50 invites a day per workspace, and names that read as links are left out of the email.
+  - The provider's error message can contain the recipient's address, so only its error code is logged.
+  - Accepting claims the invite and adds the member in one transaction, so a revoked or reused invite adds nobody.
+  - The browser check showed a new invite as "expires in 6 days"; the days are now rounded.
+  - No schema, SDK or MCP changes, so no parity items and no changeset.
+- **Verification:**
+  - `npm run build` and `npm run typecheck` pass, and `wrangler deploy --dry-run` bundles the Worker.
+  - `npm test`: **298 tests in 35 files pass** (20 new, on both auth stores where they touch storage).
+  - Studio bundle: initial `81.9 kB` gzip, editor `190.5 kB` gzip (budget `250 kB`).
+  - Headless Chromium against an isolated API and Studio with three signed-in users: invite, copy the link, sign-in screen, wrong account, accept, already a member, revoke; no page errors. No real email was sent.

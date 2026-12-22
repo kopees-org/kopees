@@ -28,7 +28,7 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 
 - [x] Kopees Cloud basics: sign-in, workspaces and per-workspace keys on kopees.com
 - [ ] AI agent in Studio: describe a change, and it edits the flow with the MCP tools (bring your own key when self-hosting)
-- [ ] Team invites by email
+- [x] Team invites by email, or by link when the server sends no email
 - [ ] Data residency: choose where a workspace's data lives (Asia-Pacific, EU, US)
 - [ ] Richer experiments: targeting rules, statistical significance in analytics
 - [ ] Native SDKs: Swift (iOS), Kotlin (Android), Flutter 🙋

@@ -2,7 +2,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountMenu } from './AccountMenu';
-import { AuthContext, pickWorkspace, type AuthContextValue } from './AuthGate';
+import { AuthContext, inviteTokenFrom, pickWorkspace, type AuthContextValue } from './AuthGate';
+import { InviteProblem } from './InviteProblem';
 import { KeysTable, type ApiKeyRow } from './KeysDialog';
 import { SignInScreen } from './SignInScreen';
 import { apiFetch, enableSessionAuth, eventSourceInit, workspaceEventsUrl } from './apiConfig';
@@ -30,6 +31,31 @@ describe('Sign-in screen', () => {
     const html = renderToStaticMarkup(<SignInScreen providers={['github']} error="email_unverified" onUseKey={() => {}} />);
     expect(html).toContain('no verified email address');
     expect(html).not.toContain('Continue with Google');
+  });
+});
+
+describe('Invite links', () => {
+  it('reads the token from the address', () => {
+    expect(inviteTokenFrom('?page=connect&invite=abc')).toBe('abc');
+    expect(inviteTokenFrom('?invite=')).toBeNull();
+    expect(inviteTokenFrom('')).toBeNull();
+  });
+
+  it('asks an invited person to sign in with the invited address, not with a key', () => {
+    const html = renderToStaticMarkup(<SignInScreen providers={['github']} error={null} invited onUseKey={() => {}} />);
+    expect(html).toContain('Accept your invite');
+    expect(html).toContain('the email address the invite was sent to');
+    expect(html).not.toContain('Use a workspace key instead');
+  });
+
+  it('offers another account only when the address is the problem', () => {
+    const render = (wrongAccount: boolean) =>
+      renderToStaticMarkup(
+        <InviteProblem message="Nope" wrongAccount={wrongAccount} email="ada@example.com" onSwitchAccount={() => {}} onContinue={() => {}} />,
+      );
+    expect(render(true)).toContain('Use another account');
+    expect(render(false)).not.toContain('Use another account');
+    expect(render(false)).toContain('Continue to Studio');
   });
 });
 

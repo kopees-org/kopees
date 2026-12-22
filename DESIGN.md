@@ -730,7 +730,7 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
 ### Popovers and pages
 
 - **Publish:** placement; live version, age and author; how many installs it reaches; warnings that open the issues; a note that apps pick it up on next launch and can be rolled back; "Copy preview link"; a blue "Publish v8".
-- **Share:** an email invite with a role, then the members with their role and presence. Email invites need a provider, which the maintainer chooses in U.7.
+- **Share:** an email invite with a role, then the members with their role and presence. Owners and admins see the invite form and pending invites with Revoke. When the server sends no email, the form offers "Copy invite link" instead of "Invite sent".
 - **Color picker:**
   - Solid, Linear and Radial tabs, a saturation square and a hue slider.
   - HEX and alpha fields and an eyedropper.

@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore, type AuthStore } from './auth.js';
+import { INVITE_DAILY_LIMIT, inviteEmail } from './invites.js';
+import { mailerFromEnv, type Mailer, type MailMessage } from './mailer.js';
 import { InMemoryKeyStore, type KeyStore } from './keys.js';
 import { InMemoryFlowRepository } from './store.js';
 import { inMemoryWorkspaceRepo } from './tenancy.js';
@@ -89,7 +91,12 @@ class Jar {
 }
 
 describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
-  async function makeApp(accounts: Parameters<typeof fakeProviders>[0]) {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function makeApp(accounts: Parameters<typeof fakeProviders>[0], mailer?: Mailer) {
     const s = await create();
     const providers = fakeProviders(accounts);
     const app = createApiApp({
@@ -104,6 +111,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
         baseUrl: API,
         studioUrl: STUDIO,
         fetch: providers.fetchFn,
+        mailer,
       },
     });
     return { app, calls: providers.calls, ...s };
@@ -269,7 +277,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     // Not a member yet: the workspace is invisible.
     expect((await members(mate)).status).toBe(404);
 
-    // Add the second person as a member (invites land in U.7 follow-up; insert directly here).
+    // Add the second person as a member (directly: invites have their own tests below).
     if (auth instanceof InMemoryAuthStore) auth.addMember(m.user.id, wsId, 'member');
     else await (auth as unknown as { db: SqlDatabase }).db
       .prepare("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, 'member', '2999-01-01T00:00:00.000Z')")
@@ -289,6 +297,161 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     }
     // The owner still can't read the second person's own workspace.
     expect((await members(owner, m.workspaces[0]!.id)).status).toBe(404);
+  });
+
+  /** An owner (Olu) and a second person (Mia) signed in, plus helpers for the invite routes. */
+  async function inviteSetup(mailer?: Mailer) {
+    // No Origin or IP in tests, so every request shares one rate-limit bucket: keep calls modest.
+    const made = await makeApp(
+      { github: { id: '21', email: 'owner@example.com', name: 'Olu' }, google: { id: 'g-22', email: 'mate@example.com', name: 'Mia' } },
+      mailer,
+    );
+    const { app } = made;
+    const owner = (await signIn(app, 'github')).jar.header();
+    const mate = (await signIn(app, 'google')).jar.header();
+    const send = (method: string, path: string, cookie: string, body?: unknown, origin: string | null = STUDIO) =>
+      app.request(`${API}/v1/auth${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', Cookie: cookie, ...(origin ? { Origin: origin } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const workspacesOf = async (cookie: string) =>
+      ((await (await send('GET', '/me', cookie)).json()) as { workspaces: Array<{ id: string; name: string; role: string }> }).workspaces;
+    const wsId = (await workspacesOf(owner))[0]!.id;
+    const invites = `/workspaces/${wsId}/invites`;
+    const invite = async (body: unknown = { email: 'mate@example.com', role: 'member' }, cookie = owner) => {
+      const res = await send('POST', invites, cookie, body);
+      expect(res.status).toBe(201);
+      const json = (await res.json()) as { invite: { id: string; email: string; role: string }; sent: boolean; link?: string };
+      return { ...json, token: json.link ? new URL(json.link).searchParams.get('invite')! : '' };
+    };
+    const accept = (token: unknown, cookie = mate) => send('POST', '/invites/accept', cookie, { token });
+    const pending = async (cookie = owner) =>
+      ((await (await send('GET', invites, cookie)).json()) as { invites: Array<Record<string, unknown>> }).invites;
+    return { ...made, owner, mate, wsId, invites, send, invite, accept, pending, workspacesOf };
+  }
+
+  it('invites by link without a mailer, and accepting adds the membership once', async () => {
+    const t = await inviteSetup();
+    const created = await t.invite({ email: ' Mate@Example.com ', role: 'admin' });
+    expect(created.sent).toBe(false);
+    expect(created.link!.startsWith(`${STUDIO}/?invite=`)).toBe(true);
+    expect(created.invite).toMatchObject({ email: 'mate@example.com', role: 'admin' });
+
+    const list = await t.pending();
+    expect(list).toHaveLength(1);
+    expect(Object.keys(list[0]!).sort()).toEqual(['createdAt', 'email', 'expiresAt', 'id', 'role']);
+
+    const accepted = await t.accept(created.token);
+    expect(accepted.status).toBe(200);
+    expect(await accepted.json()).toEqual({ workspaceId: t.wsId, workspaceName: "Olu's workspace" });
+    // Usable at once (the cached session is refreshed), with the invited role.
+    expect((await t.workspacesOf(t.mate)).find((w) => w.id === t.wsId)?.role).toBe('admin');
+    const asMate = await t.app.request(`${API}/v1/workspace`, { headers: { Cookie: t.mate, 'X-Kopees-Workspace': t.wsId } });
+    expect(asMate.status).toBe(200);
+    expect(await t.pending()).toEqual([]);
+
+    // Repeating it is harmless for the same person; nobody else can use it.
+    expect((await t.accept(created.token)).status).toBe(200);
+    expect((await t.workspacesOf(t.mate)).filter((w) => w.id === t.wsId)).toHaveLength(1);
+    expect((await t.accept(created.token, t.owner)).status).toBe(403);
+    expect((await t.send('POST', t.invites, t.owner, { email: 'mate@example.com' })).status).toBe(409);
+  });
+
+  it('refuses invites for another address, revoked, replaced, expired or unknown ones', async () => {
+    const t = await inviteSetup();
+    const other = await t.invite({ email: 'someone@example.com' });
+    const wrong = await t.accept(other.token);
+    expect(wrong.status).toBe(403);
+    const body = (await wrong.json()) as { code: string; error: string };
+    expect(body.code).toBe('wrong_email');
+    expect(body.error).not.toContain('someone@example.com');
+
+    const first = await t.invite();
+    const second = await t.invite(); // replaces the first
+    expect((await t.pending()).map((i) => i.id)).toEqual([second.invite.id, other.invite.id]);
+    expect((await t.accept(first.token)).status).toBe(404);
+    expect((await t.send('DELETE', `${t.invites}/${second.invite.id}`, t.owner)).status).toBe(200);
+    expect((await t.send('DELETE', `${t.invites}/${second.invite.id}`, t.owner)).status).toBe(404);
+    expect((await t.accept(second.token)).status).toBe(404);
+    expect((await t.accept('nope')).status).toBe(404);
+    expect((await t.accept(undefined)).status).toBe(404);
+
+    const late = await t.invite();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 7 * 24 * 60 * 60_000 + 1000 });
+    expect((await t.accept(late.token)).status).toBe(410);
+    expect(await t.pending()).toEqual([]);
+    expect((await t.workspacesOf(t.mate)).some((w) => w.id === t.wsId)).toBe(false);
+  });
+
+  it('lets only owners and admins of that workspace manage invites', async () => {
+    const t = await inviteSetup();
+    const { invite, token } = await t.invite();
+    const all = (cookie: string, origin?: string | null) => [
+      t.send('POST', t.invites, cookie, { email: 'x@example.com' }, origin),
+      t.send('DELETE', `${t.invites}/${invite.id}`, cookie, undefined, origin),
+    ];
+    const statuses = async (calls: Array<Response | Promise<Response>>) => (await Promise.all(calls)).map((r) => r.status);
+
+    expect(await statuses([...all(''), t.send('GET', t.invites, ''), t.accept(token, '')])).toEqual([401, 401, 401, 401]);
+    expect(await statuses([...all(t.owner, null), ...all(t.owner, 'https://evil.test')])).toEqual([403, 403, 403, 403]);
+    expect((await t.send('POST', '/invites/accept', t.mate, { token }, 'https://evil.test')).status).toBe(403);
+    // Outsiders can't tell the workspace exists; plain members are refused.
+    expect(await statuses([...all(t.mate), t.send('GET', t.invites, t.mate)])).toEqual([404, 404, 404]);
+    expect((await t.accept(token)).status).toBe(200);
+    expect(await statuses([...all(t.mate), t.send('GET', t.invites, t.mate)])).toEqual([403, 403, 403]);
+
+    // An invite of one workspace can't be revoked through another.
+    const theirs = (await t.workspacesOf(t.mate)).find((w) => w.id !== t.wsId)!;
+    const kept = await t.invite({ email: 'kept@example.com' });
+    expect((await t.send('DELETE', `/workspaces/${theirs.id}/invites/${kept.invite.id}`, t.mate)).status).toBe(404);
+    expect(await t.pending()).toHaveLength(1);
+  });
+
+  it('validates invites and never offers the owner role', async () => {
+    const t = await inviteSetup();
+    for (const bad of [null, [], {}, { email: 'nope' }, { email: 'a@b' }, { email: 'a@b.c, d@e.f' }, { email: 'x@example.com', role: 'owner' }]) {
+      expect((await t.send('POST', t.invites, t.owner, bad)).status).toBe(400);
+    }
+  });
+
+  it('emails the invite when a mailer is set, and falls back to the link when sending fails', async () => {
+    const outbox: MailMessage[] = [];
+    let failing = false;
+    const t = await inviteSetup({
+      send: async (message) => {
+        if (failing) throw Object.assign(new Error('to mate@example.com refused'), { code: 'E_RECIPIENT_NOT_ALLOWED' });
+        outbox.push(message);
+      },
+    });
+    const sent = await t.invite();
+    expect(sent.sent).toBe(true);
+    expect(sent.link).toBeUndefined();
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]).toMatchObject({ to: 'mate@example.com', subject: "Olu invited you to Olu's workspace on Kopees" });
+    const token = new URL(outbox[0]!.text.match(/https?:\/\/\S+/)![0]).searchParams.get('invite')!;
+
+    failing = true;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fallback = await t.invite({ email: 'other@example.com' });
+    expect(fallback.sent).toBe(false);
+    expect(fallback.link).toContain('?invite=');
+    expect(log.mock.calls.flat().join(' ')).toContain('E_RECIPIENT_NOT_ALLOWED');
+    expect(log.mock.calls.flat().join(' ')).not.toContain('example.com');
+
+    expect((await t.accept(token)).status).toBe(200);
+  });
+
+  it('caps the invites a workspace can create in a day', async () => {
+    const s = await create();
+    const { user } = await s.auth.signIn({ provider: 'github', providerUserId: '31', email: 'cap@example.com', name: 'Cap', avatarUrl: null });
+    await s.auth.createSession(user.id, 'hash', new Date(Date.now() + 60_000).toISOString());
+    const wsId = (await s.auth.getSession('hash'))!.memberships[0]!.workspaceId;
+    const add = (n: number) => s.auth.createInvite(user.id, wsId, { email: `p${n}@example.com`, role: 'member', tokenHash: `t${n}` });
+    for (let n = 0; n < INVITE_DAILY_LIMIT; n++) expect(typeof (await add(n))).toBe('object');
+    expect(await add(999)).toBe('limit');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 24 * 60 * 60_000 + 1000 });
+    expect(typeof (await add(1000))).toBe('object');
   });
 
   it('signs the same verified email in to the same user from either provider', async () => {
@@ -348,5 +511,28 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
       auth: { store: s.auth, providers: { github: { clientId: 'x', clientSecret: 'y' } }, baseUrl: API, studioUrl: STUDIO },
     });
     expect((await app.request(`${API}/v1/auth/google/start`)).status).toBe(404);
+  });
+});
+
+describe('Invite email', () => {
+  const base = { to: 'a@example.com', role: 'member' as const, link: 'https://studio.test/?invite=abc' };
+
+  it('escapes names and drops ones that would read as links', () => {
+    const mail = inviteEmail({ ...base, inviterName: 'Ada <b>', workspaceName: 'Focus & Co' });
+    expect(mail.html).toContain('Ada &lt;b&gt; invited you to join Focus &amp; Co');
+    expect(mail.html).not.toContain('<b>');
+    const spam = inviteEmail({ ...base, inviterName: 'Win\r\nBcc: x', workspaceName: 'Claim at evil.example/win' });
+    expect(spam.subject).toBe('Win Bcc: x invited you to their workspace on Kopees');
+    expect(spam.text + spam.html).not.toContain('evil.example');
+  });
+});
+
+describe('mailerFromEnv', () => {
+  it('needs both the binding and a sender address', async () => {
+    const send = vi.fn(async (_message: unknown) => ({ messageId: '1' }));
+    expect(mailerFromEnv({})).toBeUndefined();
+    expect(mailerFromEnv({ EMAIL: { send } })).toBeUndefined();
+    await mailerFromEnv({ EMAIL: { send }, EMAIL_FROM: 'team@example.com' })!.send({ to: 'a@example.com', subject: 's', text: 't', html: 'h' });
+    expect(send).toHaveBeenCalledWith({ to: 'a@example.com', subject: 's', text: 't', html: 'h', from: { email: 'team@example.com', name: 'Kopees' } });
   });
 });

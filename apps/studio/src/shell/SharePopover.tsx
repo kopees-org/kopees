@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../AuthGate';
 import { fetchMembers, type WorkspaceMember } from '../apiConfig';
 import { IconCopy } from '../icons';
+import { InvitePeople } from './InvitePeople';
 
 const ROLE_LABEL: Record<WorkspaceMember['role'], string> = { owner: 'Owner', admin: 'Admin', member: 'Member' };
 
@@ -14,7 +15,7 @@ type MembersState = { status: 'loading' } | { status: 'ok'; members: WorkspaceMe
 
 /**
  * Share popover (DESIGN.md → Studio UX v2 → Popovers): who is in this workspace, and a link
- * to the flow. Email invites come once the maintainer picks an email provider (U.7 follow-up).
+ * to the flow. Owners and admins also invite people by email and see pending invites.
  * Without sign-in (self-hosting with a workspace key) there is no member list to show.
  */
 export function SharePopover({ initialOpen = false }: { initialOpen?: boolean } = {}) {
@@ -28,7 +29,9 @@ export function SharePopover({ initialOpen = false }: { initialOpen?: boolean } 
 
   const session = auth.mode === 'session' ? auth : null;
   const workspaceId = session?.workspaceId ?? null;
-  const workspaceName = session?.workspaces.find((w) => w.id === workspaceId)?.name ?? null;
+  const workspace = session?.workspaces.find((w) => w.id === workspaceId);
+  const workspaceName = workspace?.name ?? null;
+  const canInvite = workspace !== undefined && workspace.role !== 'member';
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -97,6 +100,8 @@ export function SharePopover({ initialOpen = false }: { initialOpen?: boolean } 
             <span className="publish-popover-title">Share</span>
             {workspaceName && <span className="share-ws">{workspaceName}</span>}
           </div>
+
+          {workspaceId && canInvite && <InvitePeople key={workspaceId} workspaceId={workspaceId} />}
 
           {session ? (
             <div className="share-members" aria-busy={members.status === 'loading'}>
