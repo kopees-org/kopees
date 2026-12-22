@@ -271,6 +271,8 @@ export class KopeesClient {
         ? `No response from ${this.baseUrl} within ${this.timeoutMs} ms. On a phone, apiUrl must be reachable from the device (not localhost).`
         : `Couldn't reach ${this.baseUrl}: ${String((err as Error)?.message ?? err)}`;
     }
+    // The request failed early: use the time that's left to get the saved copy.
+    await Promise.race([reading, timedOut]).catch(() => {});
     clearTimeout(timer);
 
     const diagnostics: LoadFlowDiagnostics = { status, latencyMs: Date.now() - startedAt, problem };

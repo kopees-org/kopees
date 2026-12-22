@@ -183,6 +183,14 @@ describe('loading within the time limit', () => {
     expect(await load(slow)).toMatchObject({ source: 'cache', flow: { version: 3 } });
   });
 
+  it('waits for the saved copy in the time left when the network fails at once', async () => {
+    stubFetch(() => {
+      throw new TypeError('Network request failed');
+    });
+    const slow = { getItem: () => new Promise<string>((done) => setTimeout(() => done(saved), 70)), setItem: () => {} };
+    expect(await load(slow, 100)).toMatchObject({ source: 'cache', flow: { version: 3 } });
+  });
+
   it('sends one request when asked twice at once, and a new one later', async () => {
     const calls = stubFetch(flowResponse);
     const client = new KopeesClient({ userId: 'u1' });
