@@ -31,8 +31,8 @@ State on 2026-12-22: `main` is at #77 or later, the CI is green, and production 
 3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. F.1 to F.4 are done and deployed (2026-12-22, PRs #80 to #83, with D1 migrations `0007_platform_weights.sql` and `0008_funnel_counts.sql`). They come before U.10 and U.11, which build on it.
 4. **U.9: Settings page** is done and deployed (2026-12-22, PR #84) (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
 5. **U.10 A/B tests** (⌥2, PR #85) and **U.11 Analytics** (⌥3, PR #86) are done and deployed (2026-12-22, with D1 migrations `0009_flow_tests.sql` and `0010_funnel_daily.sql`).
-6. **Campaigns (C.1–C.4, requested 2026-12-22):** the design is under Phase 2b below. C.1 to C.3 (PRs #88, #89, #90) are deployed (2026-12-22, with D1 migrations `0011_campaigns.sql` and `0012_campaign_counts.sql`). C.4 is built; it needs no migration.
-6. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
+6. **Campaigns (C.1–C.4, requested 2026-12-22):** the design is under Phase 2b below. C.1 to C.3 (PRs #88, #89, #90) are deployed (2026-12-22, with D1 migrations `0011_campaigns.sql` and `0012_campaign_counts.sql`). C.4 (PR #91) is deployed (2026-12-22, no migration).
+7. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -47,9 +47,9 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 and U.11 deployed; C.1–C.3 (campaigns) deployed; C.4 built** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 and U.11 deployed; C.1–C.4 (campaigns) deployed** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
-| 4 | SDK speed and smoothness | Planned |
+| 4 | SDK speed and smoothness | 🟡 Loading and reliability built; animation, memoized blocks, metrics and the device check next |
 | 5 | Original, launch-quality templates | Planned |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
 | 6 | Launch hardening and checklist | Planned |
@@ -163,6 +163,8 @@ Deployed 2026-12-22: API `7ee04570`, Studio `9861e5d3` (U.11), after migration `
 
 Deployed 2026-12-22: API `c8eda3f6`, Studio `a415ff3b` (C.1 to C.3), after migrations `0011_campaigns` and `0012_campaign_counts`. Smoke: live flows, splits, drafts and results unchanged; no campaigns yet.
 
+Deployed 2026-12-22: API `ad0cb78a`, Studio `87ae3bd8` (C.4). Smoke: 44 MCP tools; live flows, splits, drafts and results unchanged. Studio took about a minute to show the new version.
+
 **Many flows per project (F.1–F.4):**
 
 The maintainer's requirements (2026-12-22): a project holds many onboarding flows; one is live, and the others stay as they are; or traffic is shared by percentage (50/50, 25/75, up to 100% for one flow); and every flow has its own analytics. One brand is one workspace, testing 10 to 12 flows or more, and iOS and Android can have separate splits.
@@ -255,11 +257,11 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 ## Phase 4: SDK speed and smoothness
 
 - **Speed:**
-  - prefetch the next screen's images;
-  - de-duplicate in-flight fetches in `KopeesClient`;
-  - an optional loading component within the 700 ms budget (invariant 3).
+  - ✅ prefetch the next screen's images;
+  - ✅ de-duplicate in-flight fetches in `KopeesClient`;
+  - ✅ an optional loading component within the 700 ms budget (invariant 3), which now covers storage and the response body too.
 - **Animation:** pure TS with the native driver (invariant 4), staggered entrances, tuned springs, and transitions that never block the JS thread.
-- **Reliability:** memoized block renderers, and timeouts on host-injected callbacks.
+- **Reliability:** ✅ host callbacks that throw don't stop the flow (no time limit on permissions: the system dialog waits for the person). Still to do: memoized block renderers.
 - **Metrics:** performance events for time to first screen and dropped transitions.
 - **Schema:** new animation fields follow the parity checklist.
 - **Verification:** the Expo demo on a low-end Android with network throttling, the 60 fps check, and the offline fallback.

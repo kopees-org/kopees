@@ -39,6 +39,8 @@ import {
   type VisualMedia,
 } from '@kopees/core';
 import { DEFAULT_API_URL, KopeesClient, type StorageAdapter } from './client.js';
+import { askPermission, attempt } from './hostCallbacks.js';
+import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
 
 export type PermissionResult = 'granted' | 'denied';
 
@@ -79,23 +81,14 @@ export interface OnboardingFlowProps {
   onRequestPermission?: (type: 'push' | 'att' | 'location') => Promise<PermissionResult>;
   onColorModeChange?: (mode: ColorMode) => void;
   onHaptic?: (kind: 'selection' | 'impact') => void;
+  /** Shown while the flow loads, for `timeoutMs` at most. Nothing is shown by default. */
+  renderLoading?: () => React.ReactNode;
   onComplete: (result: {
     answers: AnswerMap;
     flowId: string;
     variantId: string;
   }) => void;
   onDismiss?: () => void;
-}
-
-function buildImageUri(
-  url: string,
-  cacheWithNextImage: boolean,
-  nextImageBaseUrl?: string,
-  width = 640,
-): string {
-  if (!cacheWithNextImage || !nextImageBaseUrl) return url;
-  const origin = nextImageBaseUrl.replace(/\/+$/, '');
-  return `${origin}/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=80`;
 }
 
 export function OnboardingFlow({
@@ -117,6 +110,7 @@ export function OnboardingFlow({
   onRequestPermission,
   onColorModeChange,
   onHaptic,
+  renderLoading,
   onComplete,
   onDismiss,
 }: OnboardingFlowProps) {
@@ -143,6 +137,7 @@ export function OnboardingFlow({
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
+  const askingPermission = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -167,6 +162,24 @@ export function OnboardingFlow({
     () => (flow && session ? getScreenById(flow, session.currentScreenId) : undefined),
     [flow, session],
   );
+
+  const activeColorMode: ColorMode =
+    userColorMode ??
+    (colorScheme === 'light' || colorScheme === 'dark'
+      ? colorScheme
+      : systemScheme === 'light' || systemScheme === 'dark'
+        ? systemScheme
+        : flow
+          ? inferThemeMode(flow.theme)
+          : 'dark');
+
+  const currentScreenId = currentScreen?.id;
+  useEffect(() => {
+    if (!flow || !currentScreenId) return;
+    for (const uri of upcomingImages(flow, currentScreenId, activeColorMode, nextImageBaseUrl)) {
+      attempt(() => Image.prefetch(uri));
+    }
+  }, [flow, currentScreenId, activeColorMode, nextImageBaseUrl]);
 
   useEffect(() => {
     if (!flow || !currentScreen) return;
@@ -210,17 +223,10 @@ export function OnboardingFlow({
   }, [flow, currentScreen?.id]);
 
   if (!flow || !session || !currentScreen) {
-    return null;
+    return renderLoading ? <>{renderLoading()}</> : null;
   }
 
-  const activeColorMode: ColorMode =
-    userColorMode ??
-    (colorScheme === 'light' || colorScheme === 'dark'
-      ? colorScheme
-      : systemScheme === 'light' || systemScheme === 'dark'
-        ? systemScheme
-        : inferThemeMode(flow.theme));
-
+  const haptic = (kind: 'selection' | 'impact') => attempt(() => onHaptic?.(kind));
   const theme = resolveFlowTheme(flow, activeColorMode);
   const resolvedScreen = resolveScreenForMode(currentScreen, activeColorMode);
   const headerBlocks = resolvedScreen.blocks.filter((b) => b.slot === 'header');
@@ -236,7 +242,7 @@ export function OnboardingFlow({
   const headerRightBlocks = headerBlocks.filter((b) => getBlockHorizontalAlign(b) === 'right');
 
   const handleSetColorMode = (nextMode: ColorMode) => {
-    onHaptic?.('selection');
+    haptic('selection');
     setUserColorMode(nextMode);
     onColorModeChange?.(nextMode);
   };
@@ -267,7 +273,7 @@ export function OnboardingFlow({
         handleSetColorMode('dark');
         return;
       case 'open_url':
-        if (opts?.url) void Linking.openURL(opts.url);
+        if (opts?.url) attempt(() => Linking.openURL(opts.url!));
         return;
       case 'skip':
       case 'next':
@@ -295,7 +301,7 @@ export function OnboardingFlow({
         : 'center';
 
   const handleSetAnswer = (key: string, value: string | string[] | number | boolean) => {
-    onHaptic?.('selection');
+    haptic('selection');
     setSession((prev) => {
       if (!prev) return prev;
       return { ...prev, answers: { ...prev.answers, [key]: value } };
@@ -325,7 +331,7 @@ export function OnboardingFlow({
   };
 
   const handleNext = (overrideAnswers?: AnswerMap) => {
-    onHaptic?.('impact');
+    haptic('impact');
     const nextInput = overrideAnswers ? { ...session, answers: overrideAnswers } : session;
     const nextState = advanceSession(flow, nextInput);
     setSession(nextState);
@@ -336,12 +342,16 @@ export function OnboardingFlow({
   };
 
   const handleBack = () => {
-    onHaptic?.('selection');
+    haptic('selection');
     setSession((prev) => (prev ? goBackSession(prev) : prev));
   };
 
   const handlePermission = async (type: 'push' | 'att' | 'location') => {
-    const res = onRequestPermission ? await onRequestPermission(type) : 'denied';
+    // A second tap while the system dialog is up must not skip a screen.
+    if (askingPermission.current) return;
+    askingPermission.current = true;
+    const res = await askPermission(onRequestPermission, type);
+    askingPermission.current = false;
     client.track({
       event: 'permission_responded',
       flowId: flow.id,
@@ -365,7 +375,7 @@ export function OnboardingFlow({
                   resolvedScreen.backgroundMedia.media.url,
                   resolvedScreen.backgroundMedia.media.cacheWithNextImage,
                   nextImageBaseUrl,
-                  1080,
+                  BACKGROUND_IMAGE_WIDTH,
                 ),
               }}
               blurRadius={resolvedScreen.backgroundMedia.blurPx}

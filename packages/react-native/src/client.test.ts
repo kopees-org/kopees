@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
-import { KopeesClient, SDK_VERSION, verifyKopeesSetup } from './client.js';
+import { KopeesClient, SDK_VERSION, verifyKopeesSetup, type StorageAdapter } from './client.js';
 
 function stubFetch(handler: (url: string, init: RequestInit) => Response | Promise<Response>) {
   const calls: Array<{ url: string; headers: Record<string, string> }> = [];
@@ -147,5 +147,49 @@ describe('campaigns', () => {
     expect(await sent([down])).toBeNull();
     expect(await sent([ok({})])).toBe('absent');
     expect(await sent([ok({ campaignId: 'c1' })], 'another-flow')).toBe('absent');
+  });
+});
+
+describe('loading within the time limit', () => {
+  const never = () => new Promise<never>(() => {});
+  const saved = JSON.stringify({ etag: 'W/"old"', flow: { ...DEMO_FLOW, version: 3 }, cachedAt: 1 });
+  const load = async (storage: StorageAdapter, timeoutMs = 60) => {
+    const startedAt = Date.now();
+    const result = await new KopeesClient({ userId: 'u1', storage, timeoutMs }).loadFlow('main', DEMO_FLOW);
+    return { ...result, took: Date.now() - startedAt };
+  };
+
+  it('does not wait for storage that never answers, to read or to save', async () => {
+    const calls = stubFetch(flowResponse);
+    const result = await load({ getItem: never, setItem: never });
+    expect(result.source).toBe('network');
+    expect(result.took).toBeLessThan(60);
+    expect(calls[0]?.headers['If-None-Match']).toBeUndefined();
+  });
+
+  it('gives up on a server or a response body that never finishes', async () => {
+    const memory = { getItem: () => null, setItem: () => {} };
+    stubFetch(never); // Ignores the abort signal, as some fetch implementations do.
+    expect(await load(memory)).toMatchObject({ source: 'fallback', diagnostics: { status: null } });
+    stubFetch(() => ({ ok: true, status: 200, headers: new Headers(), json: never }) as unknown as Response);
+    const result = await load(memory);
+    expect(result.source).toBe('fallback');
+    expect(result.took).toBeLessThan(200);
+  });
+
+  it('uses a saved copy that arrives late when the request fails', async () => {
+    stubFetch(never);
+    const slow = { getItem: () => new Promise<string>((done) => setTimeout(() => done(saved), 45)), setItem: () => {} };
+    expect(await load(slow)).toMatchObject({ source: 'cache', flow: { version: 3 } });
+  });
+
+  it('sends one request when asked twice at once, and a new one later', async () => {
+    const calls = stubFetch(flowResponse);
+    const client = new KopeesClient({ userId: 'u1' });
+    const both = await Promise.all([client.loadFlow('main', DEMO_FLOW), client.loadFlow('main', DEMO_FLOW), client.loadFlow('other', DEMO_FLOW)]);
+    expect(both.map((r) => r.source)).toEqual(['network', 'network', 'network']);
+    expect(calls).toHaveLength(2);
+    await client.loadFlow('main', DEMO_FLOW);
+    expect(calls).toHaveLength(3);
   });
 });

@@ -106,6 +106,8 @@ export class KopeesClient {
   private debug: boolean;
   /** Which campaign each placement's flow came from, so events can say it. */
   private campaigns = new Map<string, { variantId: string; campaignId: string | null }>();
+  /** Loads in progress, so asking twice at once sends one request. */
+  private loading = new Map<string, Promise<LoadFlowResult | { flow: null; diagnostics: LoadFlowDiagnostics }>>();
 
   constructor(config: FlowClientConfig) {
     this.baseUrl = (config.baseUrl ?? DEFAULT_API_URL).replace(/\/+$/, '');
@@ -185,11 +187,41 @@ export class KopeesClient {
     }
   }
 
+  /** Resolves within `timeoutMs`, whatever the network and the storage do. Never rejects. */
   async loadFlow(placement: string, fallback: Flow): Promise<LoadFlowResult> {
-    const cached = await this.readCache(placement);
+    let load = this.loading.get(placement);
+    if (!load) {
+      load = this.fetchOrCache(placement).finally(() => this.loading.delete(placement));
+      this.loading.set(placement, load);
+    }
+    const result = await load;
+    if (result.flow) return result;
+    this.warn(`${result.diagnostics.problem} Showing the bundled fallback flow.`);
+    // No campaign chose the bundled flow.
+    this.rememberCampaign(placement, fallback, null);
+    return { flow: fallback, source: 'fallback', diagnostics: result.diagnostics };
+  }
+
+  private async fetchOrCache(placement: string): Promise<LoadFlowResult | { flow: null; diagnostics: LoadFlowDiagnostics }> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Raced as well, because some fetch implementations ignore the abort signal.
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('Timed out'));
+      }, this.timeoutMs);
+    });
+    timedOut.catch(() => {});
     const startedAt = Date.now();
+    // Slow storage gets half the time. The request then goes out without it, and a copy that
+    // arrives later can still replace a failed request.
+    let stored: CachedEntry | null = null;
+    const reading = this.readCache(placement).then((entry) => void (stored = entry));
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([reading, new Promise<void>((done) => (waiting = setTimeout(done, this.timeoutMs / 2)))]);
+    clearTimeout(waiting);
+    const cached = stored as CachedEntry | null;
     let status: number | null = null;
     let problem: string | undefined;
 
@@ -199,25 +231,27 @@ export class KopeesClient {
         headers['If-None-Match'] = cached.etag;
       }
 
-      const res = await fetch(this.flowUrl(placement), { headers, signal: controller.signal });
-      clearTimeout(timer);
+      const res = await Promise.race([fetch(this.flowUrl(placement), { headers, signal: controller.signal }), timedOut]);
       status = res.status;
       const latencyMs = Date.now() - startedAt;
 
       if (res.status === 304 && cached) {
+        clearTimeout(timer);
         this.rememberCampaign(placement, cached.flow, cached.campaignId);
         this.log(`"${placement}" is up to date (304, ${latencyMs} ms): showing cached v${cached.flow.version}.`);
         return { flow: cached.flow, source: 'cache', diagnostics: { status, latencyMs } };
       }
 
       if (res.ok) {
-        const json = (await res.json()) as { flow?: unknown; campaignId?: unknown };
+        const json = (await Promise.race([res.json(), timedOut])) as { flow?: unknown; campaignId?: unknown };
         const validated = FlowSchema.safeParse(json.flow);
         if (validated.success) {
+          clearTimeout(timer);
           const campaignId = typeof json.campaignId === 'string' || json.campaignId === null ? json.campaignId : undefined;
           this.rememberCampaign(placement, validated.data, campaignId);
           const etag = res.headers.get('ETag') ?? undefined;
-          await this.writeCache(placement, {
+          // Not awaited: the person shouldn't wait for the phone to save it.
+          void this.writeCache(placement, {
             etag,
             flow: validated.data,
             campaignId,
@@ -233,22 +267,18 @@ export class KopeesClient {
         problem = this.describeStatus(res.status, placement);
       }
     } catch (err) {
-      clearTimeout(timer);
       problem = controller.signal.aborted
         ? `No response from ${this.baseUrl} within ${this.timeoutMs} ms. On a phone, apiUrl must be reachable from the device (not localhost).`
         : `Couldn't reach ${this.baseUrl}: ${String((err as Error)?.message ?? err)}`;
     }
+    clearTimeout(timer);
 
     const diagnostics: LoadFlowDiagnostics = { status, latencyMs: Date.now() - startedAt, problem };
-    const source = cached ? 'cache' : 'fallback';
-    this.warn(`${problem} Showing the ${source === 'cache' ? 'cached' : 'bundled fallback'} flow.`);
-    if (cached) {
-      this.rememberCampaign(placement, cached.flow, cached.campaignId);
-      return { flow: cached.flow, source: 'cache', diagnostics };
-    }
-    // No campaign chose the bundled flow.
-    this.rememberCampaign(placement, fallback, null);
-    return { flow: fallback, source: 'fallback', diagnostics };
+    const saved = stored as CachedEntry | null;
+    if (!saved) return { flow: null, diagnostics };
+    this.warn(`${problem} Showing the cached flow.`);
+    this.rememberCampaign(placement, saved.flow, saved.campaignId);
+    return { flow: saved.flow, source: 'cache', diagnostics };
   }
 
   /**
