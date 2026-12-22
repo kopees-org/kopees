@@ -1,0 +1,704 @@
+/* Campaigns (DESIGN.md → Studio UX v2). Builds on home-page.css; loads with the page. */
+
+.campaign-tools,
+.campaign-filters,
+.campaign-actions,
+.campaign-name,
+.campaign-placement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.campaign-tools {
+  justify-content: space-between;
+}
+
+.campaign-filters {
+  gap: 4px;
+}
+
+.campaign-filters .home-nav {
+  gap: 6px;
+  width: auto;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.campaign-search,
+.pick-tools input,
+.home-field select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.campaign-search {
+  width: min(260px, 100%);
+}
+
+.campaign-search:focus-visible,
+.pick-tools input:focus-visible,
+.home-field select:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.campaign-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.campaign-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.campaign-table th,
+.campaign-table td {
+  padding: 13px 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.campaign-table :is(th, td):first-child,
+.campaign-table:not(.results) :is(th, td):nth-child(-n + 3) {
+  text-align: left;
+}
+
+.campaign-table thead th {
+  padding-block: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.campaign-table tbody tr {
+  position: relative;
+  border-top: 1px solid var(--border-soft);
+}
+
+.campaign-table tbody th {
+  min-width: 160px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.campaign-table small,
+.campaign-check small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.campaign-table:not(.results) tbody tr:hover {
+  background: var(--panel-hover);
+}
+
+/* The whole row opens the campaign; only the name is a link. */
+.campaign-open {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.campaign-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.campaign-open:focus-visible {
+  outline: none;
+}
+
+.campaign-table tr:has(.campaign-open:focus-visible) {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -2px;
+}
+
+.campaign-chip,
+.campaign-placement code {
+  padding: 3px 7px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--canvas-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.campaign-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 520px;
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+
+.campaign-empty :is(h2, h3, p) {
+  margin: 0;
+}
+
+.campaign-empty :is(h2, h3) {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.campaign-empty p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* One campaign */
+.campaign-page {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 0;
+  background: var(--canvas-bg);
+}
+
+.campaign-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 16px 14px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border-soft);
+  background: var(--panel);
+}
+
+.campaign-side > .ghost-btn {
+  min-height: 34px;
+}
+
+.campaign-back {
+  align-self: flex-start;
+  padding: 6px 8px;
+  border-radius: var(--ui-radius);
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.campaign-back:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.campaign-name,
+.campaign-placement {
+  flex-wrap: nowrap;
+  padding: 0 4px 0 8px;
+}
+
+.campaign-name h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.campaign-placement > span:first-child {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.campaign-placement code {
+  min-width: 0;
+}
+
+.campaign-icon-btn {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.campaign-icon-btn:hover:not([aria-disabled='true']) {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.campaign-icon-btn[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.campaign-page :is(.campaign-icon-btn, .campaign-back, .audience, summary, [role='tab']):focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -2px;
+}
+
+.audiences h2 {
+  margin: 6px 0 2px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audiences > p {
+  margin: 0 0 8px;
+  padding: 0 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.audiences :is(ol, ul) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audiences li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+}
+
+.audiences li:has([aria-current]) {
+  border-color: var(--border-strong);
+  background: var(--panel-elevated);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.audiences li.over {
+  outline: 2px dashed var(--accent-bright);
+}
+
+.audiences li[draggable='true'] .audience {
+  cursor: grab;
+}
+
+.audience {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: var(--ui-radius);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.audiences li:hover {
+  background: var(--panel-hover);
+}
+
+.audience-place {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.audience-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.audience-text strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audience-text span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.audience-move {
+  display: flex;
+  flex-direction: column;
+}
+
+.audiences details {
+  margin-top: 12px;
+}
+
+.audiences summary {
+  min-height: 32px;
+  padding: 7px 8px;
+  border-radius: var(--ui-radius);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.campaign-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px 28px 64px;
+  overflow-y: auto;
+}
+
+.campaign-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.campaign-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.campaign-main .modal-sub {
+  max-width: 720px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.campaign-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.campaign-tabs [role='tab'] {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.campaign-tabs [role='tab']:hover {
+  color: var(--text);
+}
+
+.campaign-tabs [aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.campaign-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.flow-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 280px));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-tile {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.flow-tile:hover {
+  border-color: var(--border-strong);
+}
+
+.flow-tile:has(.home-card-open:focus-visible) {
+  box-shadow: var(--shadow-focus);
+}
+
+.flow-tile-stage {
+  display: grid;
+  place-items: center;
+  height: 390px;
+  overflow: hidden;
+  background: var(--canvas-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.flow-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+}
+
+.flow-tile-body :is(h3, p) {
+  margin: 0;
+}
+
+.flow-tile-body h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.flow-tile-share {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-tile-note {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.campaign-verdict,
+.campaign-note {
+  max-width: 720px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.campaign-verdict.winner {
+  border-color: var(--ok);
+}
+
+.campaign-verdict p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+
+.audience-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 460px;
+}
+
+.audience-settings form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.audience-settings form label {
+  flex: 1;
+}
+
+.audience-settings .ghost-btn {
+  min-height: 32px;
+}
+
+.audience-settings dl {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.audience-settings dt {
+  color: var(--text-secondary);
+}
+
+.audience-settings dd {
+  margin: 0;
+}
+
+.audience-settings .danger {
+  color: var(--err);
+}
+
+/* Dialogs */
+.pick-dialog {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.pick-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.pick-tools input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  max-height: 52vh;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.pick-flow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--canvas-bg);
+}
+
+.pick-flow button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick-flow > button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.pick-flow:hover {
+  border-color: var(--border-strong);
+}
+
+.pick-flow:has(> button:focus-visible) {
+  outline: 2px solid var(--accent-bright);
+}
+
+.pick-flow > button:focus-visible {
+  outline: none;
+}
+
+.pick-flow .flow-thumb {
+  align-self: center;
+}
+
+.pick-flow > span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.campaign-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.campaign-fieldset legend {
+  padding: 0 0 4px;
+  font-size: 12px;
+}
+
+.campaign-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.home-traffic .campaign-check > span {
+  color: var(--text);
+}
+
+.home-traffic .campaign-check input {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.campaign-total {
+  margin: 6px 4px 0;
+  font-size: 12px;
+  text-align: right;
+}
+
+.campaign-total.off {
+  color: var(--err);
+}
+
+.campaign-confirm {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.campaign-taken {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+@media (max-width: 810px) {
+  .campaign-page {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .campaign-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .campaign-main {
+    padding: 20px 16px 48px;
+    overflow: visible;
+  }
+
+  .flow-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

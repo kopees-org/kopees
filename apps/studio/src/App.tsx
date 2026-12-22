@@ -8,7 +8,7 @@ import { fetchAgentStatus, fetchWorkspaceSnapshot, type AgentStatus } from './ag
 import { revertScreenFromTurn } from './agent/screenDiff';
 import { AccountMenu } from './AccountMenu';
 import { AppSidebar } from './shell/AppSidebar';
-import { PAGE_LABELS, PAGE_SHORTCUTS, hrefOf, isNewStep, isPlainClick, parseRoute, routeParams, type Route } from './shell/route';
+import { PAGE_LABELS, PAGE_SHORTCUTS, hrefOf, isNewPlace, isNewStep, isPlainClick, parseRoute, routeParams, type Route } from './shell/route';
 import { focusTitleOnArrival } from './shell/PageTitle';
 import { CanvasViewBar } from './shell/CanvasViewBar';
 import { DeviceFrameHeader } from './shell/DeviceFrameHeader';
@@ -157,7 +157,7 @@ function readInitialQuery() {
     tabParam === 'prototype' || tabParam === 'theme' || tabParam === 'code' ? tabParam : 'design';
   const interactive = params.get('mode') === 'preview';
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
-  const { page } = parseRoute(window.location.search);
+  const { page, campaign, audience, tab: audienceTab } = parseRoute(window.location.search);
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -173,6 +173,7 @@ function readInitialQuery() {
     interactive,
     canvasView,
     page,
+    campaignView: { campaign, audience, tab: audienceTab },
     studioTheme,
     appearance,
     screenId,
@@ -189,7 +190,7 @@ const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadMcpEngine = () => import('@kopees/mcp/engine');
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
-const TestsPage = lazy(() => import('./TestsPage').then((m) => ({ default: m.TestsPage })));
+const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
@@ -322,6 +323,7 @@ export function App() {
   const [agentOpen, setAgentOpen] = useState<boolean>(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(initial.settingsSection);
   const [chart, setChart] = useState<ChartId>(initial.chart);
+  const [campaignView, setCampaignView] = useState<Pick<Route, 'campaign' | 'audience' | 'tab'>>(initial.campaignView);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
   const [sdkClock, setSdkClock] = useState(() => Date.now());
@@ -940,9 +942,15 @@ export function App() {
     [mcpLiveConnected, commitFlow, undo, redo, applyRemoteStudioPatch],
   );
 
-  const route: Route = { page, section: settingsSection, chart, flow: draftId };
+  const route: Route = { page, section: settingsSection, chart, ...campaignView, flow: draftId };
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const showCampaign = ({ page: next, campaign, audience, tab: audienceTab }: Route) => {
+    if (next === 'tests') setCampaignView({ campaign, audience, tab: audienceTab });
+  };
   const navigate = (to: Route) => {
-    if (hrefOf(to) !== hrefOf(route)) focusTitleOnArrival();
+    if (isNewPlace(route, to)) focusTitleOnArrival();
+    showCampaign(to);
     if (to.section) setSettingsSection(to.section);
     if (to.chart) setChart(to.chart);
     setPage(to.page);
@@ -952,9 +960,10 @@ export function App() {
   useEffect(() => {
     const onPop = () => {
       const to = parseRoute(window.location.search);
-      focusTitleOnArrival();
+      if (isNewPlace(routeRef.current, to)) focusTitleOnArrival();
       if (to.section) setSettingsSection(to.section);
       if (to.chart) setChart(to.chart);
+      showCampaign(to);
       // Opening the flow also shows the editor.
       if (to.page === 'studio' && to.flow && to.flow !== activeDraft()) void openDraftRef.current(to.flow);
       else setPage(to.page);
@@ -985,6 +994,7 @@ export function App() {
     draftId,
     settingsSection,
     chart,
+    campaignView,
     selectedScreen.id,
     tab,
     platform,
@@ -1286,6 +1296,8 @@ export function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT');
       if (isEditingField) return;
+      // Other pages don't show the flow, so a key there must not change it. AI & MCP does show it.
+      if (page !== 'studio' && page !== 'mcp') return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -1295,6 +1307,9 @@ export function App() {
       }
 
       if (
+        page === 'studio' &&
+        // Tabs and menus use the arrow keys too.
+        !e.defaultPrevented &&
         !interactive &&
         canvasView === 'single' &&
         (selection.kind === 'block' || selection.kind === 'cta') &&
@@ -1309,7 +1324,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, interactive, canvasView, selection, handleNudgeTarget]);
+  }, [page, undo, redo, interactive, canvasView, selection, handleNudgeTarget]);
 
   const handleMoveFlowNodes = useCallback(
     (
@@ -1948,6 +1963,7 @@ export function App() {
             e.preventDefault();
             setPaletteOpen(false);
             focusTitleOnArrival();
+            if (target === 'tests') setCampaignView({});
             setPage(target);
             return;
           }
@@ -2055,6 +2071,7 @@ export function App() {
         <AppSidebar
           route={route}
           onNavigate={navigate}
+          compact={page === 'tests' && Boolean(campaignView.campaign)}
           live={{ connect: sdkLive }}
           studioTheme={studioTheme}
           onToggleTheme={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -2278,11 +2295,12 @@ export function App() {
         />
       ) : page === 'tests' ? (
         <LazyBoundary label="Campaigns">
-          <TestsPage
+          <CampaignsPage
+            view={campaignView}
+            onView={(next) => navigate({ page: 'tests', ...next })}
             beforeLoad={flushDraft}
             onOpenDraft={openDraft}
             onChanged={refreshPlacements}
-            onOpenHome={() => setPage('home')}
           />
         </LazyBoundary>
       ) : page === 'analytics' ? (

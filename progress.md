@@ -1167,3 +1167,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Back and Forward** work between pages, sections, charts and flows. The address used to be replaced, so Back left Studio.
 - **Accessibility:** real links, `aria-current`, focus on the page title after a step, a tab title per page, and Escape gives focus back to the button that opened a menu or the drawer.
 - **Verified** in Chromium on spare ports, dark and light, at 1440, 1024 and 390px: history steps, the rail, the drawer, no sideways scrolling, and an axe scan. The sidebar has no serious issues. Contrast on Templates and AI & MCP in the light interface was already too low, and is left for N.6.
+
+### Iteration 75: campaigns people can follow (step N.3)
+
+- **List and page:** `CampaignsPage.tsx` and `CampaignPage.tsx` replace `TestsPage.tsx`. A campaign no longer needs two published flows first: create it, add a flow, and it's live.
+- **Audiences** are listed in the order apps check them, with "Everyone else" last. Each has Flows, Results and Settings, and its own address.
+- **Any flow** of the library can be added from the campaign, published if it wasn't, with its share of people in the same dialog.
+- **Bug fixed:** the arrow keys (and undo) changed the open flow from pages that don't show it. Scrolling Settings with the arrow keys moved a layer. They now work only in the editor, and undo also on AI & MCP.
+- **Verified** in Chromium against a local API: created a campaign, added two flows, added an iOS and an Android audience, reordered by keyboard and by dragging, paused, renamed. `GET /v1/flows` gave iOS the test's split, Android its one flow, and everyone else the normal split. axe found no serious issues on any screen or dialog, in either theme.
