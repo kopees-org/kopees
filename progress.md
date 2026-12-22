@@ -1026,3 +1026,14 @@ User feedback: show official logos wherever the app names a platform, and make t
   - Edits waiting for the 320 ms debounce are sent before another flow opens or Home loads, so none are lost or shown late.
   - A link to a flow that isn't in the workspace falls back to the current one.
   - Studio connects its sync only after the server's first snapshot, so a slow start can't write the starter flow over a real draft.
+
+### Iteration 59: Results for each flow (Phase 2b, step F.4)
+
+- **Lasting counts (`funnel.ts`):** each person is counted once per flow, step and platform when their event arrives. Before, funnels were worked out from raw events, so a stopped flow lost its results once a busy one filled the 50,000-event cap (or after 90 days in SQLite). The counts hold no user ids.
+- **Storage:** a `funnel_counts` table in the Durable Object and in SQL (migration `0008_funnel_counts.sql`), both filled from the events already stored. Those older events don't say their platform, so they count only under Everyone.
+- **API and MCP:** `GET /v1/studio/analytics/:placement?platform=ios|android`, and `platform` on `get_funnel_analytics`.
+- **Studio Home:** started and completed on each card, and a Results dialog with people per screen and a platform switch.
+- **Self-review findings & fixes:**
+  - Only published flows and their screens are counted, so made-up names sent with a publishable key can't grow storage.
+  - "Most people leave here" shows only for flows without branches or unpublished changes. Otherwise fewer people on a screen doesn't mean they left.
+- **Limits:** someone who comes back after their events were pruned counts again. Republishing a flow adds to the same numbers. Date ranges come with U.11.

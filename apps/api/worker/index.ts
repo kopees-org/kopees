@@ -16,6 +16,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
+import type { FunnelCount, FunnelPlatform } from '../src/funnel.js';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
@@ -139,6 +140,7 @@ function replicaReadsOf(db: D1Database): SqlDatabase {
 interface RepoHooks {
   onSave(config: PlacementConfig): void;
   onEvents(events: AnalyticsEvent[]): void;
+  onCounts(changed: FunnelCount[]): void;
 }
 
 class PersistentFlowRepository extends InMemoryFlowRepository {
@@ -166,9 +168,13 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     return config;
   }
 
-  override async recordEvents(batch: AnalyticsEvent[]): Promise<void> {
-    await super.recordEvents(batch);
+  override async recordEvents(batch: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void> {
+    await super.recordEvents(batch, platform);
     this.hooks.onEvents(batch);
+  }
+
+  protected override onCounts(changed: FunnelCount[]): void {
+    this.hooks.onCounts(changed);
   }
 }
 
@@ -206,6 +212,8 @@ export class KopeesHub extends DurableObject<Env> {
       'CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)',
     );
     sql.exec('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    // Who reached each step. Never pruned, so a stopped flow keeps its results.
+    sql.exec('CREATE TABLE IF NOT EXISTS funnel_counts (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
 
     const readJson = <T>(key: string): T | undefined => {
       const row = sql.exec<{ value: string }>('SELECT value FROM kv WHERE key = ?', key).toArray()[0];
@@ -228,9 +236,24 @@ export class KopeesHub extends DurableObject<Env> {
       .reverse()
       .map((r) => JSON.parse(r.body) as AnalyticsEvent);
 
+    const storedCounts = sql
+      .exec<{ body: string }>('SELECT body FROM funnel_counts')
+      .toArray()
+      .map((r) => JSON.parse(r.body) as FunnelCount);
+    const funnelCounts = storedCounts.length > 0 ? storedCounts : undefined;
+    const saveCounts = (counts: FunnelCount[]) => {
+      for (const c of counts) {
+        sql.exec(
+          'INSERT INTO funnel_counts (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body',
+          JSON.stringify([c.placement, c.variantId, c.event, c.screenId, c.platform]),
+          JSON.stringify(c),
+        );
+      }
+    };
+
     // `default` is seeded with the demo flow; new workspaces start empty.
     const initialState: FlowRepositoryState | undefined = placements
-      ? { placements, events }
+      ? { placements, events, funnelCounts }
       : isDefault
         ? undefined
         : { placements: [], events: [] };
@@ -254,7 +277,10 @@ export class KopeesHub extends DurableObject<Env> {
           MAX_STORED_EVENTS,
         );
       },
+      onCounts: saveCounts,
     });
+    // First start with counts: keep what the stored events add up to.
+    if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);
     if (!placements) {
       // First boot: persist the initial placements so KV and storage agree.
       writeJson('placements', repo.exportState().placements);

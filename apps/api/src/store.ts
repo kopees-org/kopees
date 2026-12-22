@@ -6,6 +6,7 @@ import {
   type ExperimentVariant,
   type PlacementConfig,
 } from '@kopees/core';
+import { buildFunnel, funnelHits, type FunnelCount, type FunnelPlatform } from './funnel.js';
 import {
   applyHeartbeat,
   installKeyOf,
@@ -32,7 +33,12 @@ export interface VariantFunnel {
 export interface FlowRepositoryState {
   placements: PlacementConfig[];
   events: AnalyticsEvent[];
+  /** Left out by state saved before counts existed: they're worked out from the events. */
+  funnelCounts?: FunnelCount[];
 }
+
+/** Raw events kept, and people remembered so nobody is counted twice. */
+const MAX_EVENTS = 50_000;
 
 /**
  * Storage for one workspace's published placements and analytics.
@@ -50,8 +56,10 @@ export interface FlowRepository extends SdkInstallStore {
   saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
   /** Replaces a placement's traffic split. Throws TrafficError when the shares don't fit it. */
   setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig>;
-  recordEvents(events: AnalyticsEvent[]): Promise<void>;
-  getFunnel(placement: string): Promise<VariantFunnel[]>;
+  /** Stores events, and counts who reached each step on the platform they came from. */
+  recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void>;
+  /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
+  getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
 }
 
 /** Share of users by variant id, in whole percentages that add up to 100. */
@@ -122,6 +130,8 @@ export function publishedShare(
 export class InMemoryFlowRepository implements FlowRepository {
   protected placements = new Map<string, PlacementConfig>();
   protected events: AnalyticsEvent[] = [];
+  private counts = new Map<string, FunnelCount>();
+  private counted = new Set<string>();
   protected sdkInstalls = new Map<string, SdkInstall>();
 
   /** Pass an empty state (`{ placements: [], events: [] }`) for a workspace without the demo flow. */
@@ -131,6 +141,13 @@ export class InMemoryFlowRepository implements FlowRepository {
         this.placements.set(config.placement, config);
       }
       this.events = [...initialState.events];
+      // Older events don't say which platform they came from.
+      this.count(this.events, 'other');
+      if (initialState.funnelCounts) {
+        this.counts = new Map(
+          initialState.funnelCounts.map((c) => [JSON.stringify([c.placement, c.variantId, c.event, c.screenId, c.platform]), c]),
+        );
+      }
       return;
     }
     this.placements.set(DEMO_FLOW.placement, {
@@ -152,6 +169,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     return {
       placements: Array.from(this.placements.values()),
       events: [...this.events],
+      funnelCounts: [...this.counts.values()],
     };
   }
 
@@ -206,13 +224,17 @@ export class InMemoryFlowRepository implements FlowRepository {
     return config;
   }
 
-  async recordEvents(batch: AnalyticsEvent[]): Promise<void> {
+  async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
+    this.onCounts(this.count(batch, platform));
     this.events.push(...batch);
     // Keep bounded in dev memory
-    if (this.events.length > 50_000) {
-      this.events.splice(0, this.events.length - 50_000);
+    if (this.events.length > MAX_EVENTS) {
+      this.events.splice(0, this.events.length - MAX_EVENTS);
     }
   }
+
+  /** For subclasses that save the counts. */
+  protected onCounts(_changed: FunnelCount[]): void {}
 
   async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {
     const install = applyHeartbeat(this.sdkInstalls.get(installKeyOf(heartbeat)), heartbeat, at);
@@ -224,44 +246,34 @@ export class InMemoryFlowRepository implements FlowRepository {
     return [...this.sdkInstalls.values()].map((i) => ({ ...i }));
   }
 
-  async getFunnel(placement: string): Promise<VariantFunnel[]> {
+  async getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]> {
     const config = this.placements.get(placement);
-    if (!config) return [];
+    return config ? buildFunnel(config, [...this.counts.values()], platform) : [];
+  }
 
-    const placementEvents = this.events.filter((e) => e.placement === placement);
+  /** Counts each person once per step. Returns the counts that changed. */
+  private count(batch: AnalyticsEvent[], platform: FunnelPlatform): FunnelCount[] {
+    const changed = new Map<string, FunnelCount>();
+    for (const { userId, ...step } of funnelHits(batch, this.configsOf(batch))) {
+      const { placement, variantId, event, screenId } = step;
+      const mark = JSON.stringify([placement, variantId, event, screenId, userId]);
+      if (this.counted.has(mark)) continue;
+      this.remember(mark);
+      const key = JSON.stringify([placement, variantId, event, screenId, platform]);
+      const next = { ...step, platform, users: (this.counts.get(key)?.users ?? 0) + 1 };
+      this.counts.set(key, next);
+      changed.set(key, next);
+    }
+    return [...changed.values()];
+  }
 
-    return config.variants.map((variant) => {
-      const variantEvents = placementEvents.filter((e) => e.variantId === variant.id);
-      const startUsers = new Set(
-        variantEvents.filter((e) => e.event === 'flow_started').map((e) => e.userId),
-      );
-      const completedUsers = new Set(
-        variantEvents.filter((e) => e.event === 'flow_completed').map((e) => e.userId),
-      );
+  private remember(mark: string): void {
+    this.counted.add(mark);
+    // Sets keep insertion order, so the first entry is the oldest.
+    if (this.counted.size > MAX_EVENTS) this.counted.delete(this.counted.values().next().value!);
+  }
 
-      const starts = startUsers.size;
-      const completions = completedUsers.size;
-
-      const steps: FunnelStepMetric[] = variant.flow.screens.map((screen) => {
-        const viewers = new Set(
-          variantEvents
-            .filter((e) => e.event === 'screen_viewed' && e.screenId === screen.id)
-            .map((e) => e.userId),
-        );
-        return {
-          screenId: screen.id,
-          views: viewers.size,
-          conversionFromStart: starts > 0 ? Math.round((viewers.size / starts) * 100) : 0,
-        };
-      });
-
-      return {
-        variantId: variant.id,
-        starts,
-        completions,
-        completionRate: starts > 0 ? Math.round((completions / starts) * 100) : 0,
-        steps,
-      };
-    });
+  private configsOf(batch: AnalyticsEvent[]): PlacementConfig[] {
+    return [...new Set(batch.map((e) => e.placement))].flatMap((p) => this.placements.get(p) ?? []);
   }
 }

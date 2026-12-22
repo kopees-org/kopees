@@ -1,4 +1,4 @@
-import type { ColorMode, Flow, PlatformWeights } from '@kopees/core';
+import type { ColorMode, Flow, PlatformWeights, SplitPlatform } from '@kopees/core';
 
 export type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect';
 export type CanvasView = 'single' | 'map';
@@ -130,7 +130,8 @@ export interface WorkspaceAdapter {
     placement: string,
     actor?: string,
   ): Promise<{ publishedVersion: number; placement: string; variantId: string; updatedAt: string }>;
-  getAnalytics(placement: string): Promise<VariantFunnelSummary[]>;
+  /** Results of every flow published on a placement, for everyone or one platform. */
+  getAnalytics(placement: string, platform?: SplitPlatform): Promise<VariantFunnelSummary[]>;
   listPlacements(): Promise<PlacementSummary[]>;
   recordActivity(entry: AgentActivityEntry): Promise<void>;
 }

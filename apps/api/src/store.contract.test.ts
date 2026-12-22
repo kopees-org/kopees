@@ -115,6 +115,48 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(funnel?.steps.find((s) => s.screenId === firstScreen)).toMatchObject({ views: 1, conversionFromStart: 50 });
     expect(await repo.getFunnel('missing')).toEqual([]);
   });
+
+  it('splits results by platform, and counts nobody twice', async () => {
+    const repo = await create();
+    const started = (userId: string) => event({ event: 'flow_started', userId });
+    await repo.recordEvents([started('a'), started('b'), started('a')], 'ios');
+    await repo.recordEvents([started('a'), started('c')], 'android');
+    await repo.recordEvents([started('d')]);
+    const starts = async (platform?: 'ios' | 'android') => (await repo.getFunnel(DEMO_FLOW.placement, platform))[0]?.starts;
+    expect([await starts('ios'), await starts('android'), await starts()]).toEqual([2, 1, 4]);
+  });
+
+  it('keeps a flow’s results when it stops being live, and ignores made-up flows', async () => {
+    const repo = await create();
+    const { placement } = DEMO_FLOW;
+    await repo.saveFlow(placement, { ...DEMO_FLOW, variantId: 'b' });
+    await repo.recordEvents([event({ event: 'flow_started', userId: 'u1' }), event({ event: 'flow_started', userId: 'u1', variantId: 'fake' })]);
+    await repo.setTraffic(placement, { shares: { b: 100 } });
+    await repo.recordEvents([event({ event: 'flow_started', userId: 'u2', variantId: 'b' })]);
+    expect((await repo.getFunnel(placement)).map((v) => [v.variantId, v.starts])).toEqual([[DEMO_FLOW.variantId, 1], ['b', 1]]);
+  });
+});
+
+describe('InMemoryFlowRepository results', () => {
+  const batch = (from: number, count: number, variantId = 'b') =>
+    Array.from({ length: count }, (_, i) => event({ event: 'flow_started', userId: `u${from + i}`, variantId }));
+
+  it('survive a restart and a busy flow pushing out old events', async () => {
+    const repo = new InMemoryFlowRepository();
+    await repo.saveFlow(DEMO_FLOW.placement, { ...DEMO_FLOW, variantId: 'b' });
+    await repo.recordEvents(batch(0, 3, DEMO_FLOW.variantId), 'ios');
+    await repo.recordEvents(batch(0, 50_001), 'android');
+    const restored = new InMemoryFlowRepository(JSON.parse(JSON.stringify(repo.exportState())));
+    await restored.recordEvents(batch(50_000, 1), 'android'); // counted before the restart
+    expect((await restored.getFunnel(DEMO_FLOW.placement)).map((v) => v.starts)).toEqual([3, 50_001]);
+  });
+
+  it('start from the stored events when no counts were saved', async () => {
+    const repo = new InMemoryFlowRepository();
+    await repo.recordEvents(batch(0, 3, DEMO_FLOW.variantId));
+    const { placements, events } = repo.exportState();
+    expect((await new InMemoryFlowRepository({ placements, events }).getFunnel(DEMO_FLOW.placement))[0]?.starts).toBe(3);
+  });
 });
 
 describe('SqlFlowRepository', () => {
@@ -169,6 +211,7 @@ describe('SqlFlowRepository', () => {
     ]);
     const rows = await db.prepare('SELECT user_id FROM events').all<{ user_id: string }>();
     expect(rows.results.map((r) => r.user_id)).toEqual(['new']);
+    expect((await repo.getFunnel(DEMO_FLOW.placement))[0]?.starts).toBe(2);
   });
 
   it('applies migrations once and records them like wrangler does', async () => {

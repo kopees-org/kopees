@@ -1,4 +1,4 @@
-import { DEMO_FLOW, type Flow } from '@kopees/core';
+import { DEMO_FLOW, type Flow, type SplitPlatform } from '@kopees/core';
 import {
   createDefaultStudioState,
   type AgentActivityEntry,
@@ -315,8 +315,8 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
     };
   }
 
-  async getAnalytics(placement: string): Promise<VariantFunnelSummary[]> {
-    return this.repo.getFunnel(placement);
+  async getAnalytics(placement: string, platform?: SplitPlatform): Promise<VariantFunnelSummary[]> {
+    return this.repo.getFunnel(placement, platform);
   }
 
   async listPlacements(): Promise<PlacementSummary[]> {
