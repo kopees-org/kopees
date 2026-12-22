@@ -30,7 +30,7 @@ Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, 
 
 What's next, in order:
 
-1. **Phase 4 device check:** run the Expo demo in an iPhone simulator, then on a low-end Android.
+1. **Phase 4 device check:** run the Expo demo in an iPhone simulator, then on a low-end Android. Paused on 2026-12-23 on the branch `feat/p4-device-check`; its state and next steps are in `examples/expo-demo/device-check/README.md`.
 2. **npm release:** PR #59, when the maintainer approves it.
 3. **Phase 5:** original templates.
 4. **Phase 5b, then Phase 6.**
