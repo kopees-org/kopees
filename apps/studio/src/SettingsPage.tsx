@@ -13,6 +13,7 @@ import {
 import { KeysPanel } from './ApiKeys';
 import type { SdkInstallReport } from './ConnectPage';
 import { HomeDialog } from './HomeDialogs';
+import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { InvitePeople } from './shell/InvitePeople';
 import { SETTINGS_SECTIONS, assignableRoles, type SettingsSection } from './settingsSections';
 import './styles/home-page.css';
@@ -75,6 +76,7 @@ export function SettingsPage({ section, onSection, installs }: SettingsPageProps
           {section === 'general' && (
             <>
               {session && workspace && <WorkspaceName key={workspace.id} session={session} workspace={workspace} />}
+              {session && <NewWorkspace />}
               <AgentMemory />
             </>
           )}
@@ -163,6 +165,20 @@ function WorkspaceName({ session, workspace }: { session: Session; workspace: Se
         {status.kind === 'error' && <span className="home-dialog-error">{status.message}</span>}
       </p>
     </form>
+  );
+}
+
+function NewWorkspace() {
+  const [creating, setCreating] = useState(false);
+  return (
+    <>
+      <Row label="Create another workspace" hint="For another app or brand, with its own flows, results, keys and members.">
+        <button type="button" className="ghost-btn" onClick={() => setCreating(true)}>
+          New workspace
+        </button>
+      </Row>
+      {creating && <NewWorkspaceDialog onClose={() => setCreating(false)} />}
+    </>
   );
 }
 

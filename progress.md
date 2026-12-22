@@ -1120,3 +1120,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Fixed:** an answer was lost when another question on the same screen moved on right after it, because the block passed on its own older copy of the answers.
 - **Verified** by running the real component in a headless browser, with stand-ins for the native parts: 13 checks pass, and the version before fails 4 of them.
 - **Not checked:** a real phone or simulator.
+
+### Iteration 69: create a workspace (U.9b)
+
+- **Studio:** **New workspace…** in the account menu and in Settings → General. It asks for a name, creates the workspace and opens it on the second step of its setup.
+- **API:** `POST /v1/auth/workspaces` (session only, from Studio's own origin). One person can own up to 20, checked in the same transaction as the write.
+- **Fixed:** switching workspaces changed where the open page saved before it reloaded. Choosing to stay with unsaved changes could then save them into the other workspace. A page now keeps its own workspace until it reloads.
+- **Verified:** tests on SQL and in memory, and a browser check of the whole path: create, set up, switch back, stay with unsaved changes, phone width, and workspace-key mode.

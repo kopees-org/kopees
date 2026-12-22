@@ -1,8 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthGate';
 import { API_REQUIRES_KEY, promptForWorkspaceKey } from './apiConfig';
-import { IconCheck } from './icons';
+import { IconCheck, IconPlus } from './icons';
 import type { SettingsSection } from './settingsSections';
+import { LazyBoundary } from './shell/LazyBoundary';
+
+// Loaded when it's opened: most visits never create a workspace.
+const NewWorkspaceDialog = lazy(() => import('./NewWorkspaceDialog').then((m) => ({ default: m.NewWorkspaceDialog })));
 
 function initials(name: string | null, email: string): string {
   const source = name?.trim() || email;
@@ -17,6 +21,7 @@ function initials(name: string | null, email: string): string {
 export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: SettingsSection) => void }) {
   const auth = useAuth();
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -89,6 +94,20 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
                     <span className="account-role">{w.role}</span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="account-item"
+                  onClick={() => {
+                    setOpen(false);
+                    setCreating(true);
+                  }}
+                >
+                  <span className="account-check" aria-hidden="true">
+                    <IconPlus size={12} />
+                  </span>
+                  <span className="account-item-label">New workspace…</span>
+                </button>
               </div>
             </>
           )}
@@ -147,6 +166,13 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
             )}
           </div>
         </div>
+      )}
+      {creating && (
+        <LazyBoundary label="New workspace">
+          <Suspense fallback={null}>
+            <NewWorkspaceDialog onClose={() => setCreating(false)} />
+          </Suspense>
+        </LazyBoundary>
       )}
     </div>
   );

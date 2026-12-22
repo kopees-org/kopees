@@ -1,4 +1,5 @@
 import {
+  OWNED_WORKSPACES_LIMIT,
   personalWorkspaceName,
   checkMemberChange,
   sortMembers,
@@ -137,6 +138,28 @@ export class SqlAuthStore implements AuthStore {
 
   async deleteSession(tokenHash: string): Promise<void> {
     await this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+  }
+
+  async createWorkspace(userId: string, name: string): Promise<MembershipRecord | 'limit'> {
+    const id = newId('ws');
+    // One transaction, with the limit checked in the write, so requests at once can't pass it.
+    // The later statements add nothing when the workspace wasn't created.
+    await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO workspaces (id, name, slug) SELECT ?, ?, ?
+            WHERE (SELECT COUNT(*) FROM memberships WHERE user_id = ? AND role = 'owner') < ?`,
+        )
+        .bind(id, name, slugify(name), userId, OWNED_WORKSPACES_LIMIT),
+      this.db
+        .prepare("INSERT INTO memberships (workspace_id, user_id, role) SELECT id, ?, 'owner' FROM workspaces WHERE id = ?")
+        .bind(userId, id),
+      this.db
+        .prepare("INSERT INTO audit_log (workspace_id, actor, action, target) SELECT id, ?, 'workspace.create', id FROM workspaces WHERE id = ?")
+        .bind(`user:${userId}`, id),
+    ]);
+    const created = await this.db.prepare('SELECT id FROM workspaces WHERE id = ?').bind(id).first();
+    return created ? { workspaceId: id, workspaceName: name, role: 'owner', onboarded: false } : 'limit';
   }
 
   async updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult> {

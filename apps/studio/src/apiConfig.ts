@@ -36,6 +36,19 @@ export const SIGNED_OUT_EVENT = 'kopees:signed-out';
 
 let sessionWorkspace: string | null = null;
 
+/** The workspace this page works in, or null before sign-in. */
+export function getOpenWorkspace(): string | null {
+  return sessionWorkspace;
+}
+
+/**
+ * Opens this workspace the next time Studio loads. This page keeps its own until then: people can
+ * choose to stay when they have unsaved changes, and those must not be saved to another workspace.
+ */
+export function openWorkspaceNext(workspaceId: string): void {
+  storage()?.setItem(WORKSPACE_STORAGE, workspaceId);
+}
+
 /** Session mode on, acting in `workspaceId`. */
 export function enableSessionAuth(workspaceId: string): void {
   sessionWorkspace = workspaceId;
@@ -173,6 +186,11 @@ export function createInvite(workspaceId: string, email: string, role: InviteRol
 
 export function revokeInvite(workspaceId: string, inviteId: string) {
   return sessionRequest<object>('DELETE', `${invitesPath(workspaceId)}/${encodeURIComponent(inviteId)}`, "Couldn't revoke the invite");
+}
+
+/** Creates a workspace owned by the signed-in user. */
+export function createWorkspace(name: string) {
+  return sessionRequest<{ workspace: SessionInfo['workspaces'][number] }>('POST', '/v1/auth/workspaces', "Couldn't create the workspace", { name });
 }
 
 /** Joins the invite's workspace as the signed-in user. */

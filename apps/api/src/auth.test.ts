@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
 import { createApiApp } from './app.js';
-import { InMemoryAuthStore, type AuthStore } from './auth.js';
+import { InMemoryAuthStore, OWNED_WORKSPACES_LIMIT, type AuthStore } from './auth.js';
 import { INVITE_DAILY_LIMIT, inviteEmail } from './invites.js';
 import { mailerFromEnv, type Mailer, type MailMessage } from './mailer.js';
 import { InMemoryKeyStore, type KeyStore } from './keys.js';
@@ -238,6 +238,40 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
       headers: { Origin: STUDIO, 'Access-Control-Request-Method': 'PATCH' },
     });
     expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('PATCH');
+  });
+
+  it('creates more workspaces: nothing live, owned by their creator, up to a limit', async () => {
+    const accounts = { github: { id: '1', email: 'ada@example.com', name: 'Ada' } };
+    const { app } = await makeApp(accounts);
+    const ada = (await signIn(app, 'github')).jar;
+    accounts.github = { id: '2', email: 'bob@example.com', name: 'Bob' };
+    const bob = (await signIn(app, 'github')).jar;
+    const add = (body: unknown, headers: Record<string, string> = { Cookie: ada.header(), Origin: STUDIO }) =>
+      app.request(`${API}/v1/auth/workspaces`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const mine = async (jar: Jar) =>
+      ((await (await app.request(`${API}/v1/auth/me`, { headers: { Cookie: jar.header() } })).json()) as { workspaces: Array<{ id: string; name: string }> }).workspaces;
+
+    await mine(ada); // Cached before the new workspace exists.
+    const res = await add({ name: '  Focus  ' });
+    expect(res.status).toBe(201);
+    const { workspace } = (await res.json()) as { workspace: { id: string } };
+    expect(workspace).toMatchObject({ name: 'Focus', role: 'owner', onboarded: false });
+    expect((await mine(ada)).map((w) => w.name)).toEqual(["Ada's workspace", 'Focus']);
+    expect((await mine(bob)).map((w) => w.name)).toEqual(["Bob's workspace"]);
+
+    const flows = (jar: Jar) =>
+      app.request(`${API}/v1/studio/placements`, { headers: { Cookie: jar.header(), 'X-Kopees-Workspace': workspace.id } });
+    expect(((await (await flows(ada)).json()) as { placements: unknown[] }).placements).toEqual([]);
+    expect((await flows(bob)).status).toBeGreaterThanOrEqual(400);
+
+    expect((await add({ name: ' ' })).status).toBe(400);
+    expect((await add({ name: 'x' }, {})).status).toBe(401);
+    expect((await add({ name: 'x' }, { Cookie: ada.header() })).status).toBe(403);
+    expect((await add({ name: 'x' }, { Cookie: ada.header(), Origin: 'https://evil.test' })).status).toBe(403);
+
+    const more = await Promise.all(Array.from({ length: OWNED_WORKSPACES_LIMIT }, (_, n) => add({ name: `Brand ${n}` })));
+    expect(more.filter((r) => r.status === 201)).toHaveLength(OWNED_WORKSPACES_LIMIT - 2);
+    expect(await mine(ada)).toHaveLength(OWNED_WORKSPACES_LIMIT);
   });
 
   it('keeps two users apart', async () => {

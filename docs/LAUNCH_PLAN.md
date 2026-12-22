@@ -148,6 +148,7 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.7b | Email invites through Cloudflare Email Service (design below) | ✅ #77, deployed (by link) |
 | U.8 | Workspace home (flow cards) | ✅ Deployed |
 | U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone). Left for later: a workspace logo, and deleting a workspace (it has to clear D1, the Durable Object and the edge cache together). | Done, deployed |
+| U.9b | Create a workspace (asked for 2026-12-22): **New workspace…** in the account menu and in Settings → General, `POST /v1/auth/workspaces`, up to 20 owned per person. | Built; not deployed |
 | U.10 | A/B tests page, mode ⌥2: start a test between published flows, see which wins, make it live. Left for later: a chart over time (needs counts per day, U.11), new installs only (needs the SDK to say when the app was installed) and notification opt-in as a goal. | Done, deployed |
 | U.11 | Analytics page, mode ⌥3: flow starts, completed flows, completion rate and the screen funnel, by date, platform and flow. Left for later: time to complete, engagement charts (quiz answers, notification opt-in, skips), delivery charts (fetches, latency, fallback rate), annotations and the Ask bar. | Done, deployed |
 

@@ -5,7 +5,9 @@ import {
   enableSessionAuth,
   fetchProviders,
   fetchSession,
+  getOpenWorkspace,
   getStoredWorkspace,
+  openWorkspaceNext,
   prefersKeyAuth,
   setPrefersKeyAuth,
   signOut,
@@ -103,7 +105,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       enableSessionAuth(joined.workspaceId);
       session = await fetchSession();
     }
-    const workspaceId = session ? pickWorkspace(session, getStoredWorkspace()) : null;
+    // A page that is already open stays in its workspace, whatever another tab opened since.
+    const workspaceId = session ? pickWorkspace(session, getOpenWorkspace() ?? getStoredWorkspace()) : null;
     if (!session || !workspaceId) {
       setState({ status: 'signed_out', providers, invited: invite !== null });
       return;
@@ -117,7 +120,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       workspaces: session.workspaces,
       workspaceId,
       switchWorkspace: (id) => {
-        enableSessionAuth(id);
+        openWorkspaceNext(id);
         // Studio's draft, history and live stream belong to one workspace: start fresh.
         window.location.reload();
       },
@@ -191,6 +194,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         workspaceId={state.workspace.id}
         initialName={state.workspace.name}
         userName={state.userName}
+        named={new URLSearchParams(window.location.search).get('setup') === 'app'}
         onDone={(destination: SetupDestination) => {
           // Reload so Studio opens on the chosen page with the workspace's new name.
           window.location.assign(`/?page=${destination}`);

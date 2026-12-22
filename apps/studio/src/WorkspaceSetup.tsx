@@ -49,6 +49,8 @@ export interface WorkspaceSetupProps {
   workspaceId: string;
   initialName: string;
   userName: string | null;
+  /** The workspace was just named, so start with the app. */
+  named?: boolean;
   /** Called after setup is saved (or skipped), with where to go next. */
   onDone: (destination: SetupDestination) => void;
   /** Saves the setup; replaceable in tests. */
@@ -59,8 +61,8 @@ export interface WorkspaceSetupProps {
  * First-run setup after a new sign-in: name the workspace, describe the app, pick where to
  * start. Every step can be skipped; nothing here is required to use Studio.
  */
-export function WorkspaceSetup({ workspaceId, initialName, userName, onDone, save = updateWorkspace }: WorkspaceSetupProps) {
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+export function WorkspaceSetup({ workspaceId, initialName, userName, named = false, onDone, save = updateWorkspace }: WorkspaceSetupProps) {
+  const [step, setStep] = useState<0 | 1 | 2>(named ? 1 : 0);
   const [name, setName] = useState(initialName);
   const [appName, setAppName] = useState('');
   const [platforms, setPlatforms] = useState<AppPlatform[]>([]);

@@ -88,6 +88,9 @@ export type WorkspaceUpdateResult = 'ok' | 'forbidden' | 'not_found';
 
 const MAX_NAME = 80;
 
+/** How many workspaces one person can own. Each has its own data and AI agent allowance. */
+export const OWNED_WORKSPACES_LIMIT = 20;
+
 /** Validates a `PATCH /v1/auth/workspaces/:id` body; returns an error message when it's invalid. */
 export function parseWorkspaceUpdate(body: unknown): WorkspaceUpdate | string {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Send a JSON object';
@@ -184,6 +187,8 @@ export interface AuthStore {
   /** Null when the session is unknown or expired. */
   getSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Creates a workspace owned by the user; `limit` when they already own `OWNED_WORKSPACES_LIMIT`. */
+  createWorkspace(userId: string, name: string): Promise<MembershipRecord | 'limit'>;
   /** Renames a workspace or records its setup. Owners and admins only. */
   updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult>;
   /** The workspace's members, for someone who belongs to it; `not_found` otherwise. */
@@ -221,8 +226,8 @@ export class InMemoryAuthStore implements AuthStore {
   private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role']; joinedAt: string }> = [];
   private invites: Array<InviteRecord & { workspaceId: string; tokenHash: string; acceptedBy: string | null; revoked: boolean }> = [];
 
-  /** Called when a new user needs a workspace (wire it to the key store's workspaces). */
-  constructor(private readonly createWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
+  /** Called for every new workspace (wire it to the key store's workspaces). */
+  constructor(private readonly newWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
 
   async signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }> {
     const accountKey = `${profile.provider}:${profile.providerUserId}`;
@@ -236,10 +241,20 @@ export class InMemoryAuthStore implements AuthStore {
     const user: UserRecord = { id: newId('usr'), email: profile.email, name: profile.name, avatarUrl: profile.avatarUrl };
     this.users.set(user.id, user);
     this.accounts.set(accountKey, user.id);
-    const ws = await this.createWorkspace(personalWorkspaceName(profile));
-    this.workspaces.set(ws.id, { name: ws.name, onboarded: false, setup: null });
-    this.memberships.push({ userId: user.id, workspaceId: ws.id, role: 'owner', joinedAt: new Date().toISOString() });
+    await this.addWorkspace(user.id, personalWorkspaceName(profile));
     return { user, created: true };
+  }
+
+  private async addWorkspace(userId: string, name: string): Promise<MembershipRecord> {
+    const ws = await this.newWorkspace(name);
+    this.workspaces.set(ws.id, { name: ws.name, onboarded: false, setup: null });
+    this.memberships.push({ userId, workspaceId: ws.id, role: 'owner', joinedAt: new Date().toISOString() });
+    return { workspaceId: ws.id, workspaceName: ws.name, role: 'owner', onboarded: false };
+  }
+
+  async createWorkspace(userId: string, name: string): Promise<MembershipRecord | 'limit'> {
+    const owned = this.memberships.filter((m) => m.userId === userId && m.role === 'owner').length;
+    return owned >= OWNED_WORKSPACES_LIMIT ? 'limit' : this.addWorkspace(userId, name);
   }
 
   async createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
@@ -664,6 +679,7 @@ export function isAuthRoute(path: string): boolean {
  * - `GET  /v1/auth/:provider/callback`  finish sign-in, set the session cookie, back to Studio
  * - `GET  /v1/auth/me`                  the signed-in user and their workspaces (401 if none)
  * - `POST /v1/auth/logout`              end the session
+ * - `POST /v1/auth/workspaces`          create another workspace, owned by the signed-in person
  * - `PATCH /v1/auth/workspaces/:id`     rename a workspace or save its first-run setup
  * - `GET  /v1/auth/workspaces/:id/members`            who is in a workspace
  * - `GET, POST /v1/auth/workspaces/:id/invites`       list pending invites, or invite someone
@@ -765,6 +781,23 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       })),
       expiresAt: session.expiresAt,
     });
+  });
+
+  app.post('/v1/auth/workspaces', async (c) => {
+    const token = readSessionCookie(c);
+    const session = await sessions.session(token);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const body = (await c.req.json().catch(() => null)) as { name?: unknown } | null;
+    const name = typeof body?.name === 'string' ? body.name.trim().slice(0, MAX_NAME) : '';
+    if (!name) return c.json({ error: 'name must be a non-empty string' }, 400);
+    const created = await options.store.createWorkspace(session.user.id, name);
+    if (created === 'limit') {
+      return c.json({ code: 'workspace_limit', error: `You can own up to ${OWNED_WORKSPACES_LIMIT} workspaces.` }, 403);
+    }
+    // The cached session doesn't list the new workspace yet.
+    await sessions.forget(token);
+    return c.json({ workspace: { id: created.workspaceId, name: created.workspaceName, role: created.role, onboarded: created.onboarded } }, 201);
   });
 
   app.patch('/v1/auth/workspaces/:id', async (c) => {
