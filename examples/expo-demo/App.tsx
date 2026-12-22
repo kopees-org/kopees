@@ -105,6 +105,9 @@ export default function App() {
             onHaptic={onHaptic}
             onRequestPermission={onRequestPermission}
             onColorModeChange={(m) => log('info', `color mode: ${m}`)}
+            onScreenTiming={({ screenId, readyMs, first, source }) =>
+              log('info', `screen ${screenId}: ready in ${readyMs}ms${first ? ` (${source})` : ''}`)
+            }
             userAttributes={{
               platform: Platform.OS,
               appVersion: Constants.expoConfig?.version ?? '0.0.0',

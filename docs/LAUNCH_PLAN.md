@@ -24,13 +24,13 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #102, CI is green, and production runs API `a8014668` and Studio `3b7f5d52` (everything up to #102, with D1 migrations up to `0013_campaign_names.sql`). Open pull requests: the release PR #59.
+State on 2026-12-23: `main` is at #104, CI is green, and production runs API `a8014668` and Studio `af16b630` (everything up to #104, with D1 migrations up to `0013_campaign_names.sql`). Open pull requests: #105 (screen readers and the simulator check) and the release PR #59.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on `main`, but reaches apps only with the next npm release.
 
 What's next, in order:
 
-1. **Phase 4 device check:** run the Expo demo in an iPhone simulator, then on a low-end Android.
+1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
 2. **npm release:** PR #59, when the maintainer approves it.
 3. **Phase 5:** original templates.
 4. **Phase 5b, then Phase 6.**

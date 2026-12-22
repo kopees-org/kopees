@@ -29,6 +29,25 @@ describe('KopeesClient', () => {
     expect(SDK_VERSION).toBe(pkg.version);
   });
 
+  it('asks once more for the whole flow when the response is broken, for example from the phone\'s own cache', async () => {
+    const calls = stubFetch((_url, init) =>
+      (init.headers as Record<string, string>)['If-None-Match'] === '"none"' ? flowResponse() : new Response('{"flow":{"screens":"no"}}', { status: 200 }),
+    );
+    const client = new KopeesClient({ baseUrl: 'https://api.example.com', userId: 'u1' });
+    expect((await client.loadFlow('main_onboarding', DEMO_FLOW)).source).toBe('network');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('falls back after one retry when the server really sends broken responses', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const calls = stubFetch(() => new Response('<html>', { status: 200 }));
+    const client = new KopeesClient({ baseUrl: 'https://api.example.com', userId: 'u1' });
+    const result = await client.loadFlow('main_onboarding', DEMO_FLOW);
+    expect(result.source).toBe('fallback');
+    expect(result.diagnostics?.problem).toContain('failed validation');
+    expect(calls).toHaveLength(2);
+  });
+
   it('identifies itself and sends the publishable key on flow and event requests', async () => {
     const calls = stubFetch((url) => (url.includes('/v1/events') ? new Response(null, { status: 202 }) : flowResponse()));
     const client = new KopeesClient({

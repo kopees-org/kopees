@@ -181,5 +181,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Motion and redraws (#93): no flash before a transition, easing that matches Studio, "reduce motion", every screen starts at the top, and blocks redraw only when what they show changed.
 - [x] Staggered entrances: Auto-Stagger in Studio sets each element's delay, and the SDK plays them. No new schema field.
 - [x] Timings (#96): `onScreenTiming`, the `debug` log and `screen_viewed` properties say how long each screen took to be ready.
-- [ ] Device check: the Expo demo in an iPhone simulator, then on a low-end Android with a throttled network; 60 fps; the offline fallback.
+- [x] Screen readers (#105): buttons, quiz options, switches, headings, inputs and the progress bar have roles, names and states.
+- [x] iPhone simulator check (#105): the whole flow in dark and light, five network failures, the offline fallback and a cold start offline (`examples/expo-demo/device-check`).
+- [ ] Real devices: an iPhone with VoiceOver, and a low-end Android with TalkBack and a throttled network; 60 fps.
 - [ ] Released to npm with the version-packages PR (#59; owner: maintainer).

@@ -503,7 +503,7 @@ export function OnboardingFlow({
       <View style={styles.topBar}>
         <View style={styles.topZone}>
           {resolvedScreen.showBack && session.history.length > 1 ? (
-            <Pressable onPress={handleBack} style={styles.topBtn}>
+            <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={handleBack} style={styles.topBtn}>
               <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>Back</Text>
             </Pressable>
           ) : headerLeftBlocks.length === 0 ? (
@@ -516,7 +516,13 @@ export function OnboardingFlow({
 
         <View style={styles.topCenterZone}>
           {resolvedScreen.showProgress ? (
-            <View style={[styles.progressTrack, { backgroundColor: theme.surface }]}>
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Progress"
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+              style={[styles.progressTrack, { backgroundColor: theme.surface }]}
+            >
               <View
                 style={[
                   styles.progressFill,
@@ -536,6 +542,8 @@ export function OnboardingFlow({
           ))}
           {resolvedScreen.skipAllowed ? (
             <Pressable
+              accessibilityRole="button"
+              hitSlop={HIT_SLOP}
               onPress={() => handleNext()}
               style={[styles.topBtn, { alignItems: 'flex-end' }]}
             >
@@ -543,6 +551,9 @@ export function OnboardingFlow({
             </Pressable>
           ) : onDismiss ? (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              hitSlop={HIT_SLOP}
               onPress={() => {
                 client.track({
                   event: 'flow_dismissed',
@@ -592,6 +603,7 @@ export function OnboardingFlow({
               triggerKey={resolvedScreen.id}
             >
               <Pressable
+                accessibilityRole="button"
                 disabled={!canContinue}
                 onPress={() => handleNext()}
                 style={({ pressed }) => [
@@ -637,6 +649,12 @@ export function OnboardingFlow({
     </ReduceMotionContext.Provider>
   );
 }
+
+/** Small text buttons are easier to hit than they look. */
+const HIT_SLOP = 12;
+
+/** What screen readers say for a quiz option: not its emoji, or the mark that shows it's picked. */
+const optionLabel = (label: string, subtitle?: string): string => (subtitle ? `${label}, ${subtitle}` : label);
 
 const ICON3D_FALLBACK_EMOJI: Record<string, string> = {
   rocket: '🚀',
@@ -921,6 +939,7 @@ function BlockRenderer({
       case 'heading':
         return (
           <Text
+            accessibilityRole="header"
             style={{
               fontSize: block.fontSize,
               fontWeight: block.fontWeight,
@@ -1029,7 +1048,8 @@ function BlockRenderer({
         return (
           <View style={{ alignItems: inSlot === 'header' ? 'center' : iconAlign }}>
             <Pressable
-              accessibilityLabel={block.label ?? block.icon}
+              accessibilityRole="button"
+              accessibilityLabel={block.label ? t(block.label) : block.icon}
               onPress={() =>
                 onAction(block.action, { permissionType: block.permissionType, url: block.url })
               }
@@ -1098,6 +1118,7 @@ function BlockRenderer({
                 {t(block.label)}
               </Text>
               <Switch
+                accessibilityLabel={t(block.label)}
                 value={checked}
                 onValueChange={handleToggle}
                 trackColor={{
@@ -1132,6 +1153,7 @@ function BlockRenderer({
               ) : null}
             </View>
             <Switch
+              accessibilityLabel={t(block.label)}
               value={checked}
               onValueChange={handleToggle}
               trackColor={{
@@ -1163,6 +1185,7 @@ function BlockRenderer({
         const btnHeight = layout?.heightPx ?? (isSmall ? 34 : block.size === 'lg' ? 54 : 48);
         return (
           <Pressable
+            accessibilityRole="button"
             onPress={() =>
               onAction(block.action, { permissionType: block.permissionType, url: block.url })
             }
@@ -1234,7 +1257,7 @@ function BlockRenderer({
             ) : (
               block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
             )}
-            <Text style={[styles.title, { color: elText, textAlign: block.align }]}>
+            <Text accessibilityRole="header" style={[styles.title, { color: elText, textAlign: block.align }]}>
               {t(block.title)}
             </Text>
             {block.subtitle && (
@@ -1251,7 +1274,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.question ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -1264,6 +1287,9 @@ function BlockRenderer({
                 return (
                   <Pressable
                     key={opt.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={optionLabel(t(opt.label), opt.subtitle && t(opt.subtitle))}
+                    accessibilityState={{ checked: isSelected }}
                     onPress={() => {
                       onSetAnswer(block.answerKey, opt.id);
                       if (block.autoAdvance) {
@@ -1312,7 +1338,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.question ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -1325,6 +1351,9 @@ function BlockRenderer({
                 return (
                   <Pressable
                     key={opt.id}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={optionLabel(t(opt.label), opt.subtitle && t(opt.subtitle))}
+                    accessibilityState={{ checked: isSelected }}
                     onPress={() => toggle(opt.id)}
                     style={[
                       styles.optionCard,
@@ -1361,7 +1390,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.label ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.label)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.label)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -1369,6 +1398,7 @@ function BlockRenderer({
               </Text>
             ) : null}
             <TextInput
+              accessibilityLabel={block.label ? t(block.label) : block.placeholder}
               value={
                 typeof answers[block.answerKey] === 'string'
                   ? (answers[block.answerKey] as string)
@@ -1398,7 +1428,7 @@ function BlockRenderer({
               {block.ratingCountLabel}
             </Text>
             {block.headline ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
             ) : null}
             {block.testimonials.map((item, idx) => (
               <View
@@ -1455,7 +1485,7 @@ function BlockRenderer({
               block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
             )}
             {block.title ? (
-              <Text style={[styles.title, { color: elText, textAlign: 'center' }]}>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText, textAlign: 'center' }]}>
                 {t(block.title)}
               </Text>
             ) : null}
@@ -1465,6 +1495,7 @@ function BlockRenderer({
               </Text>
             ) : null}
             <Pressable
+              accessibilityRole="button"
               onPress={() => void onRequestPermission(block.permissionType)}
               style={[
                 styles.ctaButton,
@@ -1475,7 +1506,7 @@ function BlockRenderer({
                 {t(block.allowLabel)}
               </Text>
             </Pressable>
-            <Pressable onPress={() => onNext()} style={{ paddingVertical: 8 }}>
+            <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={() => onNext()} style={{ paddingVertical: 8 }}>
               <Text style={{ color: theme.textSecondary, fontSize: 15 }}>{t(block.skipLabel)}</Text>
             </Pressable>
           </View>
@@ -1485,7 +1516,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 12 }}>
             {block.headline ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -1542,7 +1573,7 @@ function BlockRenderer({
               </View>
             )}
             {block.title ? (
-              <Text style={[styles.title, { color: elText, textAlign: 'center' }]}>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText, textAlign: 'center' }]}>
                 {t(block.title)}
               </Text>
             ) : null}
@@ -1558,7 +1589,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 12 }}>
             {block.headline ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
             ) : null}
             <View style={{ gap: 8 }}>
               {block.rows.map((row) => (
@@ -1614,7 +1645,7 @@ function BlockRenderer({
               </View>
             )}
             {block.headline ? (
-              <Text style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
             ) : null}
             <View style={{ gap: 10 }}>
               {block.timeline.map((step) => (
@@ -1819,7 +1850,7 @@ function LoaderBlockView({
   return (
     <View style={{ gap: 14 }}>
       {block.title ? (
-        <Text style={[styles.title, { color: theme.textPrimary, textAlign: 'center' }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary, textAlign: 'center' }]}>
           {t(block.title)}
         </Text>
       ) : null}

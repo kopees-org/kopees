@@ -1205,3 +1205,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Loading:** Overview, Flows and Campaigns try a failed read twice more before giving up, and then say why. One failed request used to blank the page without a reason. Writes are never repeated.
 - **Sidebar and audiences:** the open item has a neutral fill and heavier text. The blue edge is gone.
+
+### Iteration 80: screen readers and an iPhone simulator check (Phase 4)
+
+- **Screen readers:** buttons, quiz options, switches, headings, inputs and the progress bar have roles, names and states. Back, Skip and Close are easier to tap.
+- **Simulator check:** five Xcode UI tests against a local API behind a proxy that breaks the network (`examples/expo-demo/device-check`).
+- **Fixed:** iOS caches responses itself. After one broken response, "not changed" answers made the broken copy look current, and an app without its own saved flow fell back until the next publish. The SDK now asks once more, with an ETag that never matches. The test failed before the fix and passes after it.
+- **The test itself:** typed addresses lost letters, and iOS answered from its cache for the API's 30 seconds, so an early run never reached the broken network. The proxy now shortens that to a second.
+- **Found, not fixed here:** `{{answers.goal}}` shows a quiz option's id ("Crafting your deep_work blueprint"), not its label.
+- **Not checked:** a real phone, Android, VoiceOver by ear, and 60 fps.
