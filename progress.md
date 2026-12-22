@@ -945,3 +945,9 @@ User feedback: show official logos wherever the app names a platform, and make t
   - `npm test`: **278 tests in 35 files pass** (new: `apps/studio/src/shell/publishShare.test.tsx`, 11 tests; members route test in `apps/api/src/auth.test.ts` for both SQL and in-memory stores).
   - Studio bundle: initial `81.2 kB` gzip, editor `188.8 kB` gzip (budget `250 kB`).
   - Playwright against an isolated zero-config API (port 8797) and Studio (5183): opening Publish sends no publish request; Esc closes and refocuses; confirming "Publish v3" sends exactly one POST and the next opening reads "Publish v4"; Share shows the no-sign-in message and closes on an outside click; no page errors.
+
+### Iteration 52: Deploy U.5–U.7; email provider decided
+
+- Deployed API `5f002a37` and Studio `ce4e9781` from `main` (`5c674e0`) after `npm run build` and `npm test` (278 tests pass). No migrations.
+- Smoke: `/health` ok, `/v1/flows/main_onboarding` 200, and the Studio bundle contains the Publish and Share popovers. Right after the deploy `/v1/auth/workspaces/:id/members` briefly answered 404 while a Durable Object still ran the old code; it answered 401 (expected without a session) within a minute.
+- The maintainer chose Cloudflare Email Service for invites. Recorded in the decisions log, with the U.7b design and the Workers Paid requirement for sending to any address, in `docs/LAUNCH_PLAN.md`.

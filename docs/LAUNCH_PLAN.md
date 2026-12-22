@@ -30,7 +30,7 @@ Last updated: 2026-12-22.
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| 2b | Studio UX v2 | 🟡 U.1–U.7 done (U.1–U.4 deployed; U.5 #71, U.6 #73 merged, not deployed; U.7 PR open, email invites waiting on a provider); U.8–U.11 next |
+| 2b | Studio UX v2 | 🟡 U.1–U.7 done and deployed (U.7 #74); U.7b email invites next, then U.8–U.11 |
 | **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 (#64), 3.2 (#65), 3.2b (#68), 3.3 reliability/evals, 3.3b live sync fix & per-screen review, 3.4 docs built & deployed (`21b8ba47` / `f0de8195`); 3.5 phase review next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -48,8 +48,8 @@ Last updated: 2026-12-22.
 - **Release:** approve or hold PR #59 "version packages" (`@kopees/core` patch, `@kopees/mcp` minor).
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
-- **U.7 invites:** choose an email-sending provider for email invites (the Publish and Share popovers are built; invites are the only part left).
-- **Deploy:** U.5–U.7 are merged or ready but not deployed to app.kopees.com yet.
+- **U.7b invites:** sending to any address through Cloudflare Email Service needs the **Workers Paid** plan on the kopees.com account (Free only sends to verified addresses), plus onboarding kopees.com as a sending domain. Confirm the plan before U.7b ships to production.
+- **Phase 3.5 sign-off:** the maintainer will sign off later.
 
 ---
 
@@ -67,6 +67,7 @@ Last updated: 2026-12-22.
 | 2026-12-22 | Agent **memory** uses Claude's memory tool (`memory_20250818`, the SDK's `betaMemoryTool` with our own handlers), stored per workspace in D1, visible and clearable in Studio. **No RAG for now:** the agent reads the flow through tools, and the block and template reference is small enough for the cached system prompt (step 3.3). Revisit RAG if a large knowledge base appears (docs, many flows per workspace). |
 | 2026-12-21 | Agent model: **`claude-opus-5-5` at `medium` effort**, overridable with `AGENT_MODEL` and `AGENT_EFFORT`. The loop runs on the Messages API inside the workspace's Durable Object (the tools act on the live draft there), with server-side refusal fallbacks on. The daily limit counts **replies (turns)**, not model calls. |
 | 2026-12-22 | **Storage split.** D1 stays the store for the control plane (accounts, sessions, workspaces, keys, agent usage): small, edge-close and serverless. Analytics events get their own store built for large append-heavy data (Phase 5b), instead of the 50,000-event cap per workspace in Durable Object storage. Which store is decided in step A.1. |
+| 2026-12-22 | **Email invites use Cloudflare Email Service** (the Worker's `send_email` binding), not a third-party provider such as Resend: no extra vendor or API key for an open-source project already on Cloudflare. Email sending sits behind a small `Mailer` interface. Self-hosters on Node with no mailer get a copyable invite link in Studio, so zero config still works. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
 
 ---
@@ -126,13 +127,23 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.4 | Collapsible Style sections; "Design" renamed "Style" | ✅ #62, deployed |
 | U.5 | Color picker v2 (Solid/Linear/Radial, HSVA, eyedropper, saved color styles) and Selection colors | ✅ #71 |
 | U.6 | Device frame headers; drag elements on the phone with snapping guides (schema change, parity checklist) | ✅ Built |
-| U.7 | Publish and Share popovers; email invites (needs an email provider) | ✅ Popovers built; email invites wait on the provider choice |
+| U.7 | Publish and Share popovers | ✅ #74, deployed |
+| U.7b | Email invites through Cloudflare Email Service (design below) | Next |
 | U.8 | Workspace home (flow cards) | Planned |
 | U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone) | Planned |
 | U.10 | A/B tests page (Setup and Results), mode ⌥2 | Planned |
 | U.11 | Analytics page (chart types, breakdowns, funnel, Ask bar), mode ⌥3 | Planned |
 
 U.5–U.11 interleave with Phase 3. U.9 Usage shows the agent quota from Phase 3.
+
+Deployed 2026-12-22: API `5f002a37`, Studio `ce4e9781` (U.5–U.7). No migrations. Smoke: `/health`, `/v1/flows/main_onboarding` 200, `/v1/auth/workspaces/:id/members` 401 without a session, and the Studio bundle includes the popovers.
+
+**U.7b design (email invites):**
+- **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.
+- **API (session, owners and admins, Origin-checked like `PATCH /v1/auth/workspaces/:id`):** create, list pending, revoke. `POST /v1/auth/invites/accept` takes the token after sign-in, checks that the signed-in verified email matches, adds the membership and writes the audit log. Rate-limited.
+- **Sending:** a `Mailer` interface. In the Worker it's the `send_email` binding (`EMAIL` in `wrangler.kopees.toml`, from `team@kopees.com`). With no binding, the create call returns the invite link and Studio shows "Copy invite link" instead of "Sent".
+- **Studio:** the Share popover gets an email field, a role picker and pending invites with Revoke. Signing in with an invite token in the URL accepts it and opens that workspace.
+- **Tests:** both auth stores, token expiry and reuse, an email mismatch, isolation, non-admins refused, and the mailer path versus the link fallback.
 
 ## Phase 3: AI chat agent in Studio ▶
 
