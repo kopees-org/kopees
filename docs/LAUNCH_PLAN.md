@@ -225,7 +225,7 @@ Studio was hard to follow: pages hid in a menu, two places decided what goes liv
 | N.2 ✅ | **Sidebar** on every page but the editor, real links, and browser Back. | Every page is one click away, by mouse or keyboard |
 | N.3 ✅ | **Campaigns:** a list, and a page per campaign with its audiences (Flows, Results, Settings). | A new placement with two flows and an iOS audience goes live without leaving Campaigns |
 | N.4 ✅ | **Flows** replaces Home: a library with one status per flow. "Make live" and "Split users" go. | One place decides what people see |
-| N.5 | **Overview:** starts, completions, rate, campaigns and recent flows. | A new workspace sees what to do first |
+| N.5 ✅ | **Overview:** starts, completions, rate, campaigns and recent flows. | A new workspace sees what to do first |
 | N.6 | **Finish:** unused code out, accessibility pass. | No serious axe issues on any page |
 
 **U.7b design (email invites):**

@@ -1,0 +1,255 @@
+/* Overview (DESIGN.md → Studio UX v2). Builds on home-, campaigns- and analytics-page.css. */
+
+.overview {
+  gap: 24px;
+}
+
+.overview .modal-sub {
+  margin: -12px 0 0;
+  font-size: 12px;
+}
+
+/* The series color of analytics-page.css, one step per interface. */
+.tiles {
+  --series-1: #0099ff;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+[data-studio-theme='light'] .tiles {
+  --series-1: #0080d6;
+}
+
+.tiles[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.tile,
+.recent li {
+  position: relative;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.tile {
+  padding: 16px 18px;
+}
+
+.tile:hover,
+.recent li:hover {
+  border-color: var(--border-strong);
+}
+
+.tile :is(h2, p) {
+  margin: 0;
+}
+
+.tile h2 {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tile-value {
+  margin-top: 6px !important;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.tile-change {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tile svg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin-top: 14px;
+}
+
+.tile-line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tile-end {
+  fill: var(--series);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+
+/* The whole card is the target; only its title is a link. */
+:is(.tile-open, .recent-open) {
+  color: var(--text);
+  text-decoration: none;
+}
+
+:is(.tile-open, .recent-open)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+:is(.tile-open, .recent-open):focus-visible {
+  outline: none;
+}
+
+.tile:has(.tile-open:focus-visible),
+.recent li:has(.recent-open:focus-visible) {
+  outline: 2px solid var(--accent-bright);
+}
+
+.overview-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.overview-part > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.overview-part h2,
+.setup h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.overview-part > header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.overview-part > header a:hover {
+  color: var(--text);
+}
+
+.overview-part .modal-sub {
+  margin: 0;
+}
+
+.campaign-table.overview-campaigns :is(th, td):nth-child(n + 2) {
+  text-align: right;
+}
+
+/* On a phone, the numbers matter more than how many flows there are. */
+@media (max-width: 600px) {
+  .overview-campaigns :is(th, td):nth-child(2) {
+    display: none;
+  }
+
+  .campaign-table.overview-campaigns :is(th, td) {
+    padding-inline: 10px;
+  }
+}
+
+.recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent li {
+  padding: 14px;
+}
+
+.recent .flow-thumb {
+  display: grid;
+  place-items: center;
+  margin-bottom: 12px;
+}
+
+.recent :is(h3, p) {
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.setup {
+  max-width: 760px;
+  padding: 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.setup > p,
+.setup li p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.setup ol {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border-soft);
+}
+
+.setup li > div {
+  flex: 1 1 200px;
+}
+
+.setup h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.setup li.done h3 {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.setup-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  font-size: 12px;
+}
+
+.setup .done .setup-mark {
+  border-color: var(--ok);
+}
+
+.setup li > a {
+  min-height: 32px;
+  text-decoration: none;
+}
