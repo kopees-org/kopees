@@ -247,18 +247,27 @@ export function selectWeightedVariant<T extends { id: string; weight: number }>(
  * The flow a person gets on a placement: from the first running campaign that's for their
  * platform, or else from the placement's own split. Each campaign shuffles people anew, so
  * being in B of one says nothing about the next.
+ *
+ * `has` says whether the person already got a flow from a campaign (null: from the split).
+ * They keep it while it still gets users there, so a new split only applies to new people.
  */
 export function chooseVariant(
   config: PlacementConfig,
   userId: string,
   platform: string | undefined,
+  has: (variantId: string, campaignId: string | null) => boolean = () => false,
 ): { variant: ExperimentVariant; campaignId: string | null } {
   for (const { id, audience, shares } of config.campaigns ?? []) {
     if (audience !== 'all' && audience !== platform) continue;
     const variants = config.variants.filter((v) => (shares[v.id] ?? 0) > 0).map((v) => ({ id: v.id, weight: shares[v.id]!, variant: v }));
-    if (variants.length > 0) return { variant: selectWeightedVariant(variants, userId, id).variant, campaignId: id };
+    if (variants.length > 0) {
+      const kept = variants.find((v) => has(v.id, id));
+      return { variant: (kept ?? selectWeightedVariant(variants, userId, id)).variant, campaignId: id };
+    }
   }
-  return { variant: selectWeightedVariant(variantsForPlatform(config.variants, platform), userId, config.placement), campaignId: null };
+  const split = variantsForPlatform(config.variants, platform);
+  const kept = split.find((v) => v.weight > 0 && has(v.id, null));
+  return { variant: kept ?? selectWeightedVariant(split, userId, config.placement), campaignId: null };
 }
 
 /**

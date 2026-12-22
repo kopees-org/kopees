@@ -1092,3 +1092,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Tests from before campaigns** can still only be ended.
 - **Verified:** in a headless browser against the local API: two campaigns on one placement, reorder, pause, resume, end and make live, with the rules apps get checked after each; dark, light and phone width.
 - **Limits:** audiences are everyone, iOS or Android. A campaign can't be edited after it starts.
+
+### Iteration 66: People keep their flow (step C.4)
+
+- **Serving:** the ETag an SDK sends for its cached flow says which flow, and which campaign, the person got before. They keep it while it still gets users there. So a split that goes from 50/50 to 25/75 moves nobody, in a campaign or in the placement's own split, and this works with SDKs already in apps. Nothing about people is stored.
+- **They still move when** their flow gets no users, when an earlier campaign takes them, or when their campaign ends.
+- **Campaign split:** `PUT /v1/studio/tests/:id/shares` and "Change split" in Studio, for the campaign's own flows.
+- **MCP:** `list_campaigns`, `start_campaign`, `update_campaign`, `end_campaign` (44 tools). All but the list need `confirm: true`. The Studio AI agent can't use them.
+- **Limits:** a person who reinstalls, or whose app clears its storage, is new. On SDKs that don't send `campaignId`, someone who kept their flow after a split change may be missed in the campaign's results.

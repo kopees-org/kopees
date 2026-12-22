@@ -3,6 +3,7 @@ import {
   buildFlowTemplate,
   type CreateDraftInput,
   type FlowDraftSummary,
+  type CampaignsAdapter,
   type FlowLibraryAdapter,
   type PublishedInfo,
   type TrafficInput,
@@ -199,6 +200,15 @@ export class FlowLibrary implements FlowLibraryAdapter {
   async setTraffic(placement: string, traffic: TrafficInput): Promise<void> {
     await this.tests.setTraffic(placement, traffic);
   }
+
+  readonly campaigns: CampaignsAdapter = {
+    list: () => this.tests.list(),
+    start: (input) => this.tests.start({ ...input, platform: input.platform ?? 'all', goal: input.goal ?? { type: 'completed' } }),
+    setPaused: (id, paused) => this.tests.setPaused(id, paused),
+    setShares: (id, shares) => this.tests.setShares(id, shares),
+    reorder: (placement, ids) => this.tests.reorder(placement, ids),
+    end: (id, winner) => this.tests.end(id, winner),
+  };
 
   /** Follows the current flow, across `open`. Returns the unsubscribe function. */
   followCurrent(listener: (event: WorkspaceEvent) => void): () => void {

@@ -52,6 +52,7 @@ import {
 } from './catalog.js';
 import type {
   AgentActivityEntry,
+  CampaignsAdapter,
   FlowLibraryAdapter,
   McpToolCatalogItem,
   McpToolCategory,
@@ -268,8 +269,20 @@ function requireLibrary(library: FlowLibraryAdapter | undefined): FlowLibraryAda
   return library;
 }
 
+function requireCampaigns(library: FlowLibraryAdapter | undefined): CampaignsAdapter {
+  const { campaigns } = requireLibrary(library);
+  if (!campaigns) throw new Error('This server has no campaigns. Update the Kopees API.');
+  return campaigns;
+}
+
+function requireYes(confirm: boolean): void {
+  if (!confirm) throw new Error('Campaign change blocked by safety guardrail: pass confirm: true once the person agrees.');
+}
+
+const ConfirmInput = z.boolean().describe('Must be true. The person agreed to this exact change');
+
 /** Tools about the library itself. The others take an optional `draftId` to pick a flow. */
-export const LIBRARY_TOOL_NAMES: ReadonlySet<string> = new Set(['list_flows', 'create_flow', 'open_flow', 'archive_flow', 'set_flow_traffic']);
+export const LIBRARY_TOOL_NAMES: ReadonlySet<string> = new Set(['list_flows', 'create_flow', 'open_flow', 'archive_flow', 'set_flow_traffic', 'list_campaigns', 'start_campaign', 'update_campaign', 'end_campaign']);
 
 export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   // =========================================================================
@@ -423,6 +436,107 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       if (!confirm) throw new Error('Traffic change blocked by safety guardrail: pass confirm: true once the person agrees.');
       await requireLibrary(library).setTraffic(placement, traffic);
       return { summary: `Set the traffic split on "${placement}"`, data: { placement, ...traffic } };
+    },
+  }),
+
+  defineTool({
+    name: 'list_campaigns',
+    title: 'List Campaigns',
+    category: 'flow',
+    safetyLevel: 'read_only',
+    description:
+      "List the workspace's campaigns (A/B tests) with their results. Open ones come first, in the order apps check them: a person gets the first running campaign on the placement that's for their platform, or else the placement's normal split. The first variant is the control. Don't name a winner while the verdict is collecting.",
+    inputSchema: z.object({ placement: z.string().min(1).max(64).optional().describe('Only campaigns on this placement') }),
+    exampleArgs: {},
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async ({ placement }, _adapter, _actor, library) => {
+      const campaigns = (await requireCampaigns(library).list()).filter((c) => !placement || c.placement === placement);
+      return { summary: `${campaigns.length} campaign${campaigns.length === 1 ? '' : 's'}`, data: { campaigns } };
+    },
+  }),
+
+  defineTool({
+    name: 'start_campaign',
+    title: 'Start Campaign',
+    category: 'flow',
+    safetyLevel: 'guarded_publish',
+    description:
+      'Start a campaign (A/B test) between published flows of one placement. Changes what live apps show, so it requires confirm: true: ask the person first. It is checked after the campaigns already on the placement, so an earlier one for the same people keeps them: use update_campaign to move it.',
+    inputSchema: z.object({
+      confirm: ConfirmInput,
+      name: z.string().trim().min(1).max(100),
+      placement: z.string().min(1).max(64).describe('SDK placement key'),
+      controlId: z.string().min(1).max(64).describe('variantId the others are compared with, usually the live flow'),
+      shares: SharesInput.describe('Whole percentages by variantId that add up to 100, for example { "control": 50, "flow_2": 50 }'),
+      platform: z.enum(['all', 'ios', 'android']).default('all').describe("Who it's for"),
+      goalScreenId: z.string().min(1).max(64).optional().describe('Count people who reach this screen. Left out, people who finish the flow'),
+    }),
+    exampleArgs: { confirm: true, name: 'Short or long quiz', placement: 'main_onboarding', controlId: 'control', shares: { control: 50, flow_2: 50 } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async ({ confirm, goalScreenId, ...input }, _adapter, _actor, library) => {
+      requireYes(confirm);
+      const goal = goalScreenId ? { type: 'screen' as const, screenId: goalScreenId } : { type: 'completed' as const };
+      const campaign = await requireCampaigns(library).start({ ...input, goal });
+      return { summary: `Started "${campaign.name}" on "${campaign.placement}"`, data: { campaign } };
+    },
+  }),
+
+  defineTool({
+    name: 'update_campaign',
+    title: 'Update Campaign',
+    category: 'flow',
+    safetyLevel: 'guarded_publish',
+    description:
+      "Pause or resume a campaign, change its split, or move it in the placement's order. One change per call. Changes what live apps show, so it requires confirm: true: ask the person first. After a new split, people keep the flow they already have, and new people get the new split.",
+    inputSchema: z.object({
+      confirm: ConfirmInput,
+      campaignId: z.string().min(1).max(64),
+      paused: z.boolean().optional().describe('true pauses, false resumes'),
+      shares: SharesInput.optional().describe('New whole percentages for the same flows, adding up to 100'),
+      position: z.number().int().min(1).optional().describe('New place in the order; 1 is checked first'),
+    }),
+    exampleArgs: { confirm: true, campaignId: 'test_1a2b3c', paused: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async ({ confirm, campaignId, paused, shares, position }, _adapter, _actor, library) => {
+      requireYes(confirm);
+      const campaigns = requireCampaigns(library);
+      if ([paused, shares, position].filter((x) => x !== undefined).length !== 1) throw new Error('Pass exactly one of paused, shares or position');
+      if (paused !== undefined) {
+        const campaign = await campaigns.setPaused(campaignId, paused);
+        return { summary: `${paused ? 'Paused' : 'Resumed'} "${campaign.name}"`, data: { campaign } };
+      }
+      if (shares) {
+        const campaign = await campaigns.setShares(campaignId, shares);
+        return { summary: `Changed the split of "${campaign.name}"`, data: { campaign } };
+      }
+      const all = await campaigns.list();
+      const campaign = all.find((c) => c.id === campaignId && c.campaign && !c.endedAt);
+      if (!campaign) throw new Error('No open campaign has this id');
+      const ids = all.filter((c) => c.placement === campaign.placement && c.campaign && !c.endedAt && c.id !== campaignId).map((c) => c.id);
+      ids.splice(position! - 1, 0, campaignId);
+      await campaigns.reorder(campaign.placement, ids);
+      return { summary: `Moved "${campaign.name}" to place ${ids.indexOf(campaignId) + 1}`, data: { placement: campaign.placement, order: ids } };
+    },
+  }),
+
+  defineTool({
+    name: 'end_campaign',
+    title: 'End Campaign',
+    category: 'flow',
+    safetyLevel: 'guarded_publish',
+    description:
+      "End a campaign for good. It keeps its results, and its people get the next campaign that's for them, or the placement's normal split. With winner, that flow also gets the normal split for everyone the campaign was for. Changes what live apps show, so it requires confirm: true: ask the person first.",
+    inputSchema: z.object({
+      confirm: ConfirmInput,
+      campaignId: z.string().min(1).max(64),
+      winner: z.string().min(1).max(64).optional().describe('variantId to make live'),
+    }),
+    exampleArgs: { confirm: true, campaignId: 'test_1a2b3c' },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    handler: async ({ confirm, campaignId, winner }, _adapter, _actor, library) => {
+      requireYes(confirm);
+      const campaign = await requireCampaigns(library).end(campaignId, winner);
+      return { summary: `Ended "${campaign.name}"${winner ? ` and made "${winner}" live` : ''}`, data: { campaign } };
     },
   }),
 

@@ -4,6 +4,7 @@ import {
   type AgentActivityEntry,
   type CreateDraftInput,
   type FlowDraftSummary,
+  type CampaignSummary,
   type FlowLibraryAdapter,
   type TrafficInput,
   type PlacementSummary,
@@ -52,6 +53,17 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
       const init = { method: 'PUT', body: JSON.stringify(traffic) };
       await this.requireApi(`/v1/studio/placements/${encodeURIComponent(placement)}/traffic`, init);
     },
+    campaigns: {
+      list: async () => (await this.requireApi<{ tests: CampaignSummary[] }>('/v1/studio/tests')).tests,
+      start: (input) => this.changeCampaign('', 'POST', input),
+      setPaused: (id, paused) => this.changeCampaign(`/${encodeURIComponent(id)}/${paused ? 'pause' : 'resume'}`, 'POST', {}),
+      setShares: (id, shares) => this.changeCampaign(`/${encodeURIComponent(id)}/shares`, 'PUT', { shares }),
+      reorder: async (placement, ids) => {
+        const init = { method: 'PUT', body: JSON.stringify({ ids }) };
+        await this.requireApi(`/v1/studio/placements/${encodeURIComponent(placement)}/campaign-order`, init);
+      },
+      end: (id, winner) => this.changeCampaign(`/${encodeURIComponent(id)}/end`, 'POST', { winner }),
+    },
     draft: async (draftId) => {
       const adapter = new HttpBridgeWorkspaceAdapter({ ...this.options, draftId });
       await adapter.requireApi('/v1/workspace'); // An unknown flow fails here, before any edit.
@@ -62,6 +74,11 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
   private async changeDraft(path: string, method: string, body: object): Promise<FlowDraftSummary> {
     const init = { method, body: JSON.stringify(body) };
     return (await this.requireApi<{ draft: FlowDraftSummary }>(`/v1/studio/drafts${path}`, init)).draft;
+  }
+
+  private async changeCampaign(path: string, method: string, body: object): Promise<CampaignSummary> {
+    const init = { method, body: JSON.stringify(body) };
+    return (await this.requireApi<{ test: CampaignSummary }>(`/v1/studio/tests${path}`, init)).test;
   }
 
   private async requireApi<T>(path: string, init?: RequestInit): Promise<T> {
