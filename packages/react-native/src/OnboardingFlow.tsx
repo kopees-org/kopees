@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -586,77 +587,80 @@ export function OnboardingFlow({
         </View>
       </View>
 
-      {/* A new one for each screen, so every screen starts at the top. */}
-      <ScrollView
-        key={resolvedScreen.id}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Animated.View
-          style={{
-            flex: 1,
-            justifyContent,
-            opacity: fadeAnim,
-            transform: [{ translateX }, { translateY }, { scale: scaleAnim }],
-            gap: resolvedScreen.contentGap ?? 12,
-          }}
+      {/* Keeps the button above the iPhone keyboard. On Android, the app's window setting decides. */}
+      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* A new one for each screen, so every screen starts at the top. */}
+        <ScrollView
+          key={resolvedScreen.id}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          {bodyBlocks.map((block) => (
-            <MemoBlock key={block.id} block={block} inSlot="body" {...blockProps} />
-          ))}
-        </Animated.View>
-      </ScrollView>
+          <Animated.View
+            style={{
+              flex: 1,
+              justifyContent,
+              opacity: fadeAnim,
+              transform: [{ translateX }, { translateY }, { scale: scaleAnim }],
+              gap: resolvedScreen.contentGap ?? 12,
+            }}
+          >
+            {bodyBlocks.map((block) => (
+              <MemoBlock key={block.id} block={block} inSlot="body" {...blockProps} />
+            ))}
+          </Animated.View>
+        </ScrollView>
 
-      {(!resolvedScreen.hideCta || footerBlocks.length > 0) && (
-        <View style={[styles.footer, { gap: 10 }]}>
-          {!resolvedScreen.hideCta && (
-            <AnimatedElementWrapper
-              animation={ctaStyle?.animation}
-              triggerKey={resolvedScreen.id}
-            >
-              <Pressable
-                accessibilityRole="button"
-                disabled={!canContinue}
-                onPress={() => handleNext()}
-                style={({ pressed }) => [
-                  styles.ctaButton,
-                  {
-                    backgroundColor: ctaStyle?.backgroundColor ?? theme.primary,
-                    borderRadius: ctaStyle?.cornerRadius ?? theme.radius,
-                    height: ctaStyle?.heightPx ?? 52,
-                    alignSelf: ctaAlignSelf,
-                    width:
-                      ctaStyle?.widthMode === 'fixed' && ctaStyle.widthPx
-                        ? ctaStyle.widthPx
-                        : ctaStyle?.widthMode === 'hug'
-                          ? undefined
-                          : '100%',
-                    paddingHorizontal: ctaStyle?.widthMode === 'hug' ? 28 : 16,
-                    transform: [
-                      { translateX: ctaStyle?.offsetX ?? 0 },
-                      { translateY: ctaStyle?.offsetY ?? 0 },
-                      ...(pressed &&
-                      (ctaStyle?.animation?.tapEffect === 'scale' ||
-                        ctaStyle?.animation?.tapEffect === 'bounce')
-                        ? [{ scale: ctaStyle.animation.tapEffect === 'bounce' ? 0.93 : 0.96 }]
-                        : []),
-                    ],
-                    opacity:
-                      ((ctaStyle?.opacity ?? 100) / 100) * (!canContinue ? 0.45 : pressed ? 0.88 : 1),
-                  },
-                ]}
+        {(!resolvedScreen.hideCta || footerBlocks.length > 0) && (
+          <View style={[styles.footer, { gap: 10 }]}>
+            {!resolvedScreen.hideCta && (
+              <AnimatedElementWrapper
+                animation={ctaStyle?.animation}
+                triggerKey={resolvedScreen.id}
               >
-                <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
-                  {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels)}
-                </Text>
-              </Pressable>
-            </AnimatedElementWrapper>
-          )}
-          {footerBlocks.map((block) => (
-            <MemoBlock key={block.id} block={block} inSlot="footer" {...blockProps} />
-          ))}
-        </View>
-      )}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!canContinue}
+                  onPress={() => handleNext()}
+                  style={({ pressed }) => [
+                    styles.ctaButton,
+                    {
+                      backgroundColor: ctaStyle?.backgroundColor ?? theme.primary,
+                      borderRadius: ctaStyle?.cornerRadius ?? theme.radius,
+                      height: ctaStyle?.heightPx ?? 52,
+                      alignSelf: ctaAlignSelf,
+                      width:
+                        ctaStyle?.widthMode === 'fixed' && ctaStyle.widthPx
+                          ? ctaStyle.widthPx
+                          : ctaStyle?.widthMode === 'hug'
+                            ? undefined
+                            : '100%',
+                      paddingHorizontal: ctaStyle?.widthMode === 'hug' ? 28 : 16,
+                      transform: [
+                        { translateX: ctaStyle?.offsetX ?? 0 },
+                        { translateY: ctaStyle?.offsetY ?? 0 },
+                        ...(pressed &&
+                        (ctaStyle?.animation?.tapEffect === 'scale' ||
+                          ctaStyle?.animation?.tapEffect === 'bounce')
+                          ? [{ scale: ctaStyle.animation.tapEffect === 'bounce' ? 0.93 : 0.96 }]
+                          : []),
+                      ],
+                      opacity:
+                        ((ctaStyle?.opacity ?? 100) / 100) * (!canContinue ? 0.45 : pressed ? 0.88 : 1),
+                    },
+                  ]}
+                >
+                  <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
+                    {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels)}
+                  </Text>
+                </Pressable>
+              </AnimatedElementWrapper>
+            )}
+            {footerBlocks.map((block) => (
+              <MemoBlock key={block.id} block={block} inSlot="footer" {...blockProps} />
+            ))}
+          </View>
+        )}
+      </KeyboardAvoidingView>
     </SafeAreaView>
     </ReduceMotionContext.Provider>
   );
@@ -1906,6 +1910,7 @@ const styles = StyleSheet.create({
   topBtnText: { fontSize: 15, fontWeight: '500' },
   progressTrack: { flex: 1, height: 6, borderRadius: 999, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 999 },
+  body: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: 22, paddingVertical: 20 },
   hero: { gap: 14 },
   badge: {
