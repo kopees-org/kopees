@@ -1100,3 +1100,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Campaign split:** `PUT /v1/studio/tests/:id/shares` and "Change split" in Studio, for the campaign's own flows.
 - **MCP:** `list_campaigns`, `start_campaign`, `update_campaign`, `end_campaign` (44 tools). All but the list need `confirm: true`. The Studio AI agent can't use them.
 - **Limits:** a person who reinstalls, or whose app clears its storage, is new. On SDKs that don't send `campaignId`, someone who kept their flow after a split change may be missed in the campaign's results.
+
+### Iteration 67: SDK loading speed and reliability (Phase 4, part 1)
+
+- **Within the limit, always:** `loadFlow` used to wait for storage with no time limit, then for the network, then for the flow to be saved. Now `timeoutMs` covers all of it. Slow storage gets half the time, and the request goes out without it; a saved copy that arrives later still replaces a failed request. Saving isn't waited for.
+- **One request** when a placement is asked for twice at once (React StrictMode does this).
+- **Images** of every screen that can come next load early, one step ahead, at the exact address the renderer uses.
+- **Host callbacks:** a permission callback that throws counts as denied, and a second tap while the dialog is up doesn't skip a screen. Errors from haptics and from opening links are ignored.
+- **New optional prop** `renderLoading`.
+- **Not checked:** a real phone, a throttled network, and how much faster it feels.

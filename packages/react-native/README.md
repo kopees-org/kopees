@@ -31,7 +31,7 @@ export function Onboarding() {
 }
 ```
 
-Optional props include `publishableKey` (a `kp_pub_…` key from Studio → Connect app; it can only read flows and send analytics, so it's safe to ship), `appVersion` (shown in Studio's live status), `debug`, `storage` (for example AsyncStorage, to cache flows), `onHaptic`, `onRequestPermission`, `renderLottie`, `customScreens`, `userAttributes`, `colorScheme` and `timeoutMs`. For lower-level use there is `KopeesClient`, which fetches a flow with the same cache and fallback logic.
+Optional props include `publishableKey` (a `kp_pub_…` key from Studio → Connect app; it can only read flows and send analytics, so it's safe to ship), `appVersion` (shown in Studio's live status), `debug`, `storage` (for example AsyncStorage, to cache flows), `onHaptic`, `onRequestPermission`, `renderLottie`, `customScreens`, `userAttributes`, `colorScheme`, `timeoutMs` and `renderLoading` (shown while the flow loads, for `timeoutMs` at most). For lower-level use there is `KopeesClient`, which fetches a flow with the same cache and fallback logic.
 
 ## Check your setup
 
