@@ -1076,3 +1076,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Behavior changes:** ending a test without a winner returns people to the split. Changing the split by hand no longer ends a test. A flow in a running test can't be archived.
 - **Upgrade:** tests started before this finish the way they worked, and can't be paused.
 - **Limits:** a flow's results still mix its campaigns and the split, so this waits for C.2 before it's deployed. Studio still starts one test per placement, until C.3.
+
+### Iteration 64: Results per campaign (step C.2)
+
+- **Serving:** the flow response has `campaignId` (null when the placement's split chose), and the ETag includes it, so a phone notices when the same flow starts coming from another campaign.
+- **SDK:** keeps `campaignId` with the cached flow and sends it with every event of that placement. No change for host apps.
+- **API:** counts people per campaign, next to the counts per flow (`campaign_counts`, migration `0012_campaign_counts.sql`; a table in the Durable Object). A test's results come from its own counts, so two campaigns can share a flow. Ids that aren't an open campaign of the placement are ignored; a paused campaign still counts people who already have its flow.
+- **Older SDKs:** the campaign is worked out the way the flow was chosen, and counts only when it gives the flow the person has. Right after someone reorders or edits campaigns, a person on an old SDK may be missed or counted in the new one.
+- **Limits:** events that arrive after a campaign ends count for the flow, not the campaign.

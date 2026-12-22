@@ -131,7 +131,8 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
     return c.json({ error: 'Placement not found' }, 404);
   }
 
-  const { flow } = chooseVariant({ ...config, placement }, userId, platformOf((name) => c.req.header(name))).variant;
+  const { variant, campaignId } = chooseVariant({ ...config, placement }, userId, platformOf((name) => c.req.header(name)));
+  const { flow } = variant;
 
   if (Number.isFinite(maxSchemaVersion) && flow.schemaVersion > maxSchemaVersion) {
     return c.json(
@@ -143,7 +144,8 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
     );
   }
 
-  const etag = `W/"${placement}-${flow.variantId}-v${flow.version}"`;
+  // The campaign is part of the answer: the same flow from another campaign is a new response.
+  const etag = `W/"${placement}-${flow.variantId}-v${flow.version}${campaignId ? `-${campaignId}` : ''}"`;
   const ifNoneMatch = c.req.header('If-None-Match');
 
   c.header('ETag', etag);
@@ -157,7 +159,7 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
     return c.body(null, 304);
   }
 
-  return c.json({ flow });
+  return c.json({ flow, campaignId });
 }
 
 /**

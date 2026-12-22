@@ -109,3 +109,43 @@ describe('verifyKopeesSetup', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[Kopees\] ✗/));
   });
 });
+
+describe('campaigns', () => {
+  const memory = () => {
+    const map = new Map<string, string>();
+    return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+  };
+  /** The campaignId of the event sent after loading, or 'absent'. */
+  async function sent(responses: Array<() => Response>, variantId = DEMO_FLOW.variantId, storage = memory()) {
+    let body = '';
+    for (const respond of responses) {
+      stubFetch((url, init) => {
+        if (!url.includes('/v1/events')) return respond();
+        body = String(init.body);
+        return new Response(null, { status: 202 });
+      });
+      const client = new KopeesClient({ userId: 'u1', storage });
+      await client.loadFlow('main', DEMO_FLOW);
+      client.track({ event: 'flow_started', flowId: 'f', variantId, placement: 'main' });
+      await client.flush();
+    }
+    const [event] = (JSON.parse(body) as { events: Array<Record<string, unknown>> }).events;
+    return 'campaignId' in event! ? event.campaignId : 'absent';
+  }
+  const ok = (extra: object) => () => new Response(JSON.stringify({ flow: DEMO_FLOW, ...extra }), { status: 200, headers: { ETag: 'W/"x"' } });
+  const notModified = () => new Response(null, { status: 304 });
+  const down = () => new Response('{}', { status: 500 });
+
+  it('sends back the campaign the flow came from, also when the flow comes from the cache', async () => {
+    expect(await sent([ok({ campaignId: 'c1' })])).toBe('c1');
+    expect(await sent([ok({ campaignId: 'c1' }), notModified])).toBe('c1');
+    expect(await sent([ok({ campaignId: 'c1' }), down])).toBe('c1');
+    expect(await sent([ok({ campaignId: null })])).toBeNull();
+  });
+
+  it('says no campaign for the bundled flow, and nothing for servers without campaigns', async () => {
+    expect(await sent([down])).toBeNull();
+    expect(await sent([ok({})])).toBe('absent');
+    expect(await sent([ok({ campaignId: 'c1' })], 'another-flow')).toBe('absent');
+  });
+});

@@ -1,4 +1,4 @@
-import type { AnalyticsEvent, PlacementConfig, SplitPlatform } from '@kopees/core';
+import { chooseVariant, type AnalyticsEvent, type PlacementConfig, type SplitPlatform } from '@kopees/core';
 import type { FunnelStepMetric, VariantFunnel } from './store.js';
 
 /** Where a person was first counted. Anything that isn't iOS or Android is `other`. */
@@ -28,9 +28,44 @@ export interface DailyCount extends FunnelCount {
   day: string;
 }
 
+/** People who reached a step because a campaign gave them the flow. */
+export interface CampaignCount extends FunnelCount {
+  campaignId: string;
+}
+
+/**
+ * Says which campaign each event belongs to. New SDKs send it back; it counts only when the
+ * campaign is open on that placement. For older SDKs it's worked out the way the flow was
+ * chosen, and only when that gives the flow the person has.
+ */
+export async function attributeEvents(
+  batch: AnalyticsEvent[],
+  configs: PlacementConfig[],
+  platform: FunnelPlatform,
+  /** Ids of a placement's campaigns that haven't ended. Paused ones aren't in the config. */
+  openCampaigns: (placement: string) => Promise<ReadonlySet<string>>,
+): Promise<AnalyticsEvent[]> {
+  const byPlacement = new Map(configs.map((c) => [c.placement, c]));
+  const open = new Map<string, ReadonlySet<string>>();
+  const out: AnalyticsEvent[] = [];
+  for (const { campaignId, ...event } of batch) {
+    const config = byPlacement.get(event.placement);
+    let id: string | null = null;
+    if (campaignId === undefined) {
+      const chosen = config?.campaigns ? chooseVariant(config, event.userId, platform) : undefined;
+      if (chosen?.variant.id === event.variantId) id = chosen.campaignId;
+    } else if (campaignId !== null && config) {
+      if (!open.has(event.placement)) open.set(event.placement, await openCampaigns(event.placement));
+      if (open.get(event.placement)!.has(campaignId)) id = campaignId;
+    }
+    out.push(id ? { ...event, campaignId: id } : event);
+  }
+  return out;
+}
+
 export const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
 
-type FunnelHit = FunnelStep & { userId: string; timestamp: number };
+type FunnelHit = FunnelStep & { userId: string; timestamp: number; campaignId?: string | null };
 
 /**
  * The steps a batch reached. Only published flows and their screens count: anyone holding an
@@ -42,11 +77,11 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
       c.variants.map((v) => [JSON.stringify([c.placement, v.id]), new Set(v.flow.screens.map((s) => s.id))] as const),
     ),
   );
-  return batch.flatMap(({ placement, variantId, event, screenId = '', userId, timestamp }): FunnelHit[] => {
+  return batch.flatMap(({ placement, variantId, event, screenId = '', userId, timestamp, campaignId }): FunnelHit[] => {
     const screens = flows.get(JSON.stringify([placement, variantId]));
     if (!screens) return [];
-    if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId, timestamp }] : [];
-    if (event === 'flow_started' || event === 'flow_completed') return [{ placement, variantId, event, screenId: '', userId, timestamp }];
+    if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId, timestamp, campaignId }] : [];
+    if (event === 'flow_started' || event === 'flow_completed') return [{ placement, variantId, event, screenId: '', userId, timestamp, campaignId }];
     return [];
   });
 }
