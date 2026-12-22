@@ -783,9 +783,14 @@ export function App() {
       })
         .then(async (res) => {
           if (!res.ok) return;
-          const snap = (await res.json()) as { revision?: number };
-          if (typeof snap.revision === 'number' && activeDraft() === target) {
-            lastRemoteRevisionRef.current = Math.max(lastRemoteRevisionRef.current, snap.revision);
+          const snap = (await res.json()) as { revision?: number; flow?: Flow };
+          if (typeof snap.revision !== 'number' || activeDraft() !== target) return;
+          lastRemoteRevisionRef.current = Math.max(lastRemoteRevisionRef.current, snap.revision);
+          // The server keeps each flow in its own slot, so it can answer with another one.
+          const saved = snap.flow;
+          if (saved && (saved.variantId !== flow.variantId || saved.placement !== flow.placement)) {
+            const { placement, variantId } = saved;
+            setHistory((h) => ({ ...h, present: { ...h.present, placement, variantId } }));
           }
         })
         .catch(() => {
@@ -1969,7 +1974,7 @@ export function App() {
     setPublishing(true);
     setToast({ kind: 'idle', msg: '' });
     try {
-      const res = await apiFetch(`/v1/studio/placements/${encodeURIComponent(flow.placement)}/publish`, {
+      const res = await apiFetch(draftPath(`/v1/studio/placements/${encodeURIComponent(flow.placement)}/publish`, activeDraft()), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1982,9 +1987,10 @@ export function App() {
       }
       const data = (await res.json()) as {
         placement: { variants: Array<{ flow: Flow }> };
+        variantId?: string;
       };
       const published = data.placement.variants.find(
-        (v) => v.flow.variantId === flow.variantId,
+        (v) => v.flow.variantId === (data.variantId ?? flow.variantId),
       )?.flow;
       if (published) {
         setHistory((h) => ({ ...h, present: published }));

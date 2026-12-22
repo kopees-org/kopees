@@ -70,6 +70,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
   private activity: AgentActivityEntry[] = [];
   private listeners = new Set<WorkspaceListener>();
   private changeHandler: (() => void) | null = null;
+  private slotGuard: ((next: Flow) => Flow | Promise<Flow>) | null = null;
 
   constructor(
     private readonly repo: FlowRepository,
@@ -112,6 +113,19 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
   /** Persistence hook: called after every state mutation (not counted as a connected Studio). */
   setChangeHandler(handler: (() => void) | null): void {
     this.changeHandler = handler;
+  }
+
+  /** Checks every flow before it becomes the draft (FlowLibrary keeps it off other flows' slots). */
+  setSlotGuard(guard: (next: Flow) => Flow | Promise<Flow>): void {
+    this.slotGuard = guard;
+  }
+
+  /** Gives the draft another variant on its placement, without an undo step. */
+  async moveToVariant(variantId: string): Promise<void> {
+    this.present = { ...this.present, variantId };
+    this.revision += 1;
+    const snapshot = await this.getSnapshot();
+    this.emit({ type: 'workspace_updated', source: 'mcp', actor: 'kopees', summary: 'Separated this flow from another one', snapshot });
   }
 
   getSubscriberCount(): number {
@@ -166,6 +180,8 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
       pushHistory?: boolean;
     },
   ): Promise<WorkspaceSnapshot> {
+    const allowed = this.slotGuard?.(nextFlow) ?? nextFlow;
+    nextFlow = allowed instanceof Promise ? await allowed : allowed;
     if (options.pushHistory !== false) {
       this.past = [...this.past.slice(-49), structuredClone(this.present)];
       this.future = [];
@@ -258,7 +274,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
     if (this.past.length === 0) {
       return { changed: false, snapshot: await this.getSnapshot() };
     }
-    const previous = this.past[this.past.length - 1]!;
+    const previous = (await this.slotGuard?.(this.past[this.past.length - 1]!)) ?? this.past[this.past.length - 1]!;
     this.future = [structuredClone(this.present), ...this.future];
     this.past = this.past.slice(0, -1);
     this.present = previous;
@@ -278,7 +294,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
     if (this.future.length === 0) {
       return { changed: false, snapshot: await this.getSnapshot() };
     }
-    const next = this.future[0]!;
+    const next = (await this.slotGuard?.(this.future[0]!)) ?? this.future[0]!;
     this.past = [...this.past, structuredClone(this.present)];
     this.future = this.future.slice(1);
     this.present = next;
@@ -295,6 +311,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
   }
 
   async publishOta(flow: Flow, placement: string, actor = 'mcp-agent') {
+    flow = (await this.slotGuard?.({ ...flow, placement })) ?? flow;
     const config = await this.repo.saveFlow(placement, flow, flow.variantId);
     const saved = config.variants.find((v) => v.id === flow.variantId)?.flow ?? flow;
     this.present = structuredClone(saved);
