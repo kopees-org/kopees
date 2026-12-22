@@ -156,6 +156,8 @@ Deployed 2026-12-22: API `5f002a37`, Studio `ce4e9781` (U.5–U.7). No migration
 
 Deployed 2026-12-22: API `1cd2906f`, Studio `29f28fe3` (U.7b), after migration `0006_invites`.
 
+Deployed 2026-12-22: API `3f8e7245`, Studio `78e63360` (U.10), after migration `0009_flow_tests`. Smoke: live flows, splits and drafts unchanged, `/v1/studio/tests` 401 without a key.
+
 **Many flows per project (F.1–F.4):**
 
 The maintainer's requirements (2026-12-22): a project holds many onboarding flows; one is live, and the others stay as they are; or traffic is shared by percentage (50/50, 25/75, up to 100% for one flow); and every flow has its own analytics. One brand is one workspace, testing 10 to 12 flows or more, and iOS and Android can have separate splits.
@@ -172,6 +174,28 @@ The maintainer's requirements (2026-12-22): a project holds many onboarding flow
 - Apps don't change: they keep asking for the same placement, and `GET /v1/flows/:placement` keeps its shape.
 - Shares belong to a placement. A project with one placement has one live flow; one with a second placement (say, a feature tour) can have one live there too.
 - A project is a workspace: one brand, with its team, keys and flows (decided 2026-12-22).
+
+**Campaigns (C.1–C.4, requested 2026-12-22):**
+
+The maintainer's requirement: A/B tests work like campaigns. Each campaign has its own flows, and people can test flows within one or many campaigns.
+
+*Today:* a placement has one split and at most one running test, and a flow's results don't say which test they came from.
+
+A **campaign** has a name, one placement, an audience, flows with whole percentages, a goal and a status (draft, running, paused, ended). It replaces the "test" from U.10.
+
+- **Many campaigns:** a placement can run several, in an order people can change. A person gets the first running campaign whose audience they match. People who match none get the placement's default split from F.2, so nothing changes for apps without campaigns.
+- **Flows are assigned, not owned:** the same flow can be in many campaigns, with separate results in each.
+- **Audience:** everyone, iOS or Android first. App version, country and custom attributes need the SDK to send them, and come later.
+- **People keep their flow:** within a campaign, a person keeps the flow they first got. A new split applies to new people only. Today, changing a split can move people.
+- **Results per campaign:** `GET /v1/flows/:placement` also returns `campaignId`, and the SDK sends it back with its events. Both are optional additions, so older apps keep working. Their events can't be told apart between campaigns, and Studio says so.
+- **The fair verdict stays:** 1,600 people per flow, and only people who arrive during the campaign.
+
+| Step | What | Acceptance |
+|---|---|---|
+| C.1 | **Model and serving:** campaigns per workspace, matching by order and audience, at the edge as well. Tests from U.10 become campaigns. | Two campaigns on one placement serve the right flows; a workspace without campaigns gets the same responses as before |
+| C.2 | **Results per campaign:** `campaignId` in the response, the SDK's events and the counts. A minor SDK release. | One flow in two campaigns has two separate results; the published SDK still works |
+| C.3 | **Studio:** the A/B tests page becomes Campaigns: list with order and status, assign flows, audience, split, results. Everything that changes live apps confirms first (invariant 6). | A person can run two campaigns on one placement without the API |
+| C.4 | **People keep their flow** when the split changes, and MCP tools for campaigns. | Going from 50/50 to 25/75 moves nobody who already has a flow |
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.
