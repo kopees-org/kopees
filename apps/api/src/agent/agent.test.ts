@@ -110,7 +110,7 @@ describe('agent tools', () => {
     expect(AGENT_SYSTEM_PROMPT).toContain('block.id');
     expect(AGENT_SYSTEM_PROMPT).toContain('validate_flow');
     expect(AGENT_SYSTEM_PROMPT).toContain('__complete__');
-    expect(AGENT_SYSTEM_PROMPT).toContain('framer_spotlight');
+    expect(AGENT_SYSTEM_PROMPT).toContain('midnight, spotlight');
     expect(AGENT_SYSTEM_PROMPT).toContain('quiz_single');
   });
 

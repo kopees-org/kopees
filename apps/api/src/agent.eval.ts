@@ -551,18 +551,18 @@ export const AGENT_EVAL_CASES: EvalCase[] = [
   {
     id: 'theme-preset-and-accent',
     category: 'theme_and_motion',
-    description: 'Apply Framer Spotlight theme preset and override accent token',
-    prompt: `Apply the Framer Spotlight theme preset and set the accent color to #FF6B35.`,
+    description: 'Apply Spotlight theme preset and override accent token',
+    prompt: `Apply the Spotlight theme preset and set the accent color to #FF6B35.`,
     check(ctx) {
       const failures = checkBaselineEdit(ctx);
       if (ctx.after.theme.accent.toUpperCase() !== '#FF6B35') {
         failures.push(`Expected theme.accent "#FF6B35", got "${ctx.after.theme.accent}".`);
       }
       if (ctx.after.theme.cardEffect !== 'glass') {
-        failures.push(`Expected Framer Spotlight cardEffect "glass", got "${ctx.after.theme.cardEffect}".`);
+        failures.push(`Expected Spotlight cardEffect "glass", got "${ctx.after.theme.cardEffect}".`);
       }
       if (ctx.after.theme.backgroundFill?.kind !== 'radial') {
-        failures.push(`Expected Framer Spotlight radial backgroundFill, got "${ctx.after.theme.backgroundFill?.kind ?? 'none'}".`);
+        failures.push(`Expected Spotlight radial backgroundFill, got "${ctx.after.theme.backgroundFill?.kind ?? 'none'}".`);
       }
       return failures;
     },

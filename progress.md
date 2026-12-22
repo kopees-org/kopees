@@ -1230,3 +1230,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Limits:** gradients on phones need React Native 0.76 or later with the New Architecture. Others show a flat color. Phones still draw an emoji on the icon tiles, where Studio has a white symbol.
 - **MCP:** the server reports its real version instead of 0.1.0.
 - **Verified:** all six illustrations, eight icons and three gradients on the iPhone simulator, in dark and light. Not checked on Android.
+
+### Iteration 83: ten original templates (Phase 5)
+
+- **What:** `packages/mcp/src/templates.ts` has ten complete flows: nutrition, fitness, sleep, finance, language, habits, recipes, dating, journal and team software. Each has a made-up name, its own words and colors, a light and a dark look, and most take another path for some answers. The templates named after real apps are gone.
+- **One source:** Studio's Templates page and MCP's `load_flow_template` read the same list. The AI agent knows the new names. The older `saas_sprint`, `wellness_ai` and `creator_pro` still load, but aren't listed.
+- **No invented proof:** the plan asked for social proof, but made-up ratings and quotes are easy to publish by mistake, so no template has them. The Social Proof element is still in the Add menu. No photos or hosted files either.
+- **Theme names:** Framer Dark, Framer Spotlight and Framer Light are now Midnight, Spotlight and Clear Light. MCP still accepts `framer_dark` and `framer_spotlight`.
+- **Found while testing:** the iPhone keyboard covered Continue on text questions. `<OnboardingFlow>` now keeps the button above it.
+- **Tests:** every template is valid, readable (contrast of 4.5 or more in both looks), ends for every answer, reaches every screen, and only repeats answers it asked for, with a fallback.
+

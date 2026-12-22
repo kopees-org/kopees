@@ -31,7 +31,7 @@ Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **Phase 5:** original templates. First, phones draw the same gradients and illustrations as Studio.
+2. **Phase 5:** ten original templates are built. Left: the maintainer's design review.
 3. **Phase 5b, then Phase 6.**
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
@@ -52,7 +52,7 @@ Working notes for a new session:
 | **2b** | **Studio UX v2** | **🟡 Built and deployed: U.1–U.11, F.1–F.4 (many flows), C.1–C.4 (campaigns) and N.1–N.6 (navigation, audiences, Overview). Open: turning on invite emails, and the follow-ups in Deliverable 11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
-| 5 | Original, launch-quality templates | Planned |
+| 5 | Original, launch-quality templates | 🟡 Built; the maintainer's design review is next |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
@@ -293,9 +293,10 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 ## Phase 5: Original, launch-quality templates
 
 - **What:** replace the templates named after real apps with about 10 original category templates: nutrition, fitness, meditation and sleep, finance, language learning, habits and productivity, recipes, dating, journaling, and SaaS activation. Each gets an original name, copy and color system.
-- **What each shows off:** quizzes, personalization, a loader, social proof, permission prompts, a plan-ready finish, and tasteful motion. No paywalls.
-- **Assets:** licensed or self-made illustrations, self-hosted, served as AVIF/WebP.
-- **Where they live:** in `packages/mcp/src/catalog.ts`, so MCP and Studio share one source. Rename the theme presets that carry third-party names.
+- **What they show off:** quizzes, personalization, a loader, permission prompts, a plan-ready finish, and tasteful motion. No paywalls.
+- **No social proof:** invented ratings or quotes are easy to publish by mistake, so templates leave them out.
+- **Assets:** the illustrations and icons built into Kopees, so a template needs no hosted files.
+- **Where they live:** in `packages/mcp/src/templates.ts`, so MCP and Studio share one source. The theme presets with third-party names are renamed; MCP still accepts the old ids.
 - **Verification:** `templates.test.ts` validates every template, each one renders in the Expo demo, and the maintainer reviews them for design.
 
 ## Phase 5b: Analytics storage at scale

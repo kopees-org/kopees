@@ -80,7 +80,7 @@ import {
   createScreenFromTemplate,
   type ScreenTemplateKind,
 } from './AddScreenModal';
-import type { AppOnboardingTemplate } from './appTemplates';
+import type { FlowTemplate } from '@kopees/mcp/templates';
 import type {
   AgentActivityEntry,
   McpToolExecutionResult,
@@ -1587,9 +1587,9 @@ export function App() {
     focusEditor(cloned);
   };
 
-  const handleUseAppTemplate = (tpl: AppOnboardingTemplate) => {
+  const handleUseAppTemplate = (tpl: FlowTemplate) => {
     openInEditor(tpl.flow);
-    setToast({ kind: 'ok', msg: `Loaded “${tpl.appName}” template (${tpl.flow.screens.length} screens).` });
+    setToast({ kind: 'ok', msg: `Loaded the ${tpl.kind} template (${tpl.flow.screens.length} screens).` });
   };
 
   const handleStartBlankFlow = () => {

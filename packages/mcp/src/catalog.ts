@@ -9,6 +9,7 @@ import {
   type Theme,
   type VisualMedia,
 } from '@kopees/core';
+import { FLOW_TEMPLATES, type FlowTemplate } from './templates.js';
 
 export const DEFAULT_ELEMENT_LAYOUT: ElementLayout = {
   horizontalAlign: 'center',
@@ -33,8 +34,8 @@ export const DEFAULT_CTA_STYLE: CtaStyle = {
 };
 
 export type ThemePresetId =
-  | 'framer_dark'
-  | 'framer_spotlight'
+  | 'midnight'
+  | 'spotlight'
   | 'forest_slate'
   | 'soft_daylight'
   | 'graphite_studio'
@@ -47,10 +48,16 @@ export interface ThemePresetDefinition {
   theme: Theme;
 }
 
+/** Names these themes had before. Tools still accept them. */
+export const LEGACY_THEME_PRESET_IDS: Record<string, ThemePresetId> = {
+  framer_dark: 'midnight',
+  framer_spotlight: 'spotlight',
+};
+
 export const MCP_THEME_PRESETS: ThemePresetDefinition[] = [
   {
-    id: 'framer_dark',
-    name: 'Framer Dark',
+    id: 'midnight',
+    name: 'Midnight',
     description: 'Pure #090909 dark canvas, white pill CTA, electric #0099FF accent.',
     theme: {
       background: '#090909',
@@ -68,8 +75,8 @@ export const MCP_THEME_PRESETS: ThemePresetDefinition[] = [
     },
   },
   {
-    id: 'framer_spotlight',
-    name: 'Framer Spotlight',
+    id: 'spotlight',
+    name: 'Spotlight',
     description: 'Violet-to-magenta radial spotlight on obsidian dark with glass cards.',
     theme: {
       background: '#090909',
@@ -607,9 +614,18 @@ function createAllSetScreen(id: string, name: string, heading: string, subtext: 
   return screen;
 }
 
-export type FlowTemplateKey = 'demo' | 'blank' | 'saas_sprint' | 'wellness_ai' | 'creator_pro';
+export type FlowTemplateKey =
+  | 'demo'
+  | 'blank'
+  | FlowTemplate['key']
+  // Older templates: still accepted, no longer listed.
+  | 'saas_sprint'
+  | 'wellness_ai'
+  | 'creator_pro';
 
 export function buildFlowTemplate(key: FlowTemplateKey): Flow {
+  const template = FLOW_TEMPLATES.find((t) => t.key === key);
+  if (template) return structuredClone(template.flow);
   if (key === 'demo') {
     return structuredClone(DEMO_FLOW);
   }

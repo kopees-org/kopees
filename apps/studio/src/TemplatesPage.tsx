@@ -1,25 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import { PageTitle } from './shell/PageTitle';
-import type { Flow } from '@kopees/core';
-import { APP_ONBOARDING_TEMPLATES, type AppOnboardingTemplate } from './appTemplates';
+import { FLOW_TEMPLATES, type FlowTemplate } from '@kopees/mcp/templates';
 import { getDevicePreset } from './devices';
 import { IconPlus } from './icons';
 import { PhonePreview } from './PhonePreview';
 
 interface TemplatesPageProps {
   activeFlowId: string;
-  onUseTemplate: (template: AppOnboardingTemplate) => void;
+  onUseTemplate: (template: FlowTemplate) => void;
   onStartBlank: () => void;
   onContinueEditing: () => void;
 }
 
 const CATEGORIES = [
   'All',
-  'Health & AI',
-  'Food & Lifestyle',
-  'Education',
-  'Creator & AI Tools',
-  'SaaS & Productivity',
+  'Health',
+  'Food',
+  'Money',
+  'Learning',
+  'Lifestyle',
+  'Work',
 ] as const;
 
 export function TemplatesPage({
@@ -34,13 +34,14 @@ export function TemplatesPage({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return APP_ONBOARDING_TEMPLATES.filter((tpl) => {
+    return FLOW_TEMPLATES.filter((tpl) => {
       if (category !== 'All' && tpl.category !== category) return false;
       if (!q) return true;
       return (
+        tpl.kind.toLowerCase().includes(q) ||
         tpl.appName.toLowerCase().includes(q) ||
-        tpl.tagline.toLowerCase().includes(q) ||
-        tpl.patterns.some((p) => p.toLowerCase().includes(q))
+        tpl.description.toLowerCase().includes(q) ||
+        tpl.highlights.some((p) => p.toLowerCase().includes(q))
       );
     });
   }, [category, query]);
@@ -50,11 +51,10 @@ export function TemplatesPage({
       {/* Hero Banner */}
       <section className="tpl-hero">
         <div className="tpl-hero-copy">
-          <span className="tpl-eyebrow">REAL-WORLD ONBOARDING PLAYBOOKS</span>
           <PageTitle className="tpl-title">Templates</PageTitle>
           <p className="tpl-subtitle">
-            Every template is fully composable—tap any title, subtext, full-screen photo, 3D icon,
-            quiz option, or branch to customize and publish OTA to React Native &amp; Expo.
+            Pick the one closest to your app, then change the words, colors and questions. The app
+            names are made up, and every template comes in light and dark.
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export function TemplatesPage({
             id="tpl-search"
             type="search"
             autoComplete="off"
-            placeholder="Search Cal AI, ReciMe, Headway, Linear…"
+            placeholder="Search fitness, budgeting, reminders…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -103,22 +103,20 @@ export function TemplatesPage({
 
       {/* Template Cards Grid */}
       <section className="tpl-grid" aria-label="Onboarding Flow Templates">
-        {filtered.map((tpl, idx) => {
+        {filtered.map((tpl) => {
           const firstScreen = tpl.flow.screens[0];
           const secondScreen = tpl.flow.screens[1];
           const isCurrent = tpl.flow.id === activeFlowId;
-          const spotlightClass =
-            idx === 0 ? 'spotlight-violet' : idx === 3 ? 'spotlight-orange' : '';
 
           return (
-            <article key={tpl.id} className={`tpl-card ${spotlightClass ? 'has-spotlight' : ''}`}>
+            <article key={tpl.key} className="tpl-card">
               {/* Dual Live Phone Preview Strip */}
               {/* A picture: the card's text is what screen readers get. */}
-              <div className={`tpl-preview-stage ${spotlightClass}`} aria-hidden="true" inert>
+              <div className="tpl-preview-stage" aria-hidden="true" inert>
                 {firstScreen && (
                   <div className="tpl-mini-phone primary" style={{ pointerEvents: 'none' }}>
                     <PhonePreview
-                      flow={tpl.flow as Flow}
+                      flow={tpl.flow}
                       device={previewDevice}
                       scale={0.34}
                       selectedScreenId={firstScreen.id}
@@ -130,7 +128,7 @@ export function TemplatesPage({
                 {secondScreen && (
                   <div className="tpl-mini-phone secondary" style={{ pointerEvents: 'none' }}>
                     <PhonePreview
-                      flow={tpl.flow as Flow}
+                      flow={tpl.flow}
                       device={previewDevice}
                       scale={0.31}
                       selectedScreenId={secondScreen.id}
@@ -147,20 +145,20 @@ export function TemplatesPage({
                   <div className="tpl-app-id">
                     <span
                       className="tpl-app-dot"
-                      style={{ background: tpl.accentColor }}
+                      style={{ background: tpl.flow.theme.accent }}
                       aria-hidden="true"
                     />
-                    <h3>{tpl.appName}</h3>
+                    <h3>{tpl.kind}</h3>
                   </div>
                   <span className="tpl-screen-count tabular">
                     {tpl.flow.screens.length} screens
                   </span>
                 </div>
 
-                <p className="tpl-card-tagline">{tpl.tagline}</p>
+                <p className="tpl-card-tagline">{tpl.description}</p>
 
                 <div className="tpl-pattern-tags">
-                  {tpl.patterns.map((pattern) => (
+                  {tpl.highlights.map((pattern) => (
                     <span key={pattern} className="tpl-pattern-pill">
                       {pattern}
                     </span>
@@ -182,6 +180,11 @@ export function TemplatesPage({
           );
         })}
       </section>
+      {filtered.length === 0 && (
+        <p className="tpl-empty" role="status">
+          No template matches. Try another word, or start with a blank flow.
+        </p>
+      )}
     </main>
   );
 }

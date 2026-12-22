@@ -22,7 +22,7 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Workspace API keys: secret and publishable, stored hashed, revocable
 - [x] Live "is my app connected?" check in Studio (Connect app), plus SDK `debug` logs and `verifyKopeesSetup()`
 - [x] Faster, smoother SDK: images load ahead, the time limit covers storage too, transitions match Studio, "reduce motion" is respected, and apps can read how long each screen took (in the next npm release)
-- [ ] Original, launch-quality templates for common app categories
+- [x] Original, launch-quality templates for common app categories
 - [ ] Example apps: bare React Native, Expo Router 🙋
 - [x] Regional speed on Cloudflare: edge key cache and D1 read replicas (Durable Object placement comes with data residency)
 

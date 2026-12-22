@@ -7,6 +7,7 @@ description: Use when adding, changing or debugging a Kopees MCP tool, resource 
 
 ## Where things live
 - `packages/mcp/src/engine.ts`: `MCP_TOOL_DEFINITIONS`. Each tool has a name, a description, a Zod input shape and a handler that works on the `WorkspaceAdapter`. Edits must validate atomically against `FlowSchema` and push an undo snapshot.
+- `packages/mcp/src/templates.ts`: the complete starter flows, shared with Studio's Templates page.
 - `packages/mcp/src/catalog.ts`: theme presets, screen templates, the element catalog, and the `createMcpBlockByKind` / `createMcpScreenFromTemplate` factories.
 - `packages/mcp/src/server.ts`: tool, resource and prompt registration for the MCP SDK.
 - `packages/mcp/src/bridge.ts`: the HTTP bridge to the live API workspace. `cli.ts` is the stdio entry (`--api-url`).

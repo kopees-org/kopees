@@ -38,6 +38,7 @@ import {
   DEFAULT_CTA_STYLE,
   DEFAULT_ELEMENT_LAYOUT,
   ELEMENT_CATALOG_LIST,
+  LEGACY_THEME_PRESET_IDS,
   MCP_THEME_PRESETS,
   SCREEN_TEMPLATE_LIST,
   assertSafeMediaUrl,
@@ -51,6 +52,7 @@ import {
   type ScreenTemplateKind,
   type ThemePresetId,
 } from './catalog.js';
+import { FLOW_TEMPLATE_KEYS } from './templates.js';
 import type {
   AgentActivityEntry,
   CampaignsAdapter,
@@ -110,16 +112,25 @@ const ElementKindEnum = z.enum([
 ]);
 
 const ThemePresetEnum = z.enum([
-  'framer_dark',
-  'framer_spotlight',
+  'midnight',
+  'spotlight',
   'forest_slate',
   'soft_daylight',
   'graphite_studio',
   'emerald_aurora',
+  ...(Object.keys(LEGACY_THEME_PRESET_IDS) as ['framer_dark', 'framer_spotlight']), // old names, accepted but not advertised
 ]);
 
 const SharesInput = z.record(z.string(), z.number().int().min(0).max(100));
-const FlowTemplateEnum = z.enum(['demo', 'blank', 'saas_sprint', 'wellness_ai', 'creator_pro']);
+const FlowTemplateEnum = z.enum([
+  'demo',
+  'blank',
+  ...FLOW_TEMPLATE_KEYS,
+  // Older templates, accepted but not advertised.
+  'saas_sprint',
+  'wellness_ai',
+  'creator_pro',
+]);
 
 function formatZodError(err: z.ZodError): string {
   return err.issues
@@ -588,12 +599,12 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'flow',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Replace the draft workspace with a curated multi-screen onboarding template (demo, blank, saas_sprint, wellness_ai, creator_pro). Fully undoable.',
+      'Replace the draft workspace with a complete onboarding flow, in light and dark: nutrition, fitness, sleep, finance, language, habits, recipes, dating, journal, saas. Or use demo, or blank. Fully undoable.',
     inputSchema: z.object({
       template: FlowTemplateEnum.describe('Curated flow template identifier'),
       openInStudio: z.boolean().optional().default(true).describe('Focus Studio on the template entry screen'),
     }),
-    exampleArgs: { template: 'creator_pro', openInStudio: true },
+    exampleArgs: { template: 'nutrition', openInStudio: true },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     handler: async (args, adapter, actor) => {
       const { placement, variantId } = (await adapter.getSnapshot()).flow;
@@ -1438,16 +1449,16 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Apply one of the 6 curated Kopees visual themes: framer_dark, framer_spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora. Optionally pass colorMode ("light" or "dark") to target Light or Dark Mode theme specifically.',
+      'Apply one of the 6 curated Kopees visual themes: midnight, spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora. Optionally pass colorMode ("light" or "dark") to target Light or Dark Mode theme specifically.',
     inputSchema: z.object({
       preset: ThemePresetEnum.describe('Curated theme preset ID'),
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" theme slot to update'),
     }),
-    exampleArgs: { preset: 'framer_spotlight' },
+    exampleArgs: { preset: 'spotlight' },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     handler: async (args, adapter, actor) => {
       const snap = await adapter.getSnapshot();
-      const found = MCP_THEME_PRESETS.find((p) => p.id === (args.preset as ThemePresetId));
+      const found = MCP_THEME_PRESETS.find((p) => p.id === (LEGACY_THEME_PRESET_IDS[args.preset] ?? args.preset));
       if (!found) throw new Error(`Unknown theme preset "${args.preset}"`);
       const targetMode: ColorMode | undefined = args.colorMode;
       const candidateFlow = targetMode

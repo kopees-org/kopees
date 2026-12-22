@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FlowSchema,
+  advanceSession,
+  createFlowSession,
+  inferThemeMode,
+  resolveFlowForMode,
+  validateFlowGraph,
+  type AnswerMap,
+  type Flow,
+} from '@kopees/core';
+import { FLOW_TEMPLATES, FLOW_TEMPLATE_KEYS } from './templates.js';
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Every screen someone sees with these answers. */
+function walk(flow: Flow, answers: AnswerMap): string[] {
+  let session = { ...createFlowSession(flow), answers };
+  const seen: string[] = [];
+  while (!session.completed && seen.length <= flow.screens.length) {
+    seen.push(session.currentScreenId);
+    session = advanceSession(flow, session);
+  }
+  expect(session.completed, `${flow.name} never ends`).toBe(true);
+  return seen;
+}
+
+describe('flow templates', () => {
+  it('has ten, each with its own key, name and placement', () => {
+    expect(FLOW_TEMPLATES.map((t) => t.key)).toEqual([...FLOW_TEMPLATE_KEYS]);
+    for (const pick of [(t: (typeof FLOW_TEMPLATES)[number]) => t.key, (t: (typeof FLOW_TEMPLATES)[number]) => t.appName, (t: (typeof FLOW_TEMPLATES)[number]) => t.flow.placement]) {
+      expect(new Set(FLOW_TEMPLATES.map(pick)).size).toBe(10);
+    }
+  });
+
+  describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { flow }) => {
+    it('is valid and connected, in light and dark', () => {
+      expect(FlowSchema.safeParse(flow).success).toBe(true);
+      expect(validateFlowGraph(flow)).toEqual([]);
+      for (const mode of ['light', 'dark'] as const) expect(inferThemeMode(resolveFlowForMode(flow, mode).theme)).toBe(mode);
+    });
+
+    it('is easy to read in light and dark', () => {
+      for (const theme of [flow.themes!.light!, flow.themes!.dark!]) {
+        const fill = theme.backgroundFill!;
+        const backgrounds = fill.kind === 'solid' ? [fill.color] : fill.stops.map((s) => s.color);
+        for (const under of [...backgrounds, theme.surface, theme.surfaceActive]) {
+          for (const ink of [theme.textPrimary, theme.textSecondary, theme.accent]) {
+            expect(contrast(ink, under), `${ink} on ${under}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        expect(contrast(theme.primaryText, theme.primary), 'button').toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it('ends for every answer, and shows every screen to someone', () => {
+      const seen = new Set(walk(flow, {}));
+      for (const block of flow.screens.flatMap((s) => s.blocks)) {
+        if (block.type === 'quiz_single') for (const o of block.options) walk(flow, { [block.answerKey]: o.id }).forEach((id) => seen.add(id));
+      }
+      expect([...seen].sort()).toEqual(flow.screens.map((s) => s.id).sort());
+    });
+
+    it('only uses answers it asks for, always with a fallback', () => {
+      const keys = new Map(flow.screens.flatMap((s) => s.blocks).flatMap((b) => ('answerKey' in b && b.answerKey ? [[b.answerKey, b.type] as const] : [])));
+      for (const [, path, fallback] of JSON.stringify(flow).matchAll(/\{\{\s*([^}|]+?)\s*(?:\|\s*([^}]*?)\s*)?\}\}/g)) {
+        const key = path!.replace('answers.', '').replace('.label', '');
+        expect(keys.has(key), path).toBe(true);
+        expect(path!.endsWith('.label'), `${path} shows an id`).toBe(keys.get(key)!.startsWith('quiz_'));
+        expect(fallback, path).toBeTruthy();
+      }
+    });
+
+    it('needs no hosted files, and has no paywall or invented proof', () => {
+      const json = JSON.stringify(flow);
+      expect(json).not.toMatch(/https?:|image_url|lottie|social_proof|paywall|free trial|subscri/i);
+      expect(json).not.toMatch(/\d+(\.\d+)?\s?[%x×]|\d[\d,]*\+|\d+(,\d{3})+|rated|reviews/i);
+    });
+  });
+});

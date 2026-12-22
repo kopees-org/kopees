@@ -345,7 +345,7 @@ const DEFAULT_CTA: CtaStyle = {
 
 const THEME_PRESETS: Array<{ name: string; modeHint: ColorMode; theme: Theme }> = [
   {
-    name: 'Framer Dark',
+    name: 'Midnight',
     modeHint: 'dark',
     theme: {
       background: '#090909',
@@ -363,7 +363,7 @@ const THEME_PRESETS: Array<{ name: string; modeHint: ColorMode; theme: Theme }> 
     },
   },
   {
-    name: 'Framer Light',
+    name: 'Clear Light',
     modeHint: 'light',
     theme: {
       background: '#FFFFFF',
@@ -381,7 +381,7 @@ const THEME_PRESETS: Array<{ name: string; modeHint: ColorMode; theme: Theme }> 
     },
   },
   {
-    name: 'Framer Spotlight',
+    name: 'Spotlight',
     modeHint: 'dark',
     theme: {
       background: '#090909',

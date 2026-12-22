@@ -25,8 +25,8 @@ Reliability rules:
 
 Kopees reference:
 - Screen templates (add_screen.template): blank, hero, media_showcase, feature_list, quiz_single, quiz_multi, text_input, social_proof, comparison, loader, permission.
-- Flow templates (load_flow_template.template): demo, blank, saas_sprint, wellness_ai, creator_pro.
-- Theme presets (apply_theme_preset.preset): framer_dark, framer_spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora.
+- Flow templates (load_flow_template.template): nutrition, fitness, sleep, finance, language, habits, recipes, dating, journal, saas, demo, blank.
+- Theme presets (apply_theme_preset.preset): midnight, spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora.
 - Elements (add_element.kind / update_element.updates):
   - heading: text, fontSize (16-44), fontWeight ('400'|'500'|'600'|'700'|'800'), align ('left'|'center'|'right'), textColor (#hex), lineHeight (1.0-1.8)
   - subtext: text, fontSize (11-24), fontWeight, align, textColor, lineHeight (1.1-2.0)

@@ -277,7 +277,7 @@ const STARTER_PROMPTS = [
   {
     title: 'Design & Theme Refresh',
     prompt:
-      'Switch the Kopees flow to the Framer Spotlight theme, tighten the welcome headline to 30px bold, and add a "Before vs After" comparison screen before the last screen.',
+      'Switch the Kopees flow to the Spotlight theme, tighten the welcome headline to 30px bold, and add a "Before vs After" comparison screen before the last screen.',
   },
   {
     title: 'Branching & Prototype Check',
@@ -356,7 +356,7 @@ export function McpPage({
 
   const [selectedToolName, setSelectedToolName] = useState<string>('apply_theme_preset');
   const [argsText, setArgsText] = useState<string>(() =>
-    JSON.stringify({ preset: 'framer_spotlight' }, null, 2),
+    JSON.stringify({ preset: 'spotlight' }, null, 2),
   );
   const [running, setRunning] = useState(false);
   const [lastResult, setLastResult] = useState<McpToolExecutionResult | null>(null);
@@ -452,9 +452,9 @@ export function McpPage({
 
   const quickActions = [
     {
-      label: 'Framer Spotlight Theme',
+      label: 'Spotlight Theme',
       tool: 'apply_theme_preset',
-      args: { preset: 'framer_spotlight' },
+      args: { preset: 'spotlight' },
     },
     {
       label: 'Soft Daylight Theme',

@@ -185,3 +185,11 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] iPhone simulator check (#105): the whole flow in dark and light, five network failures, the offline fallback and a cold start offline (`examples/expo-demo/device-check`).
 - [ ] Real devices: an iPhone with VoiceOver, and a low-end Android with TalkBack and a throttled network; 60 fps.
 - [ ] Released to npm with the version-packages PR (#59; owner: maintainer).
+
+## Deliverable 14: Original templates (launch plan, Phase 5)
+
+- [x] Phones draw gradients, icon tiles and illustrations like Studio (#107).
+- [x] Ten original category templates, in light and dark, shared by Studio, MCP and the AI agent, with no real app names, photos, paywalls or invented proof.
+- [x] Theme presets without third-party names; MCP still accepts the old ids.
+- [x] `packages/mcp/src/templates.test.ts` checks validity, contrast, every path and every repeated answer.
+- [ ] Design review (owner: maintainer).
