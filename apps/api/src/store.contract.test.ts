@@ -57,6 +57,30 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(config?.variants[0]?.flow.name).toBe('A v2');
   });
 
+  it('sets shared and per-platform shares, keeps them on publish, and clears them', async () => {
+    const repo = await create();
+    for (const variantId of ['a', 'b']) await repo.saveFlow('split', { ...DEMO_FLOW, variantId });
+    const read = async () => (await repo.getPlacement('split'))!.variants.map((v) => [v.weight, v.platformWeights]);
+
+    await repo.setTraffic('split', { shares: { b: 100 }, ios: { a: 25, b: 75 } });
+    expect(await read()).toEqual([[0, { ios: 25 }], [100, { ios: 75 }]]);
+    await repo.saveFlow('split', { ...DEMO_FLOW, variantId: 'a' });
+    expect(await read()).toEqual([[0, { ios: 25 }], [100, { ios: 75 }]]);
+    await repo.setTraffic('split', { shares: { a: 50, b: 50 } });
+    expect(await read()).toEqual([[50, undefined], [50, undefined]]);
+  });
+
+  it('refuses shares that do not fit the placement, and changes nothing', async () => {
+    const repo = await create();
+    const id = DEMO_FLOW.variantId;
+    const set = (shares: Record<string, number>, ios?: Record<string, number>) => repo.setTraffic(DEMO_FLOW.placement, { shares, ios });
+    await expect(set({ [id]: 99 })).rejects.toThrow('add up to 100');
+    await expect(set({ [id]: 100 }, { [id]: 50 })).rejects.toThrow('"ios"');
+    await expect(set({ [id]: 100, nope: 0 })).rejects.toThrow('nope');
+    await expect(repo.setTraffic('missing', { shares: { a: 100 } })).rejects.toThrow('Nothing is published');
+    expect((await repo.getPlacement(DEMO_FLOW.placement))!.variants[0]!.weight).toBe(100);
+  });
+
   it('keeps each share when publishing, and starts a new variant at 0 next to a live one', async () => {
     const repo = await create();
     await repo.saveFlow('shares', { ...DEMO_FLOW, variantId: 'a' });

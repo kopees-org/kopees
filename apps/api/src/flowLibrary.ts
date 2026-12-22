@@ -4,8 +4,10 @@ import {
   type CreateDraftInput,
   type FlowDraftSummary,
   type FlowLibraryAdapter,
+  type PublishedInfo,
+  type TrafficInput,
 } from '@kopees/mcp';
-import type { FlowRepository } from './store.js';
+import { reachesUsers, type FlowRepository } from './store.js';
 import { LiveWorkspaceService, type LiveWorkspaceState, type WorkspaceEvent } from './workspace.js';
 
 /** The draft every workspace starts with. Workspaces from before the library have only this one. */
@@ -102,7 +104,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           current: draftId === this.currentId,
           archived: entry.archived,
           updatedAt: entry.updatedAt,
-          published: live ? { version: live.version, weight: live.weight, updatedAt: live.updatedAt } : null,
+          published: live ?? null,
           flow: structuredClone(flow),
         };
       })
@@ -176,13 +178,18 @@ export class FlowLibrary implements FlowLibraryAdapter {
     const entry = await this.entry(draftId);
     if (archived) {
       if (draftId === this.currentId) throw new FlowLibraryError('This flow is open. Open another one first.', 409);
-      if (((await this.summaryOf(draftId)).published?.weight ?? 0) > 0) {
+      const { published } = await this.summaryOf(draftId);
+      if (published && reachesUsers(published)) {
         throw new FlowLibraryError('Apps are showing this flow. Stop its traffic first.', 409);
       }
     }
     entry.archived = archived;
     this.saveIndex();
     return this.summaryOf(draftId);
+  }
+
+  async setTraffic(placement: string, traffic: TrafficInput): Promise<void> {
+    await this.repo.setTraffic(placement, traffic);
   }
 
   /** Follows the current flow, across `open`. Returns the unsubscribe function. */
@@ -228,7 +235,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
    * Gives every published flow without a draft one, starting from its published version: flows
    * published before the library existed, or straight through the API. Returns what's published.
    */
-  private async adoptPublished(): Promise<Map<string, { version: number; weight: number; updatedAt?: string }>> {
+  private async adoptPublished(): Promise<Map<string, PublishedInfo>> {
     const placements = await this.repo.listPlacements();
     const drafted = new Set(
       [...this.entries.values()].map(({ live }) => {
@@ -236,11 +243,16 @@ export class FlowLibrary implements FlowLibraryAdapter {
         return slotOf(present.placement, present.variantId);
       }),
     );
-    const published = new Map<string, { version: number; weight: number; updatedAt?: string }>();
+    const published = new Map<string, PublishedInfo>();
     for (const { placement, variants } of placements) {
-      for (const { id: variantId, weight, flow } of variants) {
+      for (const { id: variantId, weight, platformWeights, flow } of variants) {
         const slot = slotOf(placement, variantId);
-        published.set(slot, { version: flow.version, weight, updatedAt: flow.updatedAt });
+        published.set(slot, {
+          version: flow.version,
+          weight,
+          ...(platformWeights ? { platformWeights } : {}),
+          updatedAt: flow.updatedAt,
+        });
         const draftId = `published:${slot}`;
         if (!drafted.has(slot) && !this.entries.has(draftId)) this.addFlow(draftId, flow, flow.updatedAt ?? null);
       }

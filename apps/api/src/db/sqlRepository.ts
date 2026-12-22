@@ -6,7 +6,14 @@ import {
   type SdkHeartbeat,
   type SdkInstall,
 } from '../sdkHealth.js';
-import { publishedShare, type FlowRepository, type FunnelStepMetric, type VariantFunnel } from '../store.js';
+import {
+  applyTraffic,
+  publishedShare,
+  type FlowRepository,
+  type FunnelStepMetric,
+  type TrafficSplit,
+  type VariantFunnel,
+} from '../store.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -18,6 +25,8 @@ interface VariantRow {
   placement: string;
   variant_id: string;
   weight: number;
+  ios_weight: number | null;
+  android_weight: number | null;
   flow_json: string;
 }
 
@@ -83,7 +92,7 @@ export class SqlFlowRepository implements FlowRepository {
     // rowid = creation order. Weighted bucketing walks variants in order, so it must be stable.
     const { results } = await this.db
       .prepare(
-        'SELECT placement, variant_id, weight, flow_json FROM placement_variants WHERE workspace_id = ? AND placement = ? ORDER BY rowid',
+        'SELECT placement, variant_id, weight, ios_weight, android_weight, flow_json FROM placement_variants WHERE workspace_id = ? AND placement = ? ORDER BY rowid',
       )
       .bind(this.workspaceId, placement)
       .all<VariantRow>();
@@ -94,7 +103,7 @@ export class SqlFlowRepository implements FlowRepository {
     // One query for every placement and variant, grouped in memory (no N+1).
     const { results } = await this.db
       .prepare(
-        'SELECT placement, variant_id, weight, flow_json FROM placement_variants WHERE workspace_id = ? ORDER BY placement, rowid',
+        'SELECT placement, variant_id, weight, ios_weight, android_weight, flow_json FROM placement_variants WHERE workspace_id = ? ORDER BY placement, rowid',
       )
       .bind(this.workspaceId)
       .all<VariantRow>();
@@ -108,16 +117,13 @@ export class SqlFlowRepository implements FlowRepository {
     weight?: number,
   ): Promise<PlacementConfig> {
     for (let attempt = 1; ; attempt += 1) {
-      const { results: variants } = await this.db
-        .prepare('SELECT variant_id AS id, weight, version FROM placement_variants WHERE workspace_id = ? AND placement = ?')
-        .bind(this.workspaceId, placement)
-        .all<{ id: string; weight: number; version: number }>();
-      const prev = variants.find((v) => v.id === variantId);
+      const variants = (await this.getPlacement(placement))?.variants;
+      const prev = variants?.find((v) => v.id === variantId);
       const updated: Flow = {
         ...flow,
         placement,
         variantId,
-        version: (prev?.version ?? 0) + 1,
+        version: (prev?.flow.version ?? 0) + 1,
         updatedAt: new Date().toISOString(),
       };
       try {
@@ -129,6 +135,22 @@ export class SqlFlowRepository implements FlowRepository {
       }
     }
     return (await this.getPlacement(placement))!;
+  }
+
+  async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
+    const variants = applyTraffic((await this.getPlacement(placement))?.variants ?? [], traffic);
+    const update = this.db.prepare(
+      'UPDATE placement_variants SET weight = ?, ios_weight = ?, android_weight = ? WHERE workspace_id = ? AND placement = ? AND variant_id = ?',
+    );
+    await this.db.batch([
+      ...variants.map((v) =>
+        update.bind(v.weight, v.platformWeights?.ios ?? null, v.platformWeights?.android ?? null, this.workspaceId, placement, v.id),
+      ),
+      this.db
+        .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(this.workspaceId, this.options.actor ?? 'system', 'flow.traffic', placement, JSON.stringify(traffic)),
+    ]);
+    return { placement, variants };
   }
 
   async recordEvents(batch: AnalyticsEvent[]): Promise<void> {
@@ -287,7 +309,16 @@ function toConfigs(rows: VariantRow[]): PlacementConfig[] {
       config = { placement: row.placement, variants: [] };
       byPlacement.set(row.placement, config);
     }
-    config.variants.push({ id: row.variant_id, weight: Number(row.weight), flow: JSON.parse(row.flow_json) as Flow });
+    const platformWeights = {
+      ...(row.ios_weight === null ? {} : { ios: Number(row.ios_weight) }),
+      ...(row.android_weight === null ? {} : { android: Number(row.android_weight) }),
+    };
+    config.variants.push({
+      id: row.variant_id,
+      weight: Number(row.weight),
+      ...(Object.keys(platformWeights).length > 0 ? { platformWeights } : {}),
+      flow: JSON.parse(row.flow_json) as Flow,
+    });
   }
   return [...byPlacement.values()];
 }

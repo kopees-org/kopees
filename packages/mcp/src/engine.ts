@@ -114,6 +114,7 @@ const ThemePresetEnum = z.enum([
   'emerald_aurora',
 ]);
 
+const SharesInput = z.record(z.string(), z.number().int().min(0).max(100));
 const FlowTemplateEnum = z.enum(['demo', 'blank', 'saas_sprint', 'wellness_ai', 'creator_pro']);
 
 function formatZodError(err: z.ZodError): string {
@@ -257,7 +258,7 @@ function defineTool<TShape extends z.ZodRawShape>(
 }
 
 // ---------------------------------------------------------------------------
-// Complete Safe Action Tool Suite (39 Tools across 8 Domains)
+// Complete Safe Action Tool Suite (40 Tools across 8 Domains)
 // ---------------------------------------------------------------------------
 
 function requireLibrary(library: FlowLibraryAdapter | undefined): FlowLibraryAdapter {
@@ -266,7 +267,7 @@ function requireLibrary(library: FlowLibraryAdapter | undefined): FlowLibraryAda
 }
 
 /** Tools about the library itself. The others take an optional `draftId` to pick a flow. */
-export const LIBRARY_TOOL_NAMES: ReadonlySet<string> = new Set(['list_flows', 'create_flow', 'open_flow', 'archive_flow']);
+export const LIBRARY_TOOL_NAMES: ReadonlySet<string> = new Set(['list_flows', 'create_flow', 'open_flow', 'archive_flow', 'set_flow_traffic']);
 
 export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   // =========================================================================
@@ -397,6 +398,29 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     handler: async (args, _adapter, _actor, library) => {
       const flow = await requireLibrary(library).setArchived(args.draftId, args.archived);
       return { summary: `${args.archived ? 'Archived' : 'Restored'} "${flow.name}"`, data: flow };
+    },
+  }),
+
+  defineTool({
+    name: 'set_flow_traffic',
+    title: 'Set Flow Traffic',
+    category: 'flow',
+    safetyLevel: 'guarded_publish',
+    description:
+      "Set who sees which published flow on a placement. Changes what live apps show, so it requires confirm: true: ask the person first. Shares are whole percentages by variantId that add up to 100; { control: 100 } makes one flow live for everyone, and flows left out get no users. Add ios or android to give that platform its own split. Each call replaces the placement's whole split.",
+    inputSchema: z.object({
+      confirm: z.boolean().describe('Must be true. The person agreed to this exact split'),
+      placement: z.string().min(1).max(64).describe('SDK placement key'),
+      shares: SharesInput.describe('Split for every platform without its own, for example { "control": 50, "flow_2": 50 }'),
+      ios: SharesInput.optional().describe('Split for iOS only. Left out, iOS uses shares'),
+      android: SharesInput.optional().describe('Split for Android only. Left out, Android uses shares'),
+    }),
+    exampleArgs: { confirm: true, placement: 'main_onboarding', shares: { control: 100 } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async ({ confirm, placement, ...traffic }, _adapter, _actor, library) => {
+      if (!confirm) throw new Error('Traffic change blocked by safety guardrail: pass confirm: true once the person agrees.');
+      await requireLibrary(library).setTraffic(placement, traffic);
+      return { summary: `Set the traffic split on "${placement}"`, data: { placement, ...traffic } };
     },
   }),
 

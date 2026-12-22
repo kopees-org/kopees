@@ -33,7 +33,7 @@ flowchart LR
 |---|---|---|
 | **Core** | `packages/core` | `FlowSchema` (Zod) defines what a flow is: screens, blocks, theme, transitions, variants. It also holds the deterministic engine (navigation, conditions, `{{variable}}` interpolation, graph validation) and `DEMO_FLOW`. Every other piece imports it. |
 | **SDK** | `packages/react-native` | `KopeesClient` fetches and caches flows. `<OnboardingFlow>` renders them with React Native primitives and runs the engine on the device. |
-| **MCP** | `packages/mcp` | 39 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
+| **MCP** | `packages/mcp` | 40 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
 | **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, publishing, analytics, `/mcp`, `/v1/agent/*` (built-in Studio AI agent), and the Server-Sent Events stream that keeps Studio live. |
 | **Studio** | `apps/studio` | Vite + React visual editor with a live phone preview that mirrors the SDK renderer. |
 
@@ -67,7 +67,7 @@ flowchart LR
 ## How a flow gets to a phone
 
 1. **Edit.** Studio or an agent changes the live workspace. Every edit is validated against `FlowSchema` and recorded for undo.
-2. **Publish.** `POST /v1/studio/placements/:placement/publish` stores a new version under a *placement*, a named slot like `main_onboarding`. A placement can hold several weighted *variants* for A/B tests.
+2. **Publish.** `POST /v1/studio/placements/:placement/publish` stores a new version under a *placement*, a named slot like `main_onboarding`. A placement can hold several weighted *variants* for A/B tests. Publishing keeps each variant's share of users. `PUT /v1/studio/placements/:placement/traffic` sets the shares, with an optional separate split for iOS and Android.
 3. **Fetch.** The SDK calls `GET /v1/flows/:placement?userId=…&schemaVersion=…`.
    - The API picks a variant by hashing the `userId`, so a user always gets the same variant.
    - It replies with an `ETag`. On the next launch the SDK sends `If-None-Match`, and an unchanged flow costs a tiny `304`.

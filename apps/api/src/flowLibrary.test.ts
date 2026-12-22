@@ -185,6 +185,50 @@ describe('flow library routes and tools', () => {
     expect((await run('list_flows', {})).data.flows).toHaveLength(1);
   });
 
+  it('serves each platform its own split, close to the shares', async () => {
+    const { app, call } = setup();
+    const path = `/v1/studio/placements/${DEMO_FLOW.placement}`;
+    await call(`${path}/publish`, 'POST', flow({ variantId: 'b' }));
+    const served = async (headers: Record<string, string>) => {
+      const ids = await Promise.all(
+        Array.from({ length: 1000 }, async (_, i) =>
+          (await app.request(`/v1/flows/${DEMO_FLOW.placement}?userId=user_${i}`, { headers })).headers.get('X-Flow-Variant'),
+        ),
+      );
+      return ids.filter((id) => id === 'b').length / 10;
+    };
+    expect(await served({ 'X-Kopees-Platform': 'ios 18.2' })).toBe(0); // Published, but nobody gets it yet.
+
+    const set = await call(`${path}/traffic`, 'PUT', { shares: { b: 100 }, ios: { control: 75, b: 25 } });
+    expect(set.status).toBe(200);
+    const ios = await served({ 'X-Kopees-Platform': 'ios 18.2' });
+    expect(ios).toBeGreaterThan(20);
+    expect(ios).toBeLessThan(30);
+    expect(await served({ 'X-Kopees-Platform': 'android 35' })).toBe(100);
+    expect(await served({ 'User-Agent': 'okhttp/4.9' })).toBe(100); // SDKs before 0.4
+    expect(await served({})).toBe(100);
+    const res = await app.request(`/v1/flows/${DEMO_FLOW.placement}`);
+    expect(res.headers.get('Vary')).toContain('X-Kopees-Platform');
+  });
+
+  it('needs the key, a valid split and confirm to change traffic', async () => {
+    const { app, call } = setup();
+    const path = `/v1/studio/placements/${DEMO_FLOW.placement}/traffic`;
+    const body = JSON.stringify({ shares: { control: 100 } });
+    expect((await app.request(path, { method: 'PUT', body })).status).toBe(401);
+    expect((await createApiApp().request(path, { method: 'PUT', body })).status).toBe(401); // Even in dev.
+    expect((await call(path, 'PUT', { shares: { control: 60 } })).status).toBe(400);
+    expect((await call(path, 'PUT', { shares: { control: 100 }, web: {} })).status).toBe(400);
+    expect((await call('/v1/studio/placements/none/traffic', 'PUT', { shares: { a: 100 } })).status).toBe(404);
+
+    const run = async (args: object) => (await call('/v1/mcp/execute', 'POST', { tool: 'set_flow_traffic', args })).json;
+    const args = { placement: DEMO_FLOW.placement, shares: { control: 100 } };
+    expect((await run({ ...args, confirm: false })).error).toContain('confirm');
+    expect((await run({ ...args, confirm: true, ios: { control: 100 } })).ok).toBe(true);
+    const { flows } = (await call('/v1/mcp/execute', 'POST', { tool: 'list_flows', args: {} })).json.data;
+    expect(flows[0].published).toMatchObject({ weight: 100, platformWeights: { ios: 100 } });
+  });
+
   it('works through the stdio bridge', async () => {
     const { app, call } = setup();
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => app.request(url.replace('http://api.test', ''), init));
@@ -195,6 +239,9 @@ describe('flow library routes and tools', () => {
     expect((await call(`/v1/workspace?draft=${draftId}`)).json.flow.name).toBe('Bridged edit');
     expect((await call('/v1/workspace')).json.flow.name).toBe(DEMO_FLOW.name);
     expect((await run('get_flow_overview', { draftId: 'nope' })).ok).toBe(false);
+    const traffic = { confirm: true, placement: DEMO_FLOW.placement, shares: { control: 100 } };
+    expect((await run('set_flow_traffic', traffic)).ok).toBe(true);
+    expect((await run('set_flow_traffic', { ...traffic, shares: { control: 1 } })).error).toContain('add up to 100');
     expect(JSON.stringify((await run('list_flows', {})).data)).not.toContain('screens"');
   });
 

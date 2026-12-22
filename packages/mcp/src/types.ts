@@ -1,4 +1,4 @@
-import type { ColorMode, Flow } from '@kopees/core';
+import type { ColorMode, Flow, PlatformWeights } from '@kopees/core';
 
 export type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect';
 export type CanvasView = 'single' | 'map';
@@ -147,7 +147,25 @@ export interface FlowDraftSummary {
   archived: boolean;
   updatedAt: string | null;
   /** The published version and its share of the placement's users, or null if never published. */
-  published: { version: number; weight: number; updatedAt?: string } | null;
+  published: PublishedInfo | null;
+}
+
+export interface PublishedInfo {
+  version: number;
+  /** Share of users (0 to 100) on platforms without their own split. */
+  weight: number;
+  /** Shares on iOS or Android, when that platform has its own split. */
+  platformWeights?: PlatformWeights;
+  updatedAt?: string;
+}
+
+/** Share of users by variantId: whole percentages that add up to 100. */
+export interface TrafficInput {
+  shares: Record<string, number>;
+  /** iOS's own split. Left out, iOS uses `shares`. */
+  ios?: Record<string, number>;
+  /** Android's own split. Left out, Android uses `shares`. */
+  android?: Record<string, number>;
 }
 
 export interface CreateDraftInput {
@@ -169,6 +187,8 @@ export interface FlowLibraryAdapter {
   create(input: CreateDraftInput): Promise<FlowDraftSummary>;
   open(draftId: string, actor?: string): Promise<FlowDraftSummary>;
   setArchived(draftId: string, archived: boolean): Promise<FlowDraftSummary>;
+  /** Replaces a placement's split. Changes what live apps show. */
+  setTraffic(placement: string, traffic: TrafficInput): Promise<void>;
   /** The adapter for one flow's draft. Rejects when there's no such flow. */
   draft(draftId: string): Promise<WorkspaceAdapter>;
 }

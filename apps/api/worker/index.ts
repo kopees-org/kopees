@@ -42,7 +42,7 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { InMemoryFlowRepository, type FlowRepositoryState } from '../src/store.js';
+import { InMemoryFlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
@@ -156,6 +156,12 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     weight?: number,
   ): Promise<PlacementConfig> {
     const config = await super.saveFlow(placement, flow, variantId, weight);
+    this.hooks.onSave(config);
+    return config;
+  }
+
+  override async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
+    const config = await super.setTraffic(placement, traffic);
     this.hooks.onSave(config);
     return config;
   }

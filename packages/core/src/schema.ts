@@ -1017,15 +1017,24 @@ export const FlowSchema: z.ZodType<Flow, z.ZodTypeDef, FlowInput> = _FlowSchema;
 // Experiments & Analytics Events
 // ---------------------------------------------------------------------------
 
+/** Platforms that can have their own traffic split. */
+export const SPLIT_PLATFORMS = ['ios', 'android'] as const;
+export type SplitPlatform = (typeof SPLIT_PLATFORMS)[number];
+export type PlatformWeights = Partial<Record<SplitPlatform, number>>;
+
 export interface ExperimentVariant {
   id: string;
+  /** Share of users (0 to 100) on platforms without their own split. */
   weight: number;
+  /** Shares on platforms with their own split (see `variantsForPlatform`). */
+  platformWeights?: PlatformWeights;
   flow: Flow;
 }
 
 export interface ExperimentVariantInput {
   id: string;
   weight: number;
+  platformWeights?: PlatformWeights;
   flow: FlowInput;
 }
 
@@ -1036,6 +1045,9 @@ export const ExperimentVariantSchema: z.ZodType<
 > = z.object({
   id: z.string().min(1).max(64),
   weight: z.number().min(0).max(100),
+  platformWeights: z
+    .object({ ios: z.number().min(0).max(100).optional(), android: z.number().min(0).max(100).optional() })
+    .optional(),
   flow: FlowSchema,
 });
 
@@ -1055,7 +1067,7 @@ export const PlacementConfigSchema: z.ZodType<
   PlacementConfigInput
 > = z.object({
   placement: z.string().min(1).max(64),
-  variants: z.array(ExperimentVariantSchema).min(1).max(5),
+  variants: z.array(ExperimentVariantSchema).min(1).max(200),
 });
 
 export const AnalyticsEventSchema = z.object({

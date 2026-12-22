@@ -5,6 +5,7 @@ import {
   type CreateDraftInput,
   type FlowDraftSummary,
   type FlowLibraryAdapter,
+  type TrafficInput,
   type PlacementSummary,
   type StudioViewState,
   type VariantFunnelSummary,
@@ -47,6 +48,10 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
     create: (input: CreateDraftInput) => this.changeDraft('', 'POST', input),
     open: (id, actor) => this.changeDraft(`/${encodeURIComponent(id)}/open`, 'POST', { actor: actor ?? 'mcp-stdio' }),
     setArchived: (id, archived) => this.changeDraft(`/${encodeURIComponent(id)}`, 'PATCH', { archived }),
+    setTraffic: async (placement: string, traffic: TrafficInput) => {
+      const init = { method: 'PUT', body: JSON.stringify(traffic) };
+      await this.requireApi(`/v1/studio/placements/${encodeURIComponent(placement)}/traffic`, init);
+    },
     draft: async (draftId) => {
       const adapter = new HttpBridgeWorkspaceAdapter({ ...this.options, draftId });
       await adapter.requireApi('/v1/workspace'); // An unknown flow fails here, before any edit.

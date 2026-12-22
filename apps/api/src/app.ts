@@ -10,6 +10,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   FlowSchema,
   selectWeightedVariant,
+  variantsForPlatform,
   validateFlowGraph,
 } from '@kopees/core';
 import {
@@ -41,8 +42,8 @@ import {
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
-import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
-import { InMemoryFlowRepository, type FlowRepository } from './store.js';
+import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
+import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
 import type { LiveWorkspaceService, WorkspaceEvent } from './workspace.js';
 
@@ -128,7 +129,11 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
     return c.json({ error: 'Placement not found' }, 404);
   }
 
-  const selected = selectWeightedVariant(config.variants, userId, placement);
+  const selected = selectWeightedVariant(
+    variantsForPlatform(config.variants, platformOf((name) => c.req.header(name))),
+    userId,
+    placement,
+  );
   const flow = selected.flow;
 
   if (Number.isFinite(maxSchemaVersion) && flow.schemaVersion > maxSchemaVersion) {
@@ -145,6 +150,8 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
   const ifNoneMatch = c.req.header('If-None-Match');
 
   c.header('ETag', etag);
+  // The split can depend on the platform, so shared caches must not mix them up.
+  c.header('Vary', `${SDK_HEADERS.platform}, User-Agent`, { append: true });
   c.header('X-Flow-Version', String(flow.version));
   c.header('X-Flow-Variant', flow.variantId);
   c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
@@ -218,6 +225,8 @@ const CreateDraftBody = z.object({
   open: z.boolean().optional(),
   actor: DraftActor,
 });
+const Shares = z.record(z.string().max(64), z.number());
+const TrafficBody = z.object({ shares: Shares, ios: Shares.optional(), android: Shares.optional() }).strict();
 const UpdateDraftBody = z
   .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
   .refine((b) => b.name !== undefined || b.archived !== undefined);
@@ -364,6 +373,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/keys', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
+  app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*']) {
     app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
@@ -898,6 +908,23 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ draft });
     } catch (err) {
       return libraryError(c, err);
+    }
+  });
+
+  /**
+   * Studio API: set who sees which published flow, in percentages that add up to 100. `ios` and
+   * `android` get their own split when given; otherwise they use `shares`.
+   */
+  app.put('/v1/studio/placements/:placement/traffic', async (c) => {
+    // Like publishing, this changes what live apps show: always require a secret key, even in dev.
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = TrafficBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send "shares", and optionally "ios" and "android"', issues: parsed.error.flatten() }, 400);
+    try {
+      return c.json({ placement: await c.get('ws').repo.setTraffic(c.req.param('placement'), parsed.data) });
+    } catch (err) {
+      if (err instanceof TrafficError) return c.json({ error: err.message }, err.status);
+      throw err;
     }
   });
 
