@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PageTitle } from './shell/PageTitle';
 import { BrandIconExpo, BrandIconReact, BrandIconSwift } from './BrandIcons';
 import { PUBLIC_API_URL, apiFetch } from './apiConfig';
 import { IconAlert, IconAndroid, IconApple, IconCheck, IconCopy, IconPhone } from './icons';
@@ -96,7 +97,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 function CodeBlock({ code, label }: { code: string; label: string }) {
   return (
     <div className="connect-code">
-      <pre translate="no">
+      <pre translate="no" tabIndex={0} aria-label={label}>
         <code>{code}</code>
       </pre>
       <CopyButton text={code} label={label} />
@@ -238,7 +239,7 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
   return (
     <main id="studio-main" className="connect-page">
       <header className="connect-hero">
-        <h2>Connect your app</h2>
+        <PageTitle>Connect your app</PageTitle>
         <p>Add the SDK, run your app, and watch it check in here in real time.</p>
         <ul className="connect-works-with" aria-label="Works with">
           <li>

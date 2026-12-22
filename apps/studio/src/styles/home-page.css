@@ -17,6 +17,10 @@
   background: var(--panel);
 }
 
+.home-page.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .home-sidebar h1 {
   margin: 0;
   padding: 0 8px;

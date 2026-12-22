@@ -14,6 +14,7 @@ import { KeysPanel } from './ApiKeys';
 import type { SdkInstallReport } from './ConnectPage';
 import { HomeDialog } from './HomeDialogs';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
+import { PageTitle } from './shell/PageTitle';
 import { InvitePeople } from './shell/InvitePeople';
 import { SETTINGS_SECTIONS, assignableRoles, type SettingsSection } from './settingsSections';
 import './styles/home-page.css';
@@ -25,7 +26,6 @@ const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', membe
 
 interface SettingsPageProps {
   section: SettingsSection;
-  onSection: (section: SettingsSection) => void;
   /** Apps that contacted the API lately. */
   installs: SdkInstallReport[];
 }
@@ -47,31 +47,15 @@ const NoSignIn = ({ what }: { what: string }) => (
   <Row label="This server runs without sign-in" hint={`Everyone with the workspace key works in the same workspace, so ${what}.`} />
 );
 
-export function SettingsPage({ section, onSection, installs }: SettingsPageProps) {
+export function SettingsPage({ section, installs }: SettingsPageProps) {
   const auth = useAuth();
   const session = auth.mode === 'session' ? auth : null;
   const workspace = session?.workspaces.find((w) => w.id === session.workspaceId);
   return (
-    <main id="studio-main" className="home-page">
-      <aside className="home-sidebar">
-        <h1>Settings</h1>
-        <nav aria-label="Settings">
-          {(Object.keys(SETTINGS_SECTIONS) as SettingsSection[]).map((id) => (
-            <button
-              key={id}
-              type="button"
-              className="home-nav"
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => onSection(id)}
-            >
-              {SETTINGS_SECTIONS[id]}
-            </button>
-          ))}
-        </nav>
-      </aside>
+    <main id="studio-main" className="home-page single">
       <section className="home-main" aria-labelledby="settings-title">
         <div className="settings-body">
-          <h2 id="settings-title">{SETTINGS_SECTIONS[section]}</h2>
+          <PageTitle id="settings-title">{SETTINGS_SECTIONS[section]}</PageTitle>
           {section === 'account' && <Account session={session} />}
           {section === 'general' && (
             <>

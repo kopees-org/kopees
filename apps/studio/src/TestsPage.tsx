@@ -5,6 +5,7 @@ import { toFlowCards, type FlowCard } from './homeCards';
 import { HomeDialog } from './HomeDialogs';
 import { IconPlus } from './icons';
 import { request } from './request';
+import { PageTitle } from './shell/PageTitle';
 import { formatCount } from './results';
 import { evenShares, platformShares } from './traffic';
 import './styles/home-page.css';
@@ -63,7 +64,7 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
   return (
     <main id="studio-main" className="home-page">
       <aside className="home-sidebar">
-        <h1>Campaigns</h1>
+        <PageTitle>Campaigns</PageTitle>
         <button type="button" className="ghost-btn" disabled={loaded.status !== 'ok'} onClick={() => setSelected('new')}>
           <IconPlus size={12} /> New campaign
         </button>
@@ -471,10 +472,10 @@ export function NewTest({
       <>
         <h2>Publish two flows to start a campaign</h2>
         <p className="modal-sub">
-          A campaign shows different people different flows and finds the one more of them finish. Duplicate a flow on Home, change the copy, and publish both.
+          A campaign shows different people different flows and finds the one more of them finish. Duplicate a flow in Flows, change the copy, and publish both.
         </p>
         <button type="button" className="ghost-btn tests-start" onClick={onOpenHome}>
-          Go to Home
+          Go to Flows
         </button>
       </>
     );

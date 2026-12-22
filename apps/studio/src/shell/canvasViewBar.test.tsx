@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CanvasViewBar } from './CanvasViewBar';
 import { matchShortcut } from './shortcuts';
-import { PAGE_SHORTCUTS } from './StudioMenu';
+import { PAGE_SHORTCUTS } from './route';
 
 const render = (canvasView: 'single' | 'map', colorMode: 'light' | 'dark' = 'dark') =>
   renderToStaticMarkup(

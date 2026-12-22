@@ -1161,3 +1161,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Changed on purpose:** `POST /v1/studio/tests` accepts one flow, and `PUT …/shares` accepts 0%. Two older tests expected errors there.
 - **Not deployed.** Migration 0013 needs the maintainer's OK. In production, names and links live in the workspace's Durable Object.
 
+### Iteration 74: one sidebar, and links that behave (step N.2)
+
+- **Sidebar** on every page but the editor. It replaces the Studio menu and the separate navigation on Analytics and Settings. The old Home and Campaigns pages keep their inner list until N.3 and N.4 replace them.
+- **Back and Forward** work between pages, sections, charts and flows. The address used to be replaced, so Back left Studio.
+- **Accessibility:** real links, `aria-current`, focus on the page title after a step, a tab title per page, and Escape gives focus back to the button that opened a menu or the drawer.
+- **Verified** in Chromium on spare ports, dark and light, at 1440, 1024 and 390px: history steps, the rail, the drawer, no sideways scrolling, and an axe scan. The sidebar has no serious issues. Contrast on Templates and AI & MCP in the light interface was already too low, and is left for N.6.

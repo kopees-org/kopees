@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { PageTitle } from './shell/PageTitle';
 import type { Flow } from '@kopees/core';
 import { APP_ONBOARDING_TEMPLATES, type AppOnboardingTemplate } from './appTemplates';
 import { getDevicePreset } from './devices';
@@ -50,7 +51,7 @@ export function TemplatesPage({
       <section className="tpl-hero">
         <div className="tpl-hero-copy">
           <span className="tpl-eyebrow">REAL-WORLD ONBOARDING PLAYBOOKS</span>
-          <h2 className="tpl-title">Start from the highest-converting mobile app flows</h2>
+          <PageTitle className="tpl-title">Templates</PageTitle>
           <p className="tpl-subtitle">
             Every template is fully composable—tap any title, subtext, full-screen photo, 3D icon,
             quiz option, or branch to customize and publish OTA to React Native &amp; Expo.

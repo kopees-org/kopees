@@ -164,7 +164,11 @@
   transition: background-color 120ms ease;
 }
 
-.account-trigger:hover {
+.account-static {
+  cursor: default;
+}
+
+.account-trigger:not(.account-static):hover {
   background: var(--panel-hover);
 }
 

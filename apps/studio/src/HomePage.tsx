@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth } from './AuthGate';
 import { apiFetch } from './apiConfig';
 import { getDevicePreset } from './devices';
 import { HOME_FILTERS, filterFlowCards, toFlowCards, trafficRows, type CardStatus, type FlowCard, type HomeFilter } from './homeCards';
@@ -8,6 +7,7 @@ import { IconPlus } from './icons';
 import { PhonePreview } from './PhonePreview';
 import { formatAge } from './shell/PublishPopover';
 import { request } from './request';
+import { PageTitle } from './shell/PageTitle';
 import { ResultsDialog } from './ResultsDialog';
 import { fetchResults, resultsLine, type FlowResults } from './results';
 import { shareLabel } from './traffic';
@@ -40,8 +40,6 @@ interface HomePageProps {
   onOpenDraft: (draftId: string) => Promise<boolean>;
   /** What's published or live changed. */
   onChanged: () => void;
-  onOpenTemplates: () => void;
-  onOpenConnect: () => void;
 }
 
 export function FlowCardView({
@@ -152,10 +150,7 @@ export function HomePage({
   onContinueEditing,
   onOpenDraft,
   onChanged,
-  onOpenTemplates,
-  onOpenConnect,
 }: HomePageProps) {
-  const auth = useAuth();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [filter, setFilter] = useState<HomeFilter>('all');
   const [query, setQuery] = useState('');
@@ -186,8 +181,6 @@ export function HomePage({
   const shown = filterFlowCards(cards, filter, query);
   const current = cards.find((c) => c.draftId === openDraftId) ?? cards.find((c) => c.current);
   const placements = [...new Set(cards.map((c) => c.placement))];
-  const workspaceName =
-    auth.mode === 'session' ? (auth.workspaces.find((w) => w.id === auth.workspaceId)?.name ?? 'Workspace') : 'Workspace';
 
   /** Runs a change, then reloads the cards. Returns what went wrong, if anything. */
   const change = async (run: () => Promise<unknown>): Promise<string | null> => {
@@ -216,7 +209,7 @@ export function HomePage({
   return (
     <main id="studio-main" className="home-page">
       <aside className="home-sidebar">
-        <h1>{workspaceName}</h1>
+        <PageTitle>Flows</PageTitle>
         <div role="group" aria-label="Show">
           {HOME_FILTERS.map((f) => (
             <button key={f} type="button" className="home-nav" aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -225,14 +218,6 @@ export function HomePage({
             </button>
           ))}
         </div>
-        <nav aria-label="Workspace">
-          <button type="button" className="home-nav" onClick={onOpenTemplates}>
-            Templates
-          </button>
-          <button type="button" className="home-nav" onClick={onOpenConnect}>
-            Connect app
-          </button>
-        </nav>
       </aside>
 
       <section className="home-main" aria-labelledby="home-title" aria-busy={loaded.status === 'loading'}>

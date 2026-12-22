@@ -180,8 +180,6 @@ describe('Home page', () => {
         onContinueEditing={noop}
         onOpenDraft={async () => true}
         onChanged={noop}
-        onOpenTemplates={noop}
-        onOpenConnect={noop}
       />,
     );
     expect(html).toContain('Loading flows…');
