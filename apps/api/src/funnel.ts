@@ -1,0 +1,68 @@
+import type { AnalyticsEvent, PlacementConfig, SplitPlatform } from '@kopees/core';
+import type { FunnelStepMetric, VariantFunnel } from './store.js';
+
+/** Where a person was first counted. Anything that isn't iOS or Android is `other`. */
+export type FunnelPlatform = SplitPlatform | 'other';
+
+export function toFunnelPlatform(platform: string | undefined): FunnelPlatform {
+  return platform === 'ios' || platform === 'android' ? platform : 'other';
+}
+
+/** One step of one flow. `screenId` is empty for steps that belong to the whole flow. */
+export interface FunnelStep {
+  placement: string;
+  variantId: string;
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed';
+  screenId: string;
+}
+
+export interface FunnelCount extends FunnelStep {
+  platform: FunnelPlatform;
+  /** People who reached this step, each counted once. */
+  users: number;
+}
+
+/**
+ * The steps a batch reached. Only published flows and their screens count: anyone holding an
+ * app's publishable key can send events, so made-up names must not grow the stored counts.
+ */
+export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]): Array<FunnelStep & { userId: string }> {
+  const flows = new Map(
+    configs.flatMap((c) =>
+      c.variants.map((v) => [JSON.stringify([c.placement, v.id]), new Set(v.flow.screens.map((s) => s.id))] as const),
+    ),
+  );
+  return batch.flatMap(({ placement, variantId, event, screenId = '', userId }): Array<FunnelStep & { userId: string }> => {
+    const screens = flows.get(JSON.stringify([placement, variantId]));
+    if (!screens) return [];
+    if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId }] : [];
+    if (event === 'flow_started' || event === 'flow_completed') return [{ placement, variantId, event, screenId: '', userId }];
+    return [];
+  });
+}
+
+/** Each flow's results, for everyone or for one platform. */
+export function buildFunnel(config: PlacementConfig, counts: FunnelCount[], platform?: FunnelPlatform): VariantFunnel[] {
+  const rows = counts.filter((c) => c.placement === config.placement && (!platform || c.platform === platform));
+  const users = (variantId: string, event: FunnelStep['event'], screenId = '') =>
+    rows
+      .filter((r) => r.variantId === variantId && r.event === event && r.screenId === screenId)
+      .reduce((sum, r) => sum + r.users, 0);
+
+  return config.variants.map((variant) => {
+    const starts = users(variant.id, 'flow_started');
+    const completions = users(variant.id, 'flow_completed');
+    // Events can get lost on the way, so a later step may count more people than started.
+    const rate = (n: number) => (starts > 0 ? Math.min(100, Math.round((n / starts) * 100)) : 0);
+    return {
+      variantId: variant.id,
+      starts,
+      completions,
+      completionRate: rate(completions),
+      steps: variant.flow.screens.map((screen): FunnelStepMetric => {
+        const views = users(variant.id, 'screen_viewed', screen.id);
+        return { screenId: screen.id, views, conversionFromStart: rate(views) };
+      }),
+    };
+  });
+}

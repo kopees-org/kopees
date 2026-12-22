@@ -5,6 +5,8 @@ import { DEMO_FLOW } from '@kopees/core';
 import { FlowCardView, HomePage } from './HomePage';
 import { TrafficDialog } from './HomeDialogs';
 import { filterFlowCards, toFlowCards, trafficRows } from './homeCards';
+import { ResultsView } from './ResultsDialog';
+import { biggestDrop, isLinear, resultsLine } from './results';
 import { evenShares, shareLabel, toTraffic, trafficTotal } from './traffic';
 
 const draft = (patch: object) => ({
@@ -62,6 +64,36 @@ describe('Home cards', () => {
       ['flow_3', 40, 0],
       ['flow_2', 0, 0],
     ]);
+  });
+});
+
+describe('results', () => {
+  const steps = (...views: number[]) => views.map((v, i) => ({ screenId: `s${i}`, views: v, conversionFromStart: v }));
+
+  it('sums up a flow in one line', () => {
+    expect(resultsLine({ variantId: 'a', starts: 0, completions: 0, completionRate: 0, steps: [] })).toBe('No one has started it yet');
+    expect(resultsLine({ variantId: 'a', starts: 1200, completions: 744, completionRate: 62, steps: [] })).toBe('1,200 started · 62% completed');
+  });
+
+  it('finds the screen most people leave on', () => {
+    expect(biggestDrop(steps(100, 90, 40, 35))).toEqual({ screenId: 's1', lost: 50 });
+    expect(biggestDrop(steps(10, 10))).toBeNull();
+    expect(biggestDrop([])).toBeNull();
+  });
+
+  it('names that screen only when everyone sees the same ones in order', () => {
+    const [a, b, c] = DEMO_FLOW.screens.map((s) => ({ ...s, next: [], disconnected: false }));
+    const linear = { ...DEMO_FLOW, entryScreenId: a!.id, screens: [a!, b!, c!] };
+    const branching = {
+      ...linear,
+      screens: [{ ...a!, next: [{ target: c!.id, when: { key: 'goal', op: 'eq' as const, value: 'x' } }] }, b!, c!],
+    };
+    expect([isLinear(linear), isLinear(branching)]).toEqual([true, false]);
+    const results = { variantId: 'a', starts: 9, completions: 1, completionRate: 11, steps: steps(9, 2, 1).map((s, i) => ({ ...s, screenId: linear.screens[i]!.id })) };
+    const html = (flow: typeof DEMO_FLOW, unpublishedChanges = false) => renderToStaticMarkup(<ResultsView card={{ flow, unpublishedChanges }} results={results} />);
+    expect(html(linear)).toContain('Most people leave here (7)');
+    expect(html(linear, true)).not.toContain('Most people leave here');
+    expect(html(branching)).not.toContain('Most people leave here');
   });
 });
 
@@ -132,10 +164,10 @@ describe('Home page', () => {
 
   it('offers only the actions that would work', () => {
     const actions = (html: string) => [...html.matchAll(/class="home-card-action"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(actions(card('main', true))).toEqual(['Split users', 'Rename', 'Duplicate']);
-    expect(actions(card('b'))).toEqual(['Make live', 'Split users', 'Rename', 'Duplicate', 'Archive']);
+    expect(actions(card('main', true))).toEqual(['Results', 'Split users', 'Rename', 'Duplicate']);
+    expect(actions(card('b'))).toEqual(['Results', 'Make live', 'Split users', 'Rename', 'Duplicate', 'Archive']);
     expect(actions(card('d'))).toEqual(['Rename', 'Duplicate', 'Archive']);
-    expect(actions(card('e'))).toEqual(['Restore']);
+    expect(actions(card('e'))).toEqual(['Results', 'Restore']);
     expect(card('e')).not.toContain('home-card-open');
   });
 

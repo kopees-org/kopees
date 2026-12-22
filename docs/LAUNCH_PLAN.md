@@ -28,7 +28,7 @@ State on 2026-12-22: `main` is at #77 or later, the CI is green, and production 
 
 1. **Turn on invite emails (U.7b).** Invites are live by link. Real emails wait on the open item below.
 2. **U.8: workspace home.** Done and deployed (2026-12-22).
-3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. F.1 to F.3 are built, not deployed, and ship together (Studio, the API and D1 migration `0007_platform_weights.sql`). F.4 is next. They come before U.10 and U.11, which build on it.
+3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. F.1 to F.4 are built, not deployed, and ship together (Studio, the API and D1 migrations `0007_platform_weights.sql` and `0008_funnel_counts.sql`). They come before U.10 and U.11, which build on it.
 4. **U.9: Settings page** (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
 5. **U.10 A/B tests** (⌥2) and **U.11 Analytics** (⌥3).
 6. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
@@ -46,7 +46,7 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.3 built; next F.4, then U.9–U.11** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 built; next U.9–U.11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -167,7 +167,7 @@ The maintainer's requirements (2026-12-22): a project holds many onboarding flow
 | F.1 ✅ | **Flow library (API and MCP):** each flow has its own draft and undo history. List, create, rename, duplicate and archive. The current draft and published variants carry over, and MCP tools and the Studio agent work on a named flow. | Existing drafts, live flows and analytics survive the upgrade; two flows can be edited without touching each other |
 | F.2 ✅ | **Traffic:** shares are whole percentages that add up to 100, saved together for a placement. iOS and Android can share one split or have their own (say, 50/50 on iOS and one flow at 100% on Android). The API reads the platform the SDK already sends, and requests without one use the shared split. The limit of 5 variants per placement goes up. Making a flow live gives it 100% and the others 0%. Publishing saves a new version and never changes shares, except that the first flow on an empty placement goes live. | The served split matches the shares on each platform; republishing keeps them; an inactive flow gets no users |
 | F.3 ✅ | **Studio:** Home lists every flow and opens its own draft, so the "replace draft" question goes away. "Make live" and a percentage editor, with an iOS and Android switch, both confirmed first (invariant 6). | A person can go from one live flow to 25/75 and back without the API |
-| F.4 | **Analytics per flow:** views, completion and drop-off for each flow, kept when it stops being live. The full page is U.11. | Stopping a flow keeps its numbers |
+| F.4 ✅ | **Analytics per flow:** views, completion and drop-off for each flow, kept when it stops being live. The full page is U.11. | Stopping a flow keeps its numbers |
 
 - Apps don't change: they keep asking for the same placement, and `GET /v1/flows/:placement` keeps its shape.
 - Shares belong to a placement. A project with one placement has one live flow; one with a second placement (say, a feature tour) can have one live there too.
@@ -245,7 +245,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 ## Phase 5b: Analytics storage at scale
 
-**Why:** today each workspace's Durable Object keeps only its latest 50,000 analytics events (`MAX_STORED_EVENTS` in `apps/api/worker/index.ts`; the same cap in memory and SQLite), and funnels are computed by scanning them. A busy app fills that in days. D1 isn't the answer either: it's built for many small databases (10 GB each), not one large event table. Accounts and keys stay in D1 (see the decisions log).
+**Why:** today each workspace's Durable Object keeps only its latest 50,000 analytics events (`MAX_STORED_EVENTS` in `apps/api/worker/index.ts`; the same cap in memory and SQLite), which a busy app fills in days. Since F.4, funnels come from lasting counts per flow, step and platform, but anything new (date ranges, quiz answers, time to complete) still needs the raw events. D1 isn't the answer either: it's built for many small databases (10 GB each), not one large event table. Accounts and keys stay in D1 (see the decisions log).
 
 | Step | What | Acceptance |
 |---|---|---|

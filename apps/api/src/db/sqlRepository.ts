@@ -10,10 +10,10 @@ import {
   applyTraffic,
   publishedShare,
   type FlowRepository,
-  type FunnelStepMetric,
   type TrafficSplit,
   type VariantFunnel,
 } from '../store.js';
+import { buildFunnel, funnelHits, type FunnelCount, type FunnelPlatform } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -49,13 +49,6 @@ interface InstallRow {
 
 const INSTALL_COLUMNS =
   'install_key, placement, sdk, platform, os_version, app_version, key_prefix, first_seen_at, last_seen_at, last_fetch_at, last_event_at, last_status, flow_version, variant_id';
-
-interface FunnelRow {
-  variant_id: string;
-  event: string;
-  screen_id: string | null;
-  users: number;
-}
 
 export interface SqlFlowRepositoryOptions {
   /** Seed the demo flow when the workspace has no placements yet (self-hosting and dev). */
@@ -153,13 +146,30 @@ export class SqlFlowRepository implements FlowRepository {
     return { placement, variants };
   }
 
-  async recordEvents(batch: AnalyticsEvent[]): Promise<void> {
+  async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
     if (batch.length === 0) return;
+    const names = [...new Set(batch.map((e) => e.placement))];
+    const configs = (await Promise.all(names.map((name) => this.getPlacement(name)))).flatMap((c) => c ?? []);
+    // Counts a person unless one of the stored events already did.
+    const count = this.db.prepare(
+      `INSERT INTO funnel_counts (workspace_id, placement, variant_id, event, screen_id, platform, users)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, 1
+        WHERE NOT EXISTS (
+          SELECT 1 FROM events
+           WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = ?4
+             AND (?5 = '' OR screen_id = ?5) AND user_id = ?7)
+       ON CONFLICT DO UPDATE SET users = users + 1`,
+    );
     const insert = this.db.prepare(
       'INSERT INTO events (workspace_id, placement, variant_id, event, screen_id, user_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     );
     const retentionMs = (this.options.eventRetentionDays ?? DEFAULT_EVENT_RETENTION_DAYS) * 86_400_000;
+    // Repeats inside this batch aren't stored yet when they're checked, so drop them here.
+    const hits = new Map(funnelHits(batch, configs).map((h) => [JSON.stringify(h), h]));
     await this.db.batch([
+      ...[...hits.values()].map((h) =>
+        count.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId),
+      ),
       ...batch.map((e) =>
         insert.bind(this.workspaceId, e.placement, e.variantId, e.event, e.screenId ?? null, e.userId, e.timestamp),
       ),
@@ -167,46 +177,17 @@ export class SqlFlowRepository implements FlowRepository {
     ]);
   }
 
-  async getFunnel(placement: string): Promise<VariantFunnel[]> {
+  async getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]> {
     const config = await this.getPlacement(placement);
     if (!config) return [];
-
-    // Unique users per (variant, event, screen) in one grouped query over idx_events_funnel.
     const { results } = await this.db
       .prepare(
-        `SELECT variant_id, event, screen_id, COUNT(DISTINCT user_id) AS users
-           FROM events
-          WHERE workspace_id = ? AND placement = ?
-            AND event IN ('flow_started', 'flow_completed', 'screen_viewed')
-          GROUP BY variant_id, event, screen_id`,
+        `SELECT placement, variant_id AS variantId, event, screen_id AS screenId, platform, users
+           FROM funnel_counts WHERE workspace_id = ? AND placement = ?`,
       )
       .bind(this.workspaceId, placement)
-      .all<FunnelRow>();
-
-    const count = (variantId: string, event: string, screenId: string | null = null) =>
-      results
-        .filter((r) => r.variant_id === variantId && r.event === event && (screenId === null || r.screen_id === screenId))
-        .reduce((sum, r) => sum + Number(r.users), 0);
-
-    return config.variants.map((variant) => {
-      const starts = count(variant.id, 'flow_started');
-      const completions = count(variant.id, 'flow_completed');
-      const steps: FunnelStepMetric[] = variant.flow.screens.map((screen) => {
-        const views = count(variant.id, 'screen_viewed', screen.id);
-        return {
-          screenId: screen.id,
-          views,
-          conversionFromStart: starts > 0 ? Math.round((views / starts) * 100) : 0,
-        };
-      });
-      return {
-        variantId: variant.id,
-        starts,
-        completions,
-        completionRate: starts > 0 ? Math.round((completions / starts) * 100) : 0,
-        steps,
-      };
-    });
+      .all<FunnelCount>();
+    return buildFunnel(config, results, platform);
   }
 
   async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {

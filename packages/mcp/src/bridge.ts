@@ -1,4 +1,4 @@
-import type { Flow } from '@kopees/core';
+import type { Flow, SplitPlatform } from '@kopees/core';
 import {
   InMemoryWorkspaceAdapter,
   type AgentActivityEntry,
@@ -182,11 +182,11 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
     };
   }
 
-  async getAnalytics(placement: string): Promise<VariantFunnelSummary[]> {
+  async getAnalytics(placement: string, platform?: SplitPlatform): Promise<VariantFunnelSummary[]> {
     const remote = await this.request<{ variants: VariantFunnelSummary[] }>(
-      `/v1/studio/analytics/${encodeURIComponent(placement)}`,
+      `/v1/studio/analytics/${encodeURIComponent(placement)}${platform ? `?platform=${platform}` : ''}`,
     );
-    return remote?.variants ?? this.fallback.getAnalytics(placement);
+    return remote?.variants ?? this.fallback.getAnalytics(placement, platform);
   }
 
   async listPlacements(): Promise<PlacementSummary[]> {

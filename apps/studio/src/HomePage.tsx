@@ -7,6 +7,8 @@ import { HomeDialog, TrafficDialog } from './HomeDialogs';
 import { IconPlus } from './icons';
 import { PhonePreview } from './PhonePreview';
 import { formatAge } from './shell/PublishPopover';
+import { ResultsDialog } from './ResultsDialog';
+import { fetchResults, resultsLine, type FlowResults } from './results';
 import { shareLabel } from './traffic';
 import './styles/home-page.css';
 
@@ -25,8 +27,8 @@ const EMPTY: Record<HomeFilter, string> = {
 };
 
 type Loaded = { status: 'loading' } | { status: 'error' } | { status: 'ok'; cards: FlowCard[] };
-type CardAction = 'live' | 'traffic' | 'rename' | 'duplicate' | 'archive' | 'restore';
-type Dialog = { kind: 'new' } | { kind: 'live' | 'traffic' | 'rename'; card: FlowCard };
+type CardAction = 'results' | 'live' | 'traffic' | 'rename' | 'duplicate' | 'archive' | 'restore';
+type Dialog = { kind: 'new' } | { kind: 'results' | 'live' | 'traffic' | 'rename'; card: FlowCard };
 
 interface HomePageProps {
   /** The flow open in this Studio's editor. */
@@ -46,6 +48,7 @@ export function FlowCardView({
   now,
   isOpen,
   canSplit,
+  results,
   onOpen,
   onAction,
 }: {
@@ -55,6 +58,8 @@ export function FlowCardView({
   isOpen: boolean;
   /** Other published flows share the placement. */
   canSplit: boolean;
+  /** Everyone who got this flow. Undefined until loaded, or when it couldn't be. */
+  results?: FlowResults;
   onOpen: () => void;
   onAction: (action: CardAction) => void;
 }) {
@@ -112,7 +117,9 @@ export function FlowCardView({
             {[isOpen && 'In the editor', published && card.unpublishedChanges && 'Unpublished changes'].filter(Boolean).join(' · ')}
           </p>
         )}
+        {published && results && <p className="home-card-meta">{resultsLine(results)}</p>}
         <div className="home-card-actions">
+          {published && action('results', 'Results')}
           {card.archived ? (
             action('restore', 'Restore')
           ) : (
@@ -142,6 +149,7 @@ async function request(path: string, method: string, body?: unknown): Promise<un
   return data;
 }
 
+const resultsKey = (placement: string, variantId: string) => JSON.stringify([placement, variantId]);
 const draftUrl = (card: FlowCard) => `/v1/studio/drafts/${encodeURIComponent(card.draftId)}`;
 const trafficUrl = (placement: string) => `/v1/studio/placements/${encodeURIComponent(placement)}/traffic`;
 
@@ -162,6 +170,7 @@ export function HomePage({
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [filter, setFilter] = useState<HomeFilter>('all');
   const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Map<string, FlowResults>>(new Map());
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const now = Date.now();
@@ -171,7 +180,13 @@ export function HomePage({
       await beforeLoad();
       const res = await apiFetch('/v1/studio/drafts');
       if (!res.ok) throw new Error();
-      setLoaded({ status: 'ok', cards: toFlowCards(await res.json()) });
+      const next = toFlowCards(await res.json());
+      setLoaded({ status: 'ok', cards: next });
+      // The cards don't wait for the numbers, and still work without them.
+      const published = [...new Set(next.filter((c) => c.published).map((c) => c.placement))];
+      void Promise.all(published.map(async (p) => (await fetchResults(p)).map((r) => [resultsKey(p, r.variantId), r] as const)))
+        .then((all) => setResults(new Map(all.flat())))
+        .catch(() => {});
     } catch {
       setLoaded({ status: 'error' });
     }
@@ -199,7 +214,7 @@ export function HomePage({
   };
 
   const onAction = async (action: CardAction, card: FlowCard) => {
-    if (action === 'live' || action === 'traffic' || action === 'rename') return setDialog({ kind: action, card });
+    if (action === 'results' || action === 'live' || action === 'traffic' || action === 'rename') return setDialog({ kind: action, card });
     setProblem(
       await change(() =>
         action === 'duplicate'
@@ -275,6 +290,7 @@ export function HomePage({
               card={card}
               now={now}
               isOpen={card.draftId === openDraftId}
+              results={results.get(resultsKey(card.placement, card.variantId))}
               canSplit={trafficRows(cards, card.placement).length > 1}
               onOpen={() => (card.draftId === openDraftId ? onContinueEditing() : void onOpenDraft(card.draftId))}
               onAction={(action) => void onAction(action, card)}
@@ -299,6 +315,7 @@ export function HomePage({
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === 'results' && <ResultsDialog card={dialog.card} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'rename' && (
         <RenameDialog
           name={dialog.card.name}

@@ -29,6 +29,8 @@ import {
   type StickyNote,
   type Theme,
   type VisualMedia,
+  SPLIT_PLATFORMS,
+  type SplitPlatform,
 } from '@kopees/core';
 import { z } from 'zod';
 import {
@@ -1985,9 +1987,10 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'code',
     safetyLevel: 'read_only',
     description:
-      'Read live conversion funnel metrics (starts, completions, per-screen drop-off) for a placement and list published OTA placements.',
+      'Read live conversion funnel metrics (starts, completions, per-screen drop-off) for every flow published on a placement, live or stopped, and list published OTA placements.',
     inputSchema: z.object({
       placement: z.string().min(1).optional().describe('Placement key; defaults to the active flow placement'),
+      platform: z.enum(SPLIT_PLATFORMS).optional().describe('Only people on this platform; defaults to everyone'),
     }),
     exampleArgs: { placement: 'main_onboarding' },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1995,7 +1998,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       const snap = await adapter.getSnapshot();
       const targetPlacement = args.placement ?? snap.flow.placement;
       const [variants, placements] = await Promise.all([
-        adapter.getAnalytics(targetPlacement),
+        adapter.getAnalytics(targetPlacement, args.platform),
         adapter.listPlacements(),
       ]);
       return {
@@ -2247,7 +2250,7 @@ export class InMemoryWorkspaceAdapter implements WorkspaceAdapter {
     };
   }
 
-  async getAnalytics(_placement: string): Promise<VariantFunnelSummary[]> {
+  async getAnalytics(_placement: string, _platform?: SplitPlatform): Promise<VariantFunnelSummary[]> {
     return [
       {
         variantId: this.present.variantId,

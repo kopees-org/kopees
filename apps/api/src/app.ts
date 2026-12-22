@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
   AnalyticsBatchSchema,
+  SPLIT_PLATFORMS,
   type PlacementConfig,
   CURRENT_SCHEMA_VERSION,
   FlowSchema,
@@ -42,6 +43,7 @@ import {
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
+import { toFunnelPlatform } from './funnel.js';
 import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
@@ -781,7 +783,7 @@ export function createApiApp(options: ApiOptions = {}) {
     }
 
     const ws = c.get('ws');
-    await ws.repo.recordEvents(parsed.data.events);
+    await ws.repo.recordEvents(parsed.data.events, toFunnelPlatform(platformOf((name) => c.req.header(name))));
 
     const client = identifySdkClient({ header: (n) => c.req.header(n) }, 'events');
     if (client) {
@@ -815,7 +817,9 @@ export function createApiApp(options: ApiOptions = {}) {
 
   app.get('/v1/studio/analytics/:placement', async (c) => {
     const placement = c.req.param('placement');
-    return c.json({ placement, variants: await c.get('ws').repo.getFunnel(placement) });
+    const platform = z.enum(SPLIT_PLATFORMS).optional().safeParse(c.req.query('platform'));
+    if (!platform.success) return c.json({ error: 'platform is ios or android' }, 400);
+    return c.json({ placement, variants: await c.get('ws').repo.getFunnel(placement, platform.data) });
   });
 
   /**
