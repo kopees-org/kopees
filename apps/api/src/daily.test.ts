@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
+import { createApiApp } from './app.js';
+import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
+import { SqlFlowRepository } from './db/sqlRepository.js';
+import { InMemoryFlowRepository, type FlowRepository } from './store.js';
+
+const { placement, variantId } = DEMO_FLOW;
+const event = (userId: string, name: AnalyticsEvent['event'], patch: Partial<AnalyticsEvent> = {}): AnalyticsEvent => ({
+  event: name, flowId: 'f', variantId, placement, userId, timestamp: Date.now(), ...patch,
+});
+const rows = async (repo: FlowRepository, from = '2026-01-01', to = '2026-12-31') =>
+  (await repo.getDaily(placement, from, to)).map((d) => `${d.day} ${d.event}${d.screenId && ` ${d.screenId}`} ${d.platform} ${d.users}`).sort();
+
+afterEach(() => void vi.useRealTimers());
+
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('daily counts (%s)', (_name, create) => {
+  it('count each person on the first day they reach a step, by the server’s clock', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T23:59:00Z') });
+    const repo = await create();
+    const screenId = DEMO_FLOW.entryScreenId;
+    await repo.recordEvents([event('a', 'flow_started'), event('a', 'flow_started'), event('a', 'screen_viewed', { screenId })], 'ios');
+    vi.setSystemTime(new Date('2026-03-02T00:01:00Z'));
+    // `b`'s phone thinks it's 2031.
+    await repo.recordEvents([event('a', 'flow_started'), event('a', 'flow_completed'), event('b', 'flow_started', { timestamp: Date.parse('2031-01-01') })], 'android');
+    await repo.recordEvents([event('x', 'screen_viewed', { screenId: 'made_up' })]);
+    expect(await rows(repo)).toEqual([
+      '2026-03-01 flow_started ios 1',
+      `2026-03-01 screen_viewed ${screenId} ios 1`,
+      '2026-03-02 flow_completed android 1',
+      '2026-03-02 flow_started android 1',
+    ]);
+    expect(await rows(repo, '2026-03-02', '2026-03-02')).toHaveLength(2);
+    const total = (await rows(repo)).filter((r) => r.includes('flow_started')).length;
+    expect((await repo.getFunnel(placement))[0]!.starts).toBe(total);
+  });
+});
+
+describe('daily counts from before they existed', () => {
+  const old = [
+    event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),
+    event('a', 'flow_started', { timestamp: Date.parse('2026-02-03T10:00:00Z') }),
+    event('b', 'flow_started', { timestamp: Date.parse('2026-02-03T10:00:00Z') }),
+  ];
+  const expected = ['2026-02-01 flow_started other 1', '2026-02-03 flow_started other 1'];
+
+  it('are worked out from stored events (Durable Object)', async () => {
+    const { placements } = new InMemoryFlowRepository().exportState();
+    const repo = new InMemoryFlowRepository({ placements, events: old, funnelCounts: [] });
+    expect(await rows(repo)).toEqual(expected);
+    const again = new InMemoryFlowRepository(JSON.parse(JSON.stringify(repo.exportState())));
+    expect(await rows(again)).toEqual(expected);
+  });
+
+  it('are worked out from stored events (migration)', async () => {
+    const db = await openMigratedNodeSqlite(':memory:');
+    const repo = await SqlFlowRepository.open(db, 'default', { seedDemo: true });
+    for (const e of [...old, event('c', 'flow_started', { timestamp: Date.parse('2099-01-01') })]) {
+      await db
+        .prepare('INSERT INTO events (workspace_id, placement, variant_id, event, user_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind('default', e.placement, e.variantId, e.event, e.userId, e.timestamp)
+        .run();
+    }
+    const sql = readFileSync(new URL('../migrations/0010_funnel_daily.sql', import.meta.url), 'utf8');
+    await db.prepare(sql.slice(sql.indexOf('INSERT INTO')).replace(/;\s*$/, '')).run();
+    expect(await rows(repo, '2020-01-01', '2100-01-01')).toEqual(expected);
+  });
+});
+
+it('GET /v1/studio/analytics/:placement/daily checks the range', async () => {
+  const app = createApiApp({ repo: new InMemoryFlowRepository(), studioApiKey: 'k', requireAuth: true });
+  const get = (query: string, key = 'k') => app.request(`/v1/studio/analytics/${placement}/daily${query}`, { headers: { 'X-API-Key': key } });
+  expect((await get('?from=2026-01-01&to=2026-01-31')).status).toBe(200);
+  expect((await get('?from=2026-01-01&to=2026-01-31', 'nope')).status).toBe(401);
+  for (const bad of ['', '?from=2026-02-01&to=2026-01-01', '?from=2020-01-01&to=2026-01-01', '?from=x&to=2026-01-01', '?from=2026-13-01&to=2026-13-02'])
+    expect((await get(bad)).status).toBe(400);
+});

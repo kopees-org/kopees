@@ -7,7 +7,7 @@ import {
   type PlacementConfig,
 } from '@kopees/core';
 import type { FlowTest } from './flowTests.js';
-import { buildFunnel, funnelHits, type FunnelCount, type FunnelPlatform } from './funnel.js';
+import { buildFunnel, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from './funnel.js';
 import {
   applyHeartbeat,
   installKeyOf,
@@ -36,6 +36,8 @@ export interface FlowRepositoryState {
   events: AnalyticsEvent[];
   /** Left out by state saved before counts existed: they're worked out from the events. */
   funnelCounts?: FunnelCount[];
+  /** Left out by state saved before daily counts existed. */
+  dailyCounts?: DailyCount[];
   tests?: FlowTest[];
 }
 
@@ -62,6 +64,8 @@ export interface FlowRepository extends SdkInstallStore {
   recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
+  /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
+  getDaily(placement: string, from: string, to: string): Promise<DailyCount[]>;
   /** A/B tests, running and ended. Use FlowTests to start and end them. */
   listTests(): Promise<FlowTest[]>;
   saveTest(test: FlowTest): Promise<void>;
@@ -127,6 +131,10 @@ export function publishedShare(
   return variants.some(reachesUsers) ? 0 : 100;
 }
 
+export function dailyKey(c: Omit<DailyCount, 'users'>): string {
+  return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform]);
+}
+
 /**
  * Clean in-memory repository seeded with DEMO_FLOW.
  * Swap this implementation for Postgres + Cloudflare KV in production
@@ -137,6 +145,7 @@ export class InMemoryFlowRepository implements FlowRepository {
   protected events: AnalyticsEvent[] = [];
   private tests = new Map<string, FlowTest>();
   private counts = new Map<string, FunnelCount>();
+  private daily = new Map<string, DailyCount>();
   private counted = new Set<string>();
   protected sdkInstalls = new Map<string, SdkInstall>();
 
@@ -149,12 +158,13 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.events = [...initialState.events];
       for (const test of initialState.tests ?? []) this.tests.set(test.id, test);
       // Older events don't say which platform they came from.
-      this.count(this.events, 'other');
+      this.count(this.events, 'other', (e) => dayOf(Math.min(e.timestamp, Date.now())));
       if (initialState.funnelCounts) {
         this.counts = new Map(
           initialState.funnelCounts.map((c) => [JSON.stringify([c.placement, c.variantId, c.event, c.screenId, c.platform]), c]),
         );
       }
+      if (initialState.dailyCounts) this.daily = new Map(initialState.dailyCounts.map((c) => [dailyKey(c), c]));
       return;
     }
     this.placements.set(DEMO_FLOW.placement, {
@@ -177,6 +187,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       placements: Array.from(this.placements.values()),
       events: [...this.events],
       funnelCounts: [...this.counts.values()],
+      dailyCounts: [...this.daily.values()],
       tests: [...this.tests.values()],
     };
   }
@@ -233,7 +244,9 @@ export class InMemoryFlowRepository implements FlowRepository {
   }
 
   async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
-    this.onCounts(this.count(batch, platform));
+    const today = dayOf(Date.now());
+    const changed = this.count(batch, platform, () => today);
+    this.onCounts(changed.counts, changed.daily);
     this.events.push(...batch);
     // Keep bounded in dev memory
     if (this.events.length > MAX_EVENTS) {
@@ -250,7 +263,7 @@ export class InMemoryFlowRepository implements FlowRepository {
   }
 
   /** For subclasses that save the counts. */
-  protected onCounts(_changed: FunnelCount[]): void {}
+  protected onCounts(_counts: FunnelCount[], _daily: DailyCount[]): void {}
 
   async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {
     const install = applyHeartbeat(this.sdkInstalls.get(installKeyOf(heartbeat)), heartbeat, at);
@@ -267,10 +280,19 @@ export class InMemoryFlowRepository implements FlowRepository {
     return config ? buildFunnel(config, [...this.counts.values()], platform) : [];
   }
 
+  async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
+    return [...this.daily.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
+  }
+
   /** Counts each person once per step. Returns the counts that changed. */
-  private count(batch: AnalyticsEvent[], platform: FunnelPlatform): FunnelCount[] {
+  private count(
+    batch: AnalyticsEvent[],
+    platform: FunnelPlatform,
+    dayFor: (event: { timestamp: number }) => string,
+  ): { counts: FunnelCount[]; daily: DailyCount[] } {
     const changed = new Map<string, FunnelCount>();
-    for (const { userId, ...step } of funnelHits(batch, this.configsOf(batch))) {
+    const changedDaily = new Map<string, DailyCount>();
+    for (const { userId, timestamp, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
       const mark = JSON.stringify([placement, variantId, event, screenId, userId]);
       if (this.counted.has(mark)) continue;
@@ -279,8 +301,13 @@ export class InMemoryFlowRepository implements FlowRepository {
       const next = { ...step, platform, users: (this.counts.get(key)?.users ?? 0) + 1 };
       this.counts.set(key, next);
       changed.set(key, next);
+      const dated = { ...step, platform, day: dayFor({ timestamp }) };
+      const dayKey = dailyKey(dated);
+      const nextDaily = { ...dated, users: (this.daily.get(dayKey)?.users ?? 0) + 1 };
+      this.daily.set(dayKey, nextDaily);
+      changedDaily.set(dayKey, nextDaily);
     }
-    return [...changed.values()];
+    return { counts: [...changed.values()], daily: [...changedDaily.values()] };
   }
 
   private remember(mark: string): void {

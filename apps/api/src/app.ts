@@ -230,6 +230,13 @@ const CreateDraftBody = z.object({
 });
 const Shares = z.record(z.string().max(64), z.number());
 const TrafficBody = z.object({ shares: Shares, ios: Shares.optional(), android: Shares.optional() }).strict();
+/** Two years: a year, and the one before to compare it with. */
+const MAX_DAILY_DAYS = 732;
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)));
+const DailyQuery = z.object({ from: Day, to: Day }).refine(({ from, to }) => {
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  return days >= 0 && days <= MAX_DAILY_DAYS;
+});
 const StartTestBody = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -837,6 +844,15 @@ export function createApiApp(options: ApiOptions = {}) {
     const platform = z.enum(SPLIT_PLATFORMS).optional().safeParse(c.req.query('platform'));
     if (!platform.success) return c.json({ error: 'platform is ios or android' }, 400);
     return c.json({ placement, variants: await c.get('ws').repo.getFunnel(placement, platform.data) });
+  });
+
+  /** People per day who first reached each step. The Analytics page adds them up. */
+  app.get('/v1/studio/analytics/:placement/daily', async (c) => {
+    const query = DailyQuery.safeParse({ from: c.req.query('from'), to: c.req.query('to') });
+    if (!query.success) return c.json({ error: `Send "from" and "to" as YYYY-MM-DD, at most ${MAX_DAILY_DAYS} days apart` }, 400);
+    const placement = c.req.param('placement');
+    const daily = await c.get('ws').repo.getDaily(placement, query.data.from, query.data.to);
+    return c.json({ placement, daily: daily.map(({ placement: _same, ...count }) => count) });
   });
 
   /**

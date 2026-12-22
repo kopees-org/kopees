@@ -1059,3 +1059,12 @@ User feedback: show official logos wherever the app names a platform, and make t
   - The confirm dialog was inside the setup form, so its submit reached both. It moved outside.
   - The live flow is now the default control.
 - **Limits:** someone who started a flow before the test and finishes during it counts as a finish, which matters only in the first hours. Checking a test again and again after 1,600 people raises the chance of a false winner a little. No chart over time, new-installs filter or notification goal yet. Agents have no tools for tests.
+
+### Iteration 62: Analytics page (Phase 2b, step U.11)
+
+- **Counts per day:** `funnel_daily` (migration `0010_funnel_daily.sql`, or the Durable Object) keeps how many people first reached each step on each day, by flow and platform. `GET /v1/studio/analytics/:placement/daily?from&to` returns them. Days come from the server's clock, because phones can be wrong. Days from before are worked out from stored events (up to 90 days back), without a platform.
+- **Studio (`AnalyticsPage.tsx`, `LineChart.tsx`, ⌥3):** four charts, filters, breakdown, hover and arrow-key readings, a table. The chart is plain SVG, so no new dependency.
+- **Self-review findings & fixes:**
+  - The planned blue and violet looked the same to people with protanopia, so the series colors changed.
+  - At phone width the chart was cut off on the right. The page's grid column can now shrink, on every page that uses it.
+- **Limits:** the rate compares finishes and starts of the same days, so someone who starts at 23:59 and finishes after midnight counts on two days. Engagement and delivery charts need new counts, and come later (see U.11 follow-ups).

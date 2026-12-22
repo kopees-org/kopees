@@ -1,0 +1,87 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { DEMO_FLOW } from '@kopees/core';
+import { axisTicks, bucketsFor, changeLabel, toChart, toSeries, type Breakdown, type ChartId, type DailyRow } from './analytics';
+import { ChartView, toPlacements } from './AnalyticsPage';
+
+const today = '2026-12-22';
+const row = (day: string, users: number, patch: Partial<DailyRow> = {}): DailyRow => ({
+  day, variantId: 'control', event: 'flow_started', screenId: '', platform: 'ios', users, ...patch,
+});
+const flows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id.toUpperCase() }));
+const view = (chart: ChartId, rows: DailyRow[], breakdown: Breakdown = 'none') =>
+  renderToStaticMarkup(
+    <ChartView chart={chart} rows={rows} range={7} today={today} breakdown={breakdown} flows={[{ ...DEMO_FLOW, variantId: 'control' }]} onOpenConnect={() => {}} />,
+  );
+
+describe('analytics numbers', () => {
+  it('uses whole weeks that end today', () => {
+    expect(bucketsFor(7, today).map((b) => b.from).slice(0, 1)).toEqual(['2026-12-16']);
+    for (const range of [7, 28, 91, 364] as const) {
+      const buckets = bucketsFor(range, today);
+      expect(buckets.at(-1)!.to).toBe(today);
+      for (const [i, b] of buckets.entries()) if (i > 0) expect(Date.parse(b.from) - Date.parse(buckets[i - 1]!.to)).toBe(86_400_000);
+    }
+    expect(bucketsFor(91, today)).toHaveLength(13);
+  });
+
+  it('leaves a gap in the rate on days nobody started', () => {
+    const rows = [row(today, 4), row(today, 3, { event: 'flow_completed' })];
+    const [rate] = toSeries(rows, 'rate', 'none', bucketsFor(7, today), flows);
+    expect(rate!.values.slice(-2)).toEqual([null, 75]);
+    expect(toSeries(rows, 'starts', 'none', bucketsFor(7, today), flows)[0]!.values.slice(-2)).toEqual([0, 4]);
+  });
+
+  it('folds small flows together, and nobody gets lost', () => {
+    const rows = flows.map((f, i) => row(today, 10 - i, { variantId: f.id })).concat(row(today, 1, { variantId: 'gone' }));
+    const series = toSeries(rows, 'starts', 'flow', bucketsFor(7, today), flows);
+    expect(series.map((s) => [s.label, s.slot, s.total])).toEqual([['A', 1, 10], ['B', 2, 9], ['C', 3, 8], ['D', 4, 7], ['Other flows', 0, 12]]);
+  });
+
+  it('compares with the period before only when there is one', () => {
+    expect(changeLabel(120, 100, 'starts')).toBe('+20%');
+    expect(changeLabel(80, 100, 'starts')).toBe('−20%');
+    expect(changeLabel(5, 0, 'starts')).toBeNull();
+    expect(changeLabel(53.1, 50, 'rate')).toBe('+3.1 points');
+    expect(changeLabel(50, null, 'rate')).toBeNull();
+  });
+
+  it('puts gridlines on round numbers that cover the data', () => {
+    expect(axisTicks(0, false)).toEqual([0, 1]);
+    for (const max of [1, 3, 7, 42, 999, 1000, 12345]) {
+      const ticks = axisTicks(max, false);
+      expect(ticks.at(-1)).toBeGreaterThanOrEqual(max);
+      expect(ticks.length).toBeLessThanOrEqual(6);
+      expect(ticks.every(Number.isInteger)).toBe(true);
+    }
+    expect(toChart('toString')).toBe('starts');
+  });
+});
+
+describe('Analytics page', () => {
+  it('shows the total, the change and every value in a table', () => {
+    const html = view('starts', [row(today, 12), row('2026-12-10', 10)]);
+    expect(html).toContain('<strong>12</strong>');
+    expect(html).toContain('+20% from the 7 days before');
+    expect(html).toContain('<th scope="row">Dec 22</th><td>12</td>');
+    expect(html).not.toContain('chart-legend');
+    expect(view('starts', [row(today, 12), row(today, 3, { platform: 'android' })], 'platform')).toContain('chart-legend');
+  });
+
+  it('says so when there is nothing to show', () => {
+    expect(view('starts', [row('2026-12-10', 10)])).toContain('No one reached a flow in this period');
+    expect(toPlacements({ placements: [{ placement: 'p', variants: [{ id: 'x', flow: { broken: true } }] }] })).toEqual([]);
+  });
+
+  it('draws the funnel of a flow', () => {
+    const [first, second] = DEMO_FLOW.screens;
+    const html = view('funnel', [
+      row(today, 10),
+      row(today, 10, { event: 'screen_viewed', screenId: first!.id }),
+      row(today, 4, { event: 'screen_viewed', screenId: second!.id }),
+    ]);
+    expect(html).toContain('width:100%');
+    expect(html).toContain('width:40%');
+  });
+});
