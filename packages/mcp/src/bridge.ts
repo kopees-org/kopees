@@ -34,7 +34,9 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
   private readonly fallback = new InMemoryWorkspaceAdapter();
 
   constructor(private readonly options: HttpBridgeOptions) {
-    this.apiUrl = options.apiUrl.replace(/\/+$/, '');
+    let apiUrl = options.apiUrl;
+    while (apiUrl.endsWith('/')) apiUrl = apiUrl.slice(0, -1);
+    this.apiUrl = apiUrl;
     this.apiKey = options.apiKey ?? process.env.STUDIO_API_KEY ?? 'dev_studio_key';
     this.timeoutMs = options.timeoutMs ?? 4500;
   }
