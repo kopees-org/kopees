@@ -6,7 +6,7 @@ import { AuthContext, inviteTokenFrom, pickWorkspace, type AuthContextValue } fr
 import { InviteProblem } from './InviteProblem';
 import { KeysTable, type ApiKeyRow } from './ApiKeys';
 import { SignInScreen } from './SignInScreen';
-import { apiFetch, enableSessionAuth, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import { apiFetch, enableSessionAuth, eventSourceInit, openWorkspaceNext, workspaceEventsUrl } from './apiConfig';
 
 const session = {
   user: { id: 'usr_1', email: 'ada@example.com', name: 'Ada Lovelace', avatarUrl: null },
@@ -121,6 +121,18 @@ describe('Keys table', () => {
 
 describe('Session mode requests', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps working in its own workspace after another one is picked, until Studio reloads', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push((init.headers as Record<string, string>)['X-Kopees-Workspace']);
+      return new Response('{}', { status: 200 });
+    });
+    enableSessionAuth('ws_a');
+    openWorkspaceNext('ws_b');
+    await apiFetch('/v1/workspace', { method: 'PUT' });
+    expect(sent).toEqual(['ws_a']);
+  });
 
   it('sends the cookie and the chosen workspace, never a key', async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];

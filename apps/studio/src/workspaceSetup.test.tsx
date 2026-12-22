@@ -15,6 +15,12 @@ describe('First-run workspace setup', () => {
     expect(html).toContain('Skip setup');
   });
 
+  it('starts with the app when the workspace was just named', () => {
+    const html = renderToStaticMarkup(<WorkspaceSetup workspaceId="ws_1" initialName="Focus" userName="Ada" named onDone={() => {}} />);
+    expect(html).toContain('Tell us about your app');
+    expect(html).toContain('aria-label="Step 2 of 3"');
+  });
+
   it('greets people without a name', () => {
     const html = renderToStaticMarkup(<WorkspaceSetup workspaceId="ws_1" initialName="ws" userName={null} onDone={() => {}} />);
     expect(html).toContain('Welcome to Kopees');
