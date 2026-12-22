@@ -18,9 +18,24 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 
 **Scope:** Kopees is **onboarding only**. It has no paywalls, prices, trials or billing, and no wording about them in Studio, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next.
 
-Last updated: 2026-12-22.
+Last updated: 2026-12-22 (handoff: see "Next up").
 
 ---
+
+## Next up (pick up here)
+
+State on 2026-12-22: `main` is at #75 or later, the CI is green, and production runs API `5f002a37` and Studio `ce4e9781` (everything through U.7). No work is in flight; no branch is open except the release PR #59.
+
+1. **U.7b: email invites** through Cloudflare Email Service. The design is under Phase 2b below. Build and merge it with the link fallback. **Production sending waits** on the Workers Paid plan and on kopees.com set up as a sending domain (open items). The deploy also needs migration `0006_invites` applied to prod D1 first.
+2. **U.8: workspace home**, a grid of flow cards (thumbnail, name, placement, last edit, status) with a sidebar. The spec is in `DESIGN.md` → Studio UX v2 → Popovers and pages. A workspace has one draft today; the cards come from `GET /v1/studio/placements` plus the draft.
+3. **U.9: Settings page** (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
+4. **U.10 A/B tests** (⌥2) and **U.11 Analytics** (⌥3).
+5. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
+
+Working notes for a new session:
+- Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
+- For visual checks, run your own zero-config API and Studio on spare ports, because the maintainer's dev servers (with sign-in) often hold 8787 and 5173: `PORT=8797 npx tsx src/server.ts` in `apps/api`, and `KOPEES_API_PROXY=http://localhost:8797 npx vite --port 5183 --strictPort --bypass-lock` in `apps/studio`.
+- The maintainer OK'd deploys of merged Studio and API steps "whenever relevant" (2026-12-22). Prod migrations, `wrangler secret` changes, OTA publishes and the version-packages PR still need an explicit OK.
 
 ## Status
 
@@ -30,8 +45,8 @@ Last updated: 2026-12-22.
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| 2b | Studio UX v2 | 🟡 U.1–U.7 done and deployed (U.7 #74); U.7b email invites next, then U.8–U.11 |
-| **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 (#64), 3.2 (#65), 3.2b (#68), 3.3 reliability/evals, 3.3b live sync fix & per-screen review, 3.4 docs built & deployed (`21b8ba47` / `f0de8195`); 3.5 phase review next** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7 done and deployed (U.7 #74); next U.7b email invites, then U.8–U.11** |
+| 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
