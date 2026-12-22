@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './apiConfig';
-import { PLATFORM_LABEL, commonScreens, testablePlacements, verdictText, type AbTest, type TestPlatform } from './abTests';
+import { PLATFORM_LABEL, campaignsOn, commonScreens, moved, statusOf, takenBy, testablePlacements, verdictText, type AbTest, type TestPlatform } from './abTests';
 import { toFlowCards, type FlowCard } from './homeCards';
 import { HomeDialog } from './HomeDialogs';
 import { IconPlus } from './icons';
@@ -21,11 +21,14 @@ interface TestsPageProps {
   onOpenHome: () => void;
 }
 
-/** A/B tests (DESIGN.md → Studio UX v2): published flows share users, and the page says which does better. */
+/** A change to a campaign that waits for a yes, because live apps show it. */
+type Pending = { kind: 'end'; test: AbTest; winner?: string } | { kind: 'pause' | 'resume'; test: AbTest } | { kind: 'move'; test: AbTest; ids: string[] };
+
+/** Campaigns (DESIGN.md → Studio UX v2): published flows share the people a campaign is for, and the page says which does better. */
 export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: TestsPageProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [selected, setSelected] = useState<string | 'new' | null>(null);
-  const [ending, setEnding] = useState<{ test: AbTest; winner?: string } | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -41,8 +44,8 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
 
   const change = async (run: () => Promise<unknown>): Promise<string | null> => {
     try {
-      const { test } = (await run()) as { test: AbTest };
-      setSelected(test.id);
+      const { test } = (await run()) as { test?: AbTest };
+      if (test) setSelected(test.id);
     } catch (err) {
       return err instanceof Error ? err.message : 'Something went wrong. Try again.';
     }
@@ -54,36 +57,29 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
   const tests = loaded.status === 'ok' ? loaded.tests : [];
   const cards = loaded.status === 'ok' ? loaded.cards : [];
   const current = selected === 'new' ? undefined : (tests.find((t) => t.id === selected) ?? tests[0]);
-  const winnerName = ending?.test.variants.find((v) => v.id === ending.winner)?.name;
+  const ended = tests.filter((t) => t.endedAt);
+  const open = tests.filter((t) => !t.endedAt);
 
   return (
     <main id="studio-main" className="home-page">
       <aside className="home-sidebar">
-        <h1>A/B tests</h1>
+        <h1>Campaigns</h1>
         <button type="button" className="ghost-btn" disabled={loaded.status !== 'ok'} onClick={() => setSelected('new')}>
-          <IconPlus size={12} /> New test
+          <IconPlus size={12} /> New campaign
         </button>
-        <nav aria-label="Tests">
-          {tests.map((test) => (
-            <button
-              key={test.id}
-              type="button"
-              className="home-nav"
-              aria-current={current === test ? 'page' : undefined}
-              onClick={() => setSelected(test.id)}
-            >
-              <span className="tests-nav-name">{test.name}</span>
-              <span className={`home-status ${test.endedAt ? 'stopped' : 'live'}`}>{test.endedAt ? 'Ended' : 'Running'}</span>
-            </button>
+        <nav aria-label="Campaigns">
+          {[...new Set(open.map((t) => t.placement))].sort().map((placement) => (
+            <NavGroup key={placement} title={placement} placement tests={open.filter((t) => t.placement === placement)} current={current} onSelect={setSelected} />
           ))}
+          {ended.length > 0 && <NavGroup title="Ended" tests={ended} current={current} onSelect={setSelected} />}
         </nav>
       </aside>
-      <section className="home-main" aria-label={current?.name ?? 'New test'} aria-busy={loaded.status === 'loading'}>
+      <section className="home-main" aria-label={current?.name ?? 'New campaign'} aria-busy={loaded.status === 'loading'}>
         <div className="tests-body">
-          {loaded.status === 'loading' && <p className="modal-sub">Loading tests…</p>}
+          {loaded.status === 'loading' && <p className="modal-sub">Loading campaigns…</p>}
           {loaded.status === 'error' && (
             <p className="home-dialog-error" role="alert">
-              Couldn’t load the tests.{' '}
+              Couldn’t load the campaigns.{' '}
               <button type="button" className="ghost-btn" onClick={() => void load()}>
                 Try again
               </button>
@@ -96,36 +92,136 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
                 cards={cards}
                 onRefresh={() => void load()}
                 onOpenDraft={(id) => void onOpenDraft(id)}
-                onEnd={(winner) => setEnding({ test: current, winner })}
+                earlier={earlierThan(tests, current)}
+                move={(by) => moved(campaignsOn(tests, current.placement).map((t) => t.id), current.id, by)}
+                onMove={(ids) => setPending({ kind: 'move', test: current, ids })}
+                onPause={() => setPending({ kind: current.paused ? 'resume' : 'pause', test: current })}
+                onEnd={(winner) => setPending({ kind: 'end', test: current, winner })}
               />
             ) : (
               <NewTest
                 cards={cards}
-                busyPlacements={tests.filter((t) => !t.endedAt).map((t) => t.placement)}
+                tests={tests}
                 onOpenHome={onOpenHome}
                 onStart={(body) => change(() => request('/v1/studio/tests', 'POST', body))}
               />
             ))}
         </div>
       </section>
-      {ending && (
-        <HomeDialog
-          title={winnerName ? `Make “${winnerName}” live?` : `End “${ending.test.name}”?`}
-          submitLabel={winnerName ? 'Update live apps' : 'End test'}
-          busyLabel="Ending…"
-          onSubmit={() =>
-            change(() => request(`/v1/studio/tests/${encodeURIComponent(ending.test.id)}/end`, 'POST', { winner: ending.winner }))
-          }
-          onClose={() => setEnding(null)}
-        >
-          <p className="modal-sub">
-            {winnerName
-              ? `The test ends, and ${ending.test.platform === 'all' ? 'everyone' : `everyone on ${PLATFORM_LABEL[ending.test.platform]}`} gets this flow.`
-              : 'The test stops counting and keeps its results. People go back to the placement’s normal split.'}
-          </p>
-        </HomeDialog>
-      )}
+      {pending && <ConfirmChange pending={pending} tests={tests} onSubmit={() => change(() => send(pending))} onClose={() => setPending(null)} />}
     </main>
+  );
+}
+
+/** The campaigns apps check before this one. */
+function earlierThan(tests: AbTest[], test: AbTest): AbTest[] {
+  const campaigns = campaignsOn(tests, test.placement);
+  return campaigns.slice(0, Math.max(0, campaigns.indexOf(test)));
+}
+
+function send(pending: Pending): Promise<unknown> {
+  const { test } = pending;
+  if (pending.kind === 'move') {
+    return request(`/v1/studio/placements/${encodeURIComponent(test.placement)}/campaign-order`, 'PUT', { ids: pending.ids });
+  }
+  return request(`/v1/studio/tests/${encodeURIComponent(test.id)}/${pending.kind}`, 'POST', pending.kind === 'end' ? { winner: pending.winner } : {});
+}
+
+function NavGroup({
+  title,
+  placement = false,
+  tests,
+  current,
+  onSelect,
+}: {
+  title: string;
+  placement?: boolean;
+  tests: AbTest[];
+  current?: AbTest;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section className="tests-nav-group" aria-label={title}>
+      <h2 translate={placement ? 'no' : undefined}>{title}</h2>
+      {tests.map((test) => {
+        const status = statusOf(test);
+        const place = campaignsOn(tests, test.placement).indexOf(test) + 1;
+        return (
+          <button key={test.id} type="button" className="home-nav" aria-current={current === test ? 'page' : undefined} onClick={() => onSelect(test.id)}>
+            <span className="tests-nav-name">
+              {place > 0 && `${place}. `}
+              {test.name}
+            </span>
+            <span className={`home-status ${status === 'Running' ? 'live' : 'stopped'}`}>{status}</span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Says what apps will do after the change, before it's made. */
+export function ConfirmChange({ pending, tests, onSubmit, onClose }: { pending: Pending; tests: AbTest[]; onSubmit: () => Promise<string | null>; onClose: () => void }) {
+  const { kind, test } = pending;
+  const people = test.platform === 'all' ? 'everyone' : `everyone on ${PLATFORM_LABEL[test.platform]}`;
+  const winner = kind === 'end' ? test.variants.find((v) => v.id === pending.winner) : undefined;
+  const title = winner
+    ? `Make “${winner.name}” live?`
+    : kind === 'end'
+      ? `End “${test.name}”?`
+      : kind === 'pause'
+        ? `Pause “${test.name}”?`
+        : kind === 'resume'
+          ? `Resume “${test.name}”?`
+          : 'Change the order?';
+  return (
+    <HomeDialog title={title} submitLabel="Update live apps" busyLabel="Updating…" onSubmit={onSubmit} onClose={onClose}>
+      {kind === 'move' ? (
+        <>
+          <p className="modal-sub">
+            Apps that ask for <strong translate="no">{test.placement}</strong> will check the campaigns in this order. People get the first one that’s for
+            them, so some may see a different flow.
+          </p>
+          <ol className="tests-confirm">
+            {pending.ids.map((id) => {
+              const t = tests.find((x) => x.id === id);
+              return (
+                <li key={id}>
+                  {t?.name} · {t && PLATFORM_LABEL[t.platform]}
+                  {t?.paused && ' · Paused'}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <p className="modal-sub">
+          {winner
+            ? `The campaign ends, and “${winner.name}” becomes the normal flow on this placement for ${people}. People in another campaign keep that campaign’s flows.`
+            : kind === 'end'
+              ? test.campaign
+                ? 'The campaign stops counting and keeps its results. Its people get the next campaign that’s for them, or the placement’s normal split.'
+                : 'The test stops counting and keeps its results. Apps keep the same split until you change it.'
+              : kind === 'pause'
+                ? 'Its people get the next campaign that’s for them, or the placement’s normal split. It keeps its results and its place in the order.'
+                : `It takes back its place in the order, and gives ${people} who isn’t in an earlier campaign one of its flows.`}
+        </p>
+      )}
+    </HomeDialog>
+  );
+}
+
+/** Tells people whose phones never reach this campaign, because an earlier one gets them. */
+function TakenNote({ earlier, platform, isNew = false }: { earlier: AbTest[]; platform: TestPlatform; isNew?: boolean }) {
+  const { some, all } = takenBy(earlier, platform);
+  if (some.length === 0) return null;
+  const names = some.map((t) => `“${t.name}”`).join(', ');
+  return (
+    <p className="tests-note" role="note">
+      {all
+        ? `${isNew ? 'Nobody will get this campaign at first' : 'Nobody gets this campaign now'}: ${names} ${some.length === 1 ? 'is' : 'are'} checked first and ${some.length === 1 ? 'gets' : 'get'} the same people. ${isNew ? 'You can move this one up after it starts.' : 'Move this one up to change that.'}`
+        : `${names} ${some.length === 1 ? 'is' : 'are'} checked first, so ${[...new Set(some.map((t) => PLATFORM_LABEL[t.platform]))].join(' and ')} people don’t get this campaign.`}
+    </p>
   );
 }
 
@@ -134,18 +230,30 @@ const date = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month:
 export function TestReport({
   test,
   cards,
+  earlier,
+  move,
   onRefresh,
   onOpenDraft,
+  onMove,
+  onPause,
   onEnd,
 }: {
   test: AbTest;
   cards: FlowCard[];
+  /** Campaigns apps check before this one. */
+  earlier: AbTest[];
+  /** The placement's order with this one moved, or null when it can't move that way. */
+  move: (by: -1 | 1) => string[] | null;
   onRefresh: () => void;
   onOpenDraft: (draftId: string) => void;
+  onMove: (ids: string[]) => void;
+  onPause: () => void;
   onEnd: (winner?: string) => void;
 }) {
   const verdict = verdictText(test);
   const running = !test.endedAt;
+  const up = running ? move(-1) : null;
+  const down = running ? move(1) : null;
   const draftOf = (variantId: string) => cards.find((c) => c.placement === test.placement && c.variantId === variantId);
   const { goal } = test;
   const goalName =
@@ -160,7 +268,7 @@ export function TestReport({
           <h2>{test.name}</h2>
           <p className="modal-sub">
             <span translate="no">{test.placement}</span> · {PLATFORM_LABEL[test.platform]} · {date(test.startedAt)}
-            {test.endedAt ? ` to ${date(test.endedAt)}` : ', still running'}
+            {test.endedAt ? ` to ${date(test.endedAt)}` : test.paused ? ', paused' : ', still running'}
           </p>
         </div>
         {running && (
@@ -168,18 +276,34 @@ export function TestReport({
             <button type="button" className="ghost-btn" onClick={onRefresh}>
               Refresh
             </button>
+            {test.campaign && (up || down) && (
+              <>
+                <button type="button" className="ghost-btn" disabled={!up} onClick={() => up && onMove(up)}>
+                  Move up
+                </button>
+                <button type="button" className="ghost-btn" disabled={!down} onClick={() => down && onMove(down)}>
+                  Move down
+                </button>
+              </>
+            )}
+            {test.campaign && (
+              <button type="button" className="ghost-btn" onClick={onPause}>
+                {test.paused ? 'Resume' : 'Pause'}
+              </button>
+            )}
             <button type="button" className="ghost-btn" onClick={() => onEnd()}>
-              End test
+              End
             </button>
           </div>
         )}
       </header>
+      {running && !test.paused && <TakenNote earlier={earlier} platform={test.platform} />}
       <div className={`tests-verdict ${test.verdict.status}`} role="status">
         <strong>{verdict.title}</strong>
         <p>{verdict.detail}</p>
       </div>
       {test.endedBy === 'split_changed' && <p className="modal-sub">This test ended because someone changed who sees these flows.</p>}
-      {winner && <p className="modal-sub">“{winner.name}” was made live when the test ended.</p>}
+      {winner && <p className="modal-sub">“{winner.name}” was made live when the campaign ended.</p>}
       <div className="tests-scroll">
         <table className="home-traffic home-results">
           <thead>
@@ -206,7 +330,7 @@ export function TestReport({
                     <span className="home-results-bar" aria-hidden="true">
                       <span style={{ width: `${v.rate}%` }} />
                     </span>
-                    {v.changed && <span>Published again during the test, so its numbers mix versions</span>}
+                    {v.changed && <span>Published again since it started, so its numbers mix versions</span>}
                   </th>
                   <td>{v.share}%</td>
                   <td>{formatCount(v.starts)}</td>
@@ -231,12 +355,12 @@ export function TestReport({
           </tbody>
         </table>
       </div>
-      <p className="modal-sub">Only people who start a flow while the test runs are counted, once per flow.</p>
+      <p className="modal-sub">Only people this campaign gave a flow are counted, once per flow.</p>
     </>
   );
 }
 
-/** The flows a test can use, the ones with the most users first, so the live one is the default control. */
+/** The flows a campaign can use, the ones with the most users first, so the live one is the default control. */
 function publishedOn(cards: FlowCard[], placement: string): FlowCard[] {
   const users = ({ published }: FlowCard) => {
     const { ios, android } = platformShares(published!);
@@ -247,17 +371,16 @@ function publishedOn(cards: FlowCard[], placement: string): FlowCard[] {
 
 export function NewTest({
   cards,
-  busyPlacements,
+  tests,
   onOpenHome,
   onStart,
 }: {
   cards: FlowCard[];
-  busyPlacements: string[];
+  tests: AbTest[];
   onOpenHome: () => void;
   onStart: (body: unknown) => Promise<string | null>;
 }) {
-  const testable = testablePlacements(cards);
-  const placements = testable.filter((p) => !busyPlacements.includes(p));
+  const placements = testablePlacements(cards);
   const [name, setName] = useState('');
   const [placement, setPlacement] = useState(placements[0] ?? '');
   const flows = publishedOn(cards, placement);
@@ -272,17 +395,13 @@ export function NewTest({
   if (placements.length === 0) {
     return (
       <>
-        <h2>{testable.length > 0 ? 'A test is already running' : 'Publish two flows to test them'}</h2>
+        <h2>Publish two flows to start a campaign</h2>
         <p className="modal-sub">
-          {testable.length > 0
-            ? 'Only one test can run on a placement at a time. End it to start another.'
-            : 'An A/B test shows different people different flows and finds the one more of them finish. Duplicate a flow on Home, change the copy, and publish both.'}
+          A campaign shows different people different flows and finds the one more of them finish. Duplicate a flow on Home, change the copy, and publish both.
         </p>
-        {testable.length === 0 && (
-          <button type="button" className="ghost-btn tests-start" onClick={onOpenHome}>
-            Go to Home
-          </button>
-        )}
+        <button type="button" className="ghost-btn tests-start" onClick={onOpenHome}>
+          Go to Home
+        </button>
       </>
     );
   }
@@ -292,7 +411,7 @@ export function NewTest({
   const screens = commonScreens(chosen);
   const goalScreen = screens.find((s) => s.id === goal);
   const valid = name.trim() !== '' && chosen.length > 1 && total === 100 && chosen.every((c) => shares[c.variantId]! > 0);
-  const leftOut = flows.length - chosen.length;
+  const others = campaignsOn(tests, placement);
 
   const pick = (p: string) => {
     const next = firstTwo(p);
@@ -315,7 +434,7 @@ export function NewTest({
         if (valid) setConfirming(true);
       }}
     >
-      <h2>New test</h2>
+      <h2>New campaign</h2>
       <label>
         Name
         <input value={name} maxLength={100} autoComplete="off" placeholder="Short or long quiz" onChange={(e) => setName(e.target.value)} />
@@ -395,7 +514,7 @@ export function NewTest({
         <p className="modal-sub">The control is the flow the others are compared with, usually the one that’s live now.</p>
       </fieldset>
       <label>
-        Who’s in the test
+        Who it’s for
         <select value={platform} onChange={(e) => setPlatform(e.target.value as TestPlatform)}>
           {(Object.keys(PLATFORM_LABEL) as TestPlatform[]).map((p) => (
             <option key={p} value={p}>
@@ -415,8 +534,9 @@ export function NewTest({
           ))}
         </select>
       </label>
+      <TakenNote earlier={others} platform={platform} isNew />
       <button type="submit" className="primary-btn tests-start" disabled={!valid}>
-        Start test
+        Start campaign
       </button>
     </form>
     {/* Outside the form: its own submit must not reach this one. */}
@@ -448,7 +568,8 @@ export function NewTest({
             ))}
           </ul>
           <p className="modal-sub">
-            {leftOut > 0 && `${leftOut === 1 ? 'The other flow gets' : `The other ${leftOut} flows get`} no users there. `}
+            {others.length > 0 && 'It’s checked after the campaigns already there. '}
+            The placement’s normal split stays for everyone else.{' '}
             People see the published versions. Some may see a different flow than before.
           </p>
         </HomeDialog>

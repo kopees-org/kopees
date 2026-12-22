@@ -572,7 +572,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
   Row actions (move, duplicate, delete) appear on hover or keyboard focus.
 - **The canvas** shows every screen as a phone artboard, with its name above the frame and flow arrows between frames. Click an artboard to select its screen; click a block inside it to select the block.
 - **The right panel** shows the properties of the selection, grouped in collapsible sections with the most-used controls first. A header row holds actions for the selection (duplicate, delete, move). It doesn't jump around between selections of the same kind.
-- **Studio's other pages** (A/B tests, Analytics, Connect app, Settings, Templates, MCP & agents) open from the **Studio menu** (top left, the brand and the current page) and later the command palette, instead of top-level tabs. A green dot on the menu shows that an app or an MCP client is live.
+- **Studio's other pages** (Campaigns, Analytics, Connect app, Settings, Templates, MCP & agents) open from the **Studio menu** (top left, the brand and the current page) and later the command palette, instead of top-level tabs. A green dot on the menu shows that an app or an MCP client is live.
 - **The canvas has two views** in the top bar: **Device**, one phone at a time with Edit and Preview, and **Canvas**, every screen as an artboard on the flow map.
 
 ## Density
@@ -652,7 +652,7 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   | Mode | Keys |
   |---|---|
   | Editor | `⌥1` |
-  | A/B tests | `⌥2` |
+  | Campaigns | `⌥2` |
   | Analytics | `⌥3` |
   | Connect app | `⌥4` |
   | Settings | `⌥5` |
@@ -688,16 +688,17 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
 - **Undo:** one drag, or one run of nudges, is one undo snapshot.
 - **Schema:** stored positions need a schema change. That goes through the `sdui-block-change` parity checklist in U.6, and old flows keep their stacked layout through a `.default(...)`.
 
-### A/B tests (mode `⌥2`)
+### Campaigns (mode `⌥2`)
 
-A test compares published flows of one placement, for everyone or for one platform. One test runs on a placement at a time.
+A campaign compares published flows of one placement, for everyone or for one platform. A placement can run several, in order: a person gets the first one that's for them, or the placement's normal split when none is.
 
-- **Left:** the tests with a status (Running, Ended) and "New test".
-- **New test:** name, flows with their share of users, the control, who's in it (Everyone, only iOS, only Android) and the goal (finish the flow, or reach a screen every flow has). "Start test" confirms first, on a button that says "Update live apps" (invariant 6).
+- **Left:** "New campaign", then the open campaigns by placement, numbered in the order apps check them, with a status (Running, Paused), then the ended ones.
+- **New campaign:** name, flows with their share of users, the control, who it's for (Everyone, only iOS, only Android) and the goal (finish the flow, or reach a screen every flow has). It goes last in the order.
+- **When an earlier campaign gets the same people,** a note says so, on the form and on the campaign.
 - **Results:**
   - A verdict in one sentence, then what it means. Until every flow has 1,600 people it says "Too early to tell" and how many are missing, and never names a leader.
-  - A table with each flow's users, starts, goal count, rate and chance to beat the control. A flow published again during the test says that its numbers mix versions.
-  - "End test" keeps the split; "Make live" on a flow gives it to everyone in the test. Both confirm first.
+  - A table with each flow's users, starts, goal count, rate and chance to beat the control. Only people this campaign gave a flow count. A flow published again since the start says that its numbers mix versions.
+- **Actions:** Move up, Move down, Pause or Resume, End, and "Make live" on a flow, which ends the campaign and gives that flow the normal split. Everything that changes live apps confirms first, on a button that says "Update live apps" (invariant 6).
 - **Later:** a chart over time, new installs only, notification opt-in as a goal.
 
 ### Analytics (mode `⌥3`)

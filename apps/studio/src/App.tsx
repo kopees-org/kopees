@@ -2238,7 +2238,7 @@ export function App() {
           onRefresh={refreshSdkStatus}
         />
       ) : page === 'tests' ? (
-        <LazyBoundary label="A/B tests">
+        <LazyBoundary label="Campaigns">
           <TestsPage
             beforeLoad={flushDraft}
             onOpenDraft={openDraft}

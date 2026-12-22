@@ -141,7 +141,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.11 Analytics page (⌥3): flow starts, completed flows, completion rate and screen funnel, from 7 days to 52 weeks, filtered by platform and broken down by flow or platform, with hover and keyboard readings and a table. Built on `GET /v1/studio/analytics/:placement/daily`.
 - [x] C.1 Campaigns, serving: several A/B tests on one placement, in order, for everyone or one platform, on top of the placement's split; pause, resume and reorder (`apps/api/src/flowTests.ts`, `chooseVariant` in core).
 - [x] C.2 Results per campaign: `campaignId` in the flow response, the SDK's events and the counts, worked out for older SDKs. C.1 ships with it.
-- [ ] C.3 Campaigns page in Studio.
+- [x] C.3 Campaigns page in Studio: several per placement, in order, with pause, resume, reorder and end (`apps/studio/src/TestsPage.tsx`).
 - [ ] C.4 People keep their flow when a split changes; MCP tools for campaigns.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 

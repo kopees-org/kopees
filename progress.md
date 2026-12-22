@@ -1084,3 +1084,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** counts people per campaign, next to the counts per flow (`campaign_counts`, migration `0012_campaign_counts.sql`; a table in the Durable Object). A test's results come from its own counts, so two campaigns can share a flow. Ids that aren't an open campaign of the placement are ignored; a paused campaign still counts people who already have its flow.
 - **Older SDKs:** the campaign is worked out the way the flow was chosen, and counts only when it gives the flow the person has. Right after someone reorders or edits campaigns, a person on an old SDK may be missed or counted in the new one.
 - **Limits:** events that arrive after a campaign ends count for the flow, not the campaign.
+
+### Iteration 65: Campaigns page (step C.3)
+
+- **Studio:** A/B tests is now Campaigns (still ⌥2 and `?page=tests`). Campaigns are listed by placement, numbered in the order apps check them. A placement can have several, and a person can move, pause, resume and end them. Every change confirms first and says what apps will do.
+- **When an earlier campaign takes the same people,** the form and the campaign say so.
+- **Tests from before campaigns** can still only be ended.
+- **Verified:** in a headless browser against the local API: two campaigns on one placement, reorder, pause, resume, end and make live, with the rules apps get checked after each; dark, light and phone width.
+- **Limits:** audiences are everyone, iOS or Android. A campaign can't be edited after it starts.

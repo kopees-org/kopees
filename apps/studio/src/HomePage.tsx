@@ -324,7 +324,7 @@ export function HomePage({
         >
           <p className="modal-sub">
             Everyone on iOS and Android whose app asks for <strong translate="no">{dialog.card.placement}</strong> gets version{' '}
-            {dialog.card.published?.version} of this flow. Other flows there stop, and keep their drafts. People in a running A/B test keep the test’s flows.
+            {dialog.card.published?.version} of this flow. Other flows there stop, and keep their drafts. People in a running campaign keep that campaign’s flows.
             {dialog.card.unpublishedChanges && ' Your unpublished changes aren’t included until you publish them.'}
           </p>
         </HomeDialog>

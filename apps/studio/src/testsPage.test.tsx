@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW, type Flow } from '@kopees/core';
-import { commonScreens, testablePlacements, verdictText, type AbTest, type TestVariant } from './abTests';
+import { campaignsOn, commonScreens, moved, takenBy, testablePlacements, verdictText, type AbTest, type TestVariant } from './abTests';
 import type { FlowCard } from './homeCards';
 import { NewTest, TestReport } from './TestsPage';
 
@@ -26,13 +26,15 @@ const variant = (id: string, patch: Partial<TestVariant> = {}): TestVariant => (
 });
 const test = (patch: Partial<AbTest> = {}): AbTest => ({
   id: 't', name: 'Short or long', placement: 'main', platform: 'all', goal: { type: 'completed' },
-  variants: [variant('a'), variant('b')], startedAt: '2026-12-22T00:00:00Z', endedAt: null, endedBy: null, winner: null,
+  variants: [variant('a'), variant('b')], startedAt: '2026-12-22T00:00:00Z', endedAt: null, endedBy: null, winner: null, campaign: true, paused: false,
   verdict: { status: 'collecting', variantId: null }, neededPerFlow: 1600, ...patch,
 });
-const report = (t: AbTest) =>
-  renderToStaticMarkup(<TestReport test={t} cards={[card('a'), card('b')]} onRefresh={() => {}} onOpenDraft={() => {}} onEnd={() => {}} />);
-const form = (cards: FlowCard[], busy: string[] = []) =>
-  renderToStaticMarkup(<NewTest cards={cards} busyPlacements={busy} onOpenHome={() => {}} onStart={async () => null} />);
+const report = (t: AbTest, earlier: AbTest[] = [], ids = [t.id]) =>
+  renderToStaticMarkup(
+    <TestReport test={t} cards={[card('a'), card('b')]} earlier={earlier} move={(by) => moved(ids, t.id, by)} onRefresh={() => {}} onOpenDraft={() => {}} onMove={() => {}} onPause={() => {}} onEnd={() => {}} />,
+  );
+const form = (cards: FlowCard[], tests: AbTest[] = []) =>
+  renderToStaticMarkup(<NewTest cards={cards} tests={tests} onOpenHome={() => {}} onStart={async () => null} />);
 
 describe('A/B test verdict', () => {
   it('doesn’t name a leader too early', () => {
@@ -54,26 +56,52 @@ describe('A/B test verdict', () => {
   });
 });
 
-describe('A/B tests page', () => {
+describe('Campaigns page', () => {
   it('offers actions only while a test runs', () => {
     expect(report(test())).toContain('aria-label="Make live: B"');
     const ended = report(test({ endedAt: '2026-12-23T00:00:00Z', endedBy: 'split_changed' }));
     expect(ended).not.toContain('Make live');
-    expect(ended).not.toContain('End test');
+    expect(ended).not.toMatch(/Pause|>\s*End\s*</);
     expect(ended).toContain('someone changed who sees these flows');
   });
 
-  it('needs two published flows on a placement without a running test', () => {
+  it('needs two published flows on a placement', () => {
     const two = [card('a'), card('b'), card('c', { placement: 'other' }), card('d', { published: null }), card('e', { archived: true })];
     expect(testablePlacements(two)).toEqual(['main']);
     expect(form([card('a')])).toContain('Publish two flows');
-    expect(form(two, ['main'])).toContain('already running');
+    // Campaigns can share a placement. The form says when an earlier one gets the same people.
+    expect(form(two)).not.toContain('checked first');
+    expect(form(two, [test()])).toContain('Nobody will get this campaign at first');
+    expect(form(two, [test({ platform: 'ios' })])).toContain('iOS people don’t get this campaign');
     const html = form([card('a'), card('b'), card('c')]);
     expect(html.match(/type="checkbox"/g)).toHaveLength(3);
     expect(html).toContain('100%');
     // The live flow is the control unless someone picks another.
     const live = form([card('a'), card('b', { published: { version: 1, weight: 100 } })]);
     expect(live).toMatch(/aria-label="B \(b\) is the control"[^>]* checked=""/);
+  });
+
+  it('pauses, resumes and moves campaigns, but not tests from before them', () => {
+    const alone = report(test());
+    expect(alone).toContain('Pause');
+    expect(alone).not.toContain('Move up');
+    expect(report(test({ paused: true }))).toContain('Resume');
+    const second = report(test(), [test({ id: 'x', name: 'First' })], ['x', 't']);
+    expect(second).toMatch(/<button[^>]*disabled=""[^>]*>\s*Move down/);
+    expect(second).toContain('Nobody gets this campaign now: “First” is checked first');
+    expect(report(test({ campaign: undefined }), [], ['x', 't', 'y'])).not.toMatch(/Pause|Move/);
+  });
+
+  it('knows the order and who an earlier campaign gets', () => {
+    expect(moved(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
+    expect(moved(['a', 'b', 'c'], 'c', 1)).toBeNull();
+    expect(moved(['a'], 'x', -1)).toBeNull();
+    const [ios, android, paused] = [test({ platform: 'ios' }), test({ platform: 'android' }), test({ paused: true })];
+    expect(takenBy([ios, paused], 'android')).toEqual({ some: [], all: false });
+    expect(takenBy([ios, android], 'all')).toEqual({ some: [ios, android], all: false });
+    expect(takenBy([ios], 'ios').all).toBe(true);
+    const open = [test({ id: '1' }), test({ id: '2', paused: true }), test({ id: '3', endedAt: 'x' }), test({ id: '4', campaign: undefined }), test({ id: '5', placement: 'other' })];
+    expect(campaignsOn(open, 'main').map((t) => t.id)).toEqual(['1', '2']);
   });
 
   it('offers only goal screens every flow has', () => {
