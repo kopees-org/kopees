@@ -24,13 +24,12 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-22: `main` is at #95, CI is green, and production runs API `df402278` and Studio `097ca070` (everything up to #95, with D1 migrations up to `0012_campaign_counts.sql`). Open pull requests: #96 (SDK timings and this docs update) and the release PR #59.
+State on 2026-12-23: `main` is at #102, CI is green, and production runs API `a8014668` and Studio `3b7f5d52` (everything up to #102, with D1 migrations up to `0013_campaign_names.sql`). Open pull requests: the release PR #59.
 
-Built and deployed: all of Phase 2b's Studio pages (Home, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on `main` or in #96, but reaches apps only with the next npm release.
+Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on `main`, but reaches apps only with the next npm release.
 
 What's next, in order:
 
-0. **Navigation, flows and campaigns (N.1–N.6),** under Phase 2b.
 1. **Phase 4 device check:** run the Expo demo in an iPhone simulator, then on a low-end Android.
 2. **npm release:** PR #59, when the maintainer approves it.
 3. **Phase 5:** original templates.
@@ -51,7 +50,7 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **🟡 Built and deployed: U.1–U.11, F.1–F.4 (many flows) and C.1–C.4 (campaigns). Open: turning on invite emails, and the follow-ups in Deliverable 11** |
+| **2b** | **Studio UX v2** | **🟡 Built and deployed: U.1–U.11, F.1–F.4 (many flows), C.1–C.4 (campaigns) and N.1–N.6 (navigation, audiences, Overview). Open: turning on invite emails, and the follow-ups in Deliverable 11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
 | 5 | Original, launch-quality templates | Planned |
@@ -227,6 +226,8 @@ Studio was hard to follow: pages hid in a menu, two places decided what goes liv
 | N.4 ✅ | **Flows** replaces Home: a library with one status per flow. "Make live" and "Split users" go. | One place decides what people see |
 | N.5 ✅ | **Overview:** starts, completions, rate, campaigns and recent flows. | A new workspace sees what to do first |
 | N.6 ✅ | **Finish:** unused code out, accessibility pass. | No serious axe issues on any page |
+
+Deployed 2026-12-23: migration 0013, API `a8014668`, Studio `3b7f5d52` (#96–#102). Smoke: what apps get, splits and results are the same as before.
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.

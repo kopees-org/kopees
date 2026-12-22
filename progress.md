@@ -1199,3 +1199,4 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Names and keyboard:** color pickers say their value, the preview's Back button is called what it shows, code blocks scroll by keyboard, and template previews are pictures to screen readers.
 - **Removed:** CSS of the old menu, sidebar and flow cards, and helpers nothing used.
 - **Verified** with axe in both themes: every page, at 390px too, the editor's tabs and layers, and its main dialogs. No serious issues left there.
+- **Deployed 2026-12-23:** #96–#102, migration 0013 (API `a8014668`, Studio `3b7f5d52`). What apps get, splits and results compared before and after: unchanged.
