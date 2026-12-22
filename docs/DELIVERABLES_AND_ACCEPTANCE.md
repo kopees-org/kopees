@@ -147,7 +147,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] One slot per flow (#95): two flows on a placement can't share a variant, so their percentages move separately; flows that already did are separated. The campaign form has no Control choice: results compare with the flow that has the most users.
 - [x] N.1 Campaigns with several audiences, and flows used on any placement (`apps/api/src/campaigns.ts`, migration 0013).
 - [x] N.2 Sidebar on every page but the editor, real links and browser Back (`shell/AppSidebar.tsx`, `shell/route.ts`).
-- [ ] N.3 Campaigns list and campaign page, with audiences.
+- [x] N.3 Campaigns list and campaign page, with audiences (`CampaignsPage.tsx`, `CampaignPage.tsx`, `CampaignDialogs.tsx`).
 - [ ] N.4 Flows page instead of Home; flows go live only through campaigns.
 - [ ] N.5 Overview page.
 - [ ] N.6 Unused code removed; accessibility pass over every page.

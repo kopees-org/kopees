@@ -16,7 +16,7 @@ export interface TestVariant {
   changed: boolean;
 }
 
-/** A campaign with its results, from `GET /v1/studio/tests`. The first variant is the control. */
+/** An audience of a campaign with its results. The first variant is the one the others are compared with. */
 export interface AbTest {
   id: string;
   name: string;
@@ -43,8 +43,13 @@ const points = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 export function verdictText(test: AbTest): { title: string; detail: string } {
   const control = test.variants[0]!;
   const goal = test.goal.type === 'completed' ? 'finish it' : 'reach the goal screen';
+  // Stopped flows keep their numbers, but the verdict doesn't wait for them.
+  const active = test.variants.filter((v) => v.share > 0);
+  if (active.length < 2) {
+    return { title: 'One flow, so nothing to compare', detail: test.endedAt ? 'Everyone in this audience got the same flow.' : 'Add a second flow to see which one more people finish.' };
+  }
   if (test.verdict.status === 'collecting') {
-    const missing = Math.max(...test.variants.map((v) => test.neededPerFlow - v.starts));
+    const missing = Math.max(...active.map((v) => test.neededPerFlow - v.starts));
     const needed = `each flow needs ${formatCount(test.neededPerFlow)} people, and the smallest is ${formatCount(missing)} short`;
     return test.endedAt
       ? { title: 'Ended before there was a clear answer', detail: `For a fair answer, ${needed}.` }
@@ -54,7 +59,7 @@ export function verdictText(test: AbTest): { title: string; detail: string } {
     return { title: 'No clear winner', detail: 'Every flow has enough people, and none is clearly better than all the others.' };
   }
   const winner = test.variants.find((v) => v.id === test.verdict.variantId)!;
-  if (winner === control) return { title: `${control.name} is still the best`, detail: `More people ${goal} than any other flow in the campaign.` };
+  if (winner === control) return { title: `${control.name} is still the best`, detail: `More people ${goal} than any other flow in this audience.` };
   return {
     title: `${winner.name} wins`,
     detail: `${points.format(winner.rate - control.rate)} points more people ${goal} than ${control.name}, with a ${Math.min(99, winner.chance ?? 0)}% chance that it’s truly better.`,
@@ -89,11 +94,4 @@ export function commonScreens(cards: FlowCard[]): Array<{ id: string; name: stri
   return first.flow.screens
     .filter((s) => s.id !== first.flow.entryScreenId && rest.every((c) => c.flow.screens.some((o) => o.id === s.id)))
     .map(({ id, name }) => ({ id, name }));
-}
-
-/** Placements with at least two published flows: the ones a campaign can run on. */
-export function testablePlacements(cards: FlowCard[]): string[] {
-  const counts = new Map<string, number>();
-  for (const c of cards) if (c.published && !c.archived) counts.set(c.placement, (counts.get(c.placement) ?? 0) + 1);
-  return [...counts].filter(([, n]) => n > 1).map(([placement]) => placement);
 }

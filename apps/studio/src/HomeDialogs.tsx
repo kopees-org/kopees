@@ -60,13 +60,23 @@ export function HomeDialog({ title, submitLabel, busyLabel, disabled = false, on
 
 /** Who sees which flow on a placement. Saving changes live apps, so the button says so (invariant 6). */
 export function TrafficDialog({
+  title = 'Split users between flows',
   placement,
+  intro,
+  note = 'People keep the flow they have while it still gets users. New people get the new split. Audiences keep their own split.',
   rows: initialRows,
+  perPlatform = true,
   onSave,
   onClose,
 }: {
+  title?: string;
   placement: string;
+  /** Who this is about. By default, everyone on the placement. */
+  intro?: React.ReactNode;
+  note?: string;
   rows: TrafficRow[];
+  /** Offer one split for iOS and another for Android. */
+  perPlatform?: boolean;
   onSave: (traffic: ReturnType<typeof toTraffic>) => Promise<string | null>;
   onClose: () => void;
 }) {
@@ -87,7 +97,7 @@ export function TrafficDialog({
 
   return (
     <HomeDialog
-      title="Split users between flows"
+      title={title}
       submitLabel="Update live apps"
       busyLabel="Updating…"
       disabled={!valid}
@@ -95,10 +105,14 @@ export function TrafficDialog({
       onClose={onClose}
     >
       <p className="modal-sub">
-        Apps that ask for <strong translate="no">{placement}</strong> show each person one of these flows. Flows at 0% get no users.
+        {intro ?? (
+          <>
+            Apps that ask for <strong translate="no">{placement}</strong> show each person one of these flows. Flows at 0% get no users.
+          </>
+        )}
       </p>
       <div className="home-traffic-tools">
-        <label>
+        {perPlatform && <label>
           <input
             type="checkbox"
             checked={separate}
@@ -109,7 +123,7 @@ export function TrafficDialog({
             }}
           />
           Separate splits for iOS and Android
-        </label>
+        </label>}
         <button type="button" className="ghost-btn" onClick={splitEvenly}>
           Split evenly
         </button>
@@ -130,7 +144,8 @@ export function TrafficDialog({
             {rows.map((row) => (
               <tr key={row.variantId}>
                 <th scope="row">
-                  {row.name} <span translate="no">{row.variantId}</span>
+                  {row.name}
+                  {rows.some((r) => r !== row && r.name === row.name) && <> <span translate="no">{row.variantId}</span></>}
                 </th>
                 {platforms.map((p) => (
                   <td key={p}>
@@ -165,7 +180,7 @@ export function TrafficDialog({
           </tfoot>
         </table>
       </div>
-      <p className="modal-sub">People keep the flow they have while it still gets users. New people get the new split. A running campaign keeps its own split.</p>
+      <p className="modal-sub">{note}</p>
     </HomeDialog>
   );
 }
