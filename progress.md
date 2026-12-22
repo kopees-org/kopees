@@ -1135,3 +1135,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Fixed on the server:** `FlowLibrary` checks every edit, undo, redo and publish of a draft. Flows that already share a slot are separated when the flows are listed: the one that's published there keeps it, and the other gets a free variant and has to be published again.
 - **Form:** no Control choice. The flow with the most users now is what the others are compared with, and the results name it.
 - **Verified:** tests for each path and for old data, and a browser check of the reported case.
+
+### Iteration 71: SDK timings (Phase 4, part 3)
+
+- **Screen timing:** the first screen counts from opening onboarding, the others from the tap. It goes to `onScreenTiming`, the debug log and the `screen_viewed` event's `properties`. A new event name would make older self-hosted servers refuse the whole batch.
+- **Measured on the JS thread,** when the screen is ready to draw. It isn't a frame rate.
+- **Fixed:** the main button could show for a frame before its entrance animation.
+- **Staggered entrances:** already there (Auto-Stagger sets element delays, and the SDK plays them), so no new field.
+- **Verified** in the headless run of the real component: one timing per screen under React StrictMode, sent with the event, and a callback that throws doesn't matter. The button's flash wasn't reproduced; the fix follows from the order React runs effects.
+- **Deployed 2026-12-22:** #95 (API `df402278`, Studio `097ca070`). Flows, splits and drafts unchanged.

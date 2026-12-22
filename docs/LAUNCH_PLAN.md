@@ -49,7 +49,7 @@ Working notes for a new session:
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 and U.11 deployed; C.1–C.4 (campaigns) deployed** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
-| 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation and memoized blocks built; staggered entrances, metrics and the device check next |
+| 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
 | 5 | Original, launch-quality templates | Planned |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
 | 6 | Launch hardening and checklist | Planned |
@@ -261,9 +261,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
   - ✅ prefetch the next screen's images;
   - ✅ de-duplicate in-flight fetches in `KopeesClient`;
   - ✅ an optional loading component within the 700 ms budget (invariant 3), which now covers storage and the response body too.
-- **Animation:** ✅ pure TS with the native driver (invariant 4), curves that match Studio, no flash before a transition, and "reduce motion". Still to do: staggered entrances (a schema field).
+- **Animation:** ✅ pure TS with the native driver (invariant 4), curves that match Studio, no flash before a transition, and "reduce motion". Staggered entrances need no schema field: Auto-Stagger in Studio (Prototype tab) sets each element's delay, and the SDK plays them.
 - **Reliability:** ✅ host callbacks that throw don't stop the flow (no time limit on permissions: the system dialog waits for the person). ✅ Memoized block renderers.
-- **Metrics:** performance events for time to first screen and dropped transitions.
+- **Metrics:** ✅ time to the first screen and from tap to next screen (`onScreenTiming`, the debug log and `screen_viewed` properties). The API accepts the timings but doesn't store them; showing them in Studio belongs to Phase 5b. Dropped frames can't be measured from JS while the native driver animates, so they're part of the device check.
 - **Schema:** new animation fields follow the parity checklist.
 - **Verification:** the Expo demo on a low-end Android with network throttling, the 60 fps check, and the offline fallback.
 

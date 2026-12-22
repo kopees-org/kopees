@@ -40,7 +40,7 @@ import {
   type VectorIconName,
   type VisualMedia,
 } from '@kopees/core';
-import { DEFAULT_API_URL, KopeesClient, type StorageAdapter } from './client.js';
+import { DEFAULT_API_URL, KopeesClient, type LoadFlowResult, type StorageAdapter } from './client.js';
 import { sameAnswersFor } from './blockAnswers.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
@@ -60,6 +60,16 @@ export interface LottieRenderProps {
   loop: boolean;
   speed: number;
   height: number;
+}
+
+/** How long a screen took to be ready, measured on the JS thread. */
+export interface ScreenTiming {
+  screenId: string;
+  /** True for the first screen: counted from when onboarding opened. Others count from the tap. */
+  first: boolean;
+  readyMs: number;
+  /** Where the flow came from. */
+  source: LoadFlowResult['source'];
 }
 
 export interface OnboardingFlowProps {
@@ -93,6 +103,8 @@ export interface OnboardingFlowProps {
     variantId: string;
   }) => void;
   onDismiss?: () => void;
+  /** Called once for each screen shown, for your own performance monitoring. */
+  onScreenTiming?: (timing: ScreenTiming) => void;
 }
 
 // Defaults that keep their identity, so blocks aren't drawn again for nothing.
@@ -146,6 +158,7 @@ export function OnboardingFlow({
   renderLoading,
   onComplete,
   onDismiss,
+  onScreenTiming,
 }: OnboardingFlowProps) {
   const client = useMemo(
     () =>
@@ -178,11 +191,16 @@ export function OnboardingFlow({
   const translateY = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const askingPermission = useRef(false);
+  /** When the wait for the next screen began, until that screen is ready. */
+  const waitingSince = useRef<{ at: number; first: boolean } | null>(null);
+  const flowSource = useRef<LoadFlowResult['source']>('fallback');
 
   useEffect(() => {
     let active = true;
-    void client.loadFlow(placement, fallback).then(({ flow: loaded }) => {
+    waitingSince.current = { at: Date.now(), first: true };
+    void client.loadFlow(placement, fallback).then(({ flow: loaded, source }) => {
       if (!active) return;
+      flowSource.current = source;
       setFlow(loaded);
       updateSession(createFlowSession(loaded, userAttributes));
       client.track({
@@ -223,13 +241,20 @@ export function OnboardingFlow({
 
   useEffect(() => {
     if (!flow || !currentScreen) return;
+    const since = waitingSince.current;
+    waitingSince.current = null;
+    const timing = since && { first: since.first, readyMs: Math.max(0, Date.now() - since.at), source: flowSource.current };
     client.track({
       event: 'screen_viewed',
       flowId: flow.id,
       variantId: flow.variantId,
       placement: flow.placement,
       screenId: currentScreen.id,
+      ...(timing ? { properties: timing } : {}),
     });
+    if (!timing) return;
+    if (debug) console.log(`[Kopees] Screen "${currentScreen.id}" was ready in ${timing.readyMs} ms${timing.first ? ` (flow from ${timing.source})` : ''}.`);
+    attempt(() => onScreenTiming?.({ screenId: currentScreen.id, ...timing }));
   }, [flow, currentScreen?.id]);
 
   // Before the first paint of the new screen: otherwise it shows for a frame, then disappears.
@@ -376,6 +401,7 @@ export function OnboardingFlow({
     const latest = latestSession.current ?? session;
     // A second tap before the next screen is drawn must not skip that screen, or finish twice.
     if (latest.currentScreenId !== session.currentScreenId || latest.completed !== session.completed) return;
+    waitingSince.current = { at: Date.now(), first: false };
     haptic('impact');
     const nextState = advanceSession(flow, newAnswers ? { ...latest, answers: { ...latest.answers, ...newAnswers } } : latest);
     updateSession(nextState);
@@ -388,6 +414,7 @@ export function OnboardingFlow({
   const handleBack = () => {
     const latest = latestSession.current ?? session;
     if (latest.currentScreenId !== session.currentScreenId) return;
+    waitingSince.current = { at: Date.now(), first: false };
     haptic('selection');
     updateSession(goBackSession(latest));
   };
@@ -1674,7 +1701,9 @@ function AnimatedElementWrapper({
   const scale = useRef(new Animated.Value(1)).current;
   const loopVal = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
+  // Before the paint, like the screen's own transition: the main button stays mounted between
+  // screens, so it would show for a frame, disappear and then come in.
+  useLayoutEffect(() => {
     if (entrance === 'none') {
       opacity.setValue(1);
       tx.setValue(0);
