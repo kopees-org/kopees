@@ -22,21 +22,31 @@ export interface FunnelCount extends FunnelStep {
   users: number;
 }
 
+/** People who first reached a step on one day (UTC, by the server's clock: phones can be wrong). */
+export interface DailyCount extends FunnelCount {
+  /** `2026-12-22` */
+  day: string;
+}
+
+export const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
+
+type FunnelHit = FunnelStep & { userId: string; timestamp: number };
+
 /**
  * The steps a batch reached. Only published flows and their screens count: anyone holding an
  * app's publishable key can send events, so made-up names must not grow the stored counts.
  */
-export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]): Array<FunnelStep & { userId: string }> {
+export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]): FunnelHit[] {
   const flows = new Map(
     configs.flatMap((c) =>
       c.variants.map((v) => [JSON.stringify([c.placement, v.id]), new Set(v.flow.screens.map((s) => s.id))] as const),
     ),
   );
-  return batch.flatMap(({ placement, variantId, event, screenId = '', userId }): Array<FunnelStep & { userId: string }> => {
+  return batch.flatMap(({ placement, variantId, event, screenId = '', userId, timestamp }): FunnelHit[] => {
     const screens = flows.get(JSON.stringify([placement, variantId]));
     if (!screens) return [];
-    if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId }] : [];
-    if (event === 'flow_started' || event === 'flow_completed') return [{ placement, variantId, event, screenId: '', userId }];
+    if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId, timestamp }] : [];
+    if (event === 'flow_started' || event === 'flow_completed') return [{ placement, variantId, event, screenId: '', userId, timestamp }];
     return [];
   });
 }

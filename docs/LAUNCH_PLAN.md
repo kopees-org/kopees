@@ -30,7 +30,7 @@ State on 2026-12-22: `main` is at #77 or later, the CI is green, and production 
 2. **U.8: workspace home.** Done and deployed (2026-12-22).
 3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. F.1 to F.4 are done and deployed (2026-12-22, PRs #80 to #83, with D1 migrations `0007_platform_weights.sql` and `0008_funnel_counts.sql`). They come before U.10 and U.11, which build on it.
 4. **U.9: Settings page** is done and deployed (2026-12-22, PR #84) (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
-5. **U.10 A/B tests** (⌥2) is built, not deployed; it needs D1 migration `0009_flow_tests.sql`. Then **U.11 Analytics** (⌥3).
+5. **U.10 A/B tests** (⌥2) is built, not deployed; it needs D1 migration `0009_flow_tests.sql`. **U.11 Analytics** (⌥3) is built on top of it, not deployed; it needs `0010_funnel_daily.sql`.
 6. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
 
 Working notes for a new session:
@@ -46,7 +46,7 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 built; next U.11** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 and U.11 built** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -148,7 +148,7 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.8 | Workspace home (flow cards) | ✅ Deployed |
 | U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone). Left for later: a workspace logo, and deleting a workspace (it has to clear D1, the Durable Object and the edge cache together). | Done, deployed |
 | U.10 | A/B tests page, mode ⌥2: start a test between published flows, see which wins, make it live. Left for later: a chart over time (needs counts per day, U.11), new installs only (needs the SDK to say when the app was installed) and notification opt-in as a goal. | Built |
-| U.11 | Analytics page (chart types, breakdowns, funnel, Ask bar), mode ⌥3 | Planned |
+| U.11 | Analytics page, mode ⌥3: flow starts, completed flows, completion rate and the screen funnel, by date, platform and flow. Left for later: time to complete, engagement charts (quiz answers, notification opt-in, skips), delivery charts (fetches, latency, fallback rate), annotations and the Ask bar. | Built |
 
 U.5–U.11 interleave with Phase 3. U.9 Usage shows the agent quota from Phase 3.
 

@@ -1,0 +1,271 @@
+/* Analytics (DESIGN.md → Studio UX v2). Builds on home-page.css; loads with the page. */
+
+/* Series colors, checked for color blindness in both interfaces (DESIGN.md → Dataviz rules). */
+.analytics-body {
+  --series-0: #8a8a8a;
+  --series-1: #0099ff;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 960px;
+}
+
+[data-studio-theme='light'] .analytics-body {
+  --series-1: #0080d6;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+}
+
+.chart-s0 { --series: var(--series-0); }
+.chart-s1 { --series: var(--series-1); }
+.chart-s2 { --series: var(--series-2); }
+.chart-s3 { --series: var(--series-3); }
+.chart-s4 { --series: var(--series-4); }
+
+.analytics-body h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.analytics-body .modal-sub {
+  margin: 0;
+  font-size: 12px;
+}
+
+.home-nav[aria-current='page'] {
+  background: var(--panel-elevated);
+  color: var(--text);
+}
+
+.analytics-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.analytics-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.analytics-filters select {
+  max-width: 260px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--canvas-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.analytics-filters select:focus-visible,
+.analytics-table summary:focus-visible,
+.chart:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.analytics-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.analytics-chart[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.analytics-total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.analytics-total strong {
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.analytics-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 72px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--ui-radius);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.analytics-empty p {
+  margin: 0;
+}
+
+.chart {
+  position: relative;
+  border-radius: var(--ui-radius);
+  touch-action: pan-y;
+}
+
+.chart svg {
+  display: block;
+}
+
+.chart-grid {
+  stroke: var(--border-soft);
+}
+
+.chart-cursor {
+  stroke: var(--text-secondary);
+}
+
+.chart-tick {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-area {
+  fill: var(--series);
+  opacity: 0.12;
+}
+
+.chart-dot {
+  fill: var(--series);
+  stroke: var(--canvas-bg);
+  stroke-width: 2;
+}
+
+.chart-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series);
+}
+
+.chart-tip {
+  position: absolute;
+  top: 12px;
+  max-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chart-tip-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend li > span:last-child {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-table summary {
+  width: fit-content;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.analytics-scroll {
+  overflow-x: auto;
+}
+
+.funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.funnel li {
+  display: grid;
+  grid-template-columns: minmax(90px, 180px) minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.funnel-name {
+  overflow-wrap: anywhere;
+}
+
+.funnel-track > span {
+  display: block;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-1);
+}
+
+.funnel-value {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.funnel-value strong {
+  color: var(--text);
+}
+
+.funnel-note {
+  grid-column: 2 / -1;
+  color: var(--text-secondary);
+}
+
+.funnel .drop .funnel-name {
+  font-weight: 600;
+}

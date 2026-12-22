@@ -14,7 +14,7 @@ import {
   type VariantFunnel,
 } from '../store.js';
 import type { FlowTest } from '../flowTests.js';
-import { buildFunnel, funnelHits, type FunnelCount, type FunnelPlatform } from '../funnel.js';
+import { buildFunnel, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -152,25 +152,31 @@ export class SqlFlowRepository implements FlowRepository {
     const names = [...new Set(batch.map((e) => e.placement))];
     const configs = (await Promise.all(names.map((name) => this.getPlacement(name)))).flatMap((c) => c ?? []);
     // Counts a person unless one of the stored events already did.
-    const count = this.db.prepare(
-      `INSERT INTO funnel_counts (workspace_id, placement, variant_id, event, screen_id, platform, users)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, 1
-        WHERE NOT EXISTS (
+    const isNew = `WHERE NOT EXISTS (
           SELECT 1 FROM events
            WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = ?4
              AND (?5 = '' OR screen_id = ?5) AND user_id = ?7)
-       ON CONFLICT DO UPDATE SET users = users + 1`,
+       ON CONFLICT DO UPDATE SET users = users + 1`;
+    const count = this.db.prepare(
+      `INSERT INTO funnel_counts (workspace_id, placement, variant_id, event, screen_id, platform, users)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, 1 ${isNew}`,
     );
+    const countDay = this.db.prepare(
+      `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew}`,
+    );
+    const today = dayOf(Date.now());
     const insert = this.db.prepare(
       'INSERT INTO events (workspace_id, placement, variant_id, event, screen_id, user_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     );
     const retentionMs = (this.options.eventRetentionDays ?? DEFAULT_EVENT_RETENTION_DAYS) * 86_400_000;
     // Repeats inside this batch aren't stored yet when they're checked, so drop them here.
-    const hits = new Map(funnelHits(batch, configs).map((h) => [JSON.stringify(h), h]));
+    const hits = new Map(funnelHits(batch, configs).map(({ timestamp: _at, ...h }) => [JSON.stringify(h), h]));
     await this.db.batch([
-      ...[...hits.values()].map((h) =>
-        count.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId),
-      ),
+      ...[...hits.values()].flatMap((h) => {
+        const values = [this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId];
+        return [count.bind(...values), countDay.bind(...values, today)];
+      }),
       ...batch.map((e) =>
         insert.bind(this.workspaceId, e.placement, e.variantId, e.event, e.screenId ?? null, e.userId, e.timestamp),
       ),
@@ -189,6 +195,17 @@ export class SqlFlowRepository implements FlowRepository {
       .bind(this.workspaceId, placement)
       .all<FunnelCount>();
     return buildFunnel(config, results, platform);
+  }
+
+  async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT placement, day, variant_id AS variantId, event, screen_id AS screenId, platform, users
+           FROM funnel_daily WHERE workspace_id = ? AND placement = ? AND day BETWEEN ? AND ?`,
+      )
+      .bind(this.workspaceId, placement, from, to)
+      .all<DailyCount>();
+    return results;
   }
 
   async listTests(): Promise<FlowTest[]> {
