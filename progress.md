@@ -927,7 +927,21 @@ User feedback: show official logos wherever the app names a platform, and make t
   - `npm test`: **265 tests in 34 files pass** (9 new tests in `apps/studio/src/shell/dragAndHeaders.test.tsx`, plus new offset parity tests in `@kopees/core` and `@kopees/mcp`).
   - Studio bundle: initial `81.2 kB` gzip, editor `186.5 kB` gzip (budget `250 kB`).
 
+### Iteration 51: Publish and Share popovers (Phase 2b, step U.7)
 
-
-
-
+- **Publish popover (`apps/studio/src/shell/PublishPopover.tsx`, `App.tsx`):**
+  - The top-bar Publish button no longer publishes on one click. It opens a dialog (`aria-haspopup="dialog"`) showing the placement (green dot when live), the live version of the edited variant and its age, how many app installs fetched the placement in the last 24 h (from `/v1/studio/sdk-status`), an A/B note when other variants share the placement, and blocking issues as a button that opens the existing issue list.
+  - The blue "Publish vN" inside is the confirmation (invariant 6); it is disabled while issues remain. "Copy flow URL" copies the public `GET /v1/flows/:placement` URL.
+  - Focus moves into the dialog on open (the confirm, or the issues button when blocked); Esc and outside clicks close it, and Esc returns focus to the trigger.
+  - `publishOta` now resolves `true`/`false` so the popover closes only on success; the placements list refreshes after each publish.
+- **Share popover (`apps/studio/src/shell/SharePopover.tsx`):** members of the workspace with avatar or initials, name, email, role and "(you)"; in workspace-key mode (no sign-in) a one-line explanation. "Copy Studio link". Email invites are left out until the email provider is chosen.
+- **API (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`):** `AuthStore.listMembers` (owners, then admins, then members; earliest first) and `GET /v1/auth/workspaces/:id/members` (session only, `no-store`, 404 for non-members, under the existing auth rate limit).
+- **Self-review findings & fixes:**
+  - The Playwright run caught that `GET /v1/studio/placements` returns variants with the whole `flow` nested, not a flat summary, so the popover said "Not published yet". Added `toPlacementSummaries` to normalize the real shape (tolerates malformed entries), plus a unit test against that shape.
+  - Removed a "publish an earlier version again" rollback hint: Studio has no control for that yet.
+  - No schema, SDK or MCP changes, so no parity items and no changeset (apps aren't published packages).
+- **Verification:**
+  - `npm run build` and `npm run typecheck` pass.
+  - `npm test`: **278 tests in 35 files pass** (new: `apps/studio/src/shell/publishShare.test.tsx`, 11 tests; members route test in `apps/api/src/auth.test.ts` for both SQL and in-memory stores).
+  - Studio bundle: initial `81.2 kB` gzip, editor `188.8 kB` gzip (budget `250 kB`).
+  - Playwright against an isolated zero-config API (port 8797) and Studio (5183): opening Publish sends no publish request; Esc closes and refocuses; confirming "Publish v3" sends exactly one POST and the next opening reads "Publish v4"; Share shows the no-sign-in message and closes on an outside click; no page errors.

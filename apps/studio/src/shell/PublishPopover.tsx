@@ -1,0 +1,289 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { IconAlert, IconCopy } from '../icons';
+
+/** One variant of a placement, as `GET /v1/studio/placements` returns it. */
+export interface PlacementVariantSummary {
+  id: string;
+  weight: number;
+  version: number;
+  updatedAt?: string;
+}
+
+export interface PlacementSummary {
+  placement: string;
+  variants: PlacementVariantSummary[];
+}
+
+/**
+ * Reads `GET /v1/studio/placements`, whose variants carry the whole published flow, into the
+ * small summary the popover needs. Anything malformed is skipped rather than thrown.
+ */
+export function toPlacementSummaries(body: unknown): PlacementSummary[] {
+  const list = (body as { placements?: unknown } | null)?.placements;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((p): PlacementSummary[] => {
+    const placement = (p as { placement?: unknown })?.placement;
+    const variants = (p as { variants?: unknown })?.variants;
+    if (typeof placement !== 'string' || !Array.isArray(variants)) return [];
+    return [
+      {
+        placement,
+        variants: variants.flatMap((v): PlacementVariantSummary[] => {
+          const raw = v as { id?: unknown; weight?: unknown; flow?: { version?: unknown; updatedAt?: unknown } };
+          if (typeof raw?.id !== 'string' || typeof raw.flow?.version !== 'number') return [];
+          return [
+            {
+              id: raw.id,
+              weight: typeof raw.weight === 'number' ? raw.weight : 0,
+              version: raw.flow.version,
+              updatedAt: typeof raw.flow.updatedAt === 'string' ? raw.flow.updatedAt : undefined,
+            },
+          ];
+        }),
+      },
+    ];
+  });
+}
+
+/** The part of an SDK install the popover needs (see `SdkInstallReport`). */
+export interface InstallSeen {
+  placement: string;
+  lastSeenAt: string;
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+export function formatAge(iso: string | undefined, now: number): string | null {
+  if (!iso) return null;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return null;
+  const s = Math.max(0, Math.round((now - then) / 1000));
+  if (s < 60) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return `${d} ${d === 1 ? 'day' : 'days'} ago`;
+}
+
+export interface PublishSummary {
+  /** The live version of the variant being edited, or null if it was never published. */
+  liveVersion: number | null;
+  liveAge: string | null;
+  /** The version this publish will create. */
+  nextVersion: number;
+  /** Other variants share the placement (an A/B test). */
+  variantCount: number;
+  /** Distinct app installs that fetched this placement in the last 24 hours. */
+  recentInstalls: number;
+}
+
+/** Everything the popover shows, from the placement list and the SDK installs. Pure, for tests. */
+export function summarizePublish(input: {
+  placement: string;
+  variantId: string;
+  placements: PlacementSummary[] | null;
+  installs: InstallSeen[];
+  now: number;
+}): PublishSummary {
+  const config = input.placements?.find((p) => p.placement === input.placement);
+  const live = config?.variants.find((v) => v.id === input.variantId);
+  return {
+    liveVersion: live?.version ?? null,
+    liveAge: formatAge(live?.updatedAt, input.now),
+    nextVersion: (live?.version ?? 0) + 1,
+    variantCount: config?.variants.length ?? 0,
+    recentInstalls: input.installs.filter(
+      (i) => i.placement === input.placement && input.now - Date.parse(i.lastSeenAt) <= DAY_MS,
+    ).length,
+  };
+}
+
+export interface PublishPopoverProps {
+  placement: string;
+  variantId: string;
+  /** Null until loaded; an empty list means nothing is published in this workspace. */
+  placements: PlacementSummary[] | null;
+  installs: InstallSeen[];
+  /** Problems that block publishing (schema errors + broken connections). */
+  issueCount: number;
+  publishing: boolean;
+  /** The public URL apps fetch this placement from. */
+  flowUrl: string;
+  onOpen: () => void;
+  onPublish: () => Promise<boolean>;
+  onShowIssues: () => void;
+  now?: () => number;
+  /** Start open (tests and previews). */
+  initialOpen?: boolean;
+}
+
+/**
+ * Publish popover (DESIGN.md → Studio UX v2 → Popovers). Publishing changes what live apps
+ * show (invariant 6), so the top-bar button opens this summary and the blue "Publish vN" in
+ * it is the confirmation.
+ */
+export function PublishPopover({
+  placement,
+  variantId,
+  placements,
+  installs,
+  issueCount,
+  publishing,
+  flowUrl,
+  onOpen,
+  onPublish,
+  onShowIssues,
+  now = Date.now,
+  initialOpen = false,
+}: PublishPopoverProps) {
+  const [open, setOpen] = useState(initialOpen);
+  const [copied, setCopied] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const issuesRef = useRef<HTMLButtonElement>(null);
+
+  const close = (refocus: boolean) => {
+    setOpen(false);
+    setCopied(false);
+    if (refocus) triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    (issueCount > 0 ? issuesRef.current : confirmRef.current)?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) close(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close(true);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+    // Focus once per opening; issueCount changing while open must not steal focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const summary = summarizePublish({ placement, variantId, placements, installs, now: now() });
+  const blocked = issueCount > 0;
+
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(flowUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="publish-popover-root" ref={rootRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="publish-btn"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={publishing}
+        onClick={() => {
+          if (open) return close(false);
+          onOpen();
+          setOpen(true);
+        }}
+      >
+        {publishing ? 'Publishing…' : 'Publish'}
+      </button>
+
+      {open && (
+        <div className="shell-popover publish-popover" role="dialog" aria-label={`Publish ${placement}`}>
+          <div className="publish-popover-head">
+            <span className="publish-popover-title">Publish</span>
+            <span className="placement-pill">
+              {summary.liveVersion !== null && <span className="placement-pill-dot" aria-hidden="true" />}
+              <span>{placement}</span>
+            </span>
+          </div>
+
+          <dl className="publish-facts">
+            <div>
+              <dt>Live now</dt>
+              <dd className="tabular">
+                {placements === null
+                  ? 'Loading…'
+                  : summary.liveVersion === null
+                    ? 'Not published yet'
+                    : `v${summary.liveVersion}${summary.liveAge ? ` · ${summary.liveAge}` : ''}`}
+              </dd>
+            </div>
+            <div>
+              <dt>Reaches</dt>
+              <dd className="tabular">
+                {summary.recentInstalls === 0
+                  ? 'No app has fetched it in the last 24 h'
+                  : `${summary.recentInstalls} ${summary.recentInstalls === 1 ? 'app install' : 'app installs'} seen in the last 24 h`}
+              </dd>
+            </div>
+            {summary.variantCount > 1 && (
+              <div>
+                <dt>A/B test</dt>
+                <dd>
+                  Publishes variant <strong>{variantId}</strong> only, out of {summary.variantCount}
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          {blocked && (
+            <button
+              ref={issuesRef}
+              type="button"
+              className="publish-warning"
+              onClick={() => {
+                close(false);
+                onShowIssues();
+              }}
+            >
+              <IconAlert size={13} />
+              <span>
+                {issueCount} {issueCount === 1 ? 'issue blocks' : 'issues block'} publishing. Show {issueCount === 1 ? 'it' : 'them'}
+              </span>
+            </button>
+          )}
+
+          <p className="publish-note">
+            Apps pick up the new version the next time they open the flow. Apps already showing it keep their copy until then.
+          </p>
+
+          <div className="publish-actions">
+            <button type="button" className="ghost-btn publish-copy" onClick={() => void copyUrl()}>
+              <IconCopy size={12} />
+              <span aria-live="polite">{copied ? 'Copied' : 'Copy flow URL'}</span>
+            </button>
+            <button
+              ref={confirmRef}
+              type="button"
+              className="publish-btn"
+              disabled={blocked || publishing}
+              onClick={async () => {
+                const ok = await onPublish();
+                if (ok) close(true);
+              }}
+            >
+              {publishing ? 'Publishing…' : `Publish v${summary.nextVersion}`}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

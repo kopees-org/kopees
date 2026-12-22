@@ -1,6 +1,8 @@
 import {
   personalWorkspaceName,
+  sortMembers,
   type AuthStore,
+  type MemberRecord,
   type MembershipRecord,
   type OAuthProfile,
   type SessionRecord,
@@ -146,6 +148,22 @@ export class SqlAuthStore implements AuthStore {
         .bind(workspaceId, `user:${userId}`, workspaceId, JSON.stringify({ fields: Object.keys(update) })),
     ]);
     return 'ok';
+  }
+
+  async listMembers(userId: string, workspaceId: string): Promise<MemberRecord[] | 'not_found'> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT u.id, u.email, u.name, u.avatar_url, m.role, m.created_at FROM memberships m
+          JOIN users u ON u.id = m.user_id
+          WHERE m.workspace_id = ?
+            AND EXISTS (SELECT 1 FROM memberships me WHERE me.workspace_id = m.workspace_id AND me.user_id = ?)`,
+      )
+      .bind(workspaceId, userId)
+      .all<UserRow & { role: MembershipRecord['role']; created_at: string }>();
+    if (results.length === 0) return 'not_found';
+    return sortMembers(
+      results.map((r) => ({ userId: r.id, email: r.email, name: r.name, avatarUrl: r.avatar_url, role: r.role, joinedAt: r.created_at })),
+    );
   }
 
   /** The stored first-run setup, or null. */

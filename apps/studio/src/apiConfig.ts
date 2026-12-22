@@ -102,6 +102,30 @@ export async function updateWorkspace(id: string, body: WorkspaceUpdateBody): Pr
   }
 }
 
+/** A person in the workspace (`GET /v1/auth/workspaces/:id/members`). */
+export interface WorkspaceMember {
+  userId: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  role: 'owner' | 'admin' | 'member';
+  joinedAt: string;
+}
+
+/** The signed-in user's workspace members, for the Share popover. */
+export async function fetchMembers(
+  workspaceId: string,
+): Promise<{ ok: true; members: WorkspaceMember[] } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members`), { credentials: 'include' });
+    if (res.ok) return { ok: true, members: ((await res.json()) as { members: WorkspaceMember[] }).members };
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: data.error ?? `Couldn't load the members (HTTP ${res.status})` };
+  } catch {
+    return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
+  }
+}
+
 /** Providers this server offers ([] when sign-in is off or the API is unreachable). */
 export async function fetchProviders(): Promise<string[]> {
   try {
