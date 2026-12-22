@@ -14,11 +14,19 @@ function initials(name: string | null, email: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
+interface AccountMenuProps {
+  onOpenSettings: (section?: SettingsSection) => void;
+  /** The sidebar has a menu for each: the workspaces, and the person. The editor has one for both. */
+  variant?: 'all' | 'workspace' | 'account';
+  /** Only the picture. */
+  compact?: boolean;
+}
+
 /**
- * Top-right account menu: who is signed in, the workspace switcher, settings and sign-out.
- * In workspace-key mode (self-hosting, local dev) it offers settings and changing the key.
+ * Who is signed in, the workspace switcher, settings and sign-out. In workspace-key mode
+ * (self-hosting, local dev) it offers settings and changing the key.
  */
-export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: SettingsSection) => void }) {
+export function AccountMenu({ onOpenSettings, variant = 'all', compact = false }: AccountMenuProps) {
   const auth = useAuth();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -30,7 +38,9 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      rootRef.current?.querySelector('button')?.focus();
     };
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
@@ -42,7 +52,23 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
 
   const session = auth.mode === 'session' ? auth : null;
   const current = session?.workspaces.find((w) => w.id === session.workspaceId);
-  const label = session ? `Account: ${session.user.name ?? session.user.email}, workspace ${current?.name ?? ''}` : 'Workspace settings';
+  const person = session ? (session.user.name ?? session.user.email) : null;
+  const label = !session
+    ? 'Workspace settings'
+    : variant === 'workspace'
+      ? `Workspace: ${current?.name ?? ''}`
+      : `Account: ${person}${variant === 'all' ? `, workspace ${current?.name ?? ''}` : ''}`;
+  const text = variant === 'account' ? (person ?? 'Workspace key') : (current?.name ?? (variant === 'workspace' ? 'Kopees' : null));
+
+  // Without sign-in there is one workspace, so there is nothing to switch.
+  if (variant === 'workspace' && !session) {
+    return (
+      <div className="account-trigger account-static">
+        <span className="brand-mark" aria-hidden="true" />
+        {compact ? <span className="sr-only">Kopees</span> : <span className="account-ws">Kopees</span>}
+      </div>
+    );
+  }
 
   return (
     <div className="account-menu" ref={rootRef}>
@@ -51,28 +77,39 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
         className="account-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={label}
+        // Where the name is on the button, it is the button's name.
+        aria-label={variant === 'all' || compact ? label : undefined}
         title={label}
         onClick={() => setOpen((v) => !v)}
       >
-        {session?.user.avatarUrl ? (
+        {variant === 'workspace' ? (
+          <span className="brand-mark" aria-hidden="true" />
+        ) : session?.user.avatarUrl ? (
           <img src={session.user.avatarUrl} alt="" width={22} height={22} className="account-avatar" />
         ) : (
           <span className="account-avatar account-initials" aria-hidden="true">
             {session ? initials(session.user.name, session.user.email) : 'K'}
           </span>
         )}
-        {current && <span className="account-ws">{current.name}</span>}
+        {text && !compact && <span className="account-ws">{text}</span>}
+        {variant !== 'all' && !compact && (
+          <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+            <path d="M2.5 4.5 5 2l2.5 2.5M2.5 7.5 5 10l2.5-2.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </button>
 
       {open && (
         <div className="account-popover" role="menu" aria-label="Account">
           {session && (
             <>
-              <div className="account-who">
-                <strong>{session.user.name ?? session.user.email}</strong>
-                <span>{session.user.email}</span>
-              </div>
+              {variant !== 'workspace' && (
+                <div className="account-who">
+                  <strong>{person}</strong>
+                  <span>{session.user.email}</span>
+                </div>
+              )}
+              {variant !== 'account' && (
               <div className="account-group" role="group" aria-label="Workspaces">
                 <span className="account-group-label">Workspaces</span>
                 {session.workspaces.map((w) => (
@@ -109,8 +146,10 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
                   <span className="account-item-label">New workspace…</span>
                 </button>
               </div>
+              )}
             </>
           )}
+          {variant !== 'workspace' && (
           <div className="account-group">
             <button
               type="button"
@@ -165,6 +204,7 @@ export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: Set
               </button>
             )}
           </div>
+          )}
         </div>
       )}
       {creating && (

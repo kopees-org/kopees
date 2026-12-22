@@ -1,12 +1,15 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import type { StudioPage } from '@kopees/mcp';
 import { PublishPopover, toPlacementSummaries, type PlacementSummary } from './shell/PublishPopover';
 import { SharePopover } from './shell/SharePopover';
 import { AgentPanel, type AgentTurnHooks } from './agent/AgentPanel';
 import { fetchAgentStatus, fetchWorkspaceSnapshot, type AgentStatus } from './agent/agentClient';
 import { revertScreenFromTurn } from './agent/screenDiff';
 import { AccountMenu } from './AccountMenu';
-import { StudioMenu, PAGE_SHORTCUTS, SHELL_PAGE_LABELS } from './shell/StudioMenu';
+import { AppSidebar } from './shell/AppSidebar';
+import { PAGE_LABELS, PAGE_SHORTCUTS, hrefOf, isNewStep, isPlainClick, parseRoute, routeParams, type Route } from './shell/route';
+import { focusTitleOnArrival } from './shell/PageTitle';
 import { CanvasViewBar } from './shell/CanvasViewBar';
 import { DeviceFrameHeader } from './shell/DeviceFrameHeader';
 import { createDragPositionBus, NUDGE_RUN_IDLE_MS } from './shell/dragSnap';
@@ -114,7 +117,6 @@ import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
-type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests' | 'analytics';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
@@ -155,9 +157,7 @@ function readInitialQuery() {
     tabParam === 'prototype' || tabParam === 'theme' || tabParam === 'code' ? tabParam : 'design';
   const interactive = params.get('mode') === 'preview';
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
-  const pageParam = params.get('page');
-  const page: StudioPage =
-    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' || pageParam === 'settings' || pageParam === 'tests' || pageParam === 'analytics' ? pageParam : 'home';
+  const { page } = parseRoute(window.location.search);
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -940,22 +940,46 @@ export function App() {
     [mcpLiveConnected, commitFlow, undo, redo, applyRemoteStudioPatch],
   );
 
-  // Sync URL query params
+  const route: Route = { page, section: settingsSection, chart, flow: draftId };
+  const navigate = (to: Route) => {
+    if (hrefOf(to) !== hrefOf(route)) focusTitleOnArrival();
+    if (to.section) setSettingsSection(to.section);
+    if (to.chart) setChart(to.chart);
+    setPage(to.page);
+  };
+
+  // Browser Back and Forward: the address has changed already, so Studio follows it.
   useEffect(() => {
-    const params = new URLSearchParams();
-    params.set('page', page);
-    if (draftId) params.set('flow', draftId);
-    if (page === 'settings') params.set('section', settingsSection);
-    if (page === 'analytics') params.set('chart', chart);
-    params.set('screen', selectedScreen.id);
-    params.set('tab', tab);
-    params.set('platform', platform);
-    params.set('device', deviceId);
-    params.set('view', canvasView);
-    params.set('mode', interactive ? 'preview' : 'edit');
+    const onPop = () => {
+      const to = parseRoute(window.location.search);
+      focusTitleOnArrival();
+      if (to.section) setSettingsSection(to.section);
+      if (to.chart) setChart(to.chart);
+      // Opening the flow also shows the editor.
+      if (to.page === 'studio' && to.flow && to.flow !== activeDraft()) void openDraftRef.current(to.flow);
+      else setPage(to.page);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Keep the address up to date. Going to another page or flow is a step Back can undo.
+  useEffect(() => {
+    const params = routeParams(route);
+    // The editor's view is part of its address. Elsewhere the open flow is kept for a reload.
+    if (page === 'studio') {
+      params.set('screen', selectedScreen.id);
+      params.set('tab', tab);
+      params.set('platform', platform);
+      params.set('device', deviceId);
+      params.set('view', canvasView);
+      params.set('mode', interactive ? 'preview' : 'edit');
+      params.set('appearance', previewColorMode);
+    } else if (draftId) params.set('flow', draftId);
     params.set('ui', studioTheme);
-    params.set('appearance', previewColorMode);
-    window.history.replaceState(null, '', `?${params.toString()}`);
+    const url = `?${params.toString()}`;
+    if (isNewStep(window.location.search, route)) window.history.pushState(null, '', url);
+    else window.history.replaceState(null, '', url);
   }, [
     page,
     draftId,
@@ -1833,15 +1857,15 @@ export function App() {
   };
 
   const commands: Command[] = [
-    ...(['home', 'studio', 'tests', 'analytics', 'templates', 'connect', 'mcp', 'settings'] as const).map(
+    ...(['home', 'tests', 'studio', 'analytics', 'templates', 'connect', 'mcp', 'settings'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
-        title: `Go to ${SHELL_PAGE_LABELS[target]}`,
+        title: `Go to ${PAGE_LABELS[target]}`,
         group: 'Navigate',
         keywords: 'page open switch',
         shortcut: PAGE_SHORTCUTS[target],
         disabled: page === target,
-        run: () => setPage(target),
+        run: () => navigate({ page: target }),
       }),
     ),
     { id: 'api-keys', title: 'API keys', group: 'Navigate', keywords: 'publishable secret token', run: () => openSettings('keys') },
@@ -1923,6 +1947,7 @@ export function App() {
           if (matchShortcut(e, spec)) {
             e.preventDefault();
             setPaletteOpen(false);
+            focusTitleOnArrival();
             setPage(target);
             return;
           }
@@ -2021,23 +2046,41 @@ export function App() {
   };
 
   return (
-    <div className="studio-root" data-studio-theme={studioTheme}>
+    <div className={`studio-root${page === 'studio' ? '' : ' with-sidebar'}`} data-studio-theme={studioTheme}>
       <a href="#studio-main" className="skip-link">
         Skip to Workspace
       </a>
 
-      {/* Top bar (DESIGN.md → Studio UX v2 → Shell) */}
+      {page !== 'studio' && (
+        <AppSidebar
+          route={route}
+          onNavigate={navigate}
+          live={{ connect: sdkLive }}
+          studioTheme={studioTheme}
+          onToggleTheme={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onOpenPalette={() => setPaletteOpen(true)}
+        />
+      )}
+
+      {/* The editor's top bar (DESIGN.md → Studio UX v2 → Shell) */}
+      {page === 'studio' && (
       <header className="topbar">
         <div className="topbar-left">
-          <StudioMenu
-            page={page}
-            onNavigate={setPage}
-            live={{ connect: sdkLive, mcp: mcpLiveConnected }}
-            studioTheme={studioTheme}
-            onToggleTheme={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            onOpenPalette={() => setPaletteOpen(true)}
-          />
-          {page === 'studio' && (
+          <a
+            href={hrefOf({ page: 'home' })}
+            className="editor-back"
+            onClick={(e) => {
+              if (!isPlainClick(e)) return;
+              e.preventDefault();
+              navigate({ page: 'home' });
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sr-only">Back to </span>
+            {PAGE_LABELS.home}
+          </a>
             <div className="insert-tools" role="group" aria-label="Insert">
               <button
                 type="button"
@@ -2074,10 +2117,8 @@ export function App() {
                 <IconInsertText />
               </button>
             </div>
-          )}
         </div>
 
-        {page === 'studio' ? (
           <div className="topbar-title" translate="no">
             <span className="topbar-flow-name">{flow.name}</span>
             <span className="topbar-dot" aria-hidden="true">
@@ -2092,9 +2133,6 @@ export function App() {
               {isDirty ? ' · Unsaved' : ''}
             </span>
           </div>
-        ) : (
-          <div />
-        )}
 
         <div className="topbar-right">
           <button
@@ -2111,8 +2149,6 @@ export function App() {
             <kbd className="palette-kbd">{formatShortcut('mod+k')}</kbd>
           </button>
           <AccountMenu onOpenSettings={openSettings} />
-          {page === 'studio' && (
-            <>
               <div className="history-group" role="group" aria-label="History">
                 <button
                   type="button"
@@ -2160,8 +2196,6 @@ export function App() {
               >
                 <IconPlay size={13} />
               </button>
-            </>
-          )}
 
           <SharePopover />
           <PublishPopover
@@ -2181,6 +2215,7 @@ export function App() {
           />
         </div>
       </header>
+      )}
 
       {/* Live Toast Region */}
       <div className="toast-slot" aria-live="polite" aria-atomic="true">
@@ -2222,8 +2257,6 @@ export function App() {
           onContinueEditing={() => setPage('studio')}
           onOpenDraft={openDraft}
           onChanged={refreshPlacements}
-          onOpenTemplates={() => setPage('templates')}
-          onOpenConnect={() => setPage('connect')}
         />
         </LazyBoundary>
       ) : page === 'templates' ? (
@@ -2254,11 +2287,11 @@ export function App() {
         </LazyBoundary>
       ) : page === 'analytics' ? (
         <LazyBoundary label="Analytics">
-          <AnalyticsPage chart={chart} onChart={setChart} placement={flow.placement} onOpenConnect={() => setPage('connect')} />
+          <AnalyticsPage chart={chart} placement={flow.placement} onOpenConnect={() => setPage('connect')} />
         </LazyBoundary>
       ) : page === 'settings' ? (
         <LazyBoundary label="Settings">
-          <SettingsPage section={settingsSection} onSection={setSettingsSection} installs={sdkInstalls} />
+          <SettingsPage section={settingsSection} installs={sdkInstalls} />
         </LazyBoundary>
       ) : page === 'mcp' ? (
         <LazyBoundary label="MCP">

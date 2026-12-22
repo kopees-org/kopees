@@ -643,21 +643,17 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
 ```
 
 - **Top bar (48px, `--shell-topbar-h`):**
-  - Left: the Studio menu button (logo and the current mode, ▾), then the insert tools: screen, element, text.
+  - Left: "‹ Flows", a link back to the library, then the insert tools: screen, element, text.
   - Centre: the flow name, its placement pill (a green dot when live) and, if an A/B test is running, an "Editing variant A · A/B test running" pill that links to the test.
   - Right: search (`⌘K`), the account, undo and redo, an issue count when the flow can't be published, Preview (`⌘↵`), Share (U.7) and Publish.
   - Publish is the only blue fill. It uses `#0074e0` rather than the brand `#0099ff`, because white text on `#0099ff` is only 3.0:1; `#0074e0` gives 4.6:1 (WCAG AA).
-- **Studio menu:** a search field and these modes:
-
-  | Mode | Keys |
-  |---|---|
-  | Editor | `⌥1` |
-  | Campaigns | `⌥2` |
-  | Analytics | `⌥3` |
-  | Connect app | `⌥4` |
-  | Settings | `⌥5` |
-
-  Below the modes: Go to workspace, Quick actions (`⌘K`), Templates, MCP & agents, then the File, Edit, View and Help submenus. Modes appear as their pages ship, and their numbers never change. Mode shortcuts work on every page, but not while typing.
+- **Sidebar (`shell/AppSidebar.tsx`),** on every page except the editor, which needs the full width:
+  - From the top: the workspace switcher, Search (`⌘K`), Flows (Library, Templates), Campaigns, Analytics (its charts), Connect app, AI & MCP, Settings (its sections). At the bottom: Docs, the interface theme, Collapse and the account.
+  - An item shows its pages underneath while one of them is open. A page never has a second navigation of its own for them.
+  - 240px wide. It collapses to a 56px rail of icons (remembered per browser), and is a drawer under 860px.
+  - Every item is a link, so it opens in a new tab and shows its address. The open page has `aria-current="page"`, a fill and a blue edge.
+- **Addresses (`shell/route.ts`):** going to another page, section, chart or flow is a step that browser Back undoes. Changing the view inside the editor isn't. After a step, focus goes to the page's `<h1>` (`shell/PageTitle.tsx`), which also names the browser tab. Older `page=home` and `page=tests` links still work.
+- **Shortcuts:** Editor `⌥1`, Campaigns `⌥2`, Analytics `⌥3`, Connect app `⌥4`, Settings `⌥5`. The numbers never change. They work on every page, but not while typing.
 - **Left panel (248px by default, 200–420px):** Screens, Layers and Assets tabs (arrow keys move between tabs, and the last tab is remembered), then one search field that filters the open tab by every word typed.
   - Screens: the flow's screens with their actions. Double-click a screen to open its layers.
   - Layers: the selected screen's layers by region (Header, Page content, Footer).

@@ -21,7 +21,7 @@ const session = (role: 'owner' | 'admin' | 'member', workspaces = 1): AuthContex
 const page = (section: SettingsSection, value: AuthContextValue = { mode: 'key' }) =>
   renderToStaticMarkup(
     <AuthContext.Provider value={value}>
-      <SettingsPage section={section} onSection={() => {}} installs={[]} />
+      <SettingsPage section={section} installs={[]} />
     </AuthContext.Provider>,
   );
 
@@ -29,7 +29,7 @@ describe('Settings', () => {
   it('opens the section in the link, and the first one for anything else', () => {
     expect(toSettingsSection('keys')).toBe('keys');
     for (const bad of [null, '', 'nope', 'toString']) expect(toSettingsSection(bad)).toBe('account');
-    expect(page('usage')).toMatch(/aria-current="page"[^>]*>Usage/);
+    expect(page('usage')).toMatch(/<h1[^>]*>Usage<\/h1>/);
   });
 
   it('works on a server without sign-in', () => {

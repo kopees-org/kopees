@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { PageTitle } from './shell/PageTitle';
 import type { ColorMode, Flow } from '@kopees/core';
 import {
   MCP_TOOL_CATALOG,
@@ -518,9 +519,7 @@ export function McpPage({
 
           <div className="mcp-hero-grid">
             <div className="mcp-hero-copy">
-              <h2 className="mcp-title">
-                Connect any AI agent directly to Kopees.
-              </h2>
+              <PageTitle className="mcp-title">AI & MCP</PageTitle>
               <p className="mcp-subtitle">
                 Give Claude, OpenAI Codex, Google Antigravity, Cursor, and Windsurf full safe
                 control over Design, Prototype branching, Theme tokens, Composable Layers, Screens,
@@ -687,7 +686,7 @@ export function McpPage({
               </button>
             </div>
 
-            <pre className="mcp-code-block" translate="no">
+            <pre className="mcp-code-block" translate="no" tabIndex={0}>
               <code>{activeSnippet}</code>
             </pre>
 
@@ -865,7 +864,7 @@ export function McpPage({
                   </span>
                 )}
               </div>
-              <pre className="mcp-code-block compact" translate="no">
+              <pre className="mcp-code-block compact" translate="no" tabIndex={0}>
                 {lastResult
                   ? JSON.stringify(
                       {

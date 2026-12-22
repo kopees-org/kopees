@@ -19,6 +19,7 @@ import {
 } from './analytics';
 import { LineChart, formatBucket, formatValue } from './LineChart';
 import { request } from './request';
+import { PageTitle } from './shell/PageTitle';
 import { biggestDrop, formatCount, isLinear } from './results';
 import './styles/home-page.css';
 import './styles/analytics-page.css';
@@ -45,15 +46,13 @@ export function toPlacements(body: unknown): Placement[] {
 
 type Data = { key: string; rows: DailyRow[]; today: string };
 
-/** Analytics (DESIGN.md → Studio UX v2): pick a chart on the left, read one big chart on the right. */
+/** Analytics (DESIGN.md → Studio UX v2): one big chart; the sidebar picks which. */
 export function AnalyticsPage({
   chart,
-  onChart,
   placement: preferred,
   onOpenConnect,
 }: {
   chart: ChartId;
-  onChart: (chart: ChartId) => void;
   /** The open flow's placement: shown first when it has published flows. */
   placement: string;
   onOpenConnect: () => void;
@@ -95,21 +94,11 @@ export function AnalyticsPage({
   }, []);
 
   return (
-    <main id="studio-main" className="home-page">
-      <aside className="home-sidebar">
-        <h1>Analytics</h1>
-        <nav aria-label="Charts">
-          {(Object.keys(CHARTS) as ChartId[]).map((id) => (
-            <button key={id} type="button" className="home-nav" aria-current={chart === id ? 'page' : undefined} onClick={() => onChart(id)}>
-              {CHARTS[id].label}
-            </button>
-          ))}
-        </nav>
-      </aside>
+    <main id="studio-main" className="home-page single">
       <section className="home-main" aria-labelledby="analytics-title">
         <div className="analytics-body">
           <header>
-            <h2 id="analytics-title">{CHARTS[chart].label}</h2>
+            <PageTitle id="analytics-title">{CHARTS[chart].label}</PageTitle>
             <p className="modal-sub">{CHARTS[chart].about}</p>
           </header>
           {failed ? (
