@@ -5,7 +5,9 @@ export const BACKGROUND_IMAGE_WIDTH = 1080;
 
 export function buildImageUri(url: string, cacheWithNextImage: boolean, nextImageBaseUrl?: string, width = 640): string {
   if (!cacheWithNextImage || !nextImageBaseUrl) return url;
-  const origin = nextImageBaseUrl.replace(/\/+$/, '');
+  let end = nextImageBaseUrl.length;
+  while (nextImageBaseUrl[end - 1] === '/') end--;
+  const origin = nextImageBaseUrl.slice(0, end);
   return `${origin}/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=80`;
 }
 
