@@ -2,6 +2,7 @@ import {
   DEMO_FLOW,
   SPLIT_PLATFORMS,
   type AnalyticsEvent,
+  type CampaignRule,
   type Flow,
   type ExperimentVariant,
   type PlacementConfig,
@@ -64,6 +65,8 @@ export interface FlowRepository extends SdkInstallStore {
   recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
+  /** Replaces the placement's running campaigns, in order. Use FlowTests to change them. */
+  setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig>;
   /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
   getDaily(placement: string, from: string, to: string): Promise<DailyCount[]>;
   /** A/B tests, running and ended. Use FlowTests to start and end them. */
@@ -129,6 +132,11 @@ export function publishedShare(
   const own = variants.find((v) => v.id === variantId);
   if (own) return own.weight;
   return variants.some(reachesUsers) ? 0 : 100;
+}
+
+/** Leaves `campaigns` out when there are none, so such placements read as they always did. */
+export function withCampaigns({ campaigns: _old, ...config }: PlacementConfig, campaigns: CampaignRule[]): PlacementConfig {
+  return campaigns.length > 0 ? { ...config, campaigns } : config;
 }
 
 export function dailyKey(c: Omit<DailyCount, 'users'>): string {
@@ -227,18 +235,24 @@ export class InMemoryFlowRepository implements FlowRepository {
         ? existing.variants.map((v) => (v.id === variantId ? nextVariant : v))
         : [...existing.variants, nextVariant];
 
-    const config: PlacementConfig = {
-      placement,
-      variants: nextVariants,
-    };
+    const config: PlacementConfig = { ...existing, placement, variants: nextVariants };
 
     this.placements.set(placement, config);
     return config;
   }
 
   async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
-    const variants = applyTraffic(this.placements.get(placement)?.variants ?? [], traffic);
-    const config: PlacementConfig = { placement, variants };
+    const existing = this.placements.get(placement);
+    const variants = applyTraffic(existing?.variants ?? [], traffic);
+    const config: PlacementConfig = { ...existing, placement, variants };
+    this.placements.set(placement, config);
+    return config;
+  }
+
+  async setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig> {
+    const existing = this.placements.get(placement);
+    if (!existing) throw new TrafficError('Nothing is published on this placement', 404);
+    const config = withCampaigns(existing, campaigns);
     this.placements.set(placement, config);
     return config;
   }

@@ -187,6 +187,9 @@ export class FlowLibrary implements FlowLibraryAdapter {
       if (published && reachesUsers(published)) {
         throw new FlowLibraryError('Apps are showing this flow. Stop its traffic first.', 409);
       }
+      const { placement, variantId } = entry.live.exportState().present;
+      const [test] = await this.tests.using(placement, variantId);
+      if (test) throw new FlowLibraryError(`This flow is in the running test “${test.name}”. End the test first.`, 409);
     }
     entry.archived = archived;
     this.saveIndex();

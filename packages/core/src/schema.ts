@@ -1051,14 +1051,32 @@ export const ExperimentVariantSchema: z.ZodType<
   flow: FlowSchema,
 });
 
+/** What serving a running campaign takes: who it's for, and each flow's share of them. */
+export interface CampaignRule {
+  id: string;
+  /** Everyone, or people on one platform. */
+  audience: 'all' | SplitPlatform;
+  /** Shares by variant id. */
+  shares: Record<string, number>;
+}
+
+export const CampaignRuleSchema = z.object({
+  id: z.string().min(1).max(64),
+  audience: z.enum(['all', ...SPLIT_PLATFORMS]),
+  shares: z.record(z.string().min(1).max(64), z.number().min(0).max(100)),
+});
+
 export interface PlacementConfig {
   placement: string;
   variants: ExperimentVariant[];
+  /** Running campaigns in order: a person gets the first one that's for them (see `chooseVariant`). */
+  campaigns?: CampaignRule[];
 }
 
 export interface PlacementConfigInput {
   placement: string;
   variants: ExperimentVariantInput[];
+  campaigns?: CampaignRule[];
 }
 
 export const PlacementConfigSchema: z.ZodType<
@@ -1068,6 +1086,7 @@ export const PlacementConfigSchema: z.ZodType<
 > = z.object({
   placement: z.string().min(1).max(64),
   variants: z.array(ExperimentVariantSchema).min(1).max(200),
+  campaigns: z.array(CampaignRuleSchema).max(50).optional(),
 });
 
 export const AnalyticsEventSchema = z.object({

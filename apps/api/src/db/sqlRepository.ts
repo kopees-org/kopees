@@ -1,4 +1,4 @@
-import { DEMO_FLOW, type AnalyticsEvent, type Flow, type PlacementConfig } from '@kopees/core';
+import { DEMO_FLOW, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
 import {
   INSTALL_RETENTION_MS,
   applyHeartbeat,
@@ -12,6 +12,8 @@ import {
   type FlowRepository,
   type TrafficSplit,
   type VariantFunnel,
+  TrafficError,
+  withCampaigns,
 } from '../store.js';
 import type { FlowTest } from '../flowTests.js';
 import { buildFunnel, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from '../funnel.js';
@@ -29,7 +31,11 @@ interface VariantRow {
   ios_weight: number | null;
   android_weight: number | null;
   flow_json: string;
+  campaigns_json: string | null;
 }
+
+const VARIANT_COLUMNS = `v.placement, v.variant_id, v.weight, v.ios_weight, v.android_weight, v.flow_json,
+  (SELECT rules_json FROM placement_campaigns c WHERE c.workspace_id = v.workspace_id AND c.placement = v.placement) AS campaigns_json`;
 
 interface InstallRow {
   install_key: string;
@@ -86,7 +92,7 @@ export class SqlFlowRepository implements FlowRepository {
     // rowid = creation order. Weighted bucketing walks variants in order, so it must be stable.
     const { results } = await this.db
       .prepare(
-        'SELECT placement, variant_id, weight, ios_weight, android_weight, flow_json FROM placement_variants WHERE workspace_id = ? AND placement = ? ORDER BY rowid',
+        `SELECT ${VARIANT_COLUMNS} FROM placement_variants v WHERE workspace_id = ? AND placement = ? ORDER BY v.rowid`,
       )
       .bind(this.workspaceId, placement)
       .all<VariantRow>();
@@ -97,7 +103,7 @@ export class SqlFlowRepository implements FlowRepository {
     // One query for every placement and variant, grouped in memory (no N+1).
     const { results } = await this.db
       .prepare(
-        'SELECT placement, variant_id, weight, ios_weight, android_weight, flow_json FROM placement_variants WHERE workspace_id = ? ORDER BY placement, rowid',
+        `SELECT ${VARIANT_COLUMNS} FROM placement_variants v WHERE workspace_id = ? ORDER BY v.placement, v.rowid`,
       )
       .bind(this.workspaceId)
       .all<VariantRow>();
@@ -132,7 +138,8 @@ export class SqlFlowRepository implements FlowRepository {
   }
 
   async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
-    const variants = applyTraffic((await this.getPlacement(placement))?.variants ?? [], traffic);
+    const existing = await this.getPlacement(placement);
+    const variants = applyTraffic(existing?.variants ?? [], traffic);
     const update = this.db.prepare(
       'UPDATE placement_variants SET weight = ?, ios_weight = ?, android_weight = ? WHERE workspace_id = ? AND placement = ? AND variant_id = ?',
     );
@@ -144,7 +151,24 @@ export class SqlFlowRepository implements FlowRepository {
         .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
         .bind(this.workspaceId, this.options.actor ?? 'system', 'flow.traffic', placement, JSON.stringify(traffic)),
     ]);
-    return { placement, variants };
+    return { ...existing, placement, variants };
+  }
+
+  async setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig> {
+    const existing = await this.getPlacement(placement);
+    if (!existing) throw new TrafficError('Nothing is published on this placement', 404);
+    const rules = JSON.stringify(campaigns);
+    await this.db.batch([
+      this.db
+        .prepare(
+          'INSERT INTO placement_campaigns (workspace_id, placement, rules_json) VALUES (?, ?, ?) ON CONFLICT (workspace_id, placement) DO UPDATE SET rules_json = excluded.rules_json',
+        )
+        .bind(this.workspaceId, placement, rules),
+      this.db
+        .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(this.workspaceId, this.options.actor ?? 'system', 'flow.campaigns', placement, rules),
+    ]);
+    return withCampaigns(existing, campaigns);
   }
 
   async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
@@ -320,7 +344,8 @@ function toConfigs(rows: VariantRow[]): PlacementConfig[] {
   for (const row of rows) {
     let config = byPlacement.get(row.placement);
     if (!config) {
-      config = { placement: row.placement, variants: [] };
+      const campaigns = row.campaigns_json ? (JSON.parse(row.campaigns_json) as CampaignRule[]) : [];
+      config = withCampaigns({ placement: row.placement, variants: [] }, campaigns);
       byPlacement.set(row.placement, config);
     }
     const platformWeights = {

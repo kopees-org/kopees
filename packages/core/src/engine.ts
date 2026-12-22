@@ -1,4 +1,4 @@
-import { SPLIT_PLATFORMS, type Block, type Condition, type Flow, type PlatformWeights, type Screen } from './schema.js';
+import { SPLIT_PLATFORMS, type Block, type Condition, type ExperimentVariant, type Flow, type PlacementConfig, type PlatformWeights, type Screen } from './schema.js';
 
 export type AnswerValue = string | string[] | number | boolean | undefined;
 export type AnswerMap = Record<string, AnswerValue>;
@@ -241,6 +241,24 @@ export function selectWeightedVariant<T extends { id: string; weight: number }>(
     }
   }
   return variants[variants.length - 1]!;
+}
+
+/**
+ * The flow a person gets on a placement: from the first running campaign that's for their
+ * platform, or else from the placement's own split. Each campaign shuffles people anew, so
+ * being in B of one says nothing about the next.
+ */
+export function chooseVariant(
+  config: PlacementConfig,
+  userId: string,
+  platform: string | undefined,
+): { variant: ExperimentVariant; campaignId: string | null } {
+  for (const { id, audience, shares } of config.campaigns ?? []) {
+    if (audience !== 'all' && audience !== platform) continue;
+    const variants = config.variants.filter((v) => (shares[v.id] ?? 0) > 0).map((v) => ({ id: v.id, weight: shares[v.id]!, variant: v }));
+    if (variants.length > 0) return { variant: selectWeightedVariant(variants, userId, id).variant, campaignId: id };
+  }
+  return { variant: selectWeightedVariant(variantsForPlatform(config.variants, platform), userId, config.placement), campaignId: null };
 }
 
 /**

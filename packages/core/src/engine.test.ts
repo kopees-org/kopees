@@ -23,6 +23,7 @@ import {
   resolveFlowForMode,
   resolveFlowTheme,
   resolveScreenForMode,
+  chooseVariant,
   selectWeightedVariant,
   variantsForPlatform,
   updateFlowThemeForMode,
@@ -649,5 +650,33 @@ describe('@kopees/core', () => {
     const invalidFlow = structuredClone(flow);
     invalidFlow.screens[0]!.blocks[1]!.layout!.offsetY = 950;
     expect(FlowSchema.safeParse(invalidFlow).success).toBe(false);
+  });
+});
+
+describe('chooseVariant', () => {
+  const config = {
+    placement: 'main',
+    variants: ['a', 'b', 'c'].map((id) => ({ id, weight: id === 'a' ? 100 : 0, flow: DEMO_FLOW })),
+  };
+  const ids = (c: Parameters<typeof chooseVariant>[0], platform?: string) =>
+    Array.from({ length: 300 }, (_, i) => chooseVariant(c, `u${i}`, platform)).map((r) => `${r.variant.id}/${r.campaignId}`);
+
+  it('without campaigns, matches the placement split exactly', () => {
+    expect(new Set(ids(config))).toEqual(new Set(['a/null']));
+  });
+
+  it('uses the first campaign for the person, and shuffles anew in each', () => {
+    const shares = { b: 50, c: 50 };
+    const two = { ...config, campaigns: [{ id: 'x', audience: 'ios' as const, shares }, { id: 'y', audience: 'all' as const, shares }] };
+    const [ios, android] = [ids(two, 'ios'), ids(two, 'android')];
+    expect(new Set(ios)).toEqual(new Set(['b/x', 'c/x']));
+    expect(new Set(android)).toEqual(new Set(['b/y', 'c/y']));
+    const same = ios.filter((v, i) => v[0] === android[i]![0]).length;
+    expect(same).toBeGreaterThan(100);
+    expect(same).toBeLessThan(200);
+  });
+
+  it('skips a campaign whose flows are gone', () => {
+    expect(new Set(ids({ ...config, campaigns: [{ id: 'x', audience: 'all', shares: { gone: 100 } }] }))).toEqual(new Set(['a/null']));
   });
 });

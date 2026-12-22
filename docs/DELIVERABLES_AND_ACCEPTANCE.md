@@ -139,6 +139,10 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.10 A/B tests page (⌥2): tests list, setup (flows, control, split, everyone or one platform, goal: finish the flow or reach a screen) and results (verdict, people, rate, chance to beat the control). Starting a test or making a flow live confirms first (invariant 6). A chart over time, new installs only and a notification opt-in goal come later.
 - [x] Onboarding-only scope: "Finish" replaces "Paywall Handoff" across Studio, core messages and MCP. The trial timeline block is legacy (renders and edits, not offered). Demo flow, starter flows and templates have no paywall screens.
 - [x] U.11 Analytics page (⌥3): flow starts, completed flows, completion rate and screen funnel, from 7 days to 52 weeks, filtered by platform and broken down by flow or platform, with hover and keyboard readings and a table. Built on `GET /v1/studio/analytics/:placement/daily`.
+- [x] C.1 Campaigns, serving: several A/B tests on one placement, in order, for everyone or one platform, on top of the placement's split; pause, resume and reorder (`apps/api/src/flowTests.ts`, `chooseVariant` in core).
+- [ ] C.2 Results per campaign (`campaignId` in the response, the SDK's events and the counts). C.1 ships with it.
+- [ ] C.3 Campaigns page in Studio.
+- [ ] C.4 People keep their flow when a split changes; MCP tools for campaigns.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)

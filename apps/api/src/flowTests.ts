@@ -5,9 +5,12 @@
  * A test only counts people who arrive while it runs, by subtracting each flow's counts from
  * when it started. Otherwise a flow that has been live for a year would be compared with one
  * from this morning. For the same reason a test covers one split: everyone, or one platform.
+ *
+ * Tests are campaigns: several can run on a placement, in order, on top of its own split. A
+ * person gets the first one that's for them, and the placement's split when none is.
  */
-import type { PlacementConfig, SplitPlatform } from '@kopees/core';
-import type { FlowRepository, TrafficShares, TrafficSplit, VariantFunnel } from './store.js';
+import type { CampaignRule, PlacementConfig, SplitPlatform } from '@kopees/core';
+import { applyTraffic, type FlowRepository, type TrafficShares, type TrafficSplit, type VariantFunnel } from './store.js';
 
 export type TestPlatform = 'all' | SplitPlatform;
 /** What counts as success: finishing the flow, or reaching a screen every flow has. */
@@ -33,6 +36,15 @@ export interface FlowTest {
   endedBy: 'person' | 'split_changed' | null;
   /** The flow made live when the test ended. */
   winner: string | null;
+  /**
+   * Runs on top of the placement's split. Absent on tests from before campaigns, which
+   * replaced the split itself; those keep working that way until they end.
+   */
+  campaign?: true;
+  /** Keeps its place in the order while people get the next campaign, or the split. */
+  paused?: boolean;
+  /** Lower ones are checked first. */
+  order?: number;
   baseline: Record<string, Counts>;
   /** Counts at the end. Null while running. */
   final: Record<string, Counts> | null;
@@ -50,7 +62,9 @@ export interface TestVariantResult extends Counts {
   changed: boolean;
 }
 
-export interface FlowTestReport extends Omit<FlowTest, 'baseline' | 'final' | 'variants'> {
+export interface FlowTestReport extends Omit<FlowTest, 'baseline' | 'final' | 'variants' | 'paused' | 'order'> {
+  paused: boolean;
+  order: number;
   variants: TestVariantResult[];
   /** `collecting`: too early to tell, whatever the numbers look like. */
   verdict: { status: 'collecting' | 'winner' | 'no_difference'; variantId: string | null };
@@ -114,18 +128,23 @@ export function judge(variants: Array<Counts & { id: string }>): FlowTestReport[
   return winner ? { status: 'winner', variantId: winner.id } : { status: 'no_difference', variantId: null };
 }
 
+/** Running and paused campaigns a placement can hold. */
+export const MAX_RUNNING = 50;
+
 /** The tests of one workspace. */
 export class FlowTests {
   constructor(private readonly repo: FlowRepository) {}
 
-  /** Every test with its results so far, newest first. */
+  /** Every test with its results so far: running ones in the order apps check them, then ended ones, newest first. */
   async list(): Promise<FlowTestReport[]> {
     const tests = await this.repo.listTests();
     const reports = await Promise.all(tests.map((test) => this.report(test)));
-    return reports.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    return reports.sort(
+      (a, b) => Number(Boolean(a.endedAt)) - Number(Boolean(b.endedAt)) || (a.endedAt ? 0 : a.order - b.order) || b.startedAt.localeCompare(a.startedAt),
+    );
   }
 
-  /** Starts a test and sets its split. This changes what live apps show. */
+  /** Starts a test, after the ones already running. This changes what live apps show. */
   async start(input: StartTestInput): Promise<FlowTestReport> {
     const { placement, platform, goal, shares, controlId } = input;
     const config = await this.repo.getPlacement(placement);
@@ -133,17 +152,16 @@ export class FlowTests {
     const ids = Object.keys(shares).filter((id) => shares[id]! > 0);
     if (ids.length < 2) throw new FlowTestError('A test needs at least two flows with users', 400);
     if (!ids.includes(controlId)) throw new FlowTestError('The control must be one of the flows in the test', 400);
-    if ((await this.running(placement)).length > 0) {
-      throw new FlowTestError('A test is already running on this placement. End it first.', 409);
-    }
+    // Refuses unknown flows and shares that don't add up, before anything is saved.
+    applyTraffic(config.variants, { shares });
+    const running = await this.running(placement);
+    if (running.length >= MAX_RUNNING) throw new FlowTestError(`A placement can hold ${MAX_RUNNING} running tests`, 409);
     const flows = ids.map((id) => config.variants.find((v) => v.id === id));
     if (goal.type === 'screen' && !flows.every((v) => v?.flow.screens.some((s) => s.id === goal.screenId))) {
       throw new FlowTestError('Every published flow in the test needs the goal screen', 400);
     }
-    // Refuses unknown flows and shares that don't add up, before anything is saved.
-    const saved = await this.repo.setTraffic(placement, splitFor(config, platform, shares));
     const variants = [controlId, ...ids.filter((id) => id !== controlId)].map((id) => {
-      const { flow } = saved.variants.find((v) => v.id === id)!;
+      const { flow } = config.variants.find((v) => v.id === id)!;
       return { id, name: flow.name, share: shares[id]!, version: flow.version };
     });
     const test: FlowTest = {
@@ -157,19 +175,68 @@ export class FlowTests {
       endedAt: null,
       endedBy: null,
       winner: null,
+      campaign: true,
+      order: Math.max(-1, ...running.map((t) => t.order ?? 0)) + 1,
       baseline: {},
       final: null,
     };
     test.baseline = await this.counts(test);
     await this.repo.saveTest(test);
+    await this.serve(placement);
     return this.report(test);
   }
 
-  /** Ends a test. With `winner`, that flow goes live for everyone the test covered; otherwise the split stays. */
-  async end(id: string, winner?: string): Promise<FlowTestReport> {
+  /** Pausing hands a test's people to the next one that's for them, or to the placement's split. */
+  async setPaused(id: string, paused: boolean): Promise<FlowTestReport> {
+    const test = await this.open(id);
+    if (!test.campaign) throw new FlowTestError('This test started before campaigns, so it can only be ended', 409);
+    const next = { ...test, paused };
+    await this.repo.saveTest(next);
+    await this.serve(test.placement);
+    return this.report(next);
+  }
+
+  /** `ids` are the placement's running and paused campaigns, in the order apps should check them. */
+  async reorder(placement: string, ids: string[]): Promise<void> {
+    const campaigns = (await this.running(placement)).filter((t) => t.campaign);
+    if (ids.length !== campaigns.length || new Set(ids).size !== ids.length || !campaigns.every((t) => ids.includes(t.id))) {
+      throw new FlowTestError('Send every running campaign of the placement once', 400);
+    }
+    for (const test of campaigns) await this.repo.saveTest({ ...test, order: ids.indexOf(test.id) });
+    await this.serve(placement);
+  }
+
+  /** The running tests a flow is in, paused ones included. */
+  async using(placement: string, variantId: string): Promise<FlowTest[]> {
+    return (await this.running(placement)).filter((t) => t.variants.some((v) => v.id === variantId));
+  }
+
+  private async open(id: string): Promise<FlowTest> {
     const test = (await this.repo.listTests()).find((t) => t.id === id);
     if (!test) throw new FlowTestError('Test not found', 404);
     if (test.endedAt) throw new FlowTestError('This test has already ended', 409);
+    return test;
+  }
+
+  /** Hands the placement's running campaigns to the apps. */
+  private async serve(placement: string): Promise<void> {
+    const rules = (await this.running(placement))
+      .filter((t) => t.campaign && !t.paused)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((t): CampaignRule => ({
+        id: t.id,
+        audience: t.platform,
+        shares: Object.fromEntries(t.variants.map((v) => [v.id, v.share])),
+      }));
+    await this.repo.setCampaigns(placement, rules);
+  }
+
+  /**
+   * Ends a test. With `winner`, that flow gets the placement's split for everyone the test
+   * covered. Without, a campaign's people go back to that split.
+   */
+  async end(id: string, winner?: string): Promise<FlowTestReport> {
+    const test = await this.open(id);
     if (winner !== undefined && !test.variants.some((v) => v.id === winner)) {
       throw new FlowTestError('The winner must be one of the flows in the test', 400);
     }
@@ -179,12 +246,17 @@ export class FlowTests {
       if (!config) throw new FlowTestError('Nothing is published on this placement', 404);
       await this.repo.setTraffic(test.placement, splitFor(config, test.platform, { [winner]: 100 }));
     }
-    return this.finish(test, final, 'person', winner);
+    const report = await this.finish(test, final, 'person', winner);
+    if (test.campaign) await this.serve(test.placement);
+    return report;
   }
 
-  /** Sets a split by hand. A running test whose users it changes ends, and keeps its results. */
+  /**
+   * Sets a split by hand. Campaigns run on top of it and carry on. A test from before
+   * campaigns ends when its users change, and keeps its results.
+   */
   async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
-    const running = await this.running(placement);
+    const running = (await this.running(placement)).filter((t) => !t.campaign);
     const finals = await Promise.all(running.map((test) => this.counts(test)));
     const config = await this.repo.setTraffic(placement, traffic);
     for (const [i, test] of running.entries()) {
@@ -235,7 +307,7 @@ export class FlowTests {
         changed: published !== undefined && published !== version,
       };
     });
-    return { ...rest, variants: results, verdict: judge(results), neededPerFlow: NEEDED_PER_FLOW };
+    return { ...rest, paused: test.paused ?? false, order: test.order ?? 0, variants: results, verdict: judge(results), neededPerFlow: NEEDED_PER_FLOW };
   }
 }
 
