@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   advanceSession,
+  backgroundFillCss,
   createFlowSession,
   getFlowProgress,
   getScreenById,
@@ -12,7 +13,6 @@ import {
   resolveFlowTheme,
   resolveScreenForMode,
   type AnswerMap,
-  type BackgroundFill,
   type Block,
   type BlockSlot,
   type ColorMode,
@@ -69,43 +69,12 @@ export function getDragAccessibleLabel(block: Block): string {
   return BLOCK_ACCESSIBLE_LABELS[block.type] ?? block.type;
 }
 
-export function hexWithOpacity(hex: string, opacityPct: number): string {
-  const clean = hex.replace('#', '');
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : clean.slice(0, 6);
-  const r = parseInt(full.slice(0, 2), 16) || 0;
-  const g = parseInt(full.slice(2, 4), 16) || 0;
-  const b = parseInt(full.slice(4, 6), 16) || 0;
-  const a = Math.max(0, Math.min(1, opacityPct / 100));
-  return `rgba(${r}, ${g}, ${b}, ${a})`;
-}
-
-export function buildBackgroundFillCss(fill: BackgroundFill): string {
-  if (fill.kind === 'solid') {
-    return fill.color;
-  }
-  const stops = [...fill.stops]
-    .sort((a, b) => a.position - b.position)
-    .map((s) => `${hexWithOpacity(s.color, s.opacity)} ${s.position}%`)
-    .join(', ');
-
-  if (fill.kind === 'radial') {
-    return `radial-gradient(circle at 50% 25%, ${stops})`;
-  }
-  return `linear-gradient(${fill.angle}deg, ${stops})`;
-}
-
-export function buildThemeBackground(theme: Theme): string {
-  const fill = theme.backgroundFill;
+export function buildThemeBackground(theme: Theme, fill = theme.backgroundFill): string {
   if (!fill) {
     return theme.background;
   }
-  return buildBackgroundFillCss(fill);
+  // See-through stops show the theme's background, like on a phone.
+  return fill.kind === 'solid' ? fill.color : `${backgroundFillCss(fill)} ${theme.background}`;
 }
 
 export function buildEffectStyle(effect?: EffectKind): React.CSSProperties {
@@ -309,9 +278,7 @@ export function PhonePreview({
     }
   };
 
-  const screenBg = screen.backgroundFill
-    ? buildBackgroundFillCss(screen.backgroundFill)
-    : buildThemeBackground(theme);
+  const screenBg = buildThemeBackground(theme, screen.backgroundFill ?? theme.backgroundFill);
 
   const modePillPrefix =
     editModeScope === 'light' ? '☀ ' : editModeScope === 'dark' ? '☾ ' : '';

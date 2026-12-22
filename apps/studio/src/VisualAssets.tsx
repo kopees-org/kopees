@@ -1,25 +1,29 @@
-import React from 'react';
-import type { Icon3DName, IllustrationName, Theme, VisualMedia } from '@kopees/core';
+import React, { useId } from 'react';
+import {
+  ICON_3D_COLORS,
+  ILLUSTRATION_HEIGHT,
+  ILLUSTRATION_SHAPES,
+  ILLUSTRATION_WIDTH,
+  darkerAccent,
+  type Icon3DName,
+  type IllustrationName,
+  type Theme,
+  type VisualMedia,
+} from '@kopees/core';
 
-export const ICON_3D_CATALOG: Array<{
-  name: Icon3DName;
-  label: string;
-  gradFrom: string;
-  gradTo: string;
-  accent: string;
-}> = [
-  { name: 'rocket', label: 'Rocket', gradFrom: '#4ADE80', gradTo: '#166534', accent: '#BBF7D0' },
-  { name: 'shield', label: 'Shield', gradFrom: '#34D399', gradTo: '#065F46', accent: '#A7F3D0' },
-  { name: 'sparkle', label: 'Sparkle', gradFrom: '#FBBF24', gradTo: '#B45309', accent: '#FEF08A' },
-  { name: 'trophy', label: 'Trophy', gradFrom: '#F59E0B', gradTo: '#92400E', accent: '#FDE68A' },
-  { name: 'bell', label: 'Bell', gradFrom: '#60A5FA', gradTo: '#1D4ED8', accent: '#BFDBFE' },
-  { name: 'brain', label: 'Mind', gradFrom: '#C084FC', gradTo: '#6B21A8', accent: '#E9D5FF' },
-  { name: 'flame', label: 'Streak', gradFrom: '#FB923C', gradTo: '#C2410C', accent: '#FED7AA' },
-  { name: 'heart', label: 'Wellness', gradFrom: '#F472B6', gradTo: '#9D174D', accent: '#FBCFE8' },
-  { name: 'compass', label: 'Compass', gradFrom: '#2DD4BF', gradTo: '#115E59', accent: '#99F6E4' },
-  { name: 'crown', label: 'Pro Crown', gradFrom: '#FACC15', gradTo: '#A16207', accent: '#FEF9C3' },
-  { name: 'chart', label: 'Growth', gradFrom: '#4ADE80', gradTo: '#15803D', accent: '#DCFCE7' },
-  { name: 'lock', label: 'Privacy', gradFrom: '#94A3B8', gradTo: '#334155', accent: '#E2E8F0' },
+export const ICON_3D_CATALOG: Array<{ name: Icon3DName; label: string }> = [
+  { name: 'rocket', label: 'Rocket' },
+  { name: 'shield', label: 'Shield' },
+  { name: 'sparkle', label: 'Sparkle' },
+  { name: 'trophy', label: 'Trophy' },
+  { name: 'bell', label: 'Bell' },
+  { name: 'brain', label: 'Mind' },
+  { name: 'flame', label: 'Streak' },
+  { name: 'heart', label: 'Wellness' },
+  { name: 'compass', label: 'Compass' },
+  { name: 'crown', label: 'Pro Crown' },
+  { name: 'chart', label: 'Growth' },
+  { name: 'lock', label: 'Privacy' },
 ];
 
 export const ILLUSTRATION_CATALOG: Array<{ name: IllustrationName; label: string }> = [
@@ -32,7 +36,7 @@ export const ILLUSTRATION_CATALOG: Array<{ name: IllustrationName; label: string
 ];
 
 export function Icon3DGraphic({ name, size = 76 }: { name: Icon3DName; size?: number }) {
-  const meta = ICON_3D_CATALOG.find((item) => item.name === name) ?? ICON_3D_CATALOG[0]!;
+  const colors = ICON_3D_COLORS[name];
   const uid = `icon3d-${name}-${size}`;
 
   const glyph = (() => {
@@ -136,8 +140,8 @@ export function Icon3DGraphic({ name, size = 76 }: { name: Icon3DName; size?: nu
     >
       <defs>
         <linearGradient id={`${uid}-bg`} x1="12%" y1="8%" x2="88%" y2="92%">
-          <stop offset="0%" stopColor={meta.gradFrom} />
-          <stop offset="100%" stopColor={meta.gradTo} />
+          <stop offset="0%" stopColor={colors.from} />
+          <stop offset="100%" stopColor={colors.to} />
         </linearGradient>
         <linearGradient id={`${uid}-gloss`} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
@@ -153,7 +157,7 @@ export function Icon3DGraphic({ name, size = 76 }: { name: Icon3DName; size?: nu
         height="54"
         rx="17"
         fill={`url(#${uid}-gloss)`}
-        stroke={meta.accent}
+        stroke={colors.edge}
         strokeOpacity="0.45"
         strokeWidth="1.2"
       />
@@ -174,87 +178,61 @@ export function IllustrationGraphic({
   primary: string;
   accent: string;
 }) {
-  const width = Math.round(height * 1.75);
-  const uid = `illu-${name}`;
+  const blend = `illu-${useId()}`;
+  const color = (c: string | undefined) =>
+    c === 'primary' ? primary : c === 'accent' ? accent : c === 'blend' ? `url(#${blend})` : (c ?? 'none');
 
   return (
     <svg
-      width={width}
+      width={Math.round((height * ILLUSTRATION_WIDTH) / ILLUSTRATION_HEIGHT)}
       height={height}
-      viewBox="0 0 280 160"
+      viewBox={`0 0 ${ILLUSTRATION_WIDTH} ${ILLUSTRATION_HEIGHT}`}
       aria-hidden="true"
       className="illustration-svg"
+      style={{ borderRadius: (20 * height) / ILLUSTRATION_HEIGHT }}
     >
       <defs>
-        <linearGradient id={`${uid}-g1`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={accent} stopOpacity="0.95" />
-          <stop offset="100%" stopColor={primary} stopOpacity="0.95" />
+        <linearGradient id={blend} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={accent} />
+          <stop offset="100%" stopColor={darkerAccent(accent)} />
         </linearGradient>
-        <radialGradient id={`${uid}-glow`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={accent} stopOpacity="0.32" />
-          <stop offset="100%" stopColor={primary} stopOpacity="0" />
-        </radialGradient>
       </defs>
-
-      <rect x="8" y="8" width="264" height="144" rx="20" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)" />
-      <circle cx="140" cy="80" r="68" fill={`url(#${uid}-glow)`} />
-
-      {name === 'focus_orbit' && (
-        <g>
-          <ellipse cx="140" cy="80" rx="84" ry="30" fill="none" stroke={accent} strokeOpacity="0.35" strokeWidth="1.5" />
-          <ellipse cx="140" cy="80" rx="52" ry="52" fill="none" stroke={primary} strokeOpacity="0.45" strokeDasharray="5 5" strokeWidth="1.5" />
-          <circle cx="140" cy="80" r="24" fill={`url(#${uid}-g1)`} />
-          <circle cx="216" cy="70" r="7" fill={accent} />
-          <circle cx="72" cy="96" r="5" fill="#FFFFFF" opacity="0.85" />
-          <path d="M132 80l5 5 11-11" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      )}
-
-      {name === 'growth_wave' && (
-        <g>
-          <path d="M36 120 Q 85 118, 120 84 T 242 36" fill="none" stroke={`url(#${uid}-g1)`} strokeWidth="5" strokeLinecap="round" />
-          <path d="M36 120 Q 85 118, 120 84 T 242 36 L 242 132 L 36 132 Z" fill={`url(#${uid}-g1)`} opacity="0.16" />
-          <circle cx="120" cy="84" r="6" fill="#FFFFFF" />
-          <circle cx="242" cy="36" r="8" fill={accent} stroke="#FFFFFF" strokeWidth="2.5" />
-        </g>
-      )}
-
-      {name === 'calm_meadow' && (
-        <g>
-          <circle cx="204" cy="48" r="18" fill={accent} opacity="0.7" />
-          <path d="M16 116 Q 90 74, 162 106 T 264 96 L 264 148 L 16 148 Z" fill={primary} opacity="0.55" />
-          <path d="M16 128 Q 112 96, 194 124 T 264 114 L 264 148 L 16 148 Z" fill={accent} opacity="0.35" />
-        </g>
-      )}
-
-      {name === 'celebration_burst' && (
-        <g>
-          <rect x="112" y="54" width="56" height="56" rx="16" fill={`url(#${uid}-g1)`} />
-          <path d="M130 82l7 7 15-16" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="76" cy="46" r="5" fill="#FBBF24" />
-          <circle cx="206" cy="52" r="6" fill={accent} />
-          <circle cx="88" cy="116" r="4" fill="#60A5FA" />
-          <circle cx="196" cy="112" r="5" fill="#F472B6" />
-          <path d="M140 24v12M190 78h14M76 78h14" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="2.5" strokeLinecap="round" />
-        </g>
-      )}
-
-      {name === 'security_vault' && (
-        <g>
-          <path d="M140 28 190 48v34c0 28-20 48-50 56-30-8-50-28-50-56V48l50-20Z" fill={`url(#${uid}-g1)`} opacity="0.92" />
-          <path d="M127 82l9 9 19-20" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      )}
-
-      {name === 'roadmap_steps' && (
-        <g>
-          <path d="M44 118 H 116 V 78 H 184 V 42 H 238" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="44" cy="118" r="8" fill={primary} stroke="#fff" strokeWidth="2" />
-          <circle cx="116" cy="78" r="8" fill={primary} stroke="#fff" strokeWidth="2" />
-          <circle cx="184" cy="42" r="8" fill={accent} stroke="#fff" strokeWidth="2" />
-          <circle cx="238" cy="42" r="10" fill={accent} />
-        </g>
-      )}
+      {ILLUSTRATION_SHAPES[name].map((shape, i) => {
+        if (shape.kind === 'line') {
+          return (
+            <polyline
+              key={i}
+              points={shape.points.join(' ')}
+              fill="none"
+              stroke={color(shape.color)}
+              strokeWidth={shape.width}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={shape.opacity}
+            />
+          );
+        }
+        const look = {
+          fill: color(shape.fill),
+          stroke: color(shape.stroke),
+          strokeWidth: shape.strokeWidth,
+          opacity: shape.opacity,
+        };
+        return shape.kind === 'oval' ? (
+          <ellipse key={i} cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...look} />
+        ) : (
+          <rect
+            key={i}
+            x={shape.x}
+            y={shape.y}
+            width={shape.width}
+            height={shape.height}
+            rx={shape.radius}
+            transform={`rotate(${shape.rotate ?? 0} ${shape.x + shape.width / 2} ${shape.y + shape.height / 2})`}
+            {...look}
+          />
+        );
+      })}
     </svg>
   );
 }

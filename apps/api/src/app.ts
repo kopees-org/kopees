@@ -14,6 +14,7 @@ import {
   validateFlowGraph,
 } from '@kopees/core';
 import {
+  MCP_SERVER_VERSION,
   MCP_TOOL_CATALOG,
   createKopeesMcpServer,
   executeMcpTool,
@@ -460,7 +461,7 @@ export function createApiApp(options: ApiOptions = {}) {
     if (!accept.includes('text/event-stream')) {
       return c.json({
         name: MCP_SERVER_NAME,
-        version: '0.1.0',
+        version: MCP_SERVER_VERSION,
         protocol: 'MCP Streamable HTTP (JSON-RPC 2.0)',
         endpoint: '/mcp',
         toolCount: MCP_TOOL_CATALOG.length,
@@ -507,7 +508,7 @@ export function createApiApp(options: ApiOptions = {}) {
     return c.json({
       server: {
         name: MCP_SERVER_NAME,
-        version: '0.1.0',
+        version: MCP_SERVER_VERSION,
         transport: ['streamable-http', 'stdio'],
         httpEndpoint: '/mcp',
         connectedStudios: workspace.getSubscriberCount(),

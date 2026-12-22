@@ -1221,3 +1221,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **New token:** `{{answers.goal.label}}` shows the option's words, several joined with commas. Ids stay as they were, so published flows don't change. Older SDKs don't know the token and show its fallback, so always write one.
 - **Everywhere:** the SDK, Studio's preview, the flow simulation and the agent's instructions. The demo flow and three starter templates use it, with sentences that read well with any option.
 - **Verified:** tests in core, and the demo app on the iPhone simulator.
+
+### Iteration 82: phones draw what Studio shows (Phase 5)
+
+- **Released:** 0.5.0 of core, react-native and mcp (#59).
+- **Found while planning the templates:** the SDK drew a gradient as one flat color and an illustration as a text label ("✦ focus orbit"). The theme's own gradient was ignored too.
+- **One source:** `packages/core/src/visuals.ts` describes the six illustrations as simple shapes, the icon tiles' colors, and gradients as CSS. Studio draws them as SVG, and the SDK with plain views, so there's still no native module. The illustrations are redrawn to work with any theme, also one with white buttons.
+- **Limits:** gradients on phones need React Native 0.76 or later with the New Architecture. Others show a flat color. Phones still draw an emoji on the icon tiles, where Studio has a white symbol.
+- **MCP:** the server reports its real version instead of 0.1.0.
+- **Verified:** all six illustrations, eight icons and three gradients on the iPhone simulator, in dark and light. Not checked on Android.
