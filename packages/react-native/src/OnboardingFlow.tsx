@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
+  Easing,
   Image,
   Linking,
   Platform,
@@ -39,8 +41,10 @@ import {
   type VisualMedia,
 } from '@kopees/core';
 import { DEFAULT_API_URL, KopeesClient, type StorageAdapter } from './client.js';
+import { sameAnswersFor } from './blockAnswers.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
+import { EASING_CURVES, screenStart } from './motion.js';
 
 export type PermissionResult = 'granted' | 'denied';
 
@@ -91,6 +95,35 @@ export interface OnboardingFlowProps {
   onDismiss?: () => void;
 }
 
+// Defaults that keep their identity, so blocks aren't drawn again for nothing.
+const NO_ASSETS: Record<string, ImageSourcePropType | unknown> = {};
+const NO_ATTRIBUTES: Record<string, string | number | boolean> = {};
+const NO_SCREENS: Record<string, React.ComponentType<CustomScreenProps>> = {};
+
+const ReduceMotionContext = createContext(false);
+
+/** The phone's "reduce motion" setting. */
+function useReduceMotion(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let active = true;
+    attempt(() => AccessibilityInfo.isReduceMotionEnabled().then((on) => active && setReduce(on)));
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  return reduce;
+}
+
+/** One movement, on the native thread, so a busy JS thread doesn't make it stutter. */
+function motionTo(value: Animated.Value, toValue: number, easing: ElementAnimation['easing'], duration: number): Animated.CompositeAnimation {
+  if (easing === 'spring') return Animated.spring(value, { toValue, useNativeDriver: true, damping: 18, stiffness: 180 });
+  const [x1, y1, x2, y2] = EASING_CURVES[easing];
+  return Animated.timing(value, { toValue, duration, easing: Easing.bezier(x1, y1, x2, y2), useNativeDriver: true });
+}
+
 export function OnboardingFlow({
   apiUrl = DEFAULT_API_URL,
   publishableKey,
@@ -103,10 +136,10 @@ export function OnboardingFlow({
   timeoutMs,
   storage,
   nextImageBaseUrl,
-  assetResolver = {},
+  assetResolver = NO_ASSETS,
   renderLottie,
-  userAttributes = {},
-  customScreens = {},
+  userAttributes = NO_ATTRIBUTES,
+  customScreens = NO_SCREENS,
   onRequestPermission,
   onColorModeChange,
   onHaptic,
@@ -133,6 +166,13 @@ export function OnboardingFlow({
   const [userColorMode, setUserColorMode] = useState<ColorMode | null>(null);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [session, setSession] = useState<FlowSessionState | null>(null);
+  // The newest session, also between a tap and the redraw that follows it.
+  const latestSession = useRef<FlowSessionState | null>(null);
+  const updateSession = (next: FlowSessionState) => {
+    latestSession.current = next;
+    setSession(next);
+  };
+  const reduceMotion = useReduceMotion();
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
@@ -144,7 +184,7 @@ export function OnboardingFlow({
     void client.loadFlow(placement, fallback).then(({ flow: loaded }) => {
       if (!active) return;
       setFlow(loaded);
-      setSession(createFlowSession(loaded, userAttributes));
+      updateSession(createFlowSession(loaded, userAttributes));
       client.track({
         event: 'flow_started',
         flowId: loaded.id,
@@ -190,45 +230,49 @@ export function OnboardingFlow({
       placement: flow.placement,
       screenId: currentScreen.id,
     });
-
-    const anim = currentScreen.animation ?? {
-      transition: 'slide_left',
-      durationMs: 260,
-      easing: 'ease_out',
-    };
-    if (anim.transition === 'none') {
-      fadeAnim.setValue(1);
-      translateX.setValue(0);
-      translateY.setValue(0);
-      scaleAnim.setValue(1);
-      return;
-    }
-
-    fadeAnim.setValue(0);
-    translateX.setValue(anim.transition === 'slide_left' ? 28 : 0);
-    translateY.setValue(anim.transition === 'slide_up' ? 24 : 0);
-    scaleAnim.setValue(anim.transition === 'scale' ? 0.94 : 1);
-
-    const run = (val: Animated.Value, toValue: number) =>
-      anim.easing === 'spring'
-        ? Animated.spring(val, { toValue, useNativeDriver: true, damping: 18, stiffness: 180 })
-        : Animated.timing(val, { toValue, duration: anim.durationMs, useNativeDriver: true });
-
-    Animated.parallel([
-      run(fadeAnim, 1),
-      run(translateX, 0),
-      run(translateY, 0),
-      run(scaleAnim, 1),
-    ]).start();
   }, [flow, currentScreen?.id]);
 
-  if (!flow || !session || !currentScreen) {
+  // Before the first paint of the new screen: otherwise it shows for a frame, then disappears.
+  useLayoutEffect(() => {
+    if (!currentScreen) return;
+    const { transition, durationMs, easing } = currentScreen.animation ?? { transition: 'slide_left', durationMs: 260, easing: 'ease_out' };
+    const start = screenStart(transition, reduceMotion);
+    fadeAnim.setValue(start ? start.opacity : 1);
+    translateX.setValue(start?.translateX ?? 0);
+    translateY.setValue(start?.translateY ?? 0);
+    scaleAnim.setValue(start?.scale ?? 1);
+    if (!start) return;
+    const running = Animated.parallel([
+      motionTo(fadeAnim, 1, easing === 'spring' ? 'ease_out' : easing, durationMs),
+      motionTo(translateX, 0, easing, durationMs),
+      motionTo(translateY, 0, easing, durationMs),
+      motionTo(scaleAnim, 1, easing, durationMs),
+    ]);
+    running.start();
+    return () => running.stop();
+  }, [flow, currentScreen?.id]);
+
+  const theme = useMemo(() => flow && resolveFlowTheme(flow, activeColorMode), [flow, activeColorMode]);
+  const resolvedScreen = useMemo(() => currentScreen && resolveScreenForMode(currentScreen, activeColorMode), [currentScreen, activeColorMode]);
+  // Blocks get callbacks that never change and always run the newest code.
+  const latestHandlers = useRef<BlockHandlers | null>(null);
+  const handlers = useMemo<BlockHandlers>(
+    () => ({
+      onSetAnswer: (key, value) => latestHandlers.current?.onSetAnswer(key, value),
+      onNext: (answers) => latestHandlers.current?.onNext(answers),
+      onBack: () => latestHandlers.current?.onBack(),
+      onCompleteNow: () => latestHandlers.current?.onCompleteNow(),
+      onRequestPermission: async (type) => latestHandlers.current?.onRequestPermission(type),
+      onAction: (action, opts) => latestHandlers.current?.onAction(action, opts),
+    }),
+    [],
+  );
+
+  if (!flow || !session || !currentScreen || !theme || !resolvedScreen) {
     return renderLoading ? <>{renderLoading()}</> : null;
   }
 
   const haptic = (kind: 'selection' | 'impact') => attempt(() => onHaptic?.(kind));
-  const theme = resolveFlowTheme(flow, activeColorMode);
-  const resolvedScreen = resolveScreenForMode(currentScreen, activeColorMode);
   const headerBlocks = resolvedScreen.blocks.filter((b) => b.slot === 'header');
   const bodyBlocks = resolvedScreen.blocks.filter((b) => !b.slot || b.slot === 'body');
   const footerBlocks = resolvedScreen.blocks.filter((b) => b.slot === 'footer');
@@ -258,7 +302,7 @@ export function OnboardingFlow({
         handleBack();
         return;
       case 'complete':
-        handleFinish(session.answers);
+        handleFinish((latestSession.current ?? session).answers);
         return;
       case 'permission':
         void handlePermission(opts?.permissionType ?? 'push');
@@ -302,10 +346,8 @@ export function OnboardingFlow({
 
   const handleSetAnswer = (key: string, value: string | string[] | number | boolean) => {
     haptic('selection');
-    setSession((prev) => {
-      if (!prev) return prev;
-      return { ...prev, answers: { ...prev.answers, [key]: value } };
-    });
+    const latest = latestSession.current ?? session;
+    updateSession({ ...latest, answers: { ...latest.answers, [key]: value } });
     client.track({
       event: 'answer_selected',
       flowId: flow.id,
@@ -330,11 +372,13 @@ export function OnboardingFlow({
     });
   };
 
-  const handleNext = (overrideAnswers?: AnswerMap) => {
+  const handleNext = (newAnswers?: AnswerMap) => {
+    const latest = latestSession.current ?? session;
+    // A second tap before the next screen is drawn must not skip that screen, or finish twice.
+    if (latest.currentScreenId !== session.currentScreenId || latest.completed !== session.completed) return;
     haptic('impact');
-    const nextInput = overrideAnswers ? { ...session, answers: overrideAnswers } : session;
-    const nextState = advanceSession(flow, nextInput);
-    setSession(nextState);
+    const nextState = advanceSession(flow, newAnswers ? { ...latest, answers: { ...latest.answers, ...newAnswers } } : latest);
+    updateSession(nextState);
 
     if (nextState.completed) {
       handleFinish(nextState.answers);
@@ -342,8 +386,10 @@ export function OnboardingFlow({
   };
 
   const handleBack = () => {
+    const latest = latestSession.current ?? session;
+    if (latest.currentScreenId !== session.currentScreenId) return;
     haptic('selection');
-    setSession((prev) => (prev ? goBackSession(prev) : prev));
+    updateSession(goBackSession(latest));
   };
 
   const handlePermission = async (type: 'push' | 'att' | 'location') => {
@@ -363,7 +409,28 @@ export function OnboardingFlow({
     handleNext();
   };
 
+  latestHandlers.current = {
+    onSetAnswer: handleSetAnswer,
+    onNext: handleNext,
+    onBack: handleBack,
+    onCompleteNow: () => handleFinish((latestSession.current ?? session).answers),
+    onRequestPermission: handlePermission,
+    onAction: handleElementAction,
+  };
+  const blockProps = {
+    theme,
+    colorMode: activeColorMode,
+    answers: session.answers,
+    attributes: session.attributes,
+    nextImageBaseUrl,
+    assetResolver,
+    renderLottie,
+    customScreens,
+    ...handlers,
+  };
+
   return (
+    <ReduceMotionContext.Provider value={reduceMotion}>
     <SafeAreaView style={[styles.root, { backgroundColor: rootBgColor }]}>
       {/* Optional Full-Screen Background Media Layer */}
       {resolvedScreen.backgroundMedia && (
@@ -416,25 +483,7 @@ export function OnboardingFlow({
             <View style={styles.topBtn} />
           ) : null}
           {headerLeftBlocks.map((block) => (
-            <BlockRenderer
-              key={block.id}
-              block={block}
-              theme={theme}
-              colorMode={activeColorMode}
-              inSlot="header"
-              answers={session.answers}
-              attributes={session.attributes}
-              nextImageBaseUrl={nextImageBaseUrl}
-              assetResolver={assetResolver}
-              renderLottie={renderLottie}
-              customScreens={customScreens}
-              onSetAnswer={handleSetAnswer}
-              onNext={handleNext}
-              onBack={handleBack}
-              onCompleteNow={() => handleFinish(session.answers)}
-              onRequestPermission={handlePermission}
-              onAction={handleElementAction}
-            />
+            <MemoBlock key={block.id} block={block} inSlot="header" {...blockProps} />
           ))}
         </View>
 
@@ -450,49 +499,13 @@ export function OnboardingFlow({
             </View>
           ) : null}
           {headerCenterBlocks.map((block) => (
-            <BlockRenderer
-              key={block.id}
-              block={block}
-              theme={theme}
-              colorMode={activeColorMode}
-              inSlot="header"
-              answers={session.answers}
-              attributes={session.attributes}
-              nextImageBaseUrl={nextImageBaseUrl}
-              assetResolver={assetResolver}
-              renderLottie={renderLottie}
-              customScreens={customScreens}
-              onSetAnswer={handleSetAnswer}
-              onNext={handleNext}
-              onBack={handleBack}
-              onCompleteNow={() => handleFinish(session.answers)}
-              onRequestPermission={handlePermission}
-              onAction={handleElementAction}
-            />
+            <MemoBlock key={block.id} block={block} inSlot="header" {...blockProps} />
           ))}
         </View>
 
         <View style={[styles.topZone, { justifyContent: 'flex-end' }]}>
           {headerRightBlocks.map((block) => (
-            <BlockRenderer
-              key={block.id}
-              block={block}
-              theme={theme}
-              colorMode={activeColorMode}
-              inSlot="header"
-              answers={session.answers}
-              attributes={session.attributes}
-              nextImageBaseUrl={nextImageBaseUrl}
-              assetResolver={assetResolver}
-              renderLottie={renderLottie}
-              customScreens={customScreens}
-              onSetAnswer={handleSetAnswer}
-              onNext={handleNext}
-              onBack={handleBack}
-              onCompleteNow={() => handleFinish(session.answers)}
-              onRequestPermission={handlePermission}
-              onAction={handleElementAction}
-            />
+            <MemoBlock key={block.id} block={block} inSlot="header" {...blockProps} />
           ))}
           {resolvedScreen.skipAllowed ? (
             <Pressable
@@ -523,7 +536,9 @@ export function OnboardingFlow({
         </View>
       </View>
 
+      {/* A new one for each screen, so every screen starts at the top. */}
       <ScrollView
+        key={resolvedScreen.id}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
@@ -537,25 +552,7 @@ export function OnboardingFlow({
           }}
         >
           {bodyBlocks.map((block) => (
-            <BlockRenderer
-              key={block.id}
-              block={block}
-              theme={theme}
-              colorMode={activeColorMode}
-              inSlot="body"
-              answers={session.answers}
-              attributes={session.attributes}
-              nextImageBaseUrl={nextImageBaseUrl}
-              assetResolver={assetResolver}
-              renderLottie={renderLottie}
-              customScreens={customScreens}
-              onSetAnswer={handleSetAnswer}
-              onNext={handleNext}
-              onBack={handleBack}
-              onCompleteNow={() => handleFinish(session.answers)}
-              onRequestPermission={handlePermission}
-              onAction={handleElementAction}
-            />
+            <MemoBlock key={block.id} block={block} inSlot="body" {...blockProps} />
           ))}
         </Animated.View>
       </ScrollView>
@@ -605,29 +602,12 @@ export function OnboardingFlow({
             </AnimatedElementWrapper>
           )}
           {footerBlocks.map((block) => (
-            <BlockRenderer
-              key={block.id}
-              block={block}
-              theme={theme}
-              colorMode={activeColorMode}
-              inSlot="footer"
-              answers={session.answers}
-              attributes={session.attributes}
-              nextImageBaseUrl={nextImageBaseUrl}
-              assetResolver={assetResolver}
-              renderLottie={renderLottie}
-              customScreens={customScreens}
-              onSetAnswer={handleSetAnswer}
-              onNext={handleNext}
-              onBack={handleBack}
-              onCompleteNow={() => handleFinish(session.answers)}
-              onRequestPermission={handlePermission}
-              onAction={handleElementAction}
-            />
+            <MemoBlock key={block.id} block={block} inSlot="footer" {...blockProps} />
           ))}
         </View>
       )}
     </SafeAreaView>
+    </ReduceMotionContext.Provider>
   );
 }
 
@@ -804,7 +784,20 @@ function getNativeIconGlyph(name: VectorIconName, colorMode: ColorMode): string 
   return VECTOR_ICON_GLYPHS[name] ?? '✦';
 }
 
-interface BlockRendererProps {
+interface BlockHandlers {
+  onSetAnswer: (key: string, value: string | string[] | number | boolean) => void;
+  /** `newAnswers` are added to the ones the person already gave. */
+  onNext: (newAnswers?: AnswerMap) => void;
+  onBack: () => void;
+  onCompleteNow: () => void;
+  onRequestPermission: (type: 'push' | 'att' | 'location') => Promise<void>;
+  onAction: (
+    action: ElementAction,
+    opts?: { permissionType?: 'push' | 'att' | 'location'; url?: string },
+  ) => void;
+}
+
+interface BlockRendererProps extends BlockHandlers {
   block: Block;
   theme: Theme;
   colorMode: ColorMode;
@@ -815,16 +808,14 @@ interface BlockRendererProps {
   assetResolver: Record<string, ImageSourcePropType | unknown>;
   renderLottie?: (props: LottieRenderProps) => React.ReactNode;
   customScreens: Record<string, React.ComponentType<CustomScreenProps>>;
-  onSetAnswer: (key: string, value: string | string[] | number | boolean) => void;
-  onNext: (overrideAnswers?: AnswerMap) => void;
-  onBack: () => void;
-  onCompleteNow: () => void;
-  onRequestPermission: (type: 'push' | 'att' | 'location') => Promise<void>;
-  onAction: (
-    action: ElementAction,
-    opts?: { permissionType?: 'push' | 'att' | 'location'; url?: string },
-  ) => void;
 }
+
+/** Draws a block again only when something it shows changed, so typing or tapping stays quick on long screens. */
+const MemoBlock = memo(BlockRenderer, (before, after) =>
+  (Object.keys(after) as Array<keyof BlockRendererProps>).every((key) =>
+    key === 'answers' ? sameAnswersFor(after.block, before.answers, after.answers) : before[key] === after[key],
+  ),
+);
 
 function BlockRenderer({
   block,
@@ -1249,7 +1240,7 @@ function BlockRenderer({
                     onPress={() => {
                       onSetAnswer(block.answerKey, opt.id);
                       if (block.autoAdvance) {
-                        onNext({ ...answers, [block.answerKey]: opt.id });
+                        onNext({ [block.answerKey]: opt.id });
                       }
                     }}
                     style={[
@@ -1675,6 +1666,7 @@ function AnimatedElementWrapper({
   const durationMs = animation?.durationMs ?? 380;
   const delayMs = animation?.delayMs ?? 0;
   const easing = animation?.easing ?? 'ease_out';
+  const reduceMotion = useContext(ReduceMotionContext);
 
   const opacity = useRef(new Animated.Value(entrance === 'none' ? 1 : 0)).current;
   const tx = useRef(new Animated.Value(0)).current;
@@ -1692,30 +1684,15 @@ function AnimatedElementWrapper({
     }
 
     opacity.setValue(0);
-    tx.setValue(entrance === 'slide_left' ? 28 : entrance === 'slide_right' ? -28 : 0);
-    ty.setValue(entrance === 'slide_up' ? 22 : entrance === 'slide_down' ? -22 : 0);
-    scale.setValue(
-      entrance === 'pop' ? 0.72 : entrance === 'scale_in' || entrance === 'blur_in' ? 0.9 : 1,
-    );
+    tx.setValue(reduceMotion ? 0 : entrance === 'slide_left' ? 28 : entrance === 'slide_right' ? -28 : 0);
+    ty.setValue(reduceMotion ? 0 : entrance === 'slide_up' ? 22 : entrance === 'slide_down' ? -22 : 0);
+    scale.setValue(reduceMotion ? 1 : entrance === 'pop' ? 0.72 : entrance === 'scale_in' || entrance === 'blur_in' ? 0.9 : 1);
 
-    const makeMotion = (val: Animated.Value, toValue: number) =>
-      easing === 'spring' || entrance === 'pop'
-        ? Animated.spring(val, {
-            toValue,
-            tension: 70,
-            friction: 8,
-            useNativeDriver: true,
-          })
-        : Animated.timing(val, {
-            toValue,
-            duration: durationMs,
-            useNativeDriver: true,
-          });
-
+    const makeMotion = (val: Animated.Value, toValue: number) => motionTo(val, toValue, entrance === 'pop' ? 'spring' : easing, durationMs);
     const anim = Animated.sequence([
       ...(delayMs > 0 ? [Animated.delay(delayMs)] : []),
       Animated.parallel([
-        Animated.timing(opacity, { toValue: 1, duration: Math.min(durationMs, 360), useNativeDriver: true }),
+        motionTo(opacity, 1, easing === 'spring' ? 'ease_out' : easing, Math.min(durationMs, 360)),
         makeMotion(tx, 0),
         makeMotion(ty, 0),
         makeMotion(scale, 1),
@@ -1727,7 +1704,7 @@ function AnimatedElementWrapper({
 
   useEffect(() => {
     loopVal.setValue(0);
-    if (loop === 'none') return;
+    if (loop === 'none' || reduceMotion) return;
     const cycleMs = loop === 'float' ? 1600 : loop === 'pulse' ? 1100 : loop === 'wiggle' ? 900 : 1400;
     const running = Animated.loop(
       Animated.sequence([
@@ -1737,7 +1714,7 @@ function AnimatedElementWrapper({
     );
     running.start();
     return () => running.stop();
-  }, [loop]);
+  }, [loop, reduceMotion]);
 
   if (entrance === 'none' && loop === 'none') {
     return <>{children}</>;
@@ -1746,19 +1723,21 @@ function AnimatedElementWrapper({
   const loopTransforms: Array<Record<string, unknown>> = [];
   let loopOpacity: Animated.AnimatedInterpolation<number> | undefined;
 
-  if (loop === 'float') {
+  // Still, at its normal size and angle, with "reduce motion" on.
+  const moving = reduceMotion ? 'none' : loop;
+  if (moving === 'float') {
     loopTransforms.push({
       translateY: loopVal.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }),
     });
-  } else if (loop === 'pulse') {
+  } else if (moving === 'pulse') {
     loopTransforms.push({
       scale: loopVal.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }),
     });
-  } else if (loop === 'wiggle') {
+  } else if (moving === 'wiggle') {
     loopTransforms.push({
       rotate: loopVal.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-3deg', '3deg', '-3deg'] }),
     });
-  } else if (loop === 'shimmer') {
+  } else if (moving === 'shimmer') {
     loopOpacity = loopVal.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.65, 1] });
   }
 
