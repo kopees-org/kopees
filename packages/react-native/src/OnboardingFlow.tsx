@@ -680,7 +680,7 @@ const ICON3D_FALLBACK_EMOJI: Record<string, string> = {
   bell: '🔔',
   brain: '🧠',
   flame: '🔥',
-  heart: '💚',
+  heart: '🤍',
   compass: '🧭',
   crown: '👑',
   chart: '📈',
