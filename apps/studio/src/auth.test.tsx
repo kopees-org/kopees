@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountMenu } from './AccountMenu';
 import { AuthContext, inviteTokenFrom, pickWorkspace, type AuthContextValue } from './AuthGate';
 import { InviteProblem } from './InviteProblem';
-import { KeysTable, type ApiKeyRow } from './KeysDialog';
+import { KeysTable, type ApiKeyRow } from './ApiKeys';
 import { SignInScreen } from './SignInScreen';
 import { apiFetch, enableSessionAuth, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 
@@ -75,11 +75,12 @@ describe('Account menu', () => {
       ...session,
       workspaceId: 'ws_b',
       switchWorkspace: () => {},
+      refresh: async () => {},
       signOut: async () => {},
     };
     const html = renderToStaticMarkup(
       <AuthContext.Provider value={value}>
-        <AccountMenu onOpenKeys={() => {}} />
+        <AccountMenu onOpenSettings={() => {}} />
       </AuthContext.Provider>,
     );
     expect(html).toContain('Acme');
@@ -88,7 +89,7 @@ describe('Account menu', () => {
   });
 
   it('works in workspace-key mode', () => {
-    const html = renderToStaticMarkup(<AccountMenu onOpenKeys={() => {}} />);
+    const html = renderToStaticMarkup(<AccountMenu onOpenSettings={() => {}} />);
     expect(html).toContain('Workspace settings');
   });
 });

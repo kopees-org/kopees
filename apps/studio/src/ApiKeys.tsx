@@ -93,7 +93,7 @@ export function KeysTable({
 }
 
 /** Create, list and revoke the workspace's API keys. */
-export function KeysDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function KeysPanel() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [name, setName] = useState('');
   const [kind, setKind] = useState<ApiKeyRow['kind']>('publishable');
@@ -113,19 +113,7 @@ export function KeysDialog({ open, onClose }: { open: boolean; onClose: () => vo
     }
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    setCreated(null);
-    setConfirmingId(null);
-    void refresh();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, refresh]);
-
-  if (!open) return null;
+  useEffect(() => void refresh(), [refresh]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,20 +145,7 @@ export function KeysDialog({ open, onClose }: { open: boolean; onClose: () => vo
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
-      <div
-        className="modal-panel keys-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="keys-title"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <header className="keys-head">
-          <h2 id="keys-title">API keys</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </header>
+    <div className="keys-panel">
         <p className="modal-sub">
           <strong>Publishable</strong> keys go in your app: they can only read flows and send analytics.{' '}
           <strong>Secret</strong> keys can edit and publish, so keep them on servers and in CI.
@@ -240,7 +215,6 @@ export function KeysDialog({ open, onClose }: { open: boolean; onClose: () => vo
             )}
           </>
         )}
-      </div>
     </div>
   );
 }

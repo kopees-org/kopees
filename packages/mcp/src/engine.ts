@@ -1813,7 +1813,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     description:
       'Safely steer the live Kopees Studio UI: switch pages (templates/studio/mcp/connect, where connect shows SDK setup and live app status), canvasView (single/map), interactive preview mode, active screen/layer, inspectorTab (design/prototype/theme/code), OS platform (ios/android), device preset, or Studio dark/light UI appearance.',
     inputSchema: z.object({
-      page: z.enum(['home', 'templates', 'studio', 'mcp', 'connect']).optional(),
+      page: z.enum(['home', 'templates', 'studio', 'mcp', 'connect', 'settings']).optional(),
       canvasView: z.enum(['single', 'map']).optional(),
       interactive: z.boolean().optional(),
       selectedScreenId: z.string().min(1).optional(),

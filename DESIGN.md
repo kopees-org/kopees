@@ -737,7 +737,8 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
   - The flow's colors as saved styles, and "New color style".
 - **Workspace home** (Studio's first page): a sidebar (All flows, Live, Unpublished changes, Archived, Templates, Connect app) and a grid of flow cards (thumbnail, name, placement, variant, share of users, published version), the current flow first. Opening a card opens that flow's own draft. Cards of published flows also show how many people started and completed them, and **Results** opens the numbers per screen with an Everyone, iOS and Android switch. It names the screen most people leave on only when everyone sees the same screens in order. Card actions: Results, Make live, Split users, Rename, Duplicate, Archive. **Make live** and **Split users** change what live apps show, so each opens a dialog whose last button is the confirmation. The split is a table of whole percentages that must add up to 100, with one column, or one each for iOS and Android. Folders wait until flows can be stored in them.
 - **Settings:**
-  - Account; General (logo, name, data and AI); Members; API keys; Usage; Danger zone.
+  - Account; General (name, what the AI agent remembers; a logo later); Members; API keys; Usage; Danger zone (leave; delete later).
+  - Controls someone's role doesn't allow are left out, not disabled. Removing a person, clearing memory and leaving ask first.
   - Grouped rows, with the label and description on the left and the control on the right.
 
 ## Third-party logos

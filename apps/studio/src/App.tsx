@@ -30,7 +30,7 @@ import {
 import { CommandPalette } from './shell/CommandPalette';
 import { LazyBoundary } from './shell/LazyBoundary';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
-import { KeysDialog } from './KeysDialog';
+import { toSettingsSection, type SettingsSection } from './settingsSections';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
 import {
   COMPLETE_TARGET,
@@ -113,7 +113,7 @@ import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
-type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect';
+type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
@@ -156,7 +156,7 @@ function readInitialQuery() {
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
   const pageParam = params.get('page');
   const page: StudioPage =
-    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' ? pageParam : 'home';
+    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' || pageParam === 'settings' ? pageParam : 'home';
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -176,6 +176,7 @@ function readInitialQuery() {
     appearance,
     screenId,
     draftId: params.get('flow'),
+    settingsSection: toSettingsSection(params.get('section')),
   };
 }
 
@@ -185,6 +186,7 @@ const loadHomePage = () => import('./HomePage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadMcpEngine = () => import('@kopees/mcp/engine');
+const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
 const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
@@ -314,8 +316,7 @@ export function App() {
   // Studio AI agent: the tab shows only when the server has an AI key (GET /v1/agent/status).
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [agentOpen, setAgentOpen] = useState<boolean>(false);
-  const [keysOpen, setKeysOpen] = useState(false);
-  const closeKeys = useCallback(() => setKeysOpen(false), []);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>(initial.settingsSection);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
   const [sdkClock, setSdkClock] = useState(() => Date.now());
@@ -335,7 +336,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (page === 'connect') refreshSdkStatus();
+    if (page === 'connect' || page === 'settings') refreshSdkStatus();
   }, [page, refreshSdkStatus]);
 
   // Keeps the nav dot honest when an app goes quiet (live = seen in the last 2 minutes).
@@ -934,6 +935,7 @@ export function App() {
     const params = new URLSearchParams();
     params.set('page', page);
     if (draftId) params.set('flow', draftId);
+    if (page === 'settings') params.set('section', settingsSection);
     params.set('screen', selectedScreen.id);
     params.set('tab', tab);
     params.set('platform', platform);
@@ -946,6 +948,7 @@ export function App() {
   }, [
     page,
     draftId,
+    settingsSection,
     selectedScreen.id,
     tab,
     platform,
@@ -1812,8 +1815,13 @@ export function App() {
     setInteractive((v) => !v);
   };
 
+  const openSettings = (section: SettingsSection = 'account') => {
+    setSettingsSection(section);
+    setPage('settings');
+  };
+
   const commands: Command[] = [
-    ...(['home', 'studio', 'templates', 'connect', 'mcp'] as const).map(
+    ...(['home', 'studio', 'templates', 'connect', 'mcp', 'settings'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
         title: `Go to ${SHELL_PAGE_LABELS[target]}`,
@@ -1824,7 +1832,7 @@ export function App() {
         run: () => setPage(target),
       }),
     ),
-    { id: 'api-keys', title: 'API keys…', group: 'Navigate', keywords: 'publishable secret token', run: () => setKeysOpen(true) },
+    { id: 'api-keys', title: 'API keys', group: 'Navigate', keywords: 'publishable secret token', run: () => openSettings('keys') },
     { id: 'undo', title: 'Undo', group: 'Edit', shortcut: 'mod+z', disabled: history.past.length === 0, run: undo },
     { id: 'redo', title: 'Redo', group: 'Edit', shortcut: 'mod+shift+z', disabled: history.future.length === 0, run: redo },
     {
@@ -2089,7 +2097,7 @@ export function App() {
             </svg>
             <kbd className="palette-kbd">{formatShortcut('mod+k')}</kbd>
           </button>
-          <AccountMenu onOpenKeys={() => setKeysOpen(true)} />
+          <AccountMenu onOpenSettings={openSettings} />
           {page === 'studio' && (
             <>
               <div className="history-group" role="group" aria-label="History">
@@ -2222,6 +2230,10 @@ export function App() {
           liveConnected={mcpLiveConnected}
           onRefresh={refreshSdkStatus}
         />
+      ) : page === 'settings' ? (
+        <LazyBoundary label="Settings">
+          <SettingsPage section={settingsSection} onSection={setSettingsSection} installs={sdkInstalls} />
+        </LazyBoundary>
       ) : page === 'mcp' ? (
         <LazyBoundary label="MCP">
         <McpPage
@@ -2906,7 +2918,6 @@ export function App() {
         onSelect={handleAddElement}
       />
 
-      <KeysDialog open={keysOpen} onClose={closeKeys} />
       <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
       <ConfirmDeleteModal
         screen={pendingDelete}

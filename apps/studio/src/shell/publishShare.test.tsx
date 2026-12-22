@@ -149,6 +149,7 @@ describe('Share popover', () => {
       workspaces: [{ id: 'ws_1', name: 'Focus Labs', role: 'owner' }],
       workspaceId: 'ws_1',
       switchWorkspace: () => {},
+      refresh: async () => {},
       signOut: async () => {},
     };
     const html = renderToStaticMarkup(
@@ -179,6 +180,7 @@ describe('Invites in the Share popover', () => {
           workspaces: [{ id: 'ws_1', name: 'Focus Labs', role }],
           workspaceId: 'ws_1',
           switchWorkspace: () => {},
+          refresh: async () => {},
           signOut: async () => {},
         }}
       >

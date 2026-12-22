@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthGate';
 import { API_REQUIRES_KEY, promptForWorkspaceKey } from './apiConfig';
 import { IconCheck } from './icons';
+import type { SettingsSection } from './settingsSections';
 
 function initials(name: string | null, email: string): string {
   const source = name?.trim() || email;
@@ -10,10 +11,10 @@ function initials(name: string | null, email: string): string {
 }
 
 /**
- * Top-right account menu: who is signed in, the workspace switcher, API keys and sign-out.
- * In workspace-key mode (self-hosting, local dev) it offers API keys and changing the key.
+ * Top-right account menu: who is signed in, the workspace switcher, settings and sign-out.
+ * In workspace-key mode (self-hosting, local dev) it offers settings and changing the key.
  */
-export function AccountMenu({ onOpenKeys }: { onOpenKeys: () => void }) {
+export function AccountMenu({ onOpenSettings }: { onOpenSettings: (section?: SettingsSection) => void }) {
   const auth = useAuth();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -98,11 +99,23 @@ export function AccountMenu({ onOpenKeys }: { onOpenKeys: () => void }) {
               className="account-item"
               onClick={() => {
                 setOpen(false);
-                onOpenKeys();
+                onOpenSettings();
               }}
             >
               <span className="account-check" aria-hidden="true" />
-              <span className="account-item-label">API keys…</span>
+              <span className="account-item-label">Settings</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="account-item"
+              onClick={() => {
+                setOpen(false);
+                onOpenSettings('keys');
+              }}
+            >
+              <span className="account-check" aria-hidden="true" />
+              <span className="account-item-label">API keys</span>
             </button>
             {!session && API_REQUIRES_KEY && (
               <button

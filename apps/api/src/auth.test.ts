@@ -331,6 +331,45 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     return { ...made, owner, mate, wsId, invites, send, invite, accept, pending, workspacesOf };
   }
 
+  it('changes roles and removes people, and always keeps an owner', async () => {
+    const t = await inviteSetup();
+    await t.accept((await t.invite()).token);
+    const list = async (cookie = t.owner) =>
+      ((await (await t.send('GET', `/workspaces/${t.wsId}/members`, cookie)).json()) as { members: Array<{ userId: string; role: string }> }).members;
+    const [olu, mia] = (await list()).map((m) => m.userId) as [string, string];
+    const role = async (id: string, next: string, cookie = t.owner) =>
+      (await t.send('PATCH', `/workspaces/${t.wsId}/members/${id}`, cookie, { role: next })).status;
+    const remove = async (id: string, cookie = t.owner, ws = t.wsId) => (await t.send('DELETE', `/workspaces/${ws}/members/${id}`, cookie)).status;
+
+    // A member manages nobody; a member of nothing sees nothing; writes come from Studio only.
+    expect([await role(mia, 'admin', t.mate), await remove(olu, t.mate)]).toEqual([403, 403]);
+    expect(await role(mia, 'boss')).toBe(400);
+    expect((await t.send('DELETE', `/workspaces/${t.wsId}/members/${mia}`, t.owner, undefined, 'https://evil.example')).status).toBe(403);
+    // The last owner can't step down or leave.
+    expect([await role(olu, 'member'), await remove(olu)]).toEqual([409, 409]);
+    // Admins can't touch owners or make one.
+    expect(await role(mia, 'admin')).toBe(200);
+    expect([await role(mia, 'owner', t.mate), await remove(olu, t.mate)]).toEqual([403, 403]);
+    // With a second owner, the first can hand over.
+    expect([await role(mia, 'owner'), await role(olu, 'member')]).toEqual([200, 200]);
+    expect((await list()).map((m) => [m.userId, m.role])).toEqual([[mia, 'owner'], [olu, 'member']]);
+    // It's Olu's only workspace, so Olu can't leave it, but an owner can remove Olu.
+    expect(await remove(olu, t.owner)).toBe(409);
+    expect([await remove(olu, t.mate), await remove(olu, t.mate)]).toEqual([200, 404]);
+    expect((await list(t.mate)).map((m) => m.userId)).toEqual([mia]);
+  });
+
+  it('lets someone with another workspace leave', async () => {
+    const t = await inviteSetup();
+    const { token } = await t.invite();
+    await t.accept(token);
+    const me = (await (await t.send('GET', '/me', t.mate)).json()) as { user: { id: string } };
+    expect((await t.send('DELETE', `/workspaces/${t.wsId}/members/${me.user.id}`, t.mate)).status).toBe(200);
+    expect((await t.workspacesOf(t.mate)).map((w) => w.id)).not.toContain(t.wsId);
+    // The old invite link doesn't let them back in.
+    expect((await t.accept(token)).status).toBe(404);
+  });
+
   it('invites by link without a mailer, and accepting adds the membership once', async () => {
     const t = await inviteSetup();
     const created = await t.invite({ email: ' Mate@Example.com ', role: 'admin' });
