@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from './apiConfig';
 import { NameDialog } from './CampaignDialogs';
 import type { Campaign } from './campaigns';
 import { FlowThumb } from './FlowThumb';
 import { FLOW_FILTERS, filterFlowCards, liveUses, toFlowCards, type FlowCard, type FlowFilter } from './homeCards';
 import { HomeDialog } from './HomeDialogs';
 import { IconPlus } from './icons';
-import { request } from './request';
+import { reasonOf, request } from './request';
 import { ResultsDialog } from './ResultsDialog';
 import { MenuButton, type MenuItem } from './shell/MenuButton';
 import { PageTitle } from './shell/PageTitle';
@@ -24,7 +23,7 @@ const EMPTY: Record<FlowFilter, string> = {
 };
 const LAYOUT_KEY = 'kopees.flows.layout';
 
-type Loaded = { status: 'loading' } | { status: 'error' } | { status: 'ok'; cards: FlowCard[] };
+type Loaded = { status: 'loading' } | { status: 'error'; reason: string } | { status: 'ok'; cards: FlowCard[] };
 type Dialog = { kind: 'new' } | { kind: 'results' | 'rename' | 'campaign'; card: FlowCard };
 
 interface FlowsPageProps {
@@ -60,11 +59,9 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   const load = useCallback(async () => {
     try {
       await beforeLoad();
-      const res = await apiFetch('/v1/studio/drafts');
-      if (!res.ok) throw new Error();
-      setLoaded({ status: 'ok', cards: toFlowCards(await res.json()) });
-    } catch {
-      setLoaded({ status: 'error' });
+      setLoaded({ status: 'ok', cards: toFlowCards(await request('/v1/studio/drafts', 'GET')) });
+    } catch (err) {
+      setLoaded({ status: 'error', reason: reasonOf(err) });
     }
   }, [beforeLoad]);
   useEffect(() => void load(), [load]);
@@ -153,7 +150,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
         {loaded.status === 'loading' && <p className="home-note">Loading flows…</p>}
         {loaded.status === 'error' && (
           <div className="home-note" role="alert">
-            <p>Couldn’t load this workspace’s flows. The one in the editor is safe.</p>
+            <p>Couldn’t load this workspace’s flows. {loaded.reason} The one in the editor is safe.</p>
             <button type="button" className="ghost-btn" onClick={() => void load()}>
               Try again
             </button>

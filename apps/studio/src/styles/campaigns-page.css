@@ -291,7 +291,6 @@
 .audiences li:has([aria-current]) {
   border-color: var(--border-strong);
   background: var(--panel-elevated);
-  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .audiences li.over {

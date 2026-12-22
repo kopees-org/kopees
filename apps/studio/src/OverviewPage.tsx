@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from './apiConfig';
 import { CHARTS, PLATFORMS, RANGES, addDays, type DailyRow, type PlatformFilter, type Range } from './analytics';
 import { Select } from './AnalyticsPage';
 import type { Campaign } from './campaigns';
@@ -8,7 +7,7 @@ import { toFlowCards, type FlowCard } from './homeCards';
 import { IconCheck } from './icons';
 import { formatValue } from './LineChart';
 import { setupSteps, sparkline, summarize, type CampaignNumbers, type StepId, type Tile } from './overview';
-import { request } from './request';
+import { reasonOf, request } from './request';
 import { formatCount } from './results';
 import { PageTitle } from './shell/PageTitle';
 import { formatAge } from './shell/PublishPopover';
@@ -34,7 +33,7 @@ interface OverviewPageProps {
 export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }: OverviewPageProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [numbers, setNumbers] = useState<Numbers | null>(null);
-  const [failed, setFailed] = useState<'page' | 'numbers' | null>(null);
+  const [failed, setFailed] = useState<{ what: 'page' | 'numbers'; reason: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [range, setRange] = useState<Range>(28);
   const [platform, setPlatform] = useState<PlatformFilter>('all');
@@ -43,11 +42,10 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
     let active = true;
     (async () => {
       await beforeLoad();
-      const [campaigns, drafts] = await Promise.all([request('/v1/studio/campaigns', 'GET'), apiFetch('/v1/studio/drafts')]);
-      if (!drafts.ok) throw new Error();
-      const cards = toFlowCards(await drafts.json());
+      const [campaigns, drafts] = await Promise.all([request('/v1/studio/campaigns', 'GET'), request('/v1/studio/drafts', 'GET')]);
+      const cards = toFlowCards(drafts);
       if (active) setLoaded({ campaigns: (campaigns as { campaigns: Campaign[] }).campaigns, cards });
-    })().catch(() => active && setFailed('page'));
+    })().catch((err) => active && setFailed({ what: 'page', reason: reasonOf(err) }));
     return () => {
       active = false;
     };
@@ -68,7 +66,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
         }),
     )
       .then((all) => active && setNumbers({ range, today, rows: new Map(all) }))
-      .catch(() => active && setFailed('numbers'));
+      .catch((err) => active && setFailed({ what: 'numbers', reason: reasonOf(err) }));
     return () => {
       active = false;
     };
@@ -98,7 +96,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
         </header>
         {failed && (
           <div className="home-note" role="alert">
-            <p>{failed === 'page' ? 'Couldn’t load the overview. Live apps aren’t affected.' : 'Couldn’t load the numbers.'}</p>
+            <p>{failed.what === 'page' ? 'Couldn’t load the overview.' : 'Couldn’t load the numbers.'} {failed.reason} Live apps aren’t affected.</p>
             <button type="button" className="ghost-btn" onClick={retry}>
               Try again
             </button>
@@ -106,7 +104,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
         )}
         {!loaded && !failed && <p className="home-note">Loading…</p>}
         {steps && <Checklist steps={steps} onNavigate={onNavigate} />}
-        {loaded && everStarted && failed !== 'numbers' && (summary && numbers ? (
+        {loaded && everStarted && failed?.what !== 'numbers' && (summary && numbers ? (
           <>
             <div className="tiles" aria-busy={numbers.range !== range}>
               {summary.tiles.map((t) => (

@@ -1200,3 +1200,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Removed:** CSS of the old menu, sidebar and flow cards, and helpers nothing used.
 - **Verified** with axe in both themes: every page, at 390px too, the editor's tabs and layers, and its main dialogs. No serious issues left there.
 - **Deployed 2026-12-23:** #96–#102, migration 0013 (API `a8014668`, Studio `3b7f5d52`). What apps get, splits and results compared before and after: unchanged.
+
+### Iteration 79: Loading that recovers, and a quieter sidebar
+
+- **Loading:** Overview, Flows and Campaigns try a failed read twice more before giving up, and then say why. One failed request used to blank the page without a reason. Writes are never repeated.
+- **Sidebar and audiences:** the open item has a neutral fill and heavier text. The blue edge is gone.
