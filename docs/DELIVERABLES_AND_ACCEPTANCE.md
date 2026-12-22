@@ -144,6 +144,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] C.2 Results per campaign: `campaignId` in the flow response, the SDK's events and the counts, worked out for older SDKs. C.1 ships with it.
 - [x] C.3 Campaigns page in Studio: several per placement, in order, with pause, resume, reorder and end (`apps/studio/src/TestsPage.tsx`).
 - [x] C.4 People keep their flow when a split changes, also with released SDKs (`apps/api/src/keepFlow.test.ts`); change a campaign's split; MCP tools `list_campaigns`, `start_campaign`, `update_campaign`, `end_campaign`.
+- [x] One slot per flow (#95): two flows on a placement can't share a variant, so their percentages move separately; flows that already did are separated. The campaign form has no Control choice: results compare with the flow that has the most users.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
@@ -164,4 +165,15 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
   - [x] `/v1/agent/chat` streams updated `flow` snapshots in-band after mutating tools and on `done`; Studio pauses outbound `PUT /v1/workspace` during agent turns, clears overlapping suppression timers, guards monotonic revisions, and falls back to `GET /v1/workspace` so edits always appear before and after Publish.
   - [x] Per-screen review card in Studio's Agent tab (`screenDiff.ts`, `AgentPanel.tsx`): jump to any changed screen, Accept or Decline individual screens (clean single-screen revert keeping transitions valid), Accept/Decline all, and multi-screen selection chips (`Changes for: …`) for targeted follow-up edits.
 - [x] 3.4 Docs: `SELF_HOSTING.md`, `DEPLOY_CLOUDFLARE.md`, `ARCHITECTURE.md` (agent data flow), and `README.md` updated; fresh clone without `ANTHROPIC_API_KEY` still runs with zero config.
-- [ ] 3.5 Production: secret set by the maintainer, deploy, smoke test, phase review.
+- [ ] 3.5 Production:
+  - [x] Secret set, API and Studio deployed, smoke test passed (2026-12-22).
+  - [ ] A real chat at app.kopees.com and the phase review (owner: maintainer).
+
+## Deliverable 13: SDK speed and smoothness (launch plan, Phase 4)
+
+- [x] Loading (#92): `loadFlow` stays within `timeoutMs` even with slow storage or a slow response body, asks once when called twice, preloads the next screens' images, and takes an optional `renderLoading`.
+- [x] Motion and redraws (#93): no flash before a transition, easing that matches Studio, "reduce motion", every screen starts at the top, and blocks redraw only when what they show changed.
+- [x] Staggered entrances: Auto-Stagger in Studio sets each element's delay, and the SDK plays them. No new schema field.
+- [x] Timings (#96): `onScreenTiming`, the `debug` log and `screen_viewed` properties say how long each screen took to be ready.
+- [ ] Device check: the Expo demo in an iPhone simulator, then on a low-end Android with a throttled network; 60 fps; the offline fallback.
+- [ ] Released to npm with the version-packages PR (#59; owner: maintainer).

@@ -644,7 +644,7 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
 
 - **Top bar (48px, `--shell-topbar-h`):**
   - Left: the Studio menu button (logo and the current mode, ▾), then the insert tools: screen, element, text.
-  - Centre: the flow name, its placement pill (a green dot when live) and, if an A/B test is running, a "Editing variant A · A/B test running" pill that links to the test.
+  - Centre: the flow name, its placement pill (a green dot when live) and, if an A/B test is running, an "Editing variant A · A/B test running" pill that links to the test.
   - Right: search (`⌘K`), the account, undo and redo, an issue count when the flow can't be published, Preview (`⌘↵`), Share (U.7) and Publish.
   - Publish is the only blue fill. It uses `#0074e0` rather than the brand `#0099ff`, because white text on `#0099ff` is only 3.0:1; `#0074e0` gives 4.6:1 (WCAG AA).
 - **Studio menu:** a search field and these modes:
@@ -719,8 +719,8 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
 
 ### Popovers and pages
 
-- **Publish:** placement; live version, age and author; how many installs it reaches; warnings that open the issues; a note that apps pick it up on next launch and can be rolled back; "Copy preview link"; a blue "Publish v8".
-- **Share:** an email invite with a role, then the members with their role and presence. Owners and admins see the invite form and pending invites with Revoke. When the server sends no email, the form offers "Copy invite link" instead of "Invite sent".
+- **Publish:** placement; live version and age (the author later); how many installs it reaches; warnings that open the issues; a note that apps pick it up on next launch and can be rolled back; "Copy preview link"; a blue "Publish v8".
+- **Share:** an email invite with a role, then the members with their role (presence later). Owners and admins see the invite form and pending invites with Revoke. When the server sends no email, the form offers "Copy invite link" instead of "Invite sent".
 - **Color picker:**
   - Solid, Linear and Radial tabs, a saturation square and a hue slider.
   - HEX and alpha fields and an eyedropper.

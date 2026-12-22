@@ -9,8 +9,8 @@ Server-Driven UI (SDUI) platform for mobile onboarding flows. Teams design flows
 | `packages/core` | Zod `FlowSchema` (`schema.ts`), the deterministic flow engine (`engine.ts`), color modes, and `DEMO_FLOW` | Shared by every other package. The source of truth. |
 | `packages/react-native` | `KopeesClient` (`client.ts`: ETag cache, timeout, fallback) and `<OnboardingFlow>` (`OnboardingFlow.tsx`, the native renderer) | Pure TS. No native modules. |
 | `packages/mcp` | MCP server: 44 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
-| `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, A/B bucketing), `POST /v1/events`, `/mcp`, Studio SSE bridge | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
-| `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`) | |
+| `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, campaigns and traffic shares), `POST /v1/events`, `/mcp`, Studio SSE bridge, flow library (`flowLibrary.ts`), campaigns (`flowTests.ts`), sign-in and workspaces (`auth.ts`), Studio AI agent (`agent/`) | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
+| `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`), plus Home, Campaigns (`TestsPage.tsx`), Analytics, Connect and Settings pages | |
 | `examples/expo-demo` | Expo app that runs the SDK on real iOS and Android devices | **Not** an npm workspace. It has its own `node_modules`, and Metro maps the SDK to `packages/*/dist`. |
 
 ## Commands (run from the repo root)
@@ -38,7 +38,7 @@ After you edit `packages/core` or `packages/react-native`, rebuild them (`npm ru
 3. **The SDK never blocks or crashes the host app.** Network: 700ms timeout by default. On failure it uses the validated cache, then the bundled `fallback` flow. Storage and analytics failures are swallowed. Every payload goes through `FlowSchema.safeParse`.
 4. **The SDK stays pure TS.** No native dependencies in `packages/react-native`. Host apps inject haptics, permissions, Lottie and storage through props.
 5. **Backward compatibility.** Bump `CURRENT_SCHEMA_VERSION` only for breaking schema changes. The API refuses to serve flows newer than the SDK's version, so the SDK falls back.
-6. Publishing OTA (`/v1/studio/placements/:p/publish`, MCP `publish_flow_ota`) changes what live apps show. Confirm with the user first.
+6. Publishing OTA (`/v1/studio/placements/:p/publish`, MCP `publish_flow_ota`), changing traffic shares, and starting, changing or ending campaigns all change what live apps show. Confirm with the user first.
 
 ## Conventions
 

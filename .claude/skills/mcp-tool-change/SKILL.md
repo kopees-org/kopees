@@ -14,9 +14,9 @@ description: Use when adding, changing or debugging a Kopees MCP tool, resource 
 - The Studio MCP page (`apps/studio/src/McpPage.tsx`) lists the tool count and setup snippets. Update it if the counts change.
 
 ## Rules
-- Tools that change live apps (`publish_flow_ota`) must require `confirm: true`.
+- Tools that change live apps (`publish_flow_ota`, `set_flow_traffic`, `start_campaign`, `update_campaign`, `end_campaign`) must require `confirm: true`.
 - Write tool descriptions for agents: say what the tool does, its key args, and its safety notes.
-- Update the README and McpPage tool counts if they change.
+- The tool count is written in `CLAUDE.md`, `docs/ARCHITECTURE.md` and `packages/mcp/README.md`. Update it when it changes.
 
 ## Verify
 `npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && npx vitest run packages/mcp`. Then `npm run dev:api` and try the tool from the Studio MCP playground.

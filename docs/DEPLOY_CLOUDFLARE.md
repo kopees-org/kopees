@@ -11,7 +11,7 @@
 ## How the API runs on Workers
 
 - The Hono API runs inside **one Durable Object per workspace** (`KopeesHub`; the `default` workspace's object is named `default`). Each owns its workspace's live draft, SSE subscribers, published placements and analytics. MCP edits therefore stream to every open Studio exactly as on the Node dev server. The edge Worker picks the object from the caller's key, through D1, once the `DB` binding exists. Until then everything is `default`.
-- State is saved in the Durable Object's SQLite storage and restored when it wakes. That covers the draft flow, revision, Studio view state, activity log, the last 20 undo steps, published placements and up to 50,000 analytics events.
+- State is saved in the Durable Object's SQLite storage and restored when it wakes. That covers the draft flow, revision, Studio view state, activity log, the last 20 undo steps, published placements, campaigns, up to 50,000 analytics events, and the lasting counts behind Analytics and campaign results. Each flow has its own draft.
 - Publishing writes the placement to **KV**. `GET /v1/flows/:placement`, the request every app install makes, is answered from KV at the edge without touching the Durable Object. KV is eventually consistent, so a new publish can take up to about 60 seconds to reach every region. That is in line with the flow's own `Cache-Control: max-age=30`.
 - **Auth:** everything except `/health`, `GET /v1/flows/:placement` and `POST /v1/events` requires the workspace key (`STUDIO_API_KEY`). Send it as `X-API-Key`, as `Authorization: Bearer`, or as `?key=` (the SSE stream only). If the secret is missing, the Worker returns 500 rather than falling back to a dev key.
 
@@ -64,6 +64,8 @@ npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
 ## Later deploys
+
+If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0012_campaign_counts.sql`.
 
 ```bash
 npm run deploy          # API, then Studio
@@ -163,5 +165,5 @@ npm run dev:worker      # http://localhost:8787 inside workerd, with local DO + 
 ## Known limits
 
 - **Sign-in needs OAuth secrets.** Until a provider's secret is set, Studio stays in key mode and everyone with `STUDIO_API_KEY` edits the `default` workspace.
-- **Analytics live in each workspace's Durable Object.** That is fine at launch scale. For high event volume, move `/v1/events` to Workers Analytics Engine or Queues → D1.
+- **Analytics live in each workspace's Durable Object.** That is fine at launch scale. A larger store is planned as Phase 5b in [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 - **The key is stored in the browser's localStorage,** so anyone with access to that browser profile can read it. Rotate it with `wrangler secret put STUDIO_API_KEY`.

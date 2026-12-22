@@ -23,6 +23,7 @@ cd examples/expo-demo && npm run sdk:watch
 ## Verify on a device
 `examples/expo-demo` consumes `packages/*/dist` through `metro.config.js`. With `sdk:watch` running, Metro hot-reloads SDK edits. Use the demo's debug panel:
 - **Probe flow** shows whether the source was network, cache or fallback.
+- `onScreenTiming` and the `debug` log show how long each screen took to be ready.
 - The **event log** shows haptic, permission, complete and dismiss callbacks.
 
 See the `run-expo-demo` skill. If you changed the demo app itself, run `npx tsc --noEmit` and `npx expo export --platform ios --output-dir /tmp/kopees-export` in `examples/expo-demo` to confirm it still bundles.

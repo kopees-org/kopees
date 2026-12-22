@@ -27,7 +27,7 @@ In the app, tap **Health check**, then **Probe flow** (you should see `source: n
 ## Test an over-the-air update
 
 1. Open https://app.kopees.com, or local Studio with `npm run dev:studio` if you're using the Local target.
-2. Change something visible, such as a heading or a color, and click **Publish OTA**. Hosted publishes take up to about 60 seconds to reach every edge location. **Hosted publishes are production:** every app using that placement gets them.
+2. Change something visible, such as a heading or a color, then click **Publish** and confirm with **Publish vN**. Hosted publishes take up to about 60 seconds to reach every edge location. **Hosted publishes are production:** every app using that placement gets them.
 3. In the app, tap **Probe flow**. The flow comes from `network` with the new content. If it says `cache`, the server returned 304 because nothing changed.
 4. Tap **Launch onboarding** to see the change on device. No app rebuild is needed.
 

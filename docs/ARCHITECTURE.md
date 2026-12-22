@@ -33,8 +33,8 @@ flowchart LR
 |---|---|---|
 | **Core** | `packages/core` | `FlowSchema` (Zod) defines what a flow is: screens, blocks, theme, transitions, variants. It also holds the deterministic engine (navigation, conditions, `{{variable}}` interpolation, graph validation) and `DEMO_FLOW`. Every other piece imports it. |
 | **SDK** | `packages/react-native` | `KopeesClient` fetches and caches flows. `<OnboardingFlow>` renders them with React Native primitives and runs the engine on the device. |
-| **MCP** | `packages/mcp` | 40 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
-| **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, publishing, analytics, `/mcp`, `/v1/agent/*` (built-in Studio AI agent), and the Server-Sent Events stream that keeps Studio live. |
+| **MCP** | `packages/mcp` | 44 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
+| **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, the flow library, publishing, traffic, campaigns, analytics, `/mcp`, `/v1/agent/*` (built-in Studio AI agent), and the Server-Sent Events stream that keeps Studio live. |
 | **Studio** | `apps/studio` | Vite + React visual editor with a live phone preview that mirrors the SDK renderer. |
 
 ## Studio AI agent data flow
@@ -46,13 +46,13 @@ flowchart LR
   U["Studio Agent tab"] -- "1. PUT /v1/workspace (latest draft)" --> LIVE[("LiveWorkspaceService")]
   U -- "2. POST /v1/agent/chat (SSE)" --> LOOP["runAgentTurn"]
   LOOP -- "messages.stream (cached tools + prompt)" --> CLAUDE["Anthropic API"]
-  LOOP -- "executeMcpTool (no publish, undo or paywall)" --> LIVE
+  LOOP -- "executeMcpTool (no publish, traffic, campaigns, undo or paywall)" --> LIVE
   LOOP -- "memory_20250818" --> MEM[("D1 / SQLite agent_memory")]
   LOOP -- "quota and tokens" --> USAGE[("D1 / SQLite agent_usage")]
   LOOP -- "SSE: text, tool_call, tool_result, flow, done" --> U
 ```
 
-- **Shared tool executor:** the agent converts `MCP_TOOL_DEFINITIONS` to sorted, cache-stable Claude tools (`tools.ts`), excluding `publish_flow_ota`, `undo_last_change`, `redo_last_change`, and legacy `paywall_handoff` creation. Tool outputs are compacted (`compact.ts`) and `validate_flow` includes `validateFlowGraph` issues (`publishReady`).
+- **Shared tool executor:** the agent converts `MCP_TOOL_DEFINITIONS` to sorted, cache-stable Claude tools (`tools.ts`), excluding `publish_flow_ota`, the flow library, traffic and campaign tools, `undo_last_change`, `redo_last_change`, and legacy `paywall_handoff` creation. Tool outputs are compacted (`compact.ts`) and `validate_flow` includes `validateFlowGraph` issues (`publishReady`).
 - **In-band canvas sync & per-screen review:** after each mutating tool call (and on `done`), `/v1/agent/chat` streams the updated `flow` directly to Studio so the canvas never goes stale even if the separate workspace `EventSource` reconnects. Studio pauses outbound `PUT /v1/workspace` sync while a turn is running, collapses the turn into one undo step, and diffs changed screens so the user can accept, decline, or request follow-up edits per screen.
 - **Attachments & workspace memory:** users can attach images, PDFs or text files (validated in `attachments.ts`, sent before the prompt text). Persistent workspace notes live in `agent_memory` (D1 or SQLite) behind Claude's `memory_20250818` tool and can be inspected or cleared via `GET`/`DELETE /v1/agent/memory`.
 - **Limits & isolation:** turns run inside each workspace's Durable Object (one concurrent turn per workspace; `409` if busy), with per-turn tool/model/time limits and a per-workspace daily quota in `agent_usage` (`429` at limit; turns that fail before reaching the model are refunded).
@@ -66,16 +66,20 @@ flowchart LR
 
 ## How a flow gets to a phone
 
-1. **Edit.** Studio or an agent changes the live workspace. Every edit is validated against `FlowSchema` and recorded for undo.
-2. **Publish.** `POST /v1/studio/placements/:placement/publish` stores a new version under a *placement*, a named slot like `main_onboarding`. A placement can hold several weighted *variants* for A/B tests. Publishing keeps each variant's share of users. `PUT /v1/studio/placements/:placement/traffic` sets the shares, with an optional separate split for iOS and Android.
+1. **Edit.** A workspace holds many flows, each with its own draft and undo history (`apps/api/src/flowLibrary.ts`). Studio or an agent changes one draft. Every edit is validated against `FlowSchema` and recorded for undo.
+2. **Publish.** `POST /v1/studio/placements/:placement/publish` stores a new version under a *placement*, a named slot like `main_onboarding`. A placement can hold many flows, each in its own *variant* slot with a share of users. The library keeps two flows from sharing a slot. Publishing keeps each variant's share of users. `PUT /v1/studio/placements/:placement/traffic` sets the shares, with an optional separate split for iOS and Android.
 3. **Fetch.** The SDK calls `GET /v1/flows/:placement?userId=…&schemaVersion=…`.
-   - The API picks a variant by hashing the `userId`, so a user always gets the same variant.
+   - The API picks a flow (`chooseVariant` in core). The first running *campaign* for the caller's platform decides, or the placement's own split when there is none.
+   - Within a split it hashes the `userId`, so the same user gets the same flow.
+   - When a split changes, people keep the flow they have: the SDK's `ETag` says which flow and campaign that was, so nothing about people is stored. They move only when that flow gets no users, an earlier campaign takes them, or their campaign ends.
    - It replies with an `ETag`. On the next launch the SDK sends `If-None-Match`, and an unchanged flow costs a tiny `304`.
 4. **Render.** The SDK validates the payload with `FlowSchema.safeParse`, caches it, and renders it.
    - If the network takes longer than the timeout (700 ms by default) or fails, it uses the last valid cached flow.
    - If there's no cache, it uses the `fallback` flow bundled in the app.
    - Onboarding never blocks or crashes the host app.
-5. **Measure.** The SDK posts funnel events (`screen_view`, answers, completion) to `POST /v1/events`. Studio shows the drop-off per screen.
+5. **Measure.** The SDK posts funnel events (`screen_viewed`, answers, completion) to `POST /v1/events`, with the `campaignId` that chose the flow.
+   - The API counts people per flow, step, platform, campaign and UTC day (`apps/api/src/funnel.ts`). These counts stay after old raw events are dropped.
+   - Studio's Analytics and Campaigns pages read the counts.
 6. **Check in.** Every flow fetch and event batch from the SDK leaves a *heartbeat* (`apps/api/src/sdkHealth.ts`): the SDK version, the OS, the app version and the HTTP status it got, with no user or device ids.
    - Heartbeats fold into one row per placement, SDK, platform and app version (`sdk_installs`).
    - Writes are throttled to one every 10 seconds per row, except when something visible changes.

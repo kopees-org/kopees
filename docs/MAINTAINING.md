@@ -11,10 +11,10 @@ This is for people who run the project: reviewing, releasing and triaging. Contr
    - Turn on 2FA, and require it for all members (org *Settings → Authentication security*).
 2. **GitHub CLI.** Run `brew install gh`, then `gh auth login`. It lets you create the repo and labels from the terminal.
 3. **npm account** at npmjs.com. Turn on 2FA. Then create the **organization `kopees`** (free for public packages) so you own the `@kopees/*` scope.
-4. **Commit identity.** Commits are public forever. In this repo, use your GitHub noreply address:
+4. **Commit identity.** Commits are public forever. The project's own commits use the project identity, set for this repo only. Other maintainers can use their GitHub noreply address (GitHub → Settings → Emails).
    ```bash
-   git config user.name  "<your-github-username>"
-   git config user.email "<id>+<username>@users.noreply.github.com"   # GitHub → Settings → Emails
+   git config user.name  "Team Kopees"
+   git config user.email "team@kopees.com"
    ```
 
 ### Create the repo, private at first
@@ -69,16 +69,16 @@ Fallback: create an npm *automation* token and save it as the repo secret `NPM_T
 
 ### Email addresses used in the docs
 
-`SECURITY.md` and `CODE_OF_CONDUCT.md` point to **security@kopees.com** and **conduct@kopees.com**. Create them, for example with Cloudflare *Email Routing* (free), forwarding to your inbox.
+`SECURITY.md` and `CODE_OF_CONDUCT.md` point to **security@kopees.com** and **conduct@kopees.com**. ✅ Done: both, and team@kopees.com, forward to the maintainer through Cloudflare *Email Routing*. They only receive.
 
 ## 2. Going public checklist
 
-- [ ] CI is green on `main`.
+- [x] CI is green on `main`.
 - [ ] README has a screenshot or GIF (`docs/assets/studio.png`).
 - [ ] 10–15 issues labeled `good first issue`, each with context, the files to touch and a definition of done.
-- [ ] Discussions has a pinned "Welcome 👋" post and a "Q&A" category.
-- [ ] First release published (see below), so `npm install @kopees/react-native` works.
-- [ ] *Settings → General → Danger zone → Change visibility → Public*.
+- [ ] *Discussions* is turned on (it's off, and the README links to it), with a pinned "Welcome 👋" post and a "Q&A" category.
+- [x] First release published (see below), so `npm install @kopees/react-native` works.
+- [x] *Settings → General → Danger zone → Change visibility → Public*.
 - [ ] Announce it (X/LinkedIn, r/reactnative, the Expo Discord, dev.to). Save Hacker News and Product Hunt for when the docs site is live.
 
 ## 3. Releasing
@@ -88,8 +88,8 @@ Fallback: create an npm *automation* token and save it as the repo secret `NPM_T
 3. When you want to release, **merge that PR**. The workflow then publishes to npm and creates GitHub Releases.
 
 Versioning while we're below 1.0:
-- A breaking change bumps the minor version (0.1 → 0.2).
-- Everything else is a patch.
+- A breaking change or a new feature bumps the minor version (0.1 → 0.2).
+- A fix is a patch.
 
 The three packages are *linked*, so they move together.
 

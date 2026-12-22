@@ -7,7 +7,7 @@ Use these rules during every build and self-review loop:
 - Keep all defaults safe (`Zod .default(...)`) so older saved JSON flows never break when new properties are introduced.
 - Every visual property added to the Studio Inspector MUST be implemented in `@kopees/core` AND rendered in `@kopees/react-native`.
 
-## 2. Figma / Superwall Ergonomics Skill
+## 2. Editor Ergonomics Skill
 - **Direct Selection:** Clicking any visual element on the canvas selects that exact `blockId` (or `header` / `cta` / `frame`).
 - **Predictable Positioning:** Alignment buttons (Left/Center/Right, Top/Middle/Bottom) affect ONLY the selected element; X/Y offsets always show a 1-click "Reset" when non-zero.
 - **No Hidden Fields:** If a field is rendered on the phone (e.g. subtitle, option description, testimonial quote, timeline day, feature icon), it MUST have an editable input in the Inspector.
@@ -19,7 +19,7 @@ Use these rules during every build and self-review loop:
 - Every form control has an explicit `<label htmlFor>` or `aria-label`, `autoComplete="off"`, and `spellCheck={false}` on keys/URLs.
 - Explicit CSS transitions (never `transition: all`); honor `@media (prefers-reduced-motion: reduce)`.
 - Confirmation modal on destructive screen deletion + full Undo/Redo (`⌘Z` / `⌘⇧Z`) across all edits.
-- Dual appearance: neutral graphite grey Dark Mode (`#1E1E1E` / `#2C2C2C`) and clean Light Mode (`#E8E8E8` / `#FFFFFF`) with Forest Green (`#2E7D4F`) accent.
+- Dual appearance: dark and light interfaces with one blue accent. Use the color tokens in `apps/studio/src/styles/theme.css`, never raw hex values.
 
 ## 4. Load Speed Skill
 - **Budget:** at most 250 kB of gzipped JS before the sign-in screen, and 250 kB before the editor appears. CI runs `npm run size --workspace=@kopees/studio` after the build and fails over budget.
