@@ -253,7 +253,7 @@ export const ELEMENT_CATALOG_LIST: Array<{
   description: string;
 }> = [
   { kind: 'heading', title: 'Heading / Title', category: 'Typography & Layout', description: 'Movable title with fontSize, fontWeight, align, textColor, lineHeight.' },
-  { kind: 'subtext', title: 'Subtext / Body Copy', category: 'Typography & Layout', description: 'Supporting paragraph with {{answers.key}} interpolation.' },
+  { kind: 'subtext', title: 'Subtext / Body Copy', category: 'Typography & Layout', description: 'Supporting paragraph with {{answers.key}} interpolation. For a quiz answer, {{answers.key.label}} shows the words of the option instead of its id.' },
   { kind: 'badge', title: 'Eyebrow Badge', category: 'Typography & Layout', description: 'Compact pill tag with custom textColor & bgColor.' },
   { kind: 'spacer', title: 'Spacer / Divider', category: 'Typography & Layout', description: 'Vertical spacing gap or optional hairline divider.' },
   { kind: 'media', title: 'Visual Media', category: 'Visual Media & Actions', description: '3D icon, vector illustration, emoji, cached URL, device asset, or Lottie.' },

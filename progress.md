@@ -1214,3 +1214,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The test itself:** typed addresses lost letters, and iOS answered from its cache for the API's 30 seconds, so an early run never reached the broken network. The proxy now shortens that to a second.
 - **Found, not fixed here:** `{{answers.goal}}` shows a quiz option's id ("Crafting your deep_work blueprint"), not its label.
 - **Not checked:** a real phone, Android, VoiceOver by ear, and 60 fps.
+
+### Iteration 81: the answer's own words in text
+
+- **Reported by the simulator check:** the demo's loading screen said "Crafting your deep_work blueprint", because `{{answers.goal}}` is the option's id.
+- **New token:** `{{answers.goal.label}}` shows the option's words, several joined with commas. Ids stay as they were, so published flows don't change. Older SDKs don't know the token and show its fallback, so always write one.
+- **Everywhere:** the SDK, Studio's preview, the flow simulation and the agent's instructions. The demo flow and three starter templates use it, with sentences that read well with any option.
+- **Verified:** tests in core, and the demo app on the iPhone simulator.

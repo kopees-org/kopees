@@ -24,7 +24,7 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #104, CI is green, and production runs API `a8014668` and Studio `af16b630` (everything up to #104, with D1 migrations up to `0013_campaign_names.sql`). Open pull requests: #105 (screen readers and the simulator check) and the release PR #59.
+State on 2026-12-23: `main` is at #105, CI is green, and production runs API `a8014668` and Studio `af16b630` (everything up to #104, with D1 migrations up to `0013_campaign_names.sql`). Open pull requests: #106 (quiz answers in text) and the release PR #59.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on `main`, but reaches apps only with the next npm release.
 

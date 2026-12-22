@@ -18,6 +18,7 @@ import {
   hashToBucket,
   inferThemeMode,
   interpolateCopy,
+  optionLabelsOf,
   isScreenValid,
   resolveBlockForMode,
   resolveFlowForMode,
@@ -84,6 +85,20 @@ describe('@kopees/core', () => {
     expect(interpolateCopy('Plan for {{answers.goal | deep focus}}', {})).toBe(
       'Plan for deep focus',
     );
+  });
+
+  it('shows the words of a quiz option with .label, and its id without', () => {
+    const labels = optionLabelsOf(DEMO_FLOW);
+    const text = 'Plan: {{answers.goal.label | better focus}}';
+    expect(interpolateCopy(text, { goal: 'deep_work' }, {}, labels)).toBe('Plan: Ship deep work faster');
+    expect(interpolateCopy('{{answers.goal}}', { goal: 'deep_work' }, {}, labels)).toBe('deep_work');
+    expect(interpolateCopy('{{answers.distractions.label}}', { distractions: ['chat', 'tabs'] }, {}, labels)).toBe(
+      'Slack, email & group chats, Too many open tabs',
+    );
+    // No answer, an option that's gone, or a caller that doesn't know the labels.
+    expect(interpolateCopy(text, {}, {}, labels)).toBe('Plan: better focus');
+    expect(interpolateCopy(text, { goal: 'gone' }, {}, labels)).toBe('Plan: better focus');
+    expect(interpolateCopy(text, { goal: 'deep_work' })).toBe('Plan: better focus');
   });
 
   it('validates required quiz screens before advancing', () => {

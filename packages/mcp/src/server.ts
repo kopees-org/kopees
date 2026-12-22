@@ -337,7 +337,7 @@ Inspect current colors via get_flow_overview, then apply cohesive background fil
           role: 'user',
           content: {
             type: 'text',
-            text: `Add a single-choice personalization quiz about "${questionTopic}" to the active flow, create tailored downstream messaging using {{answers.*}} copy interpolation, wire conditional branching rules with set_screen_transitions, and verify every branch using simulate_prototype_flow.`,
+            text: `Add a single-choice personalization quiz about "${questionTopic}" to the active flow, create tailored downstream messaging using {{answers.*}} copy interpolation ({{answers.key.label}} for a quiz option's words), wire conditional branching rules with set_screen_transitions, and verify every branch using simulate_prototype_flow.`,
           },
         },
       ],

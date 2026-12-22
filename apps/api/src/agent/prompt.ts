@@ -44,7 +44,7 @@ Kopees reference:
   - comparison: headline, beforeLabel, afterLabel, rows [{id, metric, before, after}] (2-5)
   - loader: title, steps string[] (2-6), durationMs (1200-12000), autoAdvance
   - permission: permissionType ('push'|'att'|'location'), title, description, allowLabel, skipLabel
-- Copy interpolation: {{answers.<answerKey> | fallback}} and {{attr.<key> | fallback}} work in heading, subtext, and hero text.
+- Copy interpolation: {{answers.<answerKey> | fallback}} and {{attr.<key> | fallback}} work in heading, subtext, and hero text. For a quiz answer, write {{answers.<answerKey>.label | fallback}}: it shows the option's words, while {{answers.<answerKey>}} shows its id.
 - Transitions (set_screen_transitions): evaluated top-to-bottom as { when?: { key, op: 'eq'|'neq'|'contains'|'exists', value? }, target }. Put conditional rules before the default fallback rule (no "when"). Use target "__complete__" to finish.
 - Light/Dark mode: pass colorMode ("light" or "dark") on theme, screen, element, or layout tools to edit one mode without changing the other.
 - Limits: max 30 screens per flow, max 20 blocks per screen; the last remaining screen or block cannot be removed.

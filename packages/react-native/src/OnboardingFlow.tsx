@@ -26,6 +26,7 @@ import {
   goBackSession,
   inferThemeMode,
   interpolateCopy,
+  optionLabelsOf,
   isScreenValid,
   resolveFlowTheme,
   resolveScreenForMode,
@@ -39,6 +40,7 @@ import {
   type Theme,
   type VectorIconName,
   type VisualMedia,
+  type OptionLabels,
 } from '@kopees/core';
 import { DEFAULT_API_URL, KopeesClient, type LoadFlowResult, type StorageAdapter } from './client.js';
 import { sameAnswersFor } from './blockAnswers.js';
@@ -215,6 +217,8 @@ export function OnboardingFlow({
       void client.flush();
     };
   }, [client, placement, fallback]);
+
+  const labels = useMemo(() => (flow ? optionLabelsOf(flow) : {}), [flow]);
 
   const currentScreen = useMemo(
     () => (flow && session ? getScreenById(flow, session.currentScreenId) : undefined),
@@ -449,6 +453,7 @@ export function OnboardingFlow({
     colorMode: activeColorMode,
     answers: session.answers,
     attributes: session.attributes,
+    labels,
     nextImageBaseUrl,
     assetResolver,
     renderLottie,
@@ -635,7 +640,7 @@ export function OnboardingFlow({
                 ]}
               >
                 <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
-                  {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes)}
+                  {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels)}
                 </Text>
               </Pressable>
             </AnimatedElementWrapper>
@@ -849,6 +854,7 @@ interface BlockRendererProps extends BlockHandlers {
   inSlot: 'header' | 'body' | 'footer';
   answers: AnswerMap;
   attributes: Record<string, string | number | boolean>;
+  labels: OptionLabels;
   nextImageBaseUrl?: string;
   assetResolver: Record<string, ImageSourcePropType | unknown>;
   renderLottie?: (props: LottieRenderProps) => React.ReactNode;
@@ -869,6 +875,7 @@ function BlockRenderer({
   inSlot,
   answers,
   attributes,
+  labels,
   nextImageBaseUrl,
   assetResolver,
   renderLottie,
@@ -880,7 +887,7 @@ function BlockRenderer({
   onRequestPermission,
   onAction,
 }: BlockRendererProps) {
-  const t = (str: string) => interpolateCopy(str, answers, attributes);
+  const t = (str: string) => interpolateCopy(str, answers, attributes, labels);
   const layout = block.layout;
   const alignSelf =
     layout?.horizontalAlign === 'left'
