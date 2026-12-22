@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { MCP_SERVER_VERSION } from './version.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +11,11 @@ import {
 } from './index.js';
 
 describe('@kopees/mcp safe action engine', () => {
+  it('reports the version from package.json (scripts/sync-sdk-version.mjs keeps them equal)', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+    expect(MCP_SERVER_VERSION).toBe(pkg.version);
+  });
+
   it('exposes 40 well-typed tools across all Kopees domains', () => {
     expect(MCP_TOOL_CATALOG.length).toBe(44);
     const names = new Set(MCP_TOOL_CATALOG.map((t) => t.name));

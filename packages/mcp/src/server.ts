@@ -11,6 +11,7 @@ import {
   type FlowLibraryAdapter,
   type WorkspaceAdapter,
 } from './engine.js';
+import { MCP_SERVER_VERSION } from './version.js';
 
 export interface CreateMcpServerOptions {
   adapter: WorkspaceAdapter;
@@ -31,7 +32,7 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
   const server = new McpServer(
     {
       name: 'kopees',
-      version: '0.1.0',
+      version: MCP_SERVER_VERSION,
     },
     {
       capabilities: {

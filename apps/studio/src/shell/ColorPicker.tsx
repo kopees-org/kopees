@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { BackgroundFill, GradientStop } from '@kopees/core';
+import { backgroundFillCss, type BackgroundFill, type GradientStop } from '@kopees/core';
 import { IconEyedropper, IconPlus, IconTrash } from '../icons';
-import { buildBackgroundFillCss } from '../PhonePreview';
 import type { ColorAsset } from './flowAssets';
 import {
   combineHexAlpha,
@@ -286,7 +285,7 @@ export function ColorPickerPanel({
             <div className="cp-gradient-controls">
               <div
                 className="cp-gradient-bar"
-                style={{ background: buildBackgroundFillCss(fill) }}
+                style={{ background: backgroundFillCss(fill) }}
                 aria-hidden="true"
               />
               <div className="cp-stop-pills" role="group" aria-label="Gradient stops">
@@ -807,7 +806,7 @@ export function FillPickerTrigger({
         onClick={() => setOpen((v) => !v)}
       >
         <span className="cp-trigger-checker" aria-hidden="true">
-          <span className="cp-trigger-swatch" style={{ background: buildBackgroundFillCss(fill) }} />
+          <span className="cp-trigger-swatch" style={{ background: backgroundFillCss(fill) }} />
         </span>
         <span className="cp-fill-label tabular" translate="no">
           {label}

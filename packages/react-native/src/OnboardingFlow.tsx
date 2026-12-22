@@ -18,7 +18,9 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import {
+  ICON_3D_COLORS,
   advanceSession,
+  backgroundFillCss,
   createFlowSession,
   getBackgroundFillFallbackHex,
   getFlowProgress,
@@ -44,6 +46,7 @@ import {
 } from '@kopees/core';
 import { DEFAULT_API_URL, KopeesClient, type LoadFlowResult, type StorageAdapter } from './client.js';
 import { sameAnswersFor } from './blockAnswers.js';
+import { Illustration, gradientStyle } from './Illustration.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
 import { EASING_CURVES, screenStart } from './motion.js';
@@ -357,7 +360,11 @@ export function OnboardingFlow({
   const progress = getFlowProgress(flow, session);
   const canContinue = isScreenValid(resolvedScreen, session.answers);
   const ctaStyle = resolvedScreen.ctaStyle;
-  const rootBgColor = getBackgroundFillFallbackHex(resolvedScreen.backgroundFill, theme.background);
+  const fill = resolvedScreen.backgroundFill ?? theme.backgroundFill;
+  const gradient = fill && fill.kind !== 'solid' ? fill : null;
+  // What shows under see-through stops, and instead of the gradient in an older React Native.
+  const rootBgColor = gradient?.stops.some((s) => s.opacity < 100) ? theme.background : getBackgroundFillFallbackHex(fill, theme.background);
+  const rootGradient = gradient && gradientStyle(backgroundFillCss(gradient));
 
   const justifyContent =
     resolvedScreen.contentAlign === 'top'
@@ -463,7 +470,7 @@ export function OnboardingFlow({
 
   return (
     <ReduceMotionContext.Provider value={reduceMotion}>
-    <SafeAreaView style={[styles.root, { backgroundColor: rootBgColor }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
       {/* Optional Full-Screen Background Media Layer */}
       {resolvedScreen.backgroundMedia && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -704,9 +711,10 @@ function NativeMediaView({
               width: media.size,
               height: media.size,
               borderRadius: Math.round(media.size * 0.28),
-              backgroundColor: theme.surfaceActive,
-              borderColor: theme.primary,
+              backgroundColor: ICON_3D_COLORS[media.name].to,
+              borderColor: `${ICON_3D_COLORS[media.name].edge}73`,
             },
+            gradientStyle(`linear-gradient(135deg, ${ICON_3D_COLORS[media.name].from}, ${ICON_3D_COLORS[media.name].to})`),
           ]}
         >
           <Text style={{ fontSize: Math.round(media.size * 0.5) }}>
@@ -716,23 +724,7 @@ function NativeMediaView({
       );
 
     case 'illustration':
-      return (
-        <View
-          style={[
-            styles.illustrationBox,
-            {
-              height: media.height,
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              borderRadius: theme.radius,
-            },
-          ]}
-        >
-          <Text style={{ color: theme.accent, fontWeight: '600', fontSize: 13 }}>
-            ✦ {media.name.replace('_', ' ')}
-          </Text>
-        </View>
-      );
+      return <Illustration name={media.name} height={media.height} theme={theme} />;
 
     case 'image_url':
       return (
@@ -1928,12 +1920,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-  },
-  illustrationBox: {
-    width: '100%',
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   title: { fontSize: 28, fontWeight: '700', lineHeight: 34 },
   subtitle: { fontSize: 16, lineHeight: 23 },

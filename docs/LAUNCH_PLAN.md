@@ -24,18 +24,17 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #105, CI is green, and production runs API `a8014668` and Studio `af16b630` (everything up to #104, with D1 migrations up to `0013_campaign_names.sql`). Open pull requests: #106 (quiz answers in text) and the release PR #59.
+State on 2026-12-23: `main` is at #59 (the 0.5.0 release of all three npm packages), CI is green, and production runs API `6b88c148` and Studio `35a30374` (everything up to #106, with D1 migrations up to `0013_campaign_names.sql`). In progress: Phase 5.
 
-Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on `main`, but reaches apps only with the next npm release.
+Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **npm release:** PR #59, when the maintainer approves it.
-3. **Phase 5:** original templates.
-4. **Phase 5b, then Phase 6.**
+2. **Phase 5:** original templates. First, phones draw the same gradients and illustrations as Studio.
+3. **Phase 5b, then Phase 6.**
 
-Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, invite emails, and the release.
+Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -98,7 +97,7 @@ Working notes for a new session:
 
 ## Phase 0: Housekeeping ✅
 
-The API was deployed to Cloudflare. `@kopees/*` is on npm through trusted publishing (0.2.0, 0.3.0, 0.4.0), with a GitHub App for the release PR. The `protect-main` ruleset and the 7 required checks are on.
+The API was deployed to Cloudflare. `@kopees/*` is on npm through trusted publishing (0.2.0 to 0.5.0), with a GitHub App for the release PR. The `protect-main` ruleset and the 7 required checks are on.
 
 ## Phase 1: Multi-tenant foundation and security ✅
 
