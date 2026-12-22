@@ -652,7 +652,7 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   - From the top: the workspace switcher, Search (`⌘K`), Overview, Flows (Library, Templates), Campaigns, Analytics (its charts), Connect app, AI & MCP, Settings (its sections). At the bottom: Docs, the interface theme, Collapse and the account.
   - An item shows its pages underneath while one of them is open. A page never has a second navigation of its own for them.
   - 240px wide. It collapses to a 56px rail of icons (remembered per browser), and is a drawer under 860px.
-  - Every item is a link, so it opens in a new tab and shows its address. The open page has `aria-current="page"`, a fill and a blue edge.
+  - Every item is a link, so it opens in a new tab and shows its address. The open page has `aria-current="page"`, a neutral fill and brighter, heavier text. No colored edge or glow.
 - **Addresses (`shell/route.ts`):** going to another page, section, chart or flow is a step that browser Back undoes. Changing the view inside the editor isn't. After a step, focus goes to the page's `<h1>` (`shell/PageTitle.tsx`), which also names the browser tab. Older `page=home` and `page=tests` links still work.
 - **Shortcuts:** Editor `⌥1`, Campaigns `⌥2`, Analytics `⌥3`, Connect app `⌥4`, Settings `⌥5`. The numbers never change. They work on every page, but not while typing.
 - **Left panel (248px by default, 200–420px):** Screens, Layers and Assets tabs (arrow keys move between tabs, and the last tab is remembered), then one search field that filters the open tab by every word typed.

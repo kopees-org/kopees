@@ -93,7 +93,7 @@
 }
 
 .side-item:hover {
-  background: var(--panel-hover);
+  background: var(--panel-elevated);
   color: var(--text);
 }
 
@@ -103,8 +103,7 @@
 }
 
 .side-item[aria-current='page'] {
-  background: var(--panel-elevated);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--panel-hover);
   color: var(--text);
   font-weight: 500;
 }

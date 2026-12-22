@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from './apiConfig';
 import { CampaignPage } from './CampaignPage';
 import { NewCampaignDialog } from './CampaignDialogs';
 import { CAMPAIGN_FILTERS, completionRate, filterCampaigns, isLive, type Campaign, type CampaignFilter } from './campaigns';
 import { toFlowCards, type FlowCard } from './homeCards';
 import { IconPlus } from './icons';
-import { request } from './request';
+import { reasonOf, request } from './request';
 import { formatCount } from './results';
 import { PageTitle } from './shell/PageTitle';
 import { hrefOf, isPlainClick, type Route } from './shell/route';
@@ -13,7 +12,7 @@ import './styles/home-page.css';
 import './styles/campaigns-page.css';
 
 export type CampaignView = Pick<Route, 'campaign' | 'audience' | 'tab'>;
-type Loaded = { status: 'loading' } | { status: 'error' } | { status: 'ok'; campaigns: Campaign[]; cards: FlowCard[] };
+type Loaded = { status: 'loading' } | { status: 'error'; reason: string } | { status: 'ok'; campaigns: Campaign[]; cards: FlowCard[] };
 
 interface CampaignsPageProps {
   view: CampaignView;
@@ -37,11 +36,10 @@ export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged
   const load = useCallback(async () => {
     try {
       await beforeLoad();
-      const [campaigns, drafts] = await Promise.all([request('/v1/studio/campaigns', 'GET'), apiFetch('/v1/studio/drafts')]);
-      if (!drafts.ok) throw new Error();
-      setLoaded({ status: 'ok', campaigns: (campaigns as { campaigns: Campaign[] }).campaigns, cards: toFlowCards(await drafts.json()) });
-    } catch {
-      setLoaded({ status: 'error' });
+      const [campaigns, drafts] = await Promise.all([request('/v1/studio/campaigns', 'GET'), request('/v1/studio/drafts', 'GET')]);
+      setLoaded({ status: 'ok', campaigns: (campaigns as { campaigns: Campaign[] }).campaigns, cards: toFlowCards(drafts) });
+    } catch (err) {
+      setLoaded({ status: 'error', reason: reasonOf(err) });
     }
   }, [beforeLoad]);
   useEffect(() => void load(), [load]);
@@ -78,7 +76,7 @@ export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged
         {loaded.status === 'loading' && <p className="home-note">Loading campaigns…</p>}
         {loaded.status === 'error' && (
           <div className="home-note" role="alert">
-            <p>Couldn’t load the campaigns. Live apps aren’t affected.</p>
+            <p>Couldn’t load the campaigns. {loaded.reason} Live apps aren’t affected.</p>
             <button type="button" className="ghost-btn" onClick={() => void load()}>
               Try again
             </button>
