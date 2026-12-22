@@ -1,14 +1,16 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { MCP_TOOL_DEFINITIONS } from '@kopees/mcp';
+import { LIBRARY_TOOL_NAMES, MCP_TOOL_DEFINITIONS } from '@kopees/mcp';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 
 /**
  * MCP tools the Studio AI agent may not call.
  * - publish_flow_ota changes what live apps show; publishing stays a human action (CLAUDE.md invariant 6).
+ * - the flow library tools would move the agent off the draft its turn started on.
  * - undo/redo would fight the per-turn checkpoint: the person undoes a whole agent turn from Studio.
  */
 export const AGENT_EXCLUDED_TOOLS: ReadonlySet<string> = new Set([
   'publish_flow_ota',
+  ...LIBRARY_TOOL_NAMES,
   'undo_last_change',
   'redo_last_change',
 ]);

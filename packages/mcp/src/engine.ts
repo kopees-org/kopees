@@ -50,6 +50,7 @@ import {
 } from './catalog.js';
 import type {
   AgentActivityEntry,
+  FlowLibraryAdapter,
   McpToolCatalogItem,
   McpToolCategory,
   McpToolExecutionContext,
@@ -245,6 +246,7 @@ export interface McpToolDefinition<TShape extends z.ZodRawShape = z.ZodRawShape>
     args: z.infer<z.ZodObject<TShape>>,
     adapter: WorkspaceAdapter,
     actor: string,
+    library?: FlowLibraryAdapter,
   ) => Promise<{ summary: string; data: unknown; warnings?: string[] }>;
 }
 
@@ -255,8 +257,16 @@ function defineTool<TShape extends z.ZodRawShape>(
 }
 
 // ---------------------------------------------------------------------------
-// Complete Safe Action Tool Suite (35 Tools across 8 Domains)
+// Complete Safe Action Tool Suite (39 Tools across 8 Domains)
 // ---------------------------------------------------------------------------
+
+function requireLibrary(library: FlowLibraryAdapter | undefined): FlowLibraryAdapter {
+  if (!library) throw new Error('This connection works on one flow. Connect to the Kopees API to use the flow library.');
+  return library;
+}
+
+/** Tools about the library itself. The others take an optional `draftId` to pick a flow. */
+export const LIBRARY_TOOL_NAMES: ReadonlySet<string> = new Set(['list_flows', 'create_flow', 'open_flow', 'archive_flow']);
 
 export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   // =========================================================================
@@ -281,6 +291,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         warnings,
         data: {
           revision: snap.revision,
+          ...(snap.draftId ? { draftId: snap.draftId } : {}),
           id: snap.flow.id,
           name: snap.flow.name,
           placement: snap.flow.placement,
@@ -306,6 +317,86 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           })),
         },
       };
+    },
+  }),
+
+  defineTool({
+    name: 'list_flows',
+    title: 'List Flows',
+    category: 'flow',
+    safetyLevel: 'read_only',
+    description:
+      "List the workspace's flows: draftId, name, placement, variantId, published version and share of users (weight), and which one is current. Pass a draftId to any other tool to work on that flow. Archived flows are left out unless includeArchived is true.",
+    inputSchema: z.object({
+      includeArchived: z.boolean().optional().default(false).describe('Also list archived flows'),
+    }),
+    exampleArgs: {},
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, _adapter, _actor, library) => {
+      const flows = (await requireLibrary(library).list()).filter((f) => args.includeArchived || !f.archived);
+      return { summary: `${flows.length} ${flows.length === 1 ? 'flow' : 'flows'} in the workspace`, data: { flows } };
+    },
+  }),
+
+  defineTool({
+    name: 'create_flow',
+    title: 'Create Flow',
+    category: 'flow',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      'Add a flow to the workspace with its own draft: blank, or a copy of another flow (copyOf). Other flows and what live apps show are unchanged. It becomes the current flow unless open is false.',
+    inputSchema: z.object({
+      name: z.string().trim().min(1).max(100).optional().describe('Human-readable flow name'),
+      placement: z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .optional()
+        .describe("SDK placement key. Defaults to the copied or current flow's, so the two can be compared"),
+      copyOf: z.string().min(1).optional().describe('draftId of the flow to duplicate'),
+      open: z.boolean().optional().default(true).describe('Make it the current flow in Studio and for later tool calls'),
+    }),
+    exampleArgs: { name: 'Short welcome', open: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async (args, _adapter, actor, library) => {
+      const flow = await requireLibrary(library).create({ ...args, actor });
+      return { summary: `Created "${flow.name}" on "${flow.placement}" (${flow.variantId})`, data: flow };
+    },
+  }),
+
+  defineTool({
+    name: 'open_flow',
+    title: 'Open Flow',
+    category: 'flow',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      'Make a flow current: Studio shows it, and tools called without a draftId work on it. Does not change what live apps show.',
+    inputSchema: z.object({ draftId: z.string().min(1).describe('draftId from list_flows') }),
+    exampleArgs: { draftId: 'main' },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, _adapter, actor, library) => {
+      const flow = await requireLibrary(library).open(args.draftId, actor);
+      return { summary: `Opened "${flow.name}"`, data: flow };
+    },
+  }),
+
+  defineTool({
+    name: 'archive_flow',
+    title: 'Archive or Restore Flow',
+    category: 'flow',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      "Hide a flow from the workspace's list, or bring it back with archived: false. Nothing is deleted. The current flow and flows that apps are showing can't be archived.",
+    inputSchema: z.object({
+      draftId: z.string().min(1).describe('draftId from list_flows'),
+      archived: z.boolean().optional().default(true).describe('false restores the flow'),
+    }),
+    exampleArgs: { draftId: 'flow_1a2b3c4d5e6f' },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, _adapter, _actor, library) => {
+      const flow = await requireLibrary(library).setArchived(args.draftId, args.archived);
+      return { summary: `${args.archived ? 'Archived' : 'Restored'} "${flow.name}"`, data: flow };
     },
   }),
 
@@ -364,7 +455,13 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     exampleArgs: { template: 'creator_pro', openInStudio: true },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     handler: async (args, adapter, actor) => {
-      const nextFlow = validateFlowOrThrow(buildFlowTemplate(args.template as FlowTemplateKey));
+      const { placement, variantId } = (await adapter.getSnapshot()).flow;
+      // Only the content changes: the flow keeps its slot, so publishing can't replace another flow.
+      const nextFlow = validateFlowOrThrow({
+        ...buildFlowTemplate(args.template as FlowTemplateKey),
+        placement,
+        variantId,
+      });
       const entry = nextFlow.screens.find((s) => s.id === nextFlow.entryScreenId) ?? nextFlow.screens[0]!;
       const updated = await adapter.commitFlow(nextFlow, {
         summary: `Loaded "${nextFlow.name}" template (${nextFlow.screens.length} screens)`,
@@ -1915,6 +2012,17 @@ export async function executeMcpTool(
   adapter: WorkspaceAdapter,
   context: McpToolExecutionContext = {},
 ): Promise<McpToolExecutionResult> {
+  const draftId = (rawArgs as { draftId?: unknown } | null | undefined)?.draftId;
+  if (draftId !== undefined && !LIBRARY_TOOL_NAMES.has(toolName)) {
+    try {
+      if (typeof draftId !== 'string') throw new Error('"draftId" must be a string from list_flows');
+      adapter = await requireLibrary(context.library).draft(draftId);
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      const { revision } = await adapter.getSnapshot();
+      return { ok: false, tool: toolName, summary: `Blocked ${toolName}: ${error}`, error, revision };
+    }
+  }
   const startedAt = Date.now();
   const actor = context.actor ?? 'mcp-agent';
   const tool = TOOL_MAP.get(toolName);
@@ -1958,7 +2066,7 @@ export async function executeMcpTool(
   }
 
   try {
-    const result = await tool.handler(parsedInput.data, adapter, actor);
+    const result = await tool.handler(parsedInput.data, adapter, actor, context.library);
     const latestSnap = await adapter.getSnapshot();
     const entry: AgentActivityEntry = {
       id: `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,

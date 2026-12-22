@@ -53,6 +53,8 @@ export interface WorkspaceCheckpoint {
  * and external MCP Agents (Streamable HTTP + Stdio Bridge).
  */
 export class LiveWorkspaceService implements WorkspaceAdapter {
+  /** This draft's id in the workspace's flow library (set by FlowLibrary). */
+  draftId?: string;
   private past: Flow[] = [];
   private present: Flow;
   private future: Flow[] = [];
@@ -93,9 +95,11 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
 
   subscribe(listener: WorkspaceListener): () => void {
     this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return () => this.unsubscribe(listener);
+  }
+
+  unsubscribe(listener: WorkspaceListener): void {
+    this.listeners.delete(listener);
   }
 
   /** Persistence hook: called after every state mutation (not counted as a connected Studio). */
@@ -131,6 +135,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
 
   async getSnapshot(): Promise<WorkspaceSnapshot> {
     return {
+      ...(this.draftId ? { draftId: this.draftId } : {}),
       flow: structuredClone(this.present),
       revision: this.revision,
       studioState: structuredClone(this.studioState),

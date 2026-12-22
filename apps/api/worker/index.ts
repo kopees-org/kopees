@@ -43,6 +43,7 @@ import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepositoryState } from '../src/store.js';
+import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
 
@@ -253,14 +254,17 @@ export class KopeesHub extends DurableObject<Env> {
       writeJson('placements', repo.exportState().placements);
     }
 
-    const wsState = readJson<LiveWorkspaceState>('workspace');
-    const workspace = new LiveWorkspaceService(repo, undefined, wsState);
-    workspace.setChangeHandler(() => {
-      const state = workspace.exportState();
-      writeJson('workspace', { ...state, past: state.past.slice(-PERSISTED_HISTORY) });
+    // The first draft keeps the key it had when a workspace held a single one.
+    const draftKey = (id: string) => (id === MAIN_DRAFT_ID ? 'workspace' : `draft:${id}`);
+    const main = new LiveWorkspaceService(repo, undefined, readJson<LiveWorkspaceState>(draftKey(MAIN_DRAFT_ID)));
+    const flows = new FlowLibrary(repo, main, {
+      readIndex: () => readJson<FlowLibraryIndex>('drafts'),
+      writeIndex: (index) => writeJson('drafts', index),
+      readDraft: (id) => readJson<LiveWorkspaceState>(draftKey(id)),
+      writeDraft: (id, state) => writeJson(draftKey(id), { ...state, past: state.past.slice(-PERSISTED_HISTORY) }),
     });
 
-    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: repo, defaultLive: workspace });
+    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: repo, defaultFlows: flows });
     this.keys = this.env.DB ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(this.env.DB)), this.env.FLOWS) : undefined;
     this.app = createApiApp({
       router: this.router,

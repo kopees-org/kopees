@@ -89,6 +89,7 @@ import {
   getDevicePreset,
   type PreviewPlatform,
 } from './devices';
+import { draftPath, isOtherDraft } from './draftSync';
 import { FlowCanvas, type FlowMapEdgeContext } from './FlowCanvas';
 import {
   IconAlert,
@@ -346,6 +347,8 @@ export function App() {
   const [mcpActivity, setMcpActivity] = useState<AgentActivityEntry[]>([]);
 
   const suppressOutboundRef = useRef<boolean>(false);
+  /** The flow on the canvas, as the server names it. Edits are sent to this draft. */
+  const draftIdRef = useRef<string | null>(null);
   const suppressTimerRef = useRef<number | null>(null);
   const agentTurnActiveRef = useRef<boolean>(false);
   const lastRemoteRevisionRef = useRef<number>(0);
@@ -470,7 +473,7 @@ export function App() {
         const before = structuredClone(h.present);
         // The agent reads the server's draft: send the latest canvas edits first.
         try {
-          const res = await apiFetch('/v1/workspace', {
+          const res = await apiFetch(draftPath('/v1/workspace', draftIdRef.current), {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -632,11 +635,15 @@ export function App() {
         const snap = JSON.parse((ev as MessageEvent<string>).data) as WorkspaceSnapshot;
         if (snap.activity) setMcpActivity(snap.activity);
         if (agentTurnActiveRef.current) return;
+        // Another flow was opened while this Studio was disconnected: show it with a fresh history.
+        const switched = isOtherDraft(draftIdRef.current, snap.draftId);
+        if (switched) lastRemoteRevisionRef.current = 0;
+        draftIdRef.current = snap.draftId ?? null;
         // Only adopt remote snapshot on connect/reconnect if server has a newer revision.
-        if (snap.revision > 1 && snap.revision > lastRemoteRevisionRef.current && snap.flow) {
+        if ((switched || snap.revision > 1) && snap.revision > lastRemoteRevisionRef.current && snap.flow) {
           lastRemoteRevisionRef.current = snap.revision;
           suppressOutbound(450);
-          setHistory((h) => ({ ...h, present: snap.flow }));
+          setHistory((h) => (switched ? { past: [], present: snap.flow, future: [] } : { ...h, present: snap.flow }));
           if (snap.studioState?.selectedScreenId) {
             setSelectedScreenId(snap.studioState.selectedScreenId);
           }
@@ -660,11 +667,15 @@ export function App() {
         }
         // Studio agent edits arrive in-band on /v1/agent/chat; skip duplicate/stale SSE frames.
         if (agentTurnActiveRef.current && payload.actor === 'studio-agent') return;
+        // Revisions and undo history belong to one flow, so opening another starts over.
+        const switched = isOtherDraft(draftIdRef.current, payload.snapshot.draftId);
+        if (switched) lastRemoteRevisionRef.current = 0;
         if (payload.snapshot.revision <= lastRemoteRevisionRef.current) return;
+        draftIdRef.current = payload.snapshot.draftId ?? null;
         lastRemoteRevisionRef.current = payload.snapshot.revision;
         suppressOutbound(450);
         setHistory((h) => ({
-          past: [...h.past.slice(-49), h.present],
+          past: switched ? [] : [...h.past.slice(-49), h.present],
           present: payload.snapshot.flow,
           future: [],
         }));
@@ -677,7 +688,7 @@ export function App() {
         // The Agent tab shows its own steps; other MCP clients get a toast.
         if (payload.actor !== 'studio-agent') {
           setToast({
-            kind: 'undo',
+            kind: switched ? 'ok' : 'undo',
             msg: `MCP (${payload.actor}): ${payload.summary}`,
           });
         }
@@ -729,9 +740,10 @@ export function App() {
   // Never fires while an AI agent turn is active (otherwise stale canvas state could clobber it).
   useEffect(() => {
     if (!mcpLiveConnected || suppressOutboundRef.current || agentTurnActiveRef.current) return;
+    const draftId = draftIdRef.current;
     const timer = window.setTimeout(() => {
       if (suppressOutboundRef.current || agentTurnActiveRef.current) return;
-      void apiFetch('/v1/workspace', {
+      void apiFetch(draftPath('/v1/workspace', draftId), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

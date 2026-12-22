@@ -7,21 +7,26 @@ import {
   SCREEN_TEMPLATE_LIST,
   executeMcpTool,
   generateReactNativeCode,
+  LIBRARY_TOOL_NAMES,
+  type FlowLibraryAdapter,
   type WorkspaceAdapter,
 } from './engine.js';
 
 export interface CreateMcpServerOptions {
   adapter: WorkspaceAdapter;
   actorName?: string;
+  /** The workspace's flows. Adds an optional `draftId` to every tool. */
+  library?: FlowLibraryAdapter;
 }
 
 /**
  * Creates a fully configured, spec-compliant Kopees MCP Server using the
- * official @modelcontextprotocol/sdk with 35 safe tools, 7 live resources,
+ * official @modelcontextprotocol/sdk with 39 safe tools, 7 live resources,
  * and 4 guided agent prompts.
  */
 export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServer {
-  const { adapter, actorName = 'mcp-client' } = options;
+  const { adapter, actorName = 'mcp-client', library } = options;
+  const draftId = z.string().optional().describe('Flow to work on (draftId from list_flows). Defaults to the current flow');
 
   const server = new McpServer(
     {
@@ -35,12 +40,12 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
         prompts: {},
       },
       instructions:
-        'Kopees MCP Server gives AI agents full, safe control over mobile SDUI onboarding flows—Design, Prototype, Branching, Theme, Layers, Elements, Screens, Flow Map Sticky Notes, Live Studio Preview, Validation, Analytics, and React Native SDK Code. Every edit validates atomically against FlowSchema and pushes an Undo snapshot. Publishing OTA requires explicit confirm: true.',
+        'Kopees MCP Server gives AI agents full, safe control over mobile SDUI onboarding flows—Design, Prototype, Branching, Theme, Layers, Elements, Screens, Flow Map Sticky Notes, Live Studio Preview, Validation, Analytics, and React Native SDK Code. A workspace holds many flows: list_flows shows them, and tools work on the current one unless you pass a draftId. Every edit validates atomically against FlowSchema and pushes an Undo snapshot. Publishing OTA requires explicit confirm: true.',
     },
   );
 
   // -------------------------------------------------------------------------
-  // 1. Register all 35 Safe Action Tools
+  // 1. Register all 39 Safe Action Tools
   // -------------------------------------------------------------------------
   for (const tool of MCP_TOOL_DEFINITIONS) {
     server.registerTool(
@@ -48,11 +53,11 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.inputSchema.shape,
+        inputSchema: library && !LIBRARY_TOOL_NAMES.has(tool.name) ? { ...tool.inputSchema.shape, draftId } : tool.inputSchema.shape,
         annotations: tool.annotations,
       },
       async (args) => {
-        const result = await executeMcpTool(tool.name, args, adapter, { actor: actorName });
+        const result = await executeMcpTool(tool.name, args, adapter, { actor: actorName, library });
         if (!result.ok) {
           return {
             isError: true,

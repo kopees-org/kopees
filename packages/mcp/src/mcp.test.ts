@@ -9,8 +9,8 @@ import {
 } from './index.js';
 
 describe('@kopees/mcp safe action engine', () => {
-  it('exposes 35 well-typed tools across all Kopees domains', () => {
-    expect(MCP_TOOL_CATALOG.length).toBe(35);
+  it('exposes 39 well-typed tools across all Kopees domains', () => {
+    expect(MCP_TOOL_CATALOG.length).toBe(39);
     const names = new Set(MCP_TOOL_CATALOG.map((t) => t.name));
     expect(names.size).toBe(MCP_TOOL_CATALOG.length);
   });
@@ -277,7 +277,7 @@ describe('@kopees/mcp safe action engine', () => {
 
     try {
       const tools = await client.listTools();
-      expect(tools.tools.length).toBe(35);
+      expect(tools.tools.length).toBe(39);
       expect(tools.tools.some((t) => t.name === 'apply_theme_preset')).toBe(true);
 
       const callRes = await client.callTool({

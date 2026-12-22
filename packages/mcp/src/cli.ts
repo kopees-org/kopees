@@ -60,6 +60,7 @@ Environment: KOPEES_API_URL, KOPEES_API_KEY, KOPEES_MCP_ACTOR
 
   const server = createKopeesMcpServer({
     adapter,
+    library: adapter.library,
     actorName: opts.actorName,
   });
 

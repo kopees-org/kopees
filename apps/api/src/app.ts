@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
+import { z } from 'zod';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
   AnalyticsBatchSchema,
@@ -37,12 +38,13 @@ import {
   type AgentHistoryMessage,
   type AgentServices,
 } from './agent/index.js';
+import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { identifySdkClient, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
-import { LiveWorkspaceService } from './workspace.js';
+import type { LiveWorkspaceService, WorkspaceEvent } from './workspace.js';
 
 export interface ApiOptions {
   /** Repository of the `default` workspace. Ignored when `router` is given. */
@@ -97,7 +99,7 @@ function extractApiKey(c: Context): string {
 }
 
 type ResolvedCaller = Extract<Caller, { ok: true }>;
-type AppEnv = { Variables: { caller: ResolvedCaller; ws: WorkspaceServices } };
+type AppEnv = { Variables: { caller: ResolvedCaller; ws: WorkspaceServices; draft?: LiveWorkspaceService } };
 
 /** Write requests larger than this are rejected (flows are typically 10–200 kB). */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -205,6 +207,25 @@ function canWrite(caller: ResolvedCaller): boolean {
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const KEY_KINDS: readonly ApiKeyKind[] = ['secret', 'publishable'];
+
+const DraftName = z.string().trim().min(1).max(100);
+const DraftActor = z.string().max(80).optional();
+const CreateDraftBody = z.object({
+  name: DraftName.optional(),
+  placement: z.string().trim().min(1).max(64).optional(),
+  copyOf: z.string().max(400).optional(),
+  flow: FlowSchema.optional(),
+  open: z.boolean().optional(),
+  actor: DraftActor,
+});
+const UpdateDraftBody = z
+  .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
+  .refine((b) => b.name !== undefined || b.archived !== undefined);
+
+function libraryError(c: Context, err: unknown): Response {
+  if (err instanceof FlowLibraryError) return c.json({ error: err.message }, err.status);
+  throw err;
+}
 
 export function createApiApp(options: ApiOptions = {}) {
   const router =
@@ -344,15 +365,31 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
-  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute']) {
-    app.use(path, onlyMethods(['POST', 'PUT', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*']) {
+    app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
   }
 
   if (options.auth && sessions) registerAuthRoutes(app, options.auth, sessions);
 
+  /** The draft a request works on: `?draft=<id>`, or the workspace's current flow. */
+  const draftOf = (c: Context<AppEnv>): LiveWorkspaceService => c.get('draft') ?? c.get('ws').live;
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/agent/chat']) {
+    app.use(path, async (c, next) => {
+      const id = c.req.query('draft');
+      if (id) {
+        try {
+          c.set('draft', await c.get('ws').flows.draft(id));
+        } catch (err) {
+          return libraryError(c, err);
+        }
+      }
+      return next();
+    });
+  }
+
   // Healthcheck
   app.get('/health', async (c) => {
-    const workspace = (await router.get(primaryWorkspaceId)).live;
+    const workspace = (await router.get(primaryWorkspaceId)).flows;
     return c.json({
       ok: true,
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -371,7 +408,7 @@ export function createApiApp(options: ApiOptions = {}) {
   // Connects directly with Claude Code, Codex, Antigravity, Cursor, Windsurf & VS Code
   // -------------------------------------------------------------------------
   app.get('/mcp', (c) => {
-    const workspace = c.get('ws').live;
+    const workspace = c.get('ws').flows;
     const accept = c.req.header('Accept') ?? '';
     if (!accept.includes('text/event-stream')) {
       return c.json({
@@ -398,7 +435,8 @@ export function createApiApp(options: ApiOptions = {}) {
       enableJsonResponse: true,
     });
     const mcpServer = createKopeesMcpServer({
-      adapter: c.get('ws').live,
+      adapter: draftOf(c),
+      library: c.get('ws').flows,
       actorName: actorHeader,
     });
 
@@ -417,8 +455,8 @@ export function createApiApp(options: ApiOptions = {}) {
   // MCP Tool Catalog & Direct Playground Execution Routes
   // -------------------------------------------------------------------------
   app.get('/v1/mcp/tools', async (c) => {
-    const workspace = c.get('ws').live;
-    const snapshot = await workspace.getSnapshot();
+    const workspace = c.get('ws').flows;
+    const snapshot = await workspace.current.getSnapshot();
     return c.json({
       server: {
         name: MCP_SERVER_NAME,
@@ -444,7 +482,8 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'Missing required "tool" name' }, 400);
     }
 
-    const result = await executeMcpTool(body.tool, body.args ?? {}, c.get('ws').live, {
+    const result = await executeMcpTool(body.tool, body.args ?? {}, draftOf(c), {
+      library: c.get('ws').flows,
       actor: body.actor ?? 'mcp-playground',
     });
     return c.json(result, result.ok ? 200 : 400);
@@ -516,6 +555,8 @@ export function createApiApp(options: ApiOptions = {}) {
       );
     }
     agentBusy.add(ws.id);
+    const draft = draftOf(c);
+    const release = ws.flows.hold();
 
     const encoder = new TextEncoder();
     const disconnect = new AbortController();
@@ -527,7 +568,7 @@ export function createApiApp(options: ApiOptions = {}) {
         try {
           const done = await runAgentTurn({
             model: agent.model,
-            workspace: ws.live,
+            workspace: draft,
             message,
             history,
             attachments: attachments.attachments,
@@ -547,6 +588,7 @@ export function createApiApp(options: ApiOptions = {}) {
           console.error('Agent turn failed', err);
         } finally {
           agentBusy.delete(ws.id);
+          release();
           try {
             controller.close();
           } catch {
@@ -574,7 +616,7 @@ export function createApiApp(options: ApiOptions = {}) {
   // Live Studio Workspace Sync & Real-Time SSE Bridge (/v1/workspace/*)
   // -------------------------------------------------------------------------
   app.get('/v1/workspace', async (c) => {
-    return c.json(await c.get('ws').live.getSnapshot());
+    return c.json(await draftOf(c).getSnapshot());
   });
 
   app.put('/v1/workspace', async (c) => {
@@ -597,7 +639,7 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'Invalid flow schema', issues: parsed.error.flatten() }, 400);
     }
 
-    const snapshot = await c.get('ws').live.syncFlow(parsed.data, {
+    const snapshot = await draftOf(c).syncFlow(parsed.data, {
       source: body.source ?? (body.actor === 'studio' ? 'studio' : 'mcp'),
       actor: body.actor ?? 'studio',
       summary: body.summary ?? 'Synced flow',
@@ -619,7 +661,7 @@ export function createApiApp(options: ApiOptions = {}) {
     } catch {
       return c.json({ error: 'Invalid JSON body' }, 400);
     }
-    const snapshot = await c.get('ws').live.updateStudioState(body.studioState ?? {}, {
+    const snapshot = await draftOf(c).updateStudioState(body.studioState ?? {}, {
       summary: body.summary,
       actor: body.actor,
       source: body.source ?? (body.actor === 'studio' ? 'studio' : 'mcp'),
@@ -629,12 +671,12 @@ export function createApiApp(options: ApiOptions = {}) {
 
   app.post('/v1/workspace/undo', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { actor?: string };
-    return c.json(await c.get('ws').live.undo(body.actor ?? 'mcp-agent'));
+    return c.json(await draftOf(c).undo(body.actor ?? 'mcp-agent'));
   });
 
   app.post('/v1/workspace/redo', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { actor?: string };
-    return c.json(await c.get('ws').live.redo(body.actor ?? 'mcp-agent'));
+    return c.json(await draftOf(c).redo(body.actor ?? 'mcp-agent'));
   });
 
   app.post('/v1/workspace/activity', async (c) => {
@@ -644,17 +686,19 @@ export function createApiApp(options: ApiOptions = {}) {
     } catch {
       return c.json({ error: 'Invalid JSON body' }, 400);
     }
-    await c.get('ws').live.recordActivity(entry);
+    await draftOf(c).recordActivity(entry);
     return c.json({ ok: true }, 201);
   });
 
   app.get('/v1/workspace/events', async (c) => {
-    const workspace = c.get('ws').live;
+    const flows = c.get('ws').flows;
+    // A named draft streams that flow. Otherwise the stream follows whichever flow is current.
+    const named = c.get('draft');
     const encoder = new TextEncoder();
     let unsubscribe: (() => void) | null = null;
     let keepAlive: ReturnType<typeof setInterval> | null = null;
 
-    const initialSnapshot = await workspace.getSnapshot();
+    const initialSnapshot = await draftOf(c).getSnapshot();
 
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -665,13 +709,14 @@ export function createApiApp(options: ApiOptions = {}) {
 
         sendEvent('workspace_snapshot', initialSnapshot);
 
-        unsubscribe = workspace.subscribe((evt) => {
+        const listener = (evt: WorkspaceEvent) => {
           try {
             sendEvent(evt.type, evt);
           } catch {
             // Stream already closed
           }
-        });
+        };
+        unsubscribe = named ? named.subscribe(listener) : flows.followCurrent(listener);
 
         keepAlive = setInterval(() => {
           try {
@@ -813,6 +858,47 @@ export function createApiApp(options: ApiOptions = {}) {
     }
     callers.forget(record.prefix);
     return c.json({ revoked: true, id });
+  });
+
+  // -------------------------------------------------------------------------
+  // Flow library (/v1/studio/drafts): every flow of the workspace, each with its own draft
+  // -------------------------------------------------------------------------
+  app.get('/v1/studio/drafts', async (c) => c.json({ drafts: await c.get('ws').flows.listWithFlows() }));
+
+  app.post('/v1/studio/drafts', async (c) => {
+    const parsed = CreateDraftBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid flow', issues: parsed.error.flatten() }, 400);
+    try {
+      return c.json({ draft: await c.get('ws').flows.create(parsed.data) }, 201);
+    } catch (err) {
+      return libraryError(c, err);
+    }
+  });
+
+  app.patch('/v1/studio/drafts/:id', async (c) => {
+    const parsed = UpdateDraftBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send a "name", "archived", or both', issues: parsed.error.flatten() }, 400);
+    const { name, archived, actor } = parsed.data;
+    const flows = c.get('ws').flows;
+    const id = c.req.param('id');
+    try {
+      // Archiving can be refused, so it goes first: a refusal changes nothing.
+      if (archived !== undefined) await flows.setArchived(id, archived);
+      if (name !== undefined) await flows.rename(id, name, actor);
+      return c.json({ draft: (await flows.list()).find((d) => d.draftId === id) });
+    } catch (err) {
+      return libraryError(c, err);
+    }
+  });
+
+  app.post('/v1/studio/drafts/:id/open', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { actor?: unknown } | null;
+    try {
+      const draft = await c.get('ws').flows.open(c.req.param('id'), typeof body?.actor === 'string' ? body.actor : 'studio');
+      return c.json({ draft });
+    } catch (err) {
+      return libraryError(c, err);
+    }
   });
 
   /**

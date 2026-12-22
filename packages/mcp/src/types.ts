@@ -51,6 +51,8 @@ export interface AgentActivityEntry {
 }
 
 export interface WorkspaceSnapshot {
+  /** Which of the workspace's flows this is (see FlowLibraryAdapter). Absent on single-flow adapters. */
+  draftId?: string;
   flow: Flow;
   revision: number;
   studioState: StudioViewState;
@@ -62,6 +64,8 @@ export interface WorkspaceSnapshot {
 
 export interface McpToolExecutionContext {
   actor?: string;
+  /** The workspace's flows. Without it, tools work on the adapter's one flow. */
+  library?: FlowLibraryAdapter;
 }
 
 export interface McpToolExecutionResult {
@@ -129,6 +133,44 @@ export interface WorkspaceAdapter {
   getAnalytics(placement: string): Promise<VariantFunnelSummary[]>;
   listPlacements(): Promise<PlacementSummary[]>;
   recordActivity(entry: AgentActivityEntry): Promise<void>;
+}
+
+/** One flow of a workspace. `draftId` names its draft; it isn't the `id` inside the flow JSON. */
+export interface FlowDraftSummary {
+  draftId: string;
+  name: string;
+  placement: string;
+  variantId: string;
+  screenCount: number;
+  /** The flow tools and Studio work on when no draftId is given. */
+  current: boolean;
+  archived: boolean;
+  updatedAt: string | null;
+  /** The published version and its share of the placement's users, or null if never published. */
+  published: { version: number; weight: number; updatedAt?: string } | null;
+}
+
+export interface CreateDraftInput {
+  name?: string;
+  /** Defaults to the copied flow's placement, or the current flow's. */
+  placement?: string;
+  /** Start from this flow's draft. */
+  copyOf?: string;
+  /** Start from this flow. Without `flow` or `copyOf` the new flow is blank. */
+  flow?: Flow;
+  /** Make it the current flow. */
+  open?: boolean;
+  actor?: string;
+}
+
+/** A workspace's flows, each with its own draft and undo history. */
+export interface FlowLibraryAdapter {
+  list(): Promise<FlowDraftSummary[]>;
+  create(input: CreateDraftInput): Promise<FlowDraftSummary>;
+  open(draftId: string, actor?: string): Promise<FlowDraftSummary>;
+  setArchived(draftId: string, archived: boolean): Promise<FlowDraftSummary>;
+  /** The adapter for one flow's draft. Rejects when there's no such flow. */
+  draft(draftId: string): Promise<WorkspaceAdapter>;
 }
 
 export interface McpToolCatalogItem {

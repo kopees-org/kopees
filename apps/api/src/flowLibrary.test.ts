@@ -1,0 +1,206 @@
+import { DEMO_FLOW, type Flow } from '@kopees/core';
+import { HttpBridgeWorkspaceAdapter, executeMcpTool } from '@kopees/mcp';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApiApp } from './app.js';
+import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from './flowLibrary.js';
+import { InMemoryFlowRepository } from './store.js';
+import { LiveWorkspaceService, type LiveWorkspaceState, type WorkspaceEvent } from './workspace.js';
+
+const flow = (patch: Partial<Flow>): Flow => ({ ...structuredClone(DEMO_FLOW), ...patch });
+
+/** Draft storage that round-trips through JSON, like the Durable Object's. */
+function jsonStorage(rows = new Map<string, string>()) {
+  const read = <T>(key: string) => (rows.has(key) ? (JSON.parse(rows.get(key)!) as T) : undefined);
+  return {
+    rows,
+    readIndex: () => read<FlowLibraryIndex>('index'),
+    writeIndex: (index: FlowLibraryIndex) => void rows.set('index', JSON.stringify(index)),
+    readDraft: (id: string) => read<LiveWorkspaceState>(id),
+    writeDraft: (id: string, state: LiveWorkspaceState) => void rows.set(id, JSON.stringify(state)),
+  };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('FlowLibrary', () => {
+  it('upgrades a single-draft workspace: the draft, its undo history and published flows carry over', async () => {
+    const repo = new InMemoryFlowRepository();
+    await repo.saveFlow('tour', flow({ placement: 'tour', name: 'Tour' }));
+    const old = new LiveWorkspaceService(repo);
+    await old.syncFlow(flow({ name: 'Edited before the upgrade' }), { source: 'studio' });
+    const saved = JSON.parse(JSON.stringify(old.exportState())) as LiveWorkspaceState;
+
+    const library = new FlowLibrary(repo, new LiveWorkspaceService(repo, undefined, saved), jsonStorage());
+    expect((await library.list()).map((d) => [d.name, d.current, d.published?.weight])).toEqual([
+      ['Edited before the upgrade', true, 100],
+      ['Tour', false, 100],
+    ]);
+    const { changed, snapshot } = await library.current.undo();
+    expect(changed).toBe(true);
+    expect(snapshot.flow.name).toBe(DEMO_FLOW.name);
+    expect(await repo.listPlacements()).toHaveLength(2);
+    expect(await library.list()).toHaveLength(2); // Listing again adds nothing.
+  });
+
+  it('gives each flow its own draft and undo history', async () => {
+    const library = new FlowLibrary(new InMemoryFlowRepository());
+    const { draftId } = await library.create({ name: 'Second' });
+    const second = await library.draft(draftId);
+    await second.commitFlow({ ...(await second.getSnapshot()).flow, name: 'Second, edited' }, { summary: 'edit' });
+
+    expect((await library.current.getSnapshot()).flow.name).toBe(DEMO_FLOW.name);
+    expect((await library.current.undo()).changed).toBe(false);
+    expect((await second.undo()).snapshot.flow.name).toBe('Second');
+  });
+
+  it('gives new flows and copies their own slot on the placement', async () => {
+    const library = new FlowLibrary(new InMemoryFlowRepository());
+    const blank = await library.create();
+    const copy = await library.create({ copyOf: MAIN_DRAFT_ID });
+    const elsewhere = await library.create({ placement: 'tour' });
+    expect([blank, copy, elsewhere].map((d) => [d.placement, d.variantId])).toEqual([
+      [DEMO_FLOW.placement, 'flow_2'],
+      [DEMO_FLOW.placement, 'flow_3'],
+      ['tour', 'control'],
+    ]);
+    expect(copy).toMatchObject({ name: `${DEMO_FLOW.name} copy`, screenCount: DEMO_FLOW.screens.length, published: null });
+  });
+
+  it('publishing a second flow sends it no users, and republishing keeps the share', async () => {
+    const repo = new InMemoryFlowRepository();
+    const library = new FlowLibrary(repo);
+    const { draftId } = await library.create({ name: 'Second' });
+    const second = await library.draft(draftId);
+    await second.publishOta((await second.getSnapshot()).flow, DEMO_FLOW.placement);
+    await library.current.publishOta((await library.current.getSnapshot()).flow, DEMO_FLOW.placement);
+    expect((await repo.getPlacement(DEMO_FLOW.placement))!.variants.map((v) => v.weight)).toEqual([100, 0]);
+  });
+
+  it('survives a restart, including the current flow, archived flows and undo', async () => {
+    const repo = new InMemoryFlowRepository();
+    const storage = jsonStorage();
+    const before = new FlowLibrary(repo, undefined, storage);
+    const kept = await before.create({ name: 'Kept', open: true });
+    const hidden = await before.create({ name: 'Hidden' });
+    await before.rename(kept.draftId, 'Renamed');
+    await before.setArchived(hidden.draftId, true);
+
+    const after = new FlowLibrary(repo, undefined, jsonStorage(storage.rows));
+    const list = await after.list();
+    expect(list[0]).toMatchObject({ draftId: kept.draftId, name: 'Renamed', current: true });
+    expect(list.find((d) => d.archived)?.draftId).toBe(hidden.draftId);
+    expect((await after.current.undo()).snapshot.flow.name).toBe('Kept');
+  });
+
+  it("won't archive the open flow or one apps are showing, and restores archived ones", async () => {
+    const library = new FlowLibrary(new InMemoryFlowRepository());
+    await expect(library.setArchived(MAIN_DRAFT_ID, true)).rejects.toThrow('open');
+    const { draftId } = await library.create({ open: true });
+    await expect(library.setArchived(MAIN_DRAFT_ID, true)).rejects.toThrow('Apps are showing');
+    await library.open(MAIN_DRAFT_ID);
+    await library.setArchived(draftId, true);
+    await expect(library.open(draftId)).rejects.toThrow('archived');
+    expect((await library.setArchived(draftId, false)).archived).toBe(false);
+  });
+
+  it('moves followers to the opened flow, and stays put during an agent turn', async () => {
+    const library = new FlowLibrary(new InMemoryFlowRepository());
+    const seen: Array<string | undefined> = [];
+    const stop = library.followCurrent((e: WorkspaceEvent) => {
+      if (e.type === 'workspace_updated') seen.push(e.snapshot.draftId);
+    });
+    const { draftId } = await library.create();
+    const release = library.hold();
+    await expect(library.open(draftId)).rejects.toThrow('agent');
+    release();
+    await library.open(draftId);
+    await library.rename(MAIN_DRAFT_ID, 'Not followed any more');
+    await library.rename(draftId, 'Followed');
+    expect(seen).toEqual([draftId, draftId]);
+    expect(library.getSubscriberCount()).toBe(1);
+    stop();
+    expect(library.getSubscriberCount()).toBe(0);
+  });
+});
+
+describe('flow library routes and tools', () => {
+  const setup = () => {
+    const app = createApiApp({ studioApiKey: 'k', requireAuth: true });
+    const call = async (path: string, method = 'GET', body?: unknown) => {
+      const res = await app.request(path, {
+        method,
+        headers: { 'X-API-Key': 'k', 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    return { app, call };
+  };
+
+  it('needs the workspace key', async () => {
+    const { app } = setup();
+    expect((await app.request('/v1/studio/drafts')).status).toBe(401);
+    expect((await app.request('/v1/studio/drafts', { method: 'POST', body: '{}' })).status).toBe(401);
+  });
+
+  it('creates, renames, opens and archives over HTTP', async () => {
+    const { call } = setup();
+    const created = await call('/v1/studio/drafts', 'POST', { name: 'Second' });
+    expect(created.status).toBe(201);
+    const path = `/v1/studio/drafts/${created.json.draft.draftId}`;
+    expect((await call(path, 'PATCH', { name: 'Renamed' })).json.draft.name).toBe('Renamed');
+    expect((await call(`${path}/open`, 'POST')).json.draft.current).toBe(true);
+    expect((await call('/v1/workspace')).json.flow.name).toBe('Renamed');
+    expect((await call(path, 'PATCH', { archived: true, name: 'No' })).status).toBe(409);
+    const { drafts } = (await call('/v1/studio/drafts')).json;
+    expect(drafts.map((d: any) => [d.name, d.flow.name])).toEqual([
+      ['Renamed', 'Renamed'],
+      [DEMO_FLOW.name, DEMO_FLOW.name],
+    ]);
+    expect((await call(path, 'PATCH', {})).status).toBe(400);
+    expect((await call('/v1/studio/drafts', 'POST', { flow: { nope: 1 } })).status).toBe(400);
+    expect((await call('/v1/studio/drafts/nope/open', 'POST')).status).toBe(404);
+  });
+
+  it('edits the named draft and leaves the current one alone', async () => {
+    const { call } = setup();
+    const { draftId } = (await call('/v1/studio/drafts', 'POST', {})).json.draft;
+    const put = await call(`/v1/workspace?draft=${draftId}`, 'PUT', { flow: flow({ name: 'Named' }) });
+    expect(put.json).toMatchObject({ draftId, flow: { name: 'Named' } });
+    expect((await call('/v1/workspace')).json).toMatchObject({ draftId: MAIN_DRAFT_ID, flow: { name: DEMO_FLOW.name } });
+    expect((await call('/v1/workspace?draft=nope')).status).toBe(404);
+  });
+
+  it('lets MCP tools work on a named flow', async () => {
+    const { call } = setup();
+    const run = async (tool: string, args: object) => (await call('/v1/mcp/execute', 'POST', { tool, args })).json;
+    const { draftId } = (await run('create_flow', { name: 'By agent', open: false })).data;
+    expect((await run('load_flow_template', { template: 'saas_sprint', draftId })).ok).toBe(true);
+    const { flows } = (await run('list_flows', {})).data;
+    // The template changes the content, not where the flow is published.
+    expect(flows.find((f: any) => f.draftId === draftId)).toMatchObject({ variantId: 'flow_2', placement: DEMO_FLOW.placement });
+    expect((await run('get_flow_overview', {})).data).toMatchObject({ draftId: MAIN_DRAFT_ID, name: DEMO_FLOW.name });
+    expect((await run('get_flow_overview', { draftId: 'nope' })).error).toContain('nope');
+    expect((await run('archive_flow', { draftId })).data.archived).toBe(true);
+    expect((await run('list_flows', {})).data.flows).toHaveLength(1);
+  });
+
+  it('works through the stdio bridge', async () => {
+    const { app, call } = setup();
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => app.request(url.replace('http://api.test', ''), init));
+    const adapter = new HttpBridgeWorkspaceAdapter({ apiUrl: 'http://api.test', apiKey: 'k' });
+    const run = (tool: string, args: object) => executeMcpTool(tool, args, adapter, { library: adapter.library });
+    const { draftId } = (await run('create_flow', { name: 'Bridged', open: false })).data as { draftId: string };
+    expect((await run('update_flow_metadata', { draftId, name: 'Bridged edit' })).ok).toBe(true);
+    expect((await call(`/v1/workspace?draft=${draftId}`)).json.flow.name).toBe('Bridged edit');
+    expect((await call('/v1/workspace')).json.flow.name).toBe(DEMO_FLOW.name);
+    expect((await run('get_flow_overview', { draftId: 'nope' })).ok).toBe(false);
+    expect(JSON.stringify((await run('list_flows', {})).data)).not.toContain('screens"');
+  });
+
+  it('refuses a draftId on a connection with one flow', async () => {
+    const live = new LiveWorkspaceService(new InMemoryFlowRepository());
+    expect((await executeMcpTool('remove_screen', { draftId: 'x', screenId: 'y' }, live)).error).toContain('one flow');
+    expect((await executeMcpTool('list_flows', {}, live)).ok).toBe(false);
+  });
+});
