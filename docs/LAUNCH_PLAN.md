@@ -30,7 +30,7 @@ Last updated: 2026-12-22.
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| 2b | Studio UX v2 | 🟡 U.1–U.6 done (U.1–U.4 deployed, U.5 #71 & U.6 PRs ready); U.7–U.11 next |
+| 2b | Studio UX v2 | 🟡 U.1–U.7 done (U.1–U.4 deployed; U.5 #71, U.6 #73 merged, not deployed; U.7 PR open, email invites waiting on a provider); U.8–U.11 next |
 | **3** | **AI chat agent in Studio** | **▶ In progress: 3.1 (#64), 3.2 (#65), 3.2b (#68), 3.3 reliability/evals, 3.3b live sync fix & per-screen review, 3.4 docs built & deployed (`21b8ba47` / `f0de8195`); 3.5 phase review next** |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -48,7 +48,8 @@ Last updated: 2026-12-22.
 - **Release:** approve or hold PR #59 "version packages" (`@kopees/core` patch, `@kopees/mcp` minor).
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
-- **U.7 invites:** choose an email-sending provider for email invites.
+- **U.7 invites:** choose an email-sending provider for email invites (the Publish and Share popovers are built; invites are the only part left).
+- **Deploy:** U.5–U.7 are merged or ready but not deployed to app.kopees.com yet.
 
 ---
 
@@ -125,7 +126,7 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.4 | Collapsible Style sections; "Design" renamed "Style" | ✅ #62, deployed |
 | U.5 | Color picker v2 (Solid/Linear/Radial, HSVA, eyedropper, saved color styles) and Selection colors | ✅ #71 |
 | U.6 | Device frame headers; drag elements on the phone with snapping guides (schema change, parity checklist) | ✅ Built |
-| U.7 | Publish and Share popovers; email invites (needs an email provider) | Planned |
+| U.7 | Publish and Share popovers; email invites (needs an email provider) | ✅ Popovers built; email invites wait on the provider choice |
 | U.8 | Workspace home (flow cards) | Planned |
 | U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone) | Planned |
 | U.10 | A/B tests page (Setup and Results), mode ⌥2 | Planned |

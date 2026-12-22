@@ -2378,3 +2378,203 @@ body.is-resizing-panel {
     transition: none;
   }
 }
+
+/* ── Publish and Share popovers (U.7) ────────────────────────────────────── */
+.publish-popover-root,
+.share-popover-root {
+  position: relative;
+}
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--ui-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ui-dur-fast) var(--ui-ease), border-color var(--ui-dur-fast) var(--ui-ease);
+}
+
+.ghost-btn:hover {
+  background: var(--panel-hover);
+  border-color: var(--border-strong);
+}
+
+.ghost-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.ghost-btn[aria-expanded='true'] {
+  background: var(--panel-hover);
+}
+
+.shell-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-3);
+  width: 320px;
+  padding: var(--ui-gap-3);
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+}
+
+.publish-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+}
+
+.publish-popover-title {
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-title);
+}
+
+.publish-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.publish-facts > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--ui-gap-2);
+}
+
+.publish-facts dt {
+  color: var(--text-secondary);
+}
+
+.publish-facts dd {
+  margin: 0;
+}
+
+.publish-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: var(--err-bg);
+  color: var(--err);
+  font-size: var(--ui-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.publish-warning:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.publish-note,
+.share-empty {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  line-height: 1.45;
+}
+
+.publish-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+}
+
+.publish-actions .publish-btn:disabled {
+  cursor: not-allowed;
+}
+
+.share-ws {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-members {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.share-members .account-group-label {
+  padding: 0;
+}
+
+.share-members ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.share-member {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-gap-2);
+  min-height: 36px;
+}
+
+.share-member .account-avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.share-member-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.share-member-who strong,
+.share-member-who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-member-who strong {
+  font-weight: 500;
+}
+
+.share-member-who > span {
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}
+
+.share-you {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.share-role {
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}

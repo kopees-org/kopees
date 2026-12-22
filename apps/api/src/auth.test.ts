@@ -9,6 +9,7 @@ import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { SqlKeyStore } from './db/sqlKeyStore.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
+import type { SqlDatabase } from './db/sql.js';
 
 const STUDIO = 'http://studio.test';
 const API = 'http://api.test';
@@ -246,6 +247,48 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     const meA = (await (await app.request(`${API}/v1/auth/me`, { headers: { Cookie: a } })).json()) as { workspaces: Array<{ id: string }> };
     const asB = await app.request(`${API}/v1/workspace`, { headers: { Cookie: b, 'X-Kopees-Workspace': meA.workspaces[0]!.id } });
     expect(asB.status).toBe(403);
+  });
+
+  it('lists a workspace\'s members to its members only (Share popover)', async () => {
+    const { app, auth } = await makeApp({
+      github: { id: '11', email: 'owner@example.com', name: 'Olu' },
+      google: { id: 'g-12', email: 'mate@example.com', name: 'Mia' },
+    });
+    const owner = (await signIn(app, 'github')).jar.header();
+    const mate = (await signIn(app, 'google')).jar.header();
+    const me = async (cookie: string) =>
+      (await (await app.request(`${API}/v1/auth/me`, { headers: { Cookie: cookie } })).json()) as {
+        user: { id: string };
+        workspaces: Array<{ id: string }>;
+      };
+    const [o, m] = [await me(owner), await me(mate)];
+    const wsId = o.workspaces[0]!.id;
+    const members = (cookie: string, id = wsId) => app.request(`${API}/v1/auth/workspaces/${id}/members`, { headers: { Cookie: cookie } });
+
+    expect((await app.request(`${API}/v1/auth/workspaces/${wsId}/members`)).status).toBe(401);
+    // Not a member yet: the workspace is invisible.
+    expect((await members(mate)).status).toBe(404);
+
+    // Add the second person as a member (invites land in U.7 follow-up; insert directly here).
+    if (auth instanceof InMemoryAuthStore) auth.addMember(m.user.id, wsId, 'member');
+    else await (auth as unknown as { db: SqlDatabase }).db
+      .prepare("INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES (?, ?, 'member', '2999-01-01T00:00:00.000Z')")
+      .bind(wsId, m.user.id)
+      .run();
+
+    for (const cookie of [owner, mate]) {
+      const res = await members(cookie);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+      const body = (await res.json()) as { members: Array<Record<string, unknown>> };
+      expect(body.members.map((x) => [x.email, x.role])).toEqual([
+        ['owner@example.com', 'owner'],
+        ['mate@example.com', 'member'],
+      ]);
+      expect(Object.keys(body.members[0]!).sort()).toEqual(['avatarUrl', 'email', 'joinedAt', 'name', 'role', 'userId']);
+    }
+    // The owner still can't read the second person's own workspace.
+    expect((await members(owner, m.workspaces[0]!.id)).status).toBe(404);
   });
 
   it('signs the same verified email in to the same user from either provider', async () => {

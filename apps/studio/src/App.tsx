@@ -1,5 +1,7 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { API_REQUIRES_KEY, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import { PublishPopover, toPlacementSummaries, type PlacementSummary } from './shell/PublishPopover';
+import { SharePopover } from './shell/SharePopover';
 import { AgentPanel, type AgentTurnHooks } from './agent/AgentPanel';
 import { fetchAgentStatus, fetchWorkspaceSnapshot, type AgentStatus } from './agent/agentClient';
 import { revertScreenFromTurn } from './agent/screenDiff';
@@ -293,6 +295,16 @@ export function App() {
   const [publishErrorOpen, setPublishErrorOpen] = useState<boolean>(false);
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const [publishing, setPublishing] = useState<boolean>(false);
+  // What's live per placement, for the Publish popover (GET /v1/studio/placements).
+  const [placements, setPlacements] = useState<PlacementSummary[] | null>(null);
+  const refreshPlacements = useCallback(() => {
+    void apiFetch('/v1/studio/placements')
+      .then(async (res) => {
+        if (!res.ok) return setPlacements((prev) => prev ?? []);
+        setPlacements(toPlacementSummaries(await res.json()));
+      })
+      .catch(() => setPlacements((prev) => prev ?? []));
+  }, []);
   const [toast, setToast] = useState<ToastState>({ kind: 'idle', msg: '' });
   const [mcpLiveConnected, setMcpLiveConnected] = useState<boolean>(false);
   // Studio AI agent: the tab shows only when the server has an AI key (GET /v1/agent/status).
@@ -1851,10 +1863,11 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [paletteOpen, page, canvasView, interactive, selection.kind]);
 
-  const publishOta = async () => {
+  /** Publishes the draft OTA. Callers confirm first (invariant 6). Resolves true on success. */
+  const publishOta = async (): Promise<boolean> => {
     if (!isFlowPublishable) {
       setPublishErrorOpen(true);
-      return;
+      return false;
     }
     setPublishing(true);
     setToast({ kind: 'idle', msg: '' });
@@ -1884,6 +1897,8 @@ export function App() {
         kind: 'ok',
         msg: `Published v${published?.version ?? flow.version + 1} OTA to “${flow.placement}”.`,
       });
+      refreshPlacements();
+      return true;
     } catch (err) {
       setToast({
         kind: 'err',
@@ -1896,6 +1911,7 @@ export function App() {
               ? 'Could not reach the Kopees API. Check your connection and retry.'
               : 'Could not reach the Edge API. Run “npm run dev:api” and retry.',
       });
+      return false;
     } finally {
       setPublishing(false);
     }
@@ -2044,14 +2060,22 @@ export function App() {
             </>
           )}
 
-          <button
-            type="button"
-            className="publish-btn"
-            disabled={publishing}
-            onClick={() => void publishOta()}
-          >
-            {publishing ? 'Publishing…' : 'Publish'}
-          </button>
+          <SharePopover />
+          <PublishPopover
+            placement={flow.placement}
+            variantId={flow.variantId}
+            placements={placements}
+            installs={sdkInstalls}
+            issueCount={isFlowPublishable ? 0 : Math.max(1, totalPublishIssues)}
+            publishing={publishing}
+            flowUrl={`${PUBLIC_API_URL}/v1/flows/${encodeURIComponent(flow.placement)}`}
+            onOpen={() => {
+              refreshPlacements();
+              refreshSdkStatus();
+            }}
+            onPublish={publishOta}
+            onShowIssues={() => setPublishErrorOpen(true)}
+          />
         </div>
       </header>
 

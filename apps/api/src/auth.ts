@@ -105,6 +105,26 @@ export function parseWorkspaceUpdate(body: unknown): WorkspaceUpdate | string {
   return update;
 }
 
+/** A person in a workspace, as the Share popover lists them. */
+export interface MemberRecord {
+  userId: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  role: MembershipRecord['role'];
+  /** ISO time the person joined the workspace. */
+  joinedAt: string;
+}
+
+const ROLE_ORDER: Record<MembershipRecord['role'], number> = { owner: 0, admin: 1, member: 2 };
+
+/** Owners first, then admins, then members; earliest joiners first within a role. */
+export function sortMembers(members: MemberRecord[]): MemberRecord[] {
+  return [...members].sort(
+    (a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.joinedAt.localeCompare(b.joinedAt) || a.userId.localeCompare(b.userId),
+  );
+}
+
 export interface SessionRecord {
   user: UserRecord;
   expiresAt: string;
@@ -124,6 +144,8 @@ export interface AuthStore {
   deleteSession(tokenHash: string): Promise<void>;
   /** Renames a workspace or records its setup. Owners and admins only. */
   updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult>;
+  /** The workspace's members, for someone who belongs to it; `not_found` otherwise. */
+  listMembers(userId: string, workspaceId: string): Promise<MemberRecord[] | 'not_found'>;
 }
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
@@ -141,7 +163,7 @@ export class InMemoryAuthStore implements AuthStore {
   private accounts = new Map<string, string>(); // provider:id -> userId
   private sessions = new Map<string, { userId: string; expiresAt: string }>();
   private workspaces = new Map<string, { name: string; onboarded: boolean; setup: WorkspaceSetup | null }>();
-  private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role'] }> = [];
+  private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role']; joinedAt: string }> = [];
 
   /** Called when a new user needs a workspace (wire it to the key store's workspaces). */
   constructor(private readonly createWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
@@ -160,7 +182,7 @@ export class InMemoryAuthStore implements AuthStore {
     this.accounts.set(accountKey, user.id);
     const ws = await this.createWorkspace(personalWorkspaceName(profile));
     this.workspaces.set(ws.id, { name: ws.name, onboarded: false, setup: null });
-    this.memberships.push({ userId: user.id, workspaceId: ws.id, role: 'owner' });
+    this.memberships.push({ userId: user.id, workspaceId: ws.id, role: 'owner', joinedAt: new Date().toISOString() });
     return { user, created: true };
   }
 
@@ -198,6 +220,23 @@ export class InMemoryAuthStore implements AuthStore {
     if (update.setup) ws.setup = update.setup;
     if (update.onboarded) ws.onboarded = true;
     return 'ok';
+  }
+
+  async listMembers(userId: string, workspaceId: string): Promise<MemberRecord[] | 'not_found'> {
+    const inWorkspace = this.memberships.filter((m) => m.workspaceId === workspaceId);
+    if (!inWorkspace.some((m) => m.userId === userId)) return 'not_found';
+    const members: MemberRecord[] = [];
+    for (const m of inWorkspace) {
+      const user = this.users.get(m.userId);
+      if (!user) continue;
+      members.push({ userId: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl, role: m.role, joinedAt: m.joinedAt });
+    }
+    return sortMembers(members);
+  }
+
+  /** Test helper: adds someone who already signed in to another workspace. */
+  addMember(userId: string, workspaceId: string, role: MembershipRecord['role']): void {
+    this.memberships.push({ userId, workspaceId, role, joinedAt: new Date().toISOString() });
   }
 
   /** Test helper: the stored setup. */
@@ -583,6 +622,16 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (result === 'forbidden') return c.json({ error: 'Only owners and admins can change this workspace' }, 403);
     await sessions.forget(token);
     return c.json({ updated: true });
+  });
+
+  // Who is in a workspace (Studio's Share popover). Any member can see the list.
+  app.get('/v1/auth/workspaces/:id/members', async (c) => {
+    const session = await sessions.session(readSessionCookie(c));
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    const members = await options.store.listMembers(session.user.id, c.req.param('id'));
+    if (members === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ members });
   });
 
   app.post('/v1/auth/logout', async (c) => {
