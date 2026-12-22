@@ -184,6 +184,47 @@ export interface CreateDraftInput {
   actor?: string;
 }
 
+/** A campaign with its results. The first variant is the control. */
+export interface CampaignSummary {
+  id: string;
+  name: string;
+  placement: string;
+  platform: 'all' | 'ios' | 'android';
+  goal: { type: 'completed' } | { type: 'screen'; screenId: string };
+  variants: Array<{ id: string; name: string; share: number; starts: number; reached: number; rate: number; chance: number | null }>;
+  startedAt: string;
+  endedAt: string | null;
+  /** Absent on A/B tests from before campaigns, which can only be ended. */
+  campaign?: true;
+  paused: boolean;
+  winner: string | null;
+  verdict: { status: 'collecting' | 'winner' | 'no_difference'; variantId: string | null };
+  neededPerFlow: number;
+}
+
+export interface StartCampaignInput {
+  name: string;
+  placement: string;
+  /** Defaults to everyone. */
+  platform?: CampaignSummary['platform'];
+  /** Defaults to finishing the flow. */
+  goal?: CampaignSummary['goal'];
+  controlId: string;
+  shares: Record<string, number>;
+}
+
+/** The workspace's campaigns (A/B tests). Everything but `list` changes what live apps show. */
+export interface CampaignsAdapter {
+  /** Open ones in the order apps check them, then ended ones. */
+  list(): Promise<CampaignSummary[]>;
+  start(input: StartCampaignInput): Promise<CampaignSummary>;
+  setPaused(id: string, paused: boolean): Promise<CampaignSummary>;
+  setShares(id: string, shares: Record<string, number>): Promise<CampaignSummary>;
+  /** `ids` are all of the placement's open campaigns. */
+  reorder(placement: string, ids: string[]): Promise<void>;
+  end(id: string, winner?: string): Promise<CampaignSummary>;
+}
+
 /** A workspace's flows, each with its own draft and undo history. */
 export interface FlowLibraryAdapter {
   list(): Promise<FlowDraftSummary[]>;
@@ -192,6 +233,8 @@ export interface FlowLibraryAdapter {
   setArchived(draftId: string, archived: boolean): Promise<FlowDraftSummary>;
   /** Replaces a placement's split. Changes what live apps show. */
   setTraffic(placement: string, traffic: TrafficInput): Promise<void>;
+  /** Absent on libraries without campaigns. */
+  campaigns?: CampaignsAdapter;
   /** The adapter for one flow's draft. Rejects when there's no such flow. */
   draft(draftId: string): Promise<WorkspaceAdapter>;
 }

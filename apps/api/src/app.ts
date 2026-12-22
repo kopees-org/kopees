@@ -131,7 +131,15 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
     return c.json({ error: 'Placement not found' }, 404);
   }
 
-  const { variant, campaignId } = chooseVariant({ ...config, placement }, userId, platformOf((name) => c.req.header(name)));
+  const ifNoneMatch = c.req.header('If-None-Match');
+  const etagStart = (variantId: string) => `W/"${placement}-${variantId}-v`;
+  const etagEnd = (campaign: string | null) => (campaign ? `-${campaign}"` : '"');
+  // The SDK sends the ETag of its cached flow, which says what the person got before.
+  const has = (variantId: string, campaign: string | null) => {
+    const [start, end] = [etagStart(variantId), etagEnd(campaign)];
+    return Boolean(ifNoneMatch?.startsWith(start) && ifNoneMatch.endsWith(end) && /^\d+$/.test(ifNoneMatch.slice(start.length, -end.length)));
+  };
+  const { variant, campaignId } = chooseVariant({ ...config, placement }, userId, platformOf((name) => c.req.header(name)), has);
   const { flow } = variant;
 
   if (Number.isFinite(maxSchemaVersion) && flow.schemaVersion > maxSchemaVersion) {
@@ -145,8 +153,7 @@ export function respondWithFlow(c: Context, config: PlacementConfig | undefined)
   }
 
   // The campaign is part of the answer: the same flow from another campaign is a new response.
-  const etag = `W/"${placement}-${flow.variantId}-v${flow.version}${campaignId ? `-${campaignId}` : ''}"`;
-  const ifNoneMatch = c.req.header('If-None-Match');
+  const etag = `${etagStart(flow.variantId)}${flow.version}${etagEnd(campaignId)}`;
 
   c.header('ETag', etag);
   // The split can depend on the platform, so shared caches must not mix them up.
@@ -249,6 +256,7 @@ const StartTestBody = z
   })
   .strict();
 const OrderBody = z.object({ ids: z.array(z.string().max(64)).max(MAX_RUNNING) }).strict();
+const SharesBody = z.object({ shares: Shares }).strict();
 const EndTestBody = z.object({ winner: z.string().min(1).max(64).optional() }).strict();
 const UpdateDraftBody = z
   .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
@@ -993,6 +1001,17 @@ export function createApiApp(options: ApiOptions = {}) {
       }
     });
   }
+
+  app.put('/v1/studio/tests/:id/shares', async (c) => {
+    if (!canWrite(c.get('caller'))) return c.json({ error: 'Unauthorized' }, 401);
+    const parsed = SharesBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send "shares", whole percentages by variantId' }, 400);
+    try {
+      return c.json({ test: await c.get('ws').flows.tests.setShares(c.req.param('id'), parsed.data.shares) });
+    } catch (err) {
+      return testError(c, err);
+    }
+  });
 
   /** The order campaigns are checked in. A person gets the first one that's for them. */
   app.put('/v1/studio/placements/:placement/campaign-order', async (c) => {

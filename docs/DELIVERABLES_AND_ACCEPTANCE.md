@@ -142,7 +142,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] C.1 Campaigns, serving: several A/B tests on one placement, in order, for everyone or one platform, on top of the placement's split; pause, resume and reorder (`apps/api/src/flowTests.ts`, `chooseVariant` in core).
 - [x] C.2 Results per campaign: `campaignId` in the flow response, the SDK's events and the counts, worked out for older SDKs. C.1 ships with it.
 - [x] C.3 Campaigns page in Studio: several per placement, in order, with pause, resume, reorder and end (`apps/studio/src/TestsPage.tsx`).
-- [ ] C.4 People keep their flow when a split changes; MCP tools for campaigns.
+- [x] C.4 People keep their flow when a split changes, also with released SDKs (`apps/api/src/keepFlow.test.ts`); change a campaign's split; MCP tools `list_campaigns`, `start_campaign`, `update_campaign`, `end_campaign`.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)

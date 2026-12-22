@@ -698,7 +698,7 @@ A campaign compares published flows of one placement, for everyone or for one pl
 - **Results:**
   - A verdict in one sentence, then what it means. Until every flow has 1,600 people it says "Too early to tell" and how many are missing, and never names a leader.
   - A table with each flow's users, starts, goal count, rate and chance to beat the control. Only people this campaign gave a flow count. A flow published again since the start says that its numbers mix versions.
-- **Actions:** Move up, Move down, Pause or Resume, End, and "Make live" on a flow, which ends the campaign and gives that flow the normal split. Everything that changes live apps confirms first, on a button that says "Update live apps" (invariant 6).
+- **Actions:** Move up, Move down, Change split (new people only; everyone else keeps their flow), Pause or Resume, End, and "Make live" on a flow, which ends the campaign and gives that flow the normal split. Everything that changes live apps confirms first, on a button that says "Update live apps" (invariant 6).
 - **Later:** a chart over time, new installs only, notification opt-in as a goal.
 
 ### Analytics (mode `⌥3`)

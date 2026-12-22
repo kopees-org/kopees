@@ -8,7 +8,7 @@ Server-Driven UI (SDUI) platform for mobile onboarding flows. Teams design flows
 |---|---|---|
 | `packages/core` | Zod `FlowSchema` (`schema.ts`), the deterministic flow engine (`engine.ts`), color modes, and `DEMO_FLOW` | Shared by every other package. The source of truth. |
 | `packages/react-native` | `KopeesClient` (`client.ts`: ETag cache, timeout, fallback) and `<OnboardingFlow>` (`OnboardingFlow.tsx`, the native renderer) | Pure TS. No native modules. |
-| `packages/mcp` | MCP server: 40 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
+| `packages/mcp` | MCP server: 44 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
 | `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, A/B bucketing), `POST /v1/events`, `/mcp`, Studio SSE bridge | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
 | `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`) | |
 | `examples/expo-demo` | Expo app that runs the SDK on real iOS and Android devices | **Not** an npm workspace. It has its own `node_modules`, and Metro maps the SDK to `packages/*/dist`. |

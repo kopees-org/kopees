@@ -22,7 +22,7 @@ interface TestsPageProps {
 }
 
 /** A change to a campaign that waits for a yes, because live apps show it. */
-type Pending = { kind: 'end'; test: AbTest; winner?: string } | { kind: 'pause' | 'resume'; test: AbTest } | { kind: 'move'; test: AbTest; ids: string[] };
+type Pending = { kind: 'shares'; test: AbTest } | { kind: 'end'; test: AbTest; winner?: string } | { kind: 'pause' | 'resume'; test: AbTest } | { kind: 'move'; test: AbTest; ids: string[] };
 
 /** Campaigns (DESIGN.md → Studio UX v2): published flows share the people a campaign is for, and the page says which does better. */
 export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: TestsPageProps) {
@@ -96,6 +96,7 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
                 move={(by) => moved(campaignsOn(tests, current.placement).map((t) => t.id), current.id, by)}
                 onMove={(ids) => setPending({ kind: 'move', test: current, ids })}
                 onPause={() => setPending({ kind: current.paused ? 'resume' : 'pause', test: current })}
+                onSplit={() => setPending({ kind: 'shares', test: current })}
                 onEnd={(winner) => setPending({ kind: 'end', test: current, winner })}
               />
             ) : (
@@ -108,7 +109,15 @@ export function TestsPage({ beforeLoad, onOpenDraft, onChanged, onOpenHome }: Te
             ))}
         </div>
       </section>
-      {pending && <ConfirmChange pending={pending} tests={tests} onSubmit={() => change(() => send(pending))} onClose={() => setPending(null)} />}
+      {pending?.kind === 'shares' ? (
+        <SplitDialog
+          test={pending.test}
+          onSubmit={(shares) => change(() => request(`/v1/studio/tests/${encodeURIComponent(pending.test.id)}/shares`, 'PUT', { shares }))}
+          onClose={() => setPending(null)}
+        />
+      ) : (
+        pending && <ConfirmChange pending={pending} tests={tests} onSubmit={() => change(() => send(pending))} onClose={() => setPending(null)} />
+      )}
     </main>
   );
 }
@@ -119,7 +128,9 @@ function earlierThan(tests: AbTest[], test: AbTest): AbTest[] {
   return campaigns.slice(0, Math.max(0, campaigns.indexOf(test)));
 }
 
-function send(pending: Pending): Promise<unknown> {
+type Confirmed = Exclude<Pending, { kind: 'shares' }>;
+
+function send(pending: Confirmed): Promise<unknown> {
   const { test } = pending;
   if (pending.kind === 'move') {
     return request(`/v1/studio/placements/${encodeURIComponent(test.placement)}/campaign-order`, 'PUT', { ids: pending.ids });
@@ -161,7 +172,7 @@ function NavGroup({
 }
 
 /** Says what apps will do after the change, before it's made. */
-export function ConfirmChange({ pending, tests, onSubmit, onClose }: { pending: Pending; tests: AbTest[]; onSubmit: () => Promise<string | null>; onClose: () => void }) {
+export function ConfirmChange({ pending, tests, onSubmit, onClose }: { pending: Confirmed; tests: AbTest[]; onSubmit: () => Promise<string | null>; onClose: () => void }) {
   const { kind, test } = pending;
   const people = test.platform === 'all' ? 'everyone' : `everyone on ${PLATFORM_LABEL[test.platform]}`;
   const winner = kind === 'end' ? test.variants.find((v) => v.id === pending.winner) : undefined;
@@ -211,6 +222,64 @@ export function ConfirmChange({ pending, tests, onSubmit, onClose }: { pending: 
   );
 }
 
+/** A new split between the campaign's flows. Every flow keeps at least 1%, so nobody loses theirs. */
+export function SplitDialog({ test, onSubmit, onClose }: { test: AbTest; onSubmit: (shares: Record<string, number>) => Promise<string | null>; onClose: () => void }) {
+  const [shares, setShares] = useState(() => Object.fromEntries(test.variants.map((v) => [v.id, v.share])));
+  const total = Object.values(shares).reduce((a, b) => a + b, 0);
+  const valid = total === 100 && Object.values(shares).every((s) => s > 0);
+  return (
+    <HomeDialog
+      title={`Change the split of “${test.name}”`}
+      submitLabel="Update live apps"
+      busyLabel="Updating…"
+      disabled={!valid}
+      onSubmit={() => onSubmit(shares)}
+      onClose={onClose}
+    >
+      <table className="home-traffic">
+        <thead>
+          <tr>
+            <th scope="col">Flow</th>
+            <th scope="col">New people</th>
+          </tr>
+        </thead>
+        <tbody>
+          {test.variants.map((v) => (
+            <tr key={v.id}>
+              <th scope="row">
+                {v.name} <span translate="no">{v.id}</span>
+              </th>
+              <td>
+                <input
+                  type="number"
+                  min={1}
+                  max={99}
+                  step={1}
+                  aria-label={`${v.name} (${v.id}), percent of new people`}
+                  value={shares[v.id]}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => {
+                    const share = Math.max(0, Math.min(100, Math.round(e.target.valueAsNumber) || 0));
+                    setShares((all) => ({ ...all, [v.id]: share }));
+                  }}
+                />
+                %
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr aria-live="polite">
+            <th scope="row">Total</th>
+            <td className={total === 100 ? undefined : 'off'}>{total}%</td>
+          </tr>
+        </tfoot>
+      </table>
+      <p className="modal-sub">People keep the flow they already have. New people get the new split.</p>
+    </HomeDialog>
+  );
+}
+
 /** Tells people whose phones never reach this campaign, because an earlier one gets them. */
 function TakenNote({ earlier, platform, isNew = false }: { earlier: AbTest[]; platform: TestPlatform; isNew?: boolean }) {
   const { some, all } = takenBy(earlier, platform);
@@ -236,6 +305,7 @@ export function TestReport({
   onOpenDraft,
   onMove,
   onPause,
+  onSplit,
   onEnd,
 }: {
   test: AbTest;
@@ -248,6 +318,7 @@ export function TestReport({
   onOpenDraft: (draftId: string) => void;
   onMove: (ids: string[]) => void;
   onPause: () => void;
+  onSplit: () => void;
   onEnd: (winner?: string) => void;
 }) {
   const verdict = verdictText(test);
@@ -285,6 +356,11 @@ export function TestReport({
                   Move down
                 </button>
               </>
+            )}
+            {test.campaign && (
+              <button type="button" className="ghost-btn" onClick={onSplit}>
+                Change split
+              </button>
             )}
             {test.campaign && (
               <button type="button" className="ghost-btn" onClick={onPause}>

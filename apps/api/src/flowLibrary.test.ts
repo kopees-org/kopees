@@ -262,6 +262,25 @@ describe('flow library routes and tools', () => {
     expect((await run('set_flow_traffic', traffic)).ok).toBe(true);
     expect((await run('set_flow_traffic', { ...traffic, shares: { control: 1 } })).error).toContain('add up to 100');
     expect(JSON.stringify((await run('list_flows', {})).data)).not.toContain('screens"');
+
+    // Campaigns, through the same bridge.
+    const { placement } = DEMO_FLOW;
+    await call(`/v1/studio/placements/${placement}/publish`, 'POST', { ...DEMO_FLOW, variantId: 'b' });
+    const start = { confirm: true, placement, controlId: 'control', shares: { control: 50, b: 50 } };
+    expect((await run('start_campaign', { ...start, name: 'No', confirm: false })).error).toContain('confirm');
+    const id = async (name: string, platform: string) =>
+      ((await run('start_campaign', { ...start, name, platform })).data as { campaign: { id: string } }).campaign.id;
+    const [one, two] = [await id('One', 'all'), await id('Two', 'ios')];
+    const list = async () => ((await run('list_campaigns', { placement })).data as { campaigns: Array<Record<string, any>> }).campaigns;
+    const update = (args: object) => run('update_campaign', { confirm: true, campaignId: two, ...args });
+    expect((await update({ position: 1 })).ok).toBe(true);
+    expect((await list()).map((c) => c.id)).toEqual([two, one]);
+    expect((await update({ paused: true })).ok).toBe(true);
+    expect((await update({ shares: { control: 25, b: 75 } })).ok).toBe(true);
+    expect((await list())[0]).toMatchObject({ paused: true, variants: [{ share: 25 }, { share: 75 }] });
+    for (const bad of [{}, { paused: false, position: 1 }, { shares: { control: 100 } }, { paused: false, confirm: false }]) expect((await update(bad)).ok).toBe(false);
+    expect((await run('end_campaign', { confirm: true, campaignId: two, winner: 'b' })).ok).toBe(true);
+    expect((await list()).map((c) => [c.name, Boolean(c.endedAt)])).toEqual([['One', false], ['Two', true]]);
   });
 
   it('refuses a draftId on a connection with one flow', async () => {

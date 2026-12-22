@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW, type Flow } from '@kopees/core';
 import { campaignsOn, commonScreens, moved, takenBy, testablePlacements, verdictText, type AbTest, type TestVariant } from './abTests';
 import type { FlowCard } from './homeCards';
-import { NewTest, TestReport } from './TestsPage';
+import { NewTest, SplitDialog, TestReport } from './TestsPage';
 
 const card = (variantId: string, patch: Partial<FlowCard> = {}, flow: Partial<Flow> = {}): FlowCard => ({
   draftId: `d_${variantId}`,
@@ -31,7 +31,7 @@ const test = (patch: Partial<AbTest> = {}): AbTest => ({
 });
 const report = (t: AbTest, earlier: AbTest[] = [], ids = [t.id]) =>
   renderToStaticMarkup(
-    <TestReport test={t} cards={[card('a'), card('b')]} earlier={earlier} move={(by) => moved(ids, t.id, by)} onRefresh={() => {}} onOpenDraft={() => {}} onMove={() => {}} onPause={() => {}} onEnd={() => {}} />,
+    <TestReport test={t} cards={[card('a'), card('b')]} earlier={earlier} move={(by) => moved(ids, t.id, by)} onRefresh={() => {}} onOpenDraft={() => {}} onMove={() => {}} onPause={() => {}} onSplit={() => {}} onEnd={() => {}} />,
   );
 const form = (cards: FlowCard[], tests: AbTest[] = []) =>
   renderToStaticMarkup(<NewTest cards={cards} tests={tests} onOpenHome={() => {}} onStart={async () => null} />);
@@ -89,7 +89,13 @@ describe('Campaigns page', () => {
     const second = report(test(), [test({ id: 'x', name: 'First' })], ['x', 't']);
     expect(second).toMatch(/<button[^>]*disabled=""[^>]*>\s*Move down/);
     expect(second).toContain('Nobody gets this campaign now: “First” is checked first');
-    expect(report(test({ campaign: undefined }), [], ['x', 't', 'y'])).not.toMatch(/Pause|Move/);
+    expect(report(test({ campaign: undefined }), [], ['x', 't', 'y'])).not.toMatch(/Pause|Move|Change split/);
+  });
+
+  it('says that a new split is for new people', () => {
+    const html = renderToStaticMarkup(<SplitDialog test={test()} onSubmit={async () => null} onClose={() => {}} />);
+    expect(html).toContain('People keep the flow they already have');
+    expect(html).toContain('100%');
   });
 
   it('knows the order and who an earlier campaign gets', () => {

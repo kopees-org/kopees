@@ -165,7 +165,7 @@ export function TrafficDialog({
           </tfoot>
         </table>
       </div>
-      <p className="modal-sub">People may see a different flow after you change the split. People in a running campaign keep that campaign’s flows.</p>
+      <p className="modal-sub">People keep the flow they have while it still gets users. New people get the new split. A running campaign keeps its own split.</p>
     </HomeDialog>
   );
 }

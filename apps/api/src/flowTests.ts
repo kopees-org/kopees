@@ -195,6 +195,22 @@ export class FlowTests {
     return this.report(next);
   }
 
+  /** A new split between the same flows. People who already have one keep it (see `chooseVariant`). */
+  async setShares(id: string, shares: TrafficShares): Promise<FlowTestReport> {
+    const test = await this.open(id);
+    if (!test.campaign) throw new FlowTestError('This test started before campaigns, so it can only be ended', 409);
+    const ids = Object.keys(shares);
+    if (ids.length !== test.variants.length || !test.variants.every((v) => (shares[v.id] ?? 0) > 0)) {
+      throw new FlowTestError('Give every flow in the campaign a share above 0', 400);
+    }
+    const config = await this.repo.getPlacement(test.placement);
+    applyTraffic(config?.variants ?? [], { shares });
+    const next = { ...test, variants: test.variants.map((v) => ({ ...v, share: shares[v.id]! })) };
+    await this.repo.saveTest(next);
+    await this.serve(test.placement);
+    return this.report(next);
+  }
+
   /** `ids` are the placement's running and paused campaigns, in the order apps should check them. */
   async reorder(placement: string, ids: string[]): Promise<void> {
     const campaigns = (await this.running(placement)).filter((t) => t.campaign);
