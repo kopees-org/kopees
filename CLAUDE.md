@@ -10,7 +10,7 @@ Server-Driven UI (SDUI) platform for mobile onboarding flows. Teams design flows
 | `packages/react-native` | `KopeesClient` (`client.ts`: ETag cache, timeout, fallback) and `<OnboardingFlow>` (`OnboardingFlow.tsx`, the native renderer) | Pure TS. No native modules. |
 | `packages/mcp` | MCP server: 44 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
 | `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, campaigns and traffic shares), `POST /v1/events`, `/mcp`, Studio SSE bridge, flow library (`flowLibrary.ts`), campaigns (`flowTests.ts`), sign-in and workspaces (`auth.ts`), Studio AI agent (`agent/`) | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
-| `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`), plus Flows (`FlowsPage.tsx`), Campaigns (`CampaignsPage.tsx`, `CampaignPage.tsx`), Analytics, Connect and Settings pages | |
+| `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`), plus Overview (`OverviewPage.tsx`), Flows (`FlowsPage.tsx`), Campaigns (`CampaignsPage.tsx`, `CampaignPage.tsx`), Analytics, Connect and Settings pages | |
 | `examples/expo-demo` | Expo app that runs the SDK on real iOS and Android devices | **Not** an npm workspace. It has its own `node_modules`, and Metro maps the SDK to `packages/*/dist`. |
 
 ## Commands (run from the repo root)

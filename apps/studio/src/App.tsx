@@ -188,6 +188,8 @@ function readInitialQuery() {
 
 // Pages most sessions never open load on demand, then are preloaded once the browser is
 // idle so switching to them is still instant (docs/DELIVERABLES_AND_ACCEPTANCE.md, 2.4).
+const loadOverviewPage = () => import('./OverviewPage');
+const OverviewPage = lazy(() => loadOverviewPage().then((m) => ({ default: m.OverviewPage })));
 const loadFlowsPage = () => import('./FlowsPage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
@@ -201,7 +203,7 @@ const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadFlowsPage, loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
+  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
 }
 
 export function App() {
@@ -1893,7 +1895,7 @@ export function App() {
   };
 
   const commands: Command[] = [
-    ...(['home', 'tests', 'studio', 'analytics', 'templates', 'connect', 'mcp', 'settings'] as const).map(
+    ...(['overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'connect', 'mcp', 'settings'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
         title: `Go to ${PAGE_LABELS[target]}`,
@@ -2299,7 +2301,11 @@ export function App() {
       </div>
 
       {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
-      {page === 'home' ? (
+      {page === 'overview' ? (
+        <LazyBoundary label="Overview">
+          <OverviewPage beforeLoad={flushDraft} connected={sdkStatusLoaded ? sdkInstalls.length > 0 : null} onNavigate={navigate} onOpenDraft={openDraft} />
+        </LazyBoundary>
+      ) : page === 'home' ? (
         <LazyBoundary label="Flows">
         <FlowsPage
           openDraftId={draftId}

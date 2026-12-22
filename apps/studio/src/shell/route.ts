@@ -20,6 +20,7 @@ export const AUDIENCE_TABS = { flows: 'Flows', results: 'Results', settings: 'Se
 export type AudienceTab = keyof typeof AUDIENCE_TABS;
 
 export const PAGE_LABELS: Record<StudioPage, string> = {
+  overview: 'Overview',
   home: 'Flows',
   studio: 'Editor',
   tests: 'Campaigns',
@@ -44,7 +45,7 @@ const PAGE_NAMES: Partial<Record<StudioPage, string>> = { home: 'flows', tests: 
 
 function toPage(value: string | null): StudioPage {
   const page = (Object.keys(PAGE_LABELS) as StudioPage[]).find((id) => id === value || PAGE_NAMES[id] === value);
-  return page ?? 'home';
+  return page ?? 'overview';
 }
 
 export function parseRoute(search: string): Route {

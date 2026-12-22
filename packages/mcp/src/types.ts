@@ -1,6 +1,6 @@
 import type { ColorMode, Flow, PlatformWeights, SplitPlatform } from '@kopees/core';
 
-export type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests' | 'analytics';
+export type StudioPage = 'overview' | 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests' | 'analytics';
 export type CanvasView = 'single' | 'map';
 export type StudioAppearance = 'dark' | 'light';
 export type InspectorTab = 'design' | 'prototype' | 'theme' | 'code';

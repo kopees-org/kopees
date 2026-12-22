@@ -13,7 +13,7 @@ const current = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*
 describe('Sidebar', () => {
   it('links to every page, and marks exactly the one you are on', () => {
     const html = render({ page: 'tests' });
-    for (const page of ['flows', 'campaigns', 'connect', 'mcp']) expect(html).toContain(`href="?page=${page}"`);
+    for (const page of ['overview', 'flows', 'campaigns', 'connect', 'mcp']) expect(html).toContain(`href="?page=${page}"`);
     expect(current(html)).toEqual(['?page=campaigns']);
     expect(current(render({ page: 'templates' }))).toEqual(['?page=templates']);
     expect(current(render({ page: 'analytics', chart: 'funnel' }))).toEqual(['?page=analytics&amp;chart=funnel']);
@@ -37,8 +37,8 @@ describe('Routes', () => {
     expect(parseRoute('?page=campaigns')).toEqual({ page: 'tests' });
     expect(parseRoute('?page=tests')).toEqual({ page: 'tests' });
     expect(parseRoute('?page=home')).toEqual({ page: 'home' });
-    expect(parseRoute('')).toEqual({ page: 'home' });
-    expect(parseRoute('?page=nope')).toEqual({ page: 'home' });
+    expect(parseRoute('')).toEqual({ page: 'overview' });
+    expect(parseRoute('?page=nope')).toEqual({ page: 'overview' });
     expect(parseRoute('?page=settings&section=keys')).toEqual({ page: 'settings', section: 'keys' });
     for (const route of [{ page: 'tests' }, { page: 'analytics', chart: 'rate' }, { page: 'studio', flow: 'a b' }] as Route[]) {
       expect(parseRoute(hrefOf(route))).toEqual(route);

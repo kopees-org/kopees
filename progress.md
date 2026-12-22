@@ -1184,3 +1184,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Results** add up all the campaigns a flow is in.
 - **Bug fixed:** with reduced motion turned on, every change in Studio showed a frame of broken layout. Transitions got a tiny duration instead of none.
 - **Verified** in Chromium by mouse and keyboard: the menu, both layouts, a new flow from nothing to live, the popover for a new and a live flow, and an axe scan in both themes. No serious issues.
+
+### Iteration 77: Overview (step N.5)
+
+- **Overview** (`OverviewPage.tsx`, `overview.ts`) is Studio's first page: starts, completions and rate with a trend line, live campaigns, and the flows edited last. It adds up the daily counts of every placement.
+- **New workspaces** see a checklist with one next step instead of empty charts.
+- **MCP:** `set_studio_view` accepts `page: "overview"`. Nothing else in the tool changed.
+- **Verified** in Chromium in both themes, at 1440, 1024 and 390px, with real events and with an example series for the trend lines (the server stamps events with the day they arrive). No serious axe issues.

@@ -12,6 +12,7 @@ const COLLAPSED_KEY = 'kopees.sidebar.collapsed';
 const DOCS_URL = 'https://github.com/kopees-org/kopees#readme';
 
 const PATHS: Record<Exclude<StudioPage, 'templates'> | 'search' | 'docs' | 'collapse' | 'menu', string> = {
+  overview: 'M4 4h7v8H4ZM13 4h7v5h-7ZM13 11h7v9h-7ZM4 14h7v6H4Z',
   home: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10 17.5h4',
   studio: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
   tests: 'M4 6h5c5 0 4 12 9 12h2M4 18h5c1.5 0 2.5-1 3.2-2.5M18 6h2M12.8 8.5C13.5 7 14.5 6 16 6h4M17.5 3.5 20 6l-2.5 2.5M17.5 15.5 20 18l-2.5 2.5',
@@ -42,6 +43,7 @@ interface Item extends SubItem {
 }
 
 const ITEMS: Item[] = [
+  { label: PAGE_LABELS.overview, icon: 'overview', route: { page: 'overview' } },
   {
     label: PAGE_LABELS.home,
     icon: 'home',

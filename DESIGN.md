@@ -648,7 +648,7 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   - Right: search (`⌘K`), the account, undo and redo, an issue count when the flow can't be published, Preview (`⌘↵`), Share (U.7) and Publish.
   - Publish is the only blue fill. It uses `#0074e0` rather than the brand `#0099ff`, because white text on `#0099ff` is only 3.0:1; `#0074e0` gives 4.6:1 (WCAG AA).
 - **Sidebar (`shell/AppSidebar.tsx`),** on every page except the editor, which needs the full width:
-  - From the top: the workspace switcher, Search (`⌘K`), Flows (Library, Templates), Campaigns, Analytics (its charts), Connect app, AI & MCP, Settings (its sections). At the bottom: Docs, the interface theme, Collapse and the account.
+  - From the top: the workspace switcher, Search (`⌘K`), Overview, Flows (Library, Templates), Campaigns, Analytics (its charts), Connect app, AI & MCP, Settings (its sections). At the bottom: Docs, the interface theme, Collapse and the account.
   - An item shows its pages underneath while one of them is open. A page never has a second navigation of its own for them.
   - 240px wide. It collapses to a 56px rail of icons (remembered per browser), and is a drawer under 860px.
   - Every item is a link, so it opens in a new tab and shows its address. The open page has `aria-current="page"`, a fill and a blue edge.
@@ -723,6 +723,10 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
   - Solid, Linear and Radial tabs, a saturation square and a hue slider.
   - HEX and alpha fields and an eyedropper.
   - The flow's colors as saved styles, and "New color style".
+- **Overview** (`OverviewPage.tsx`), Studio's first page:
+  - Dates and platform, then a tile each for flow starts, completed flows and completion rate: the number, its change against the period before, and a small trend line. A tile links to its chart, which has every value and a table.
+  - Live campaigns with their numbers in the same period (the five with the most starts), then the four flows edited last.
+  - A new workspace gets a checklist: create a flow, add it to a campaign, connect the app. Only the next step has the main button. The checklist goes away once all three are done, and the tiles appear once someone starts a flow.
 - **Flows** (`FlowsPage.tsx`): the library. Who sees a flow is decided in Campaigns, never here.
   - Filters All, In use, Not in use and Archived, search, and a grid or a list (remembered per browser). "New flow" asks only for a name.
   - A card is a large preview, the name, when it was edited, and one status: "In 2 campaigns" or "Not in use". "Unpublished changes" shows next to it when true.
