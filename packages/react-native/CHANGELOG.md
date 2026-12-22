@@ -1,5 +1,29 @@
 # @kopees/react-native
 
+## 0.5.0
+
+### Minor Changes
+
+- f1b9512: `{{answers.<key>.label}}` shows the words of the quiz option someone picked. `{{answers.<key>}}` still shows its id. Apps with an older SDK show the fallback, as in `{{answers.goal.label | your goal}}`. New in core: `optionLabelsOf`.
+- 175bc85: Results per campaign. The flow response says which campaign chose the flow (`campaignId`), and the SDK sends it back with its analytics events, also for a cached flow. `AnalyticsEvent` takes an optional `campaignId`. Nothing to change in your app; older SDK versions keep working, and the API works out their campaign.
+- 63bd83c: Onboarding opens faster and can't get stuck. `loadFlow` now resolves within `timeoutMs` even when storage or a response body never finishes, no longer waits for the flow to be saved, and sends one request when asked twice at once. The images of the screens that can come next are loaded early. A permission or haptics callback that throws no longer stops the flow, and a second tap on a permission button doesn't skip a screen. New optional prop `renderLoading`.
+- 11a2ed7: Smoother screens. A new screen no longer shows for a frame before it animates in, and always starts scrolled to the top. Easing follows Studio's preview: "linear", "ease out" and "ease in and out" used to look the same. With the phone's "reduce motion" setting on, screens and elements fade without moving, and loops stand still. Typing or picking an answer redraws only the elements that show it. Fixes an answer that got lost when another question on the same screen moved on right after it.
+- 9b32622: Flows work with VoiceOver and TalkBack: buttons, quiz options (picked or not), switches, headings, inputs and the progress bar say what they are. Small text buttons such as Back and Skip are easier to tap.
+- 8525e51: Measure speed: `onScreenTiming` reports how long each screen took to be ready, and where the flow came from (network, cache or fallback). `debug` logs it, and the `screen_viewed` event carries it. The main button no longer shows for a frame before its entrance animation.
+
+### Patch Changes
+
+- 9b32622: When a flow response is broken, for example because the phone's own HTTP cache kept a bad one, the SDK asks once more for the whole flow before it falls back.
+- be5175e: Expand `ElementLayout` and `CtaStyle` `offsetX` / `offsetY` bounds (`±480` / `±800`) to support full-screen safe-area drag positioning while keeping `0` defaults for stacked layouts, and elevate `zIndex` for offset elements in `@kopees/react-native`.
+- Updated dependencies [f1b9512]
+- Updated dependencies [99e2fdb]
+- Updated dependencies [175bc85]
+- Updated dependencies [f4221f7]
+- Updated dependencies [030a439]
+- Updated dependencies [b8aa300]
+- Updated dependencies [be5175e]
+  - @kopees/core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

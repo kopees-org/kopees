@@ -1,5 +1,20 @@
 # @kopees/core
 
+## 0.5.0
+
+### Minor Changes
+
+- f1b9512: `{{answers.<key>.label}}` shows the words of the quiz option someone picked. `{{answers.<key>}}` still shows its id. Apps with an older SDK show the fallback, as in `{{answers.goal.label | your goal}}`. New in core: `optionLabelsOf`.
+- 99e2fdb: A placement can have `campaigns`: rules, in order, that give people on a platform (or everyone) their own split of the published flows. `chooseVariant` picks a person's flow from the first campaign that's for them, or from the placement's split. Placements without campaigns work as before.
+- 175bc85: Results per campaign. The flow response says which campaign chose the flow (`campaignId`), and the SDK sends it back with its analytics events, also for a cached flow. `AnalyticsEvent` takes an optional `campaignId`. Nothing to change in your app; older SDK versions keep working, and the API works out their campaign.
+- f4221f7: People keep the flow they have when a split changes: `chooseVariant` takes an optional `has`, which says what the person got before. New MCP tools for campaigns: `list_campaigns`, `start_campaign`, `update_campaign` and `end_campaign`. The ones that change live apps require `confirm: true`. `FlowLibraryAdapter` has an optional `campaigns`.
+- 030a439: iOS and Android can have separate traffic splits. `ExperimentVariant` takes optional `platformWeights`, `variantsForPlatform` returns a platform's shares, and a placement can hold up to 200 variants (was 5). The new MCP tool `set_flow_traffic` makes one flow live or shares users by percentage, and requires `confirm: true`.
+
+### Patch Changes
+
+- b8aa300: Kopees is onboarding only. Flow validation messages now say "Finish" instead of "Paywall Handoff". `DEMO_FLOW` ends on a "Plan Ready" screen instead of a trial timeline. The MCP screen-template and element catalogs no longer list `paywall_handoff`, and the built-in starter flows end on an "All Set" screen. The generated React Native snippet takes an `onFinished` callback. The `paywall_handoff` block remains in the schema and the SDK renderer, so existing flows keep working, and MCP tools still accept it.
+- be5175e: Expand `ElementLayout` and `CtaStyle` `offsetX` / `offsetY` bounds (`±480` / `±800`) to support full-screen safe-area drag positioning while keeping `0` defaults for stacked layouts, and elevate `zIndex` for offset elements in `@kopees/react-native`.
+
 ## 0.3.0
 
 ### Minor Changes
