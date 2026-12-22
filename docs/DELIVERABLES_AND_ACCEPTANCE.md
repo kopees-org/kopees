@@ -133,7 +133,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
   - [ ] Folders.
 - [x] F.1 Flow library (`apps/api/src/flowLibrary.ts`): every flow has its own draft and undo history; `/v1/studio/drafts` and `?draft=<id>`; MCP `list_flows`, `create_flow`, `open_flow`, `archive_flow` and `draftId`; single-draft workspaces upgrade in place.
 - [x] F.2 Traffic shares per placement, separate for iOS and Android: `PUT /v1/studio/placements/:placement/traffic`, `platformWeights`, MCP `set_flow_traffic` (confirmed), migration `0007_platform_weights.sql`. The controls in Studio are F.3.
-- [ ] F.3 Studio: Home opens each flow's own draft, "Make live" and a percentage editor.
+- [x] F.3 Studio: Home opens each flow's own draft (new, rename, duplicate, archive), "Make live" and a percentage editor with separate iOS and Android splits, both confirmed. Two people can work on different flows at once.
 - [ ] F.4 Analytics per flow, kept after it stops being live.
 - [ ] U.9 Settings page: Account, General, Members, API keys, Usage, Danger zone.
 - [ ] U.10 A/B tests page per flow: tests list, Setup (variants, traffic split, platforms, new installs only, goal, stop rule) and Results (verdict, KPIs, cumulative chart, chance to beat control, promote). Saving or promoting confirms first (invariant 6).

@@ -20,6 +20,13 @@ export type WorkspaceEvent =
       snapshot: WorkspaceSnapshot;
     }
   | {
+      /** Someone made another flow current. Sent to every connected client, whichever flow it shows. */
+      type: 'flow_opened';
+      draftId: string;
+      name: string;
+      actor: string;
+    }
+  | {
       type: 'agent_activity';
       entry: AgentActivityEntry;
     }
@@ -112,7 +119,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
   }
 
   /** Sends a live notification to connected Studios without touching the draft or its history. */
-  notify(event: Extract<WorkspaceEvent, { type: 'sdk_heartbeat' }>): void {
+  notify(event: Extract<WorkspaceEvent, { type: 'sdk_heartbeat' | 'flow_opened' }>): void {
     for (const listener of this.listeners) {
       try {
         listener(event);

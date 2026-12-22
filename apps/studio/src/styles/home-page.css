@@ -205,34 +205,173 @@
   background: var(--ok);
 }
 
-.home-confirm {
+.home-card-actions {
+  /* Above the name's stretched hit area. */
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel-elevated);
-  font-size: 12px;
-  line-height: 1.45;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px -6px -4px;
 }
 
-.home-confirm p,
-.home-note p {
+.home-card-action {
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.home-card-action:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.home-card-action:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.home-dialog {
+  width: min(460px, calc(100vw - 32px));
+  margin: auto;
+  padding: 0;
+}
+
+.home-dialog:not([open]) {
+  display: none;
+}
+
+.home-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.home-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.home-dialog h2,
+.home-dialog .modal-sub {
   margin: 0;
 }
 
-.home-confirm > div {
+.home-dialog h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home-dialog .modal-sub {
+  font-size: 12px;
+}
+
+.home-dialog-actions,
+.home-traffic-tools {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.home-card .home-confirm {
-  position: absolute;
-  inset: auto 8px 8px;
-  z-index: 1;
-  box-shadow: var(--shadow-modal);
+.home-traffic-tools {
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.home-traffic-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-dialog-error {
+  margin: 0;
+  color: var(--err);
+  font-size: 12px;
+}
+
+.home-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.home-field span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.home-field input,
+.home-traffic input {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--canvas-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.home-field input:focus-visible,
+.home-traffic input:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.home-traffic-scroll {
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
+.home-traffic {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-traffic th,
+.home-traffic td {
+  padding: 5px 4px;
+  text-align: right;
+}
+
+.home-traffic th:first-child {
+  font-weight: 500;
+  text-align: left;
+}
+
+.home-traffic th span,
+.home-traffic td span {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.home-traffic input {
+  width: 62px;
+  margin-right: 4px;
+  text-align: right;
+}
+
+.home-traffic tfoot {
+  border-top: 1px solid var(--border-soft);
+}
+
+.home-traffic .off {
+  color: var(--err);
+}
+
+.home-note p {
+  margin: 0;
 }
 
 .home-note {

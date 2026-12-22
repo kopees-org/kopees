@@ -283,11 +283,17 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 }
 
 /** SSE stream URL. EventSource cannot send headers, so the key goes in the query string. */
-export function workspaceEventsUrl(): string | null {
-  if (sessionWorkspace) return apiUrl(`/v1/workspace/events?workspace=${encodeURIComponent(sessionWorkspace)}`);
+export function workspaceEventsUrl(draftId: string | null = null): string | null {
+  const query = new URLSearchParams();
+  if (draftId) query.set('draft', draftId);
+  if (sessionWorkspace) {
+    query.set('workspace', sessionWorkspace);
+    return apiUrl(`/v1/workspace/events?${query}`);
+  }
   const key = ensureWorkspaceKey();
   if (API_REQUIRES_KEY && !key) return null;
-  return apiUrl(`/v1/workspace/events${API_REQUIRES_KEY ? `?key=${encodeURIComponent(key)}` : ''}`);
+  if (API_REQUIRES_KEY) query.set('key', key);
+  return apiUrl(`/v1/workspace/events${query.size > 0 ? `?${query}` : ''}`);
 }
 
 /** EventSource options: send the session cookie in session mode. */

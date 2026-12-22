@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { PlatformWeights } from '@kopees/core';
+import { NO_USERS, shareLabel } from '../traffic';
 import { IconAlert, IconCopy } from '../icons';
 
 /** One variant of a placement, as `GET /v1/studio/placements` returns it. */
 export interface PlacementVariantSummary {
   id: string;
   weight: number;
+  platformWeights?: PlatformWeights;
   version: number;
   updatedAt?: string;
 }
@@ -29,12 +32,13 @@ export function toPlacementSummaries(body: unknown): PlacementSummary[] {
       {
         placement,
         variants: variants.flatMap((v): PlacementVariantSummary[] => {
-          const raw = v as { id?: unknown; weight?: unknown; flow?: { version?: unknown; updatedAt?: unknown } };
+          const raw = v as { id?: unknown; weight?: unknown; platformWeights?: PlatformWeights; flow?: { version?: unknown; updatedAt?: unknown } };
           if (typeof raw?.id !== 'string' || typeof raw.flow?.version !== 'number') return [];
           return [
             {
               id: raw.id,
               weight: typeof raw.weight === 'number' ? raw.weight : 0,
+              ...(raw.platformWeights ? { platformWeights: raw.platformWeights } : {}),
               version: raw.flow.version,
               updatedAt: typeof raw.flow.updatedAt === 'string' ? raw.flow.updatedAt : undefined,
             },
@@ -74,6 +78,8 @@ export interface PublishSummary {
   liveAge: string | null;
   /** The version this publish will create. */
   nextVersion: number;
+  /** Share of users the variant has now, or null if it was never published. */
+  share: string | null;
   /** Other variants share the placement (an A/B test). */
   variantCount: number;
   /** Distinct app installs that fetched this placement in the last 24 hours. */
@@ -94,6 +100,7 @@ export function summarizePublish(input: {
     liveVersion: live?.version ?? null,
     liveAge: formatAge(live?.updatedAt, input.now),
     nextVersion: (live?.version ?? 0) + 1,
+    share: live ? shareLabel(live) : null,
     variantCount: config?.variants.length ?? 0,
     recentInstalls: input.installs.filter(
       (i) => i.placement === input.placement && input.now - Date.parse(i.lastSeenAt) <= DAY_MS,
@@ -233,11 +240,17 @@ export function PublishPopover({
                   : `${summary.recentInstalls} ${summary.recentInstalls === 1 ? 'app install' : 'app installs'} seen in the last 24 h`}
               </dd>
             </div>
+            {summary.share && (
+              <div>
+                <dt>Users</dt>
+                <dd className="tabular">{summary.share === NO_USERS ? 'None. Make it live from Home' : summary.share}</dd>
+              </div>
+            )}
             {summary.variantCount > 1 && (
               <div>
-                <dt>A/B test</dt>
+                <dt>Other flows</dt>
                 <dd>
-                  Publishes variant <strong>{variantId}</strong> only, out of {summary.variantCount}
+                  Publishes this flow (<strong>{variantId}</strong>) only, out of {summary.variantCount}
                 </dd>
               </div>
             )}

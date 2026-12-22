@@ -121,6 +121,25 @@ describe('FlowLibrary', () => {
     stop();
     expect(library.getSubscriberCount()).toBe(0);
   });
+
+  it('tells every client which flow was opened, whichever one it shows', async () => {
+    const library = new FlowLibrary(new InMemoryFlowRepository());
+    const events: WorkspaceEvent[] = [];
+    (await library.draft(MAIN_DRAFT_ID)).subscribe((e) => events.push(e));
+    const { draftId } = await library.create({ name: 'Second' });
+    await library.open(draftId, 'claude');
+    expect(events).toEqual([{ type: 'flow_opened', draftId, name: 'Second', actor: 'claude' }]);
+  });
+
+  it('knows when a draft differs from its published version', async () => {
+    const library = new FlowLibrary(new InMemoryFlowRepository());
+    const changed = async () => (await library.list()).map((d) => d.unpublishedChanges);
+    expect(await changed()).toEqual([false]);
+    await library.rename(MAIN_DRAFT_ID, 'Edited');
+    expect(await changed()).toEqual([true]);
+    await library.current.publishOta((await library.current.getSnapshot()).flow, DEMO_FLOW.placement);
+    expect(await changed()).toEqual([false]);
+  });
 });
 
 describe('flow library routes and tools', () => {

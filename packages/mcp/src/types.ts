@@ -148,6 +148,8 @@ export interface FlowDraftSummary {
   updatedAt: string | null;
   /** The published version and its share of the placement's users, or null if never published. */
   published: PublishedInfo | null;
+  /** The draft differs from its published version, or was never published. */
+  unpublishedChanges: boolean;
 }
 
 export interface PublishedInfo {
