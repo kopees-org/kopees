@@ -76,9 +76,10 @@ describe('Campaigns page', () => {
     const html = form([card('a'), card('b'), card('c')]);
     expect(html.match(/type="checkbox"/g)).toHaveLength(3);
     expect(html).toContain('100%');
-    // The live flow is the control unless someone picks another.
-    const live = form([card('a'), card('b', { published: { version: 1, weight: 100 } })]);
-    expect(live).toMatch(/aria-label="B \(b\) is the control"[^>]* checked=""/);
+    // Each flow has its own share, and there is no control to pick.
+    expect(html.match(/type="number"/g)).toHaveLength(3);
+    expect(html).not.toContain('type="radio"');
+    expect(html).not.toMatch(/control/i);
   });
 
   it('pauses, resumes and moves campaigns, but not tests from before them', () => {

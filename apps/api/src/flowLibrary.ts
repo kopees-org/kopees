@@ -128,11 +128,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
     const base = input.flow ?? source ?? buildFlowTemplate('blank');
     const placement = input.placement ?? source?.placement ?? this.current.exportState().present.placement;
 
-    const taken = new Set(published.keys());
-    for (const { live } of this.entries.values()) {
-      const { present } = live.exportState();
-      taken.add(slotOf(present.placement, present.variantId));
-    }
+    const taken = new Set([...published.keys(), ...this.slotsExcept()]);
     const id = `flow_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const flow: Flow = {
       ...structuredClone(base),
@@ -255,12 +251,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
    */
   private async adoptPublished(): Promise<Map<string, PublishedInfo & { flow: Flow }>> {
     const placements = await this.repo.listPlacements();
-    const drafted = new Set(
-      [...this.entries.values()].map(({ live }) => {
-        const { present } = live.exportState();
-        return slotOf(present.placement, present.variantId);
-      }),
-    );
+    const drafted = this.slotsExcept();
     const published = new Map<string, PublishedInfo & { flow: Flow }>();
     for (const { placement, variants } of placements) {
       for (const { id: variantId, weight, platformWeights, flow } of variants) {
@@ -276,7 +267,59 @@ export class FlowLibrary implements FlowLibraryAdapter {
         if (!drafted.has(slot) && !this.entries.has(draftId)) this.addFlow(draftId, flow, flow.updatedAt ?? null);
       }
     }
+    await this.separate(published);
     return published;
+  }
+
+  /** The slots of every draft but one. */
+  private slotsExcept(id?: string): Set<string> {
+    const others = [...this.entries].filter(([other]) => other !== id);
+    return new Set(others.map(([, { live }]) => slotOfFlow(live.exportState().present)));
+  }
+
+  /**
+   * Keeps a draft off another flow's slot, whatever edit moves it there (a tool changing the
+   * placement or variant, an old copy of the flow, undo). Otherwise publishing one replaces the other.
+   */
+  private keepSlot(id: string, next: Flow): Flow | Promise<Flow> {
+    const { live } = this.entries.get(id)!;
+    // Most edits don't move the flow, and this runs on each of them.
+    const slot = slotOfFlow(next);
+    if (slot === slotOfFlow(live.exportState().present) && !this.slotsExcept(id).has(slot)) return next;
+    return this.adoptPublished().then(() => {
+      const own = live.exportState().present;
+      const taken = this.slotsExcept(id);
+      if (!taken.has(slotOfFlow(next))) return next;
+      if (next.placement === own.placement && !taken.has(slotOfFlow(own))) return { ...next, variantId: own.variantId };
+      return { ...next, variantId: freeVariant(next.placement, taken) };
+    });
+  }
+
+  /** The flow as this draft publishes it. A copy from before the draft moved has an old variant. */
+  async inOwnSlot(draftId: string, flow: Flow): Promise<Flow> {
+    await this.adoptPublished();
+    const own = (await this.entry(draftId)).live.exportState().present;
+    return own.placement === flow.placement ? { ...flow, variantId: own.variantId } : this.keepSlot(draftId, flow);
+  }
+
+  /** Separates drafts that share a slot, from before `keepSlot`. The one that's published there keeps it. */
+  private async separate(published: Map<string, { flow: Flow }>): Promise<void> {
+    const owners = new Map<string, LiveWorkspaceService>();
+    const moving: LiveWorkspaceService[] = [];
+    for (const { live } of this.entries.values()) {
+      const flow = live.exportState().present;
+      const slot = slotOfFlow(flow);
+      const owner = owners.get(slot);
+      const there = published.get(slot)?.flow;
+      const match = (f: Flow) => (there ? Number(f.id === there.id) * 2 + Number(f.name === there.name) + Number(sameContent(f, there)) * 4 : 0);
+      const wins = owner !== undefined && match(flow) > match(owner.exportState().present);
+      if (!owner || wins) owners.set(slot, live);
+      if (owner) moving.push(wins ? owner : live);
+    }
+    for (const live of moving) {
+      const { placement } = live.exportState().present;
+      await live.moveToVariant(freeVariant(placement, new Set([...published.keys(), ...this.slotsExcept()])));
+    }
   }
 
   private addFlow(id: string, flow: Flow, updatedAt: string | null): void {
@@ -297,6 +340,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
     };
     live.draftId = id;
     this.entries.set(id, entry);
+    live.setSlotGuard((next) => this.keepSlot(id, next));
     live.setChangeHandler(() => {
       const state = live.exportState();
       this.storage?.writeDraft(id, state);
@@ -337,6 +381,8 @@ export function sameContent(a: Flow, b: Flow): boolean {
 function slotOf(placement: string, variantId: string): string {
   return `${encodeURIComponent(placement)}/${encodeURIComponent(variantId)}`;
 }
+
+const slotOfFlow = ({ placement, variantId }: Flow): string => slotOf(placement, variantId);
 
 function freeVariant(placement: string, taken: ReadonlySet<string>): string {
   if (!taken.has(slotOf(placement, 'control'))) return 'control';

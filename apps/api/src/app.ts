@@ -1070,8 +1070,17 @@ export function createApiApp(options: ApiOptions = {}) {
     }
 
     const placement = c.req.param('placement');
-    const updated = await c.get('ws').repo.saveFlow(placement, parsed.data);
-    return c.json({ placement: updated }, 200);
+    let flow = parsed.data;
+    const draftId = c.req.query('draft');
+    if (draftId) {
+      try {
+        flow = await c.get('ws').flows.inOwnSlot(draftId, { ...flow, placement });
+      } catch (err) {
+        return libraryError(c, err);
+      }
+    }
+    const updated = await c.get('ws').repo.saveFlow(placement, flow);
+    return c.json({ placement: updated, variantId: flow.variantId }, 200);
   });
 
   return app;

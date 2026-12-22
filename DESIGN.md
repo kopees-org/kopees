@@ -693,11 +693,11 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
 A campaign compares published flows of one placement, for everyone or for one platform. A placement can run several, in order: a person gets the first one that's for them, or the placement's normal split when none is.
 
 - **Left:** "New campaign", then the open campaigns by placement, numbered in the order apps check them, with a status (Running, Paused), then the ended ones.
-- **New campaign:** name, flows with their share of users, the control, who it's for (Everyone, only iOS, only Android) and the goal (finish the flow, or reach a screen every flow has). It goes last in the order.
+- **New campaign:** name, flows with their share of users, who it's for (Everyone, only iOS, only Android) and the goal (finish the flow, or reach a screen every flow has). It goes last in the order. The flow with the most users now is what the others are compared with.
 - **When an earlier campaign gets the same people,** a note says so, on the form and on the campaign.
 - **Results:**
   - A verdict in one sentence, then what it means. Until every flow has 1,600 people it says "Too early to tell" and how many are missing, and never names a leader.
-  - A table with each flow's users, starts, goal count, rate and chance to beat the control. Only people this campaign gave a flow count. A flow published again since the start says that its numbers mix versions.
+  - A table with each flow's users, starts, goal count, rate and chance to beat the first flow. Only people this campaign gave a flow count. A flow published again since the start says that its numbers mix versions.
 - **Actions:** Move up, Move down, Change split (new people only; everyone else keeps their flow), Pause or Resume, End, and "Make live" on a flow, which ends the campaign and gives that flow the normal split. Everything that changes live apps confirms first, on a button that says "Update live apps" (invariant 6).
 - **Later:** a chart over time, new installs only, notification opt-in as a goal.
 

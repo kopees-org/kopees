@@ -1127,3 +1127,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** `POST /v1/auth/workspaces` (session only, from Studio's own origin). One person can own up to 20, checked in the same transaction as the write.
 - **Fixed:** switching workspaces changed where the open page saved before it reloaded. Choosing to stay with unsaved changes could then save them into the other workspace. A page now keeps its own workspace until it reloads.
 - **Verified:** tests on SQL and in memory, and a browser check of the whole path: create, set up, switch back, stay with unsaved changes, phone width, and workspace-key mode.
+
+### Iteration 70: one slot per flow, and a simpler campaign form
+
+- **Reported:** in New campaign, changing one flow's percentage changed the other's too. Both flows had the variant `control` on one placement, so the form, the split and publishing treated them as one.
+- **Cause:** new flows get their own variant, but a later edit could move one onto another flow's (for example `update_flow_metadata` with a new placement).
+- **Fixed on the server:** `FlowLibrary` checks every edit, undo, redo and publish of a draft. Flows that already share a slot are separated when the flows are listed: the one that's published there keeps it, and the other gets a free variant and has to be published again.
+- **Form:** no Control choice. The flow with the most users now is what the others are compared with, and the results name it.
+- **Verified:** tests for each path and for old data, and a browser check of the reported case.

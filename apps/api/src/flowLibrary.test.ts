@@ -66,6 +66,56 @@ describe('FlowLibrary', () => {
     expect(copy).toMatchObject({ name: `${DEMO_FLOW.name} copy`, screenCount: DEMO_FLOW.screens.length, published: null });
   });
 
+  it('keeps a flow off another flow’s slot, whatever moves it', async () => {
+    const repo = new InMemoryFlowRepository();
+    const library = new FlowLibrary(repo);
+    await library.current.publishOta((await library.current.getSnapshot()).flow, 'main_onboarding');
+    const { draftId } = await library.create({ name: 'B', placement: 'tour' });
+    const b = await library.draft(draftId);
+    const slots = async () => (await library.list()).map((d) => `${d.placement}/${d.variantId}`).sort();
+
+    // Its placement changes to one where another flow is "control" too.
+    await executeMcpTool('update_flow_metadata', { placement: 'main_onboarding' }, b);
+    expect(await slots()).toEqual(['main_onboarding/control', 'main_onboarding/flow_2']);
+    await b.syncFlow({ ...(await b.getSnapshot()).flow, variantId: 'control' }, { source: 'studio' });
+    await b.undo();
+    await b.undo();
+    await b.redo();
+    expect(new Set(await slots()).size).toBe(2);
+
+    // Publishing somewhere else can't replace the flow there either.
+    const c = await library.draft((await library.create({ name: 'C', placement: 'other' })).draftId);
+    await c.publishOta((await c.getSnapshot()).flow, 'main_onboarding');
+    const main = (await repo.listPlacements()).find((p) => p.placement === 'main_onboarding')!;
+    expect(main.variants.find((v) => v.id === 'control')?.flow.name).toBe(DEMO_FLOW.name);
+    expect(main.variants.some((v) => v.flow.name === 'C')).toBe(true);
+  });
+
+  it('separates flows that already share a slot, and the published one keeps it', async () => {
+    const repo = new InMemoryFlowRepository();
+    const storage = jsonStorage();
+    const before = new FlowLibrary(repo, undefined, storage);
+    const { draftId } = await before.create({ name: 'B' });
+    // As saved before drafts were kept apart: both on "control", and B published last.
+    const state = storage.readDraft(draftId)!;
+    storage.writeDraft(draftId, { ...state, present: { ...state.present, variantId: 'control' } });
+    await repo.saveFlow('main_onboarding', { ...state.present, variantId: 'control' });
+
+    const library = new FlowLibrary(repo, undefined, storage);
+    const list = await library.list();
+    expect(list.map((d) => [d.name, d.variantId, d.published !== null])).toEqual(
+      expect.arrayContaining([
+        ['B', 'control', true],
+        [DEMO_FLOW.name, 'flow_2', false],
+      ]),
+    );
+    expect(list).toHaveLength(2);
+    expect(await library.list()).toEqual(list);
+    // An editor that still has the old variant publishes to the flow's own slot.
+    const old = flow({ name: 'Edited' });
+    expect((await library.inOwnSlot(MAIN_DRAFT_ID, old)).variantId).toBe('flow_2');
+  });
+
   it('publishing a second flow sends it no users, and republishing keeps the share', async () => {
     const repo = new InMemoryFlowRepository();
     const library = new FlowLibrary(repo);

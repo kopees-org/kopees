@@ -389,7 +389,7 @@ export function TestReport({
               <th scope="col">Started</th>
               <th scope="col">{goalName}</th>
               <th scope="col">Rate</th>
-              <th scope="col">Beats control</th>
+              <th scope="col">Beats “{test.variants[0]!.name}”</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
@@ -402,7 +402,6 @@ export function TestReport({
                 <tr key={v.id}>
                   <th scope="row">
                     {v.name} <span translate="no">{v.id}</span>
-                    {i === 0 && <span> · Control</span>}
                     <span className="home-results-bar" aria-hidden="true">
                       <span style={{ width: `${v.rate}%` }} />
                     </span>
@@ -436,7 +435,7 @@ export function TestReport({
   );
 }
 
-/** The flows a campaign can use, the ones with the most users first, so the live one is the default control. */
+/** The flows a campaign can use, the ones with the most users first, so the others are compared with the live one. */
 function publishedOn(cards: FlowCard[], placement: string): FlowCard[] {
   const users = ({ published }: FlowCard) => {
     const { ios, android } = platformShares(published!);
@@ -463,7 +462,6 @@ export function NewTest({
   const even = (ids: string[]) => Object.fromEntries(evenShares(ids.length).map((share, i) => [ids[i]!, share]));
   const firstTwo = (p: string) => even(publishedOn(cards, p).slice(0, 2).map((c) => c.variantId));
   const [shares, setShares] = useState<Record<string, number>>(() => firstTwo(placement));
-  const [control, setControl] = useState(() => Object.keys(shares)[0] ?? '');
   const [platform, setPlatform] = useState<TestPlatform>('all');
   const [goal, setGoal] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -493,12 +491,10 @@ export function NewTest({
     const next = firstTwo(p);
     setPlacement(p);
     setShares(next);
-    setControl(Object.keys(next)[0] ?? '');
   };
   const toggle = (id: string) => {
     const ids = flows.map((c) => c.variantId).filter((v) => (v === id ? !(v in shares) : v in shares));
     setShares(even(ids));
-    if (!ids.includes(control)) setControl(ids[0] ?? '');
   };
 
   return (
@@ -531,7 +527,6 @@ export function NewTest({
           <thead>
             <tr>
               <th scope="col">Flow</th>
-              <th scope="col">Control</th>
               <th scope="col">Users</th>
             </tr>
           </thead>
@@ -544,20 +539,11 @@ export function NewTest({
                     <label className="tests-check">
                       <input type="checkbox" checked={on} onChange={() => toggle(c.variantId)} />
                       <span>
-                        {c.name} <span translate="no">{c.variantId}</span>
+                        {c.name}
+                        {flows.some((f) => f !== c && f.name === c.name) && <> <span translate="no">{c.variantId}</span></>}
                       </span>
                     </label>
                   </th>
-                  <td>
-                    <input
-                      type="radio"
-                      name="control"
-                      aria-label={`${c.name} (${c.variantId}) is the control`}
-                      checked={control === c.variantId}
-                      disabled={!on}
-                      onChange={() => setControl(c.variantId)}
-                    />
-                  </td>
                   <td>
                     <input
                       type="number"
@@ -582,12 +568,10 @@ export function NewTest({
           <tfoot>
             <tr aria-live="polite">
               <th scope="row">Total</th>
-              <td />
               <td className={total === 100 ? undefined : 'off'}>{total}%</td>
             </tr>
           </tfoot>
         </table>
-        <p className="modal-sub">The control is the flow the others are compared with, usually the one that’s live now.</p>
       </fieldset>
       <label>
         Who it’s for
@@ -627,7 +611,8 @@ export function NewTest({
               placement,
               platform,
               goal: goalScreen ? { type: 'screen', screenId: goalScreen.id } : { type: 'completed' },
-              controlId: control,
+              // `chosen` starts with the flow most people get now: the others are compared with it.
+              controlId: chosen[0]!.variantId,
               shares,
             })
           }
