@@ -23,12 +23,16 @@ interface CampaignsPageProps {
   onOpenDraft: (draftId: string) => Promise<boolean>;
   /** Who sees which flow changed. */
   onChanged: () => void;
+  /** A flow (its draft) to add to the campaign that opens, or to a new one. */
+  adding?: string | null;
+  /** The flow to add was taken up. */
+  onAdding?: () => void;
 }
 
 /** Campaigns (DESIGN.md → Studio UX v2): the only place that decides who sees which flow. */
-export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged }: CampaignsPageProps) {
+export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged, adding = null, onAdding }: CampaignsPageProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(Boolean(adding) && !view.campaign);
 
   const load = useCallback(async () => {
     try {
@@ -58,7 +62,7 @@ export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged
   const open = campaigns.find((c) => c.placement === view.campaign);
 
   if (open && loaded.status === 'ok') {
-    return <CampaignPage key={open.placement} campaign={open} cards={loaded.cards} view={view} onView={onView} change={change} onRefresh={() => void load()} onOpenDraft={onOpenDraft} />;
+    return <CampaignPage key={open.placement} campaign={open} cards={loaded.cards} view={view} onView={onView} change={change} onRefresh={() => void load()} onOpenDraft={onOpenDraft} adding={adding} onAdding={onAdding} />;
   }
   return (
     <main id="studio-main" className="home-page single">

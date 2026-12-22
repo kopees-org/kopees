@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { PLATFORM_LABEL, moved, statusOf, verdictText, type AbTest } from './abTests';
 import { ConfirmChange, NameDialog, NewAudienceDialog, PickFlowDialog, TakenNote, publishNote, type Confirmable, type NewAudience } from './CampaignDialogs';
 import { EVERYONE_ELSE, cardFor, completionRate, variantIn, type Campaign } from './campaigns';
@@ -24,6 +24,9 @@ interface CampaignPageProps {
   change: (run: () => Promise<unknown>) => Promise<string | null>;
   onRefresh: () => void;
   onOpenDraft: (draftId: string) => Promise<boolean>;
+  /** A flow (its draft) to add as soon as the page opens. */
+  adding?: string | null;
+  onAdding?: () => void;
 }
 
 /** The flow being added has no variant in this campaign yet. */
@@ -31,8 +34,12 @@ const ADDED = '(new)';
 const date = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /** One campaign: its audiences on the left, and the open one's flows, results and settings. */
-export function CampaignPage({ campaign, cards, view, onView, change, onRefresh, onOpenDraft }: CampaignPageProps) {
-  const [pending, setPending] = useState<Pending | null>(null);
+export function CampaignPage({ campaign, cards, view, onView, change, onRefresh, onOpenDraft, adding, onAdding }: CampaignPageProps) {
+  const [pending, setPending] = useState<Pending | null>(() => {
+    const card = adding ? cards.find((c) => c.draftId === adding) : undefined;
+    return card ? { kind: 'add', card } : null;
+  });
+  useEffect(() => onAdding?.(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { placement, audiences, ended } = campaign;
   const all = [...audiences, ...ended];
   // `null` is "Everyone else".

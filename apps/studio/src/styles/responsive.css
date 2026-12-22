@@ -7,7 +7,8 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Not a tiny duration: with the default `transition: all`, that flashes every change for a frame. */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

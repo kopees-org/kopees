@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlatformWeights } from '@kopees/core';
-import { NO_USERS, shareLabel } from '../traffic';
+import type { PublishTargets } from '../campaigns';
 import { IconAlert, IconCopy } from '../icons';
 
 /** One variant of a placement, as `GET /v1/studio/placements` returns it. */
@@ -78,11 +78,7 @@ export interface PublishSummary {
   liveAge: string | null;
   /** The version this publish will create. */
   nextVersion: number;
-  /** Share of users the variant has now, or null if it was never published. */
-  share: string | null;
-  /** Other variants share the placement (an A/B test). */
-  variantCount: number;
-  /** Distinct app installs that fetched this placement in the last 24 hours. */
+  /** Distinct app installs that asked for a campaign with this flow in the last 24 hours. */
   recentInstalls: number;
 }
 
@@ -92,6 +88,8 @@ export function summarizePublish(input: {
   variantId: string;
   placements: PlacementSummary[] | null;
   installs: InstallSeen[];
+  /** Every placement the flow is on. */
+  reached: string[];
   now: number;
 }): PublishSummary {
   const config = input.placements?.find((p) => p.placement === input.placement);
@@ -100,10 +98,8 @@ export function summarizePublish(input: {
     liveVersion: live?.version ?? null,
     liveAge: formatAge(live?.updatedAt, input.now),
     nextVersion: (live?.version ?? 0) + 1,
-    share: live ? shareLabel(live) : null,
-    variantCount: config?.variants.length ?? 0,
     recentInstalls: input.installs.filter(
-      (i) => i.placement === input.placement && input.now - Date.parse(i.lastSeenAt) <= DAY_MS,
+      (i) => input.reached.includes(i.placement) && input.now - Date.parse(i.lastSeenAt) <= DAY_MS,
     ).length,
   };
 }
@@ -114,6 +110,8 @@ export interface PublishPopoverProps {
   /** Null until loaded; an empty list means nothing is published in this workspace. */
   placements: PlacementSummary[] | null;
   installs: InstallSeen[];
+  /** The campaigns this publish reaches. Null until loaded. */
+  targets: PublishTargets | 'error' | null;
   /** Problems that block publishing (schema errors + broken connections). */
   issueCount: number;
   publishing: boolean;
@@ -137,6 +135,7 @@ export function PublishPopover({
   variantId,
   placements,
   installs,
+  targets,
   issueCount,
   publishing,
   flowUrl,
@@ -181,8 +180,11 @@ export function PublishPopover({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const summary = summarizePublish({ placement, variantId, placements, installs, now: now() });
-  const blocked = issueCount > 0;
+  const known = targets !== null && targets !== 'error' ? targets : null;
+  const reached = known ? known.campaigns.map((c) => c.placement) : [placement];
+  const summary = summarizePublish({ placement, variantId, placements, installs, reached, now: now() });
+  // Publishing can change live apps, so people first see which ones.
+  const blocked = issueCount > 0 || targets === null;
 
   const copyUrl = async () => {
     try {
@@ -212,13 +214,9 @@ export function PublishPopover({
       </button>
 
       {open && (
-        <div className="shell-popover publish-popover" role="dialog" aria-label={`Publish ${placement}`}>
+        <div className="shell-popover publish-popover" role="dialog" aria-label="Publish">
           <div className="publish-popover-head">
             <span className="publish-popover-title">Publish</span>
-            <span className="placement-pill">
-              {summary.liveVersion !== null && <span className="placement-pill-dot" aria-hidden="true" />}
-              <span>{placement}</span>
-            </span>
           </div>
 
           <dl className="publish-facts">
@@ -240,23 +238,26 @@ export function PublishPopover({
                   : `${summary.recentInstalls} ${summary.recentInstalls === 1 ? 'app install' : 'app installs'} seen in the last 24 h`}
               </dd>
             </div>
-            {summary.share && (
-              <div>
-                <dt>Users</dt>
-                <dd className="tabular">{summary.share === NO_USERS ? 'None. Make it live from Home' : summary.share}</dd>
-              </div>
-            )}
-            {summary.variantCount > 1 && (
-              <div>
-                <dt>Other flows</dt>
-                <dd>
-                  Publishes this flow (<strong>{variantId}</strong>) only, out of {summary.variantCount}
-                </dd>
-              </div>
-            )}
+            <div>
+              <dt>Campaigns</dt>
+              <dd>
+                {targets === null && 'Loading…'}
+                {targets === 'error' && 'Couldn’t load them. Close this and try again to see who gets this version.'}
+                {known && (
+                  <ul className="publish-campaigns">
+                    {known.campaigns.map((c) => (
+                      <li key={c.placement}>
+                        {c.name}
+                        <span>{c.live ? 'Live' : known.first ? 'Goes live for everyone' : 'Nobody gets it yet'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </div>
           </dl>
 
-          {blocked && (
+          {issueCount > 0 && (
             <button
               ref={issuesRef}
               type="button"
@@ -273,6 +274,10 @@ export function PublishPopover({
             </button>
           )}
 
+          {known?.first && (
+            <p className="publish-note strong">This is the first flow in “{known.campaigns[0]!.name}”, so everyone there gets it as soon as you publish.</p>
+          )}
+          {known && !known.first && !known.campaigns.some((c) => c.live) && <p className="publish-note strong">Nobody gets this flow yet. After publishing, give it people in Campaigns.</p>}
           <p className="publish-note">
             Apps pick up the new version the next time they open the flow. Apps already showing it keep their copy until then.
           </p>

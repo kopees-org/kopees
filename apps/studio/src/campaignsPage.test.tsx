@@ -21,7 +21,6 @@ const card = (variantId: string, patch: Partial<FlowCard> = {}, flow: Partial<Fl
   updatedAt: null,
   published: { version: 1, weight: 0 },
   unpublishedChanges: false,
-  status: 'stopped',
   flow: { ...DEMO_FLOW, ...flow },
   ...patch,
 });
