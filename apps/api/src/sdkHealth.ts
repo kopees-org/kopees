@@ -86,6 +86,12 @@ function platformFromUserAgent(ua: string): string {
   return 'unknown';
 }
 
+/** The app's platform (`ios`, `android`, …), from the SDK's header or, for older SDKs, the user agent. */
+export function platformOf(header: (name: string) => string | undefined | null): string {
+  const [name] = (clean(header(SDK_HEADERS.platform)) ?? '').split(' ');
+  return clean(name?.toLowerCase(), 16) ?? platformFromUserAgent(header('User-Agent') ?? '');
+}
+
 export interface HeartbeatSource {
   header(name: string): string | undefined | null;
   /** Query parameter reader (flow fetches). */
@@ -114,11 +120,10 @@ export function identifySdkClient(
   }
 
   const platformHeader = clean(source.header(SDK_HEADERS.platform));
-  const [platformName, ...osParts] = (platformHeader ?? '').split(' ');
-  const platform = clean(platformName?.toLowerCase(), 16) ?? platformFromUserAgent(ua);
+  const [, ...osParts] = (platformHeader ?? '').split(' ');
   return {
     sdk,
-    platform,
+    platform: platformOf((name) => source.header(name)),
     osVersion: clean(osParts.join(' '), 24),
     appVersion: clean(source.header(SDK_HEADERS.appVersion), 32),
   };

@@ -1,4 +1,4 @@
-import type { Block, Condition, Flow, Screen } from './schema.js';
+import { SPLIT_PLATFORMS, type Block, type Condition, type Flow, type PlatformWeights, type Screen } from './schema.js';
 
 export type AnswerValue = string | string[] | number | boolean | undefined;
 export type AnswerMap = Record<string, AnswerValue>;
@@ -200,6 +200,19 @@ export function hashToBucket(seed: string): number {
     hash = Math.imul(hash, 0x01000193);
   }
   return (hash >>> 0) % 100;
+}
+
+/**
+ * The variants with their share of users on `platform` as `weight`. A platform has its own
+ * split once any variant sets one; otherwise (and for unknown platforms) the shared one applies.
+ */
+export function variantsForPlatform<T extends { weight: number; platformWeights?: PlatformWeights }>(
+  variants: T[],
+  platform: string | undefined,
+): T[] {
+  const own = SPLIT_PLATFORMS.find((p) => p === platform);
+  if (!own || variants.every((v) => v.platformWeights?.[own] === undefined)) return variants;
+  return variants.map((v) => ({ ...v, weight: v.platformWeights?.[own] ?? 0 }));
 }
 
 export function selectWeightedVariant<T extends { id: string; weight: number }>(

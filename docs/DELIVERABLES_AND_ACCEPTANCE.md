@@ -88,7 +88,7 @@ What "done" means for each step. The plan, order and status live in `docs/LAUNCH
 - [x] 2.3 Keyboard shortcuts and the ⌘K command palette (`src/shell/shortcuts.ts`, `CommandPalette.tsx`): navigation, edit, view, zoom and screen commands; ⌘D, ⌫, ⌘±, ⇧0/⇧1, ⌘\, ⌘↵, Esc; platform-aware key labels; typing and modal guards. Also fixed screen rows not taking clicks under the hover actions.
 - [x] 2.4 Load heavy pages on demand; virtualized long lists; initial JS under 250 kB gzip.
   - Initial JS 81 kB gzip (was 200 kB in one file); editor 166 kB. CI enforces 250 kB for both (`npm run size`).
-  - Virtualized lists deferred: the longest lists are capped (MCP activity 60, SDK installs 200) or short (39 MCP tools, ~40 elements). Revisit if a list grows unbounded.
+  - Virtualized lists deferred: the longest lists are capped (MCP activity 60, SDK installs 200) or short (40 MCP tools, ~40 elements). Revisit if a list grows unbounded.
 - [x] 2.5 Split `styles.css` into tokens and per-component files.
   - Now 19 files in `apps/studio/src/styles/` (`theme.css` holds the color tokens), imported in cascade order by `index.css`. The built CSS is byte-identical to before.
 - [x] 2.6 Lighthouse ≥ 90 (Performance, Accessibility) and a walkthrough with the user.
@@ -132,7 +132,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.8 Workspace home (`HomePage.tsx`, `homeCards.ts`), Studio's first page: flow cards (thumbnail, name, placement, status, publish time) for every published variant and the draft; Live and Unpublished filters; search; "New flow" on a free placement; a confirm before unpublished changes are replaced.
   - [ ] Folders.
 - [x] F.1 Flow library (`apps/api/src/flowLibrary.ts`): every flow has its own draft and undo history; `/v1/studio/drafts` and `?draft=<id>`; MCP `list_flows`, `create_flow`, `open_flow`, `archive_flow` and `draftId`; single-draft workspaces upgrade in place.
-- [ ] F.2 Traffic shares per placement, separate for iOS and Android.
+- [x] F.2 Traffic shares per placement, separate for iOS and Android: `PUT /v1/studio/placements/:placement/traffic`, `platformWeights`, MCP `set_flow_traffic` (confirmed), migration `0007_platform_weights.sql`. The controls in Studio are F.3.
 - [ ] F.3 Studio: Home opens each flow's own draft, "Make live" and a percentage editor.
 - [ ] F.4 Analytics per flow, kept after it stops being live.
 - [ ] U.9 Settings page: Account, General, Members, API keys, Usage, Danger zone.

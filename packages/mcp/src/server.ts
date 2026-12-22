@@ -21,7 +21,7 @@ export interface CreateMcpServerOptions {
 
 /**
  * Creates a fully configured, spec-compliant Kopees MCP Server using the
- * official @modelcontextprotocol/sdk with 39 safe tools, 7 live resources,
+ * official @modelcontextprotocol/sdk with 40 safe tools, 7 live resources,
  * and 4 guided agent prompts.
  */
 export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServer {
@@ -45,7 +45,7 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
   );
 
   // -------------------------------------------------------------------------
-  // 1. Register all 39 Safe Action Tools
+  // 1. Register all 40 Safe Action Tools
   // -------------------------------------------------------------------------
   for (const tool of MCP_TOOL_DEFINITIONS) {
     server.registerTool(

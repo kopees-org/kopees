@@ -4,7 +4,7 @@ import { FlowSchema, type Flow } from '@kopees/core';
 export interface PublishedFlow {
   placement: string;
   variantId: string;
-  /** A/B traffic share. 0 means nobody gets this variant. */
+  /** Largest traffic share on any platform. 0 means nobody gets this variant. */
   weight: number;
   /** Variants on the same placement, this one included. */
   variantCount: number;
@@ -34,10 +34,11 @@ export function toPublishedFlows(body: unknown): PublishedFlow[] {
     const { placement, variants } = (p ?? {}) as { placement?: unknown; variants?: unknown };
     if (typeof placement !== 'string' || !Array.isArray(variants)) return [];
     return variants.flatMap((v): PublishedFlow[] => {
-      const raw = (v ?? {}) as { id?: unknown; weight?: unknown; flow?: unknown };
+      const raw = (v ?? {}) as { id?: unknown; weight?: unknown; platformWeights?: Record<string, unknown>; flow?: unknown };
       const parsed = FlowSchema.safeParse(raw.flow);
       if (typeof raw.id !== 'string' || !parsed.success) return [];
-      const weight = typeof raw.weight === 'number' ? raw.weight : 0;
+      // The largest share on any platform, so a flow that's live only on iOS counts as live.
+      const weight = Math.max(0, ...[raw.weight, ...Object.values(raw.platformWeights ?? {})].filter((n) => typeof n === 'number'));
       return [{ placement, variantId: raw.id, weight, variantCount: variants.length, flow: parsed.data }];
     });
   });

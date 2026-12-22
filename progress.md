@@ -1003,3 +1003,14 @@ User feedback: show official logos wherever the app names a platform, and make t
   - Undo history and revisions belong to one flow, so Studio starts over when another is opened. Otherwise undo would paste the old flow into the new draft.
   - Opening another flow during an agent turn is refused, because the turn's edits would land on the wrong canvas.
 - **Known limit:** self-hosted drafts still live in memory (published flows are in SQLite), so an unpublished flow is lost on restart, as the single draft was.
+
+### Iteration 57: Traffic shares for iOS and Android (Phase 2b, step F.2)
+
+- **API:** `PUT /v1/studio/placements/:placement/traffic` replaces a placement's split: `shares`, plus an optional `ios` and `android` split. Shares are whole percentages that add up to 100, saved together. 100 for one flow makes it live and stops the others. It needs a secret key or a signed-in user, even in development.
+- **Delivery:** `GET /v1/flows/:placement` picks the split by the platform the SDK already sends (older SDKs by user agent), so apps don't change. Unknown platforms use the shared split. The response has a `Vary` header, so shared caches keep platforms apart.
+- **Core:** `platformWeights` on a variant (optional, older data still parses), `variantsForPlatform`, and up to 200 variants per placement (was 5).
+- **MCP:** `set_flow_traffic` requires `confirm: true` (40 tools). The Studio agent can't use it.
+- **Storage:** migration `0007_platform_weights.sql` adds two nullable columns. The Durable Object keeps the split with its placements, and refreshes the edge copy (up to about a minute).
+- **Self-review findings & fixes:**
+  - A flow live only on iOS would have counted as paused on Home and could have been archived. Both now look at every split.
+  - Republishing keeps the platform shares too, in both storage backends.

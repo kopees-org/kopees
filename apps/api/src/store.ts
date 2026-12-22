@@ -1,7 +1,9 @@
 import {
   DEMO_FLOW,
+  SPLIT_PLATFORMS,
   type AnalyticsEvent,
   type Flow,
+  type ExperimentVariant,
   type PlacementConfig,
 } from '@kopees/core';
 import {
@@ -46,15 +48,70 @@ export interface FlowRepository extends SdkInstallStore {
    * gets everyone if nothing else is live on the placement, and nobody otherwise.
    */
   saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
+  /** Replaces a placement's traffic split. Throws TrafficError when the shares don't fit it. */
+  setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig>;
   recordEvents(events: AnalyticsEvent[]): Promise<void>;
   getFunnel(placement: string): Promise<VariantFunnel[]>;
 }
 
+/** Share of users by variant id, in whole percentages that add up to 100. */
+export type TrafficShares = Record<string, number>;
+
+/** Who sees which flow on a placement. A platform left out uses `shares`. */
+export interface TrafficSplit {
+  shares: TrafficShares;
+  ios?: TrafficShares;
+  android?: TrafficShares;
+}
+
+export class TrafficError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 = 400,
+  ) {
+    super(message);
+    this.name = 'TrafficError';
+  }
+}
+
+/** The variants with a new split. Variants a split doesn't mention get no users from it. */
+export function applyTraffic(variants: ExperimentVariant[], traffic: TrafficSplit): ExperimentVariant[] {
+  if (variants.length === 0) throw new TrafficError('Nothing is published on this placement', 404);
+  const known = new Set(variants.map((v) => v.id));
+  for (const [name, shares] of Object.entries({ shares: traffic.shares, ios: traffic.ios, android: traffic.android })) {
+    if (!shares) continue;
+    const unknown = Object.keys(shares).find((id) => !known.has(id));
+    if (unknown !== undefined) throw new TrafficError(`"${unknown}" isn't published on this placement (in "${name}")`);
+    const values = Object.values(shares);
+    if (values.some((n) => !Number.isInteger(n) || n < 0 || n > 100)) {
+      throw new TrafficError(`Shares are whole percentages from 0 to 100 (in "${name}")`);
+    }
+    const total = values.reduce((sum, n) => sum + n, 0);
+    if (total !== 100) throw new TrafficError(`Shares must add up to 100, not ${total} (in "${name}")`);
+  }
+  return variants.map(({ platformWeights: _old, ...variant }) => {
+    const own = SPLIT_PLATFORMS.filter((p) => traffic[p]).map((p) => [p, traffic[p]![variant.id] ?? 0]);
+    return {
+      ...variant,
+      weight: traffic.shares[variant.id] ?? 0,
+      ...(own.length > 0 ? { platformWeights: Object.fromEntries(own) } : {}),
+    };
+  });
+}
+
+/** True when any split sends this variant users. */
+export function reachesUsers(variant: Pick<ExperimentVariant, 'weight' | 'platformWeights'>): boolean {
+  return variant.weight > 0 || SPLIT_PLATFORMS.some((p) => (variant.platformWeights?.[p] ?? 0) > 0);
+}
+
 /** The share a publish leaves a variant with when the caller doesn't set one. */
-export function publishedShare(variants: ReadonlyArray<{ id: string; weight: number }> = [], variantId: string): number {
+export function publishedShare(
+  variants: ReadonlyArray<Pick<ExperimentVariant, 'id' | 'weight' | 'platformWeights'>> = [],
+  variantId: string,
+): number {
   const own = variants.find((v) => v.id === variantId);
   if (own) return own.weight;
-  return variants.some((v) => v.weight > 0) ? 0 : 100;
+  return variants.some(reachesUsers) ? 0 : 100;
 }
 
 /**
@@ -126,7 +183,7 @@ export class InMemoryFlowRepository implements FlowRepository {
 
     // Keep each variant in its original position: weighted bucketing walks the list in
     // order, so moving a republished variant would silently re-bucket users between A and B.
-    const nextVariant = { id: variantId, weight: weight ?? publishedShare(existing?.variants, variantId), flow: updatedFlow };
+    const nextVariant = { ...prevVariant, id: variantId, weight: weight ?? publishedShare(existing?.variants, variantId), flow: updatedFlow };
     const nextVariants = !existing
       ? [nextVariant]
       : prevVariant
@@ -138,6 +195,13 @@ export class InMemoryFlowRepository implements FlowRepository {
       variants: nextVariants,
     };
 
+    this.placements.set(placement, config);
+    return config;
+  }
+
+  async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {
+    const variants = applyTraffic(this.placements.get(placement)?.variants ?? [], traffic);
+    const config: PlacementConfig = { placement, variants };
     this.placements.set(placement, config);
     return config;
   }

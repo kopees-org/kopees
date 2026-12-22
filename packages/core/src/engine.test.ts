@@ -24,6 +24,7 @@ import {
   resolveFlowTheme,
   resolveScreenForMode,
   selectWeightedVariant,
+  variantsForPlatform,
   updateFlowThemeForMode,
   validateFlowGraph,
   type Block,
@@ -100,6 +101,19 @@ describe('@kopees/core', () => {
     expect(first.id).toBe(second.id);
     expect(hashToBucket('user_123')).toBeGreaterThanOrEqual(0);
     expect(hashToBucket('user_123')).toBeLessThan(100);
+  });
+
+  it('uses a platform’s own split when it has one, and the shared split otherwise', () => {
+    const variants = [
+      { id: 'a', weight: 100, platformWeights: { ios: 25 } },
+      { id: 'b', weight: 0, platformWeights: { ios: 75 } },
+      { id: 'added_later', weight: 0 },
+    ];
+    const weights = (platform?: string) => variantsForPlatform(variants, platform).map((v) => v.weight);
+    expect(weights('ios')).toEqual([25, 75, 0]);
+    expect(weights('android')).toEqual([100, 0, 0]);
+    expect(weights('web')).toEqual([100, 0, 0]);
+    expect(weights()).toEqual([100, 0, 0]);
   });
 
   it('validates gradients, 3D/Lottie/device media, animations, and CTA layout', () => {
