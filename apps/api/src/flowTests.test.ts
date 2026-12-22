@@ -16,10 +16,10 @@ const input: StartTestInput = {
   shares: { control: 50, b: 50 },
 };
 let nextUser = 0;
-/** `starts` new people on a flow, of whom `done` finish it. */
-const people = (variantId: string, starts: number, done: number): AnalyticsEvent[] =>
+/** `starts` new people on a flow, of whom `done` finish it. `campaignId` is what a new SDK sends back. */
+const people = (variantId: string, starts: number, done: number, campaignId?: string | null): AnalyticsEvent[] =>
   Array.from({ length: starts }, (_, i) => {
-    const base = { flowId: 'f', variantId, placement, userId: `u${nextUser++}`, timestamp: Date.now() };
+    const base = { flowId: 'f', variantId, placement, userId: `u${nextUser++}`, timestamp: Date.now(), ...(campaignId === undefined ? {} : { campaignId }) };
     return [{ ...base, event: 'flow_started' as const }, ...(i < done ? [{ ...base, event: 'flow_completed' as const }] : [])];
   }).flat();
 
@@ -54,14 +54,14 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     // On top of the placement's own split, which stays.
     expect(await weights()).toEqual([[100, null, null], [0, null, null], [0, null, null]]);
     expect(Object.keys(await served()).sort()).toEqual(['b', 'control']);
-    await repo.recordEvents([...people('control', 10, 4), ...people('b', 10, 6)]);
+    await repo.recordEvents([...people('control', 10, 4, started.id), ...people('b', 10, 6, started.id)]);
     const [running] = await tests.list();
     expect(running!.variants.map((v) => [v.id, v.starts, v.reached, v.rate])).toEqual([['control', 10, 4, 40], ['b', 10, 6, 60]]);
     expect(running!.verdict.status).toBe('collecting');
 
     // Ending freezes the results; a winner goes live for everyone.
     const ended = await tests.end(started.id, 'b');
-    await repo.recordEvents(people('b', 5, 0));
+    await repo.recordEvents(people('b', 5, 0, started.id));
     expect((await tests.list())[0]).toEqual(ended);
     expect(ended).toMatchObject({ winner: 'b', endedBy: 'person' });
     expect(await weights()).toEqual([[0, null, null], [100, null, null], [0, null, null]]);
@@ -77,8 +77,8 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     expect(Object.keys(await served('ios')).sort()).toEqual(['b', 'control']);
     expect(await served('android')).toEqual({ c: 200 });
     expect(await served()).toEqual({ control: 200 });
-    await repo.recordEvents(people('b', 3, 3), 'android');
-    await repo.recordEvents(people('b', 2, 1), 'ios');
+    await repo.recordEvents(people('b', 3, 3, null), 'android');
+    await repo.recordEvents(people('b', 2, 1, id), 'ios');
     expect((await tests.list())[0]!.variants[1]).toMatchObject({ starts: 2, reached: 1 });
     await tests.end(id, 'b');
     expect(await weights()).toEqual([[100, 0, 0], [0, 100, 0], [0, 0, 100]]);
@@ -113,6 +113,50 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     await tests.end(ios.id);
     await tests.end(everyone.id);
     expect(await served('ios')).toEqual({ b: 200 });
+  });
+
+  it('keeps the results of campaigns that share a flow apart', async () => {
+    const { repo, tests } = await setup();
+    const one = await tests.start({ ...input, name: 'One' });
+    const two = await tests.start({ ...input, name: 'Two', controlId: 'b', shares: { b: 50, c: 50 } });
+    const starts = async () => Object.fromEntries((await tests.list()).map((t) => [t.name, t.variants.map((v) => v.starts)]));
+    const batch = people('b', 3, 0, one.id);
+    await repo.recordEvents([...batch, ...people('b', 5, 0, two.id), ...people('b', 7, 0, null)]);
+    await repo.recordEvents(batch); // Sent twice: still the same people.
+    expect(await starts()).toEqual({ One: [0, 3], Two: [5, 0] });
+    // The flow's own results count everyone.
+    const total = async () => (await repo.getFunnel(placement)).find((f) => f.variantId === 'b')!.starts;
+    expect(await total()).toBe(15);
+
+    // The same person in the other campaign counts there too, and once in the flow's total.
+    await repo.recordEvents(batch.map((e) => ({ ...e, campaignId: two.id })));
+    expect(await starts()).toEqual({ One: [0, 3], Two: [8, 0] });
+    expect(await total()).toBe(15);
+
+    // Made-up and ended campaigns don't count. A paused one still does, for people already in it.
+    await repo.recordEvents(people('b', 4, 0, 'made_up'));
+    await tests.setPaused(one.id, true);
+    await repo.recordEvents(people('b', 1, 0, one.id));
+    await tests.end(two.id);
+    await repo.recordEvents(people('b', 9, 0, two.id));
+    expect(await starts()).toEqual({ One: [0, 4], Two: [8, 0] });
+  });
+
+  it('works out the campaign for SDKs that do not send it', async () => {
+    const { repo, tests } = await setup();
+    const { id } = await tests.start({ ...input, platform: 'ios' });
+    const config = (await repo.getPlacement(placement))!;
+    const start = (userId: string, variantId: string): AnalyticsEvent => ({ flowId: 'f', variantId, placement, userId, timestamp: Date.now(), event: 'flow_started' });
+    const got: Record<string, number> = { control: 0, b: 0 };
+    for (let i = 0; i < 40; i++) {
+      const { variant, campaignId } = chooseVariant(config, `old${i}`, 'ios');
+      expect(campaignId).toBe(id);
+      got[variant.id]! += 1;
+      // A flow the campaign didn't choose for them (an old cached copy, say) doesn't count.
+      await repo.recordEvents([start(`old${i}`, variant.id), start(`old${i}`, variant.id === 'b' ? 'control' : 'b')], 'ios');
+      await repo.recordEvents([start(`android${i}`, 'control')], 'android');
+    }
+    expect((await tests.list())[0]!.variants.map((v) => v.starts)).toEqual([got.control, got.b]);
   });
 
   it('lets tests from before campaigns finish the way they worked', async () => {

@@ -31,7 +31,7 @@ State on 2026-12-22: `main` is at #77 or later, the CI is green, and production 
 3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. F.1 to F.4 are done and deployed (2026-12-22, PRs #80 to #83, with D1 migrations `0007_platform_weights.sql` and `0008_funnel_counts.sql`). They come before U.10 and U.11, which build on it.
 4. **U.9: Settings page** is done and deployed (2026-12-22, PR #84) (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
 5. **U.10 A/B tests** (⌥2, PR #85) and **U.11 Analytics** (⌥3, PR #86) are done and deployed (2026-12-22, with D1 migrations `0009_flow_tests.sql` and `0010_funnel_daily.sql`).
-6. **Campaigns (C.1–C.4, requested 2026-12-22):** the design is under Phase 2b below. C.1 is built and must not be deployed before C.2: until then a flow's results mix its campaigns. It needs D1 migration `0011_campaigns.sql`.
+6. **Campaigns (C.1–C.4, requested 2026-12-22):** the design is under Phase 2b below. C.1 and C.2 are built and deploy together, after D1 migrations `0011_campaigns.sql` and `0012_campaign_counts.sql`.
 6. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
 
 Working notes for a new session:
@@ -47,7 +47,7 @@ Working notes for a new session:
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
 | 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
-| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 and U.11 deployed; C.1 (campaigns) built; next C.2** |
+| **2b** | **Studio UX v2** | **▶ U.1–U.7b done and deployed (invites by link; emails not turned on yet); U.8 deployed; F.1–F.4 deployed; U.9 deployed; U.10 and U.11 deployed; C.1 and C.2 (campaigns) built; next C.3** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | Planned |
 | 5 | Original, launch-quality templates | Planned |
@@ -196,7 +196,7 @@ A **campaign** has a name, one placement, an audience, flows with whole percenta
 | Step | What | Acceptance |
 |---|---|---|
 | C.1 ✅ | **Model and serving:** campaigns per workspace, matching by order and audience, at the edge as well. Tests from U.10 become campaigns. | Two campaigns on one placement serve the right flows; a workspace without campaigns gets the same responses as before |
-| C.2 | **Results per campaign:** `campaignId` in the response, the SDK's events and the counts. A minor SDK release. | One flow in two campaigns has two separate results; the published SDK still works |
+| C.2 ✅ | **Results per campaign:** `campaignId` in the response, the SDK's events and the counts. A minor SDK release. | One flow in two campaigns has two separate results; the published SDK still works |
 | C.3 | **Studio:** the A/B tests page becomes Campaigns: list with order and status, assign flows, audience, split, results. Everything that changes live apps confirms first (invariant 6). | A person can run two campaigns on one placement without the API |
 | C.4 | **People keep their flow** when the split changes, and MCP tools for campaigns. | Going from 50/50 to 25/75 moves nobody who already has a flow |
 

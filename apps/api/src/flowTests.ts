@@ -2,9 +2,8 @@
  * A/B tests: the published flows of a placement share users for a while, and the test says
  * which one more people finish.
  *
- * A test only counts people who arrive while it runs, by subtracting each flow's counts from
- * when it started. Otherwise a flow that has been live for a year would be compared with one
- * from this morning. For the same reason a test covers one split: everyone, or one platform.
+ * A test only counts people it gave a flow to. Otherwise a flow that has been live for a year
+ * would be compared with one from this morning, and a flow in two tests would mix them.
  *
  * Tests are campaigns: several can run on a placement, in order, on top of its own split. A
  * person gets the first one that's for them, and the placement's split when none is.
@@ -45,6 +44,7 @@ export interface FlowTest {
   paused?: boolean;
   /** Lower ones are checked first. */
   order?: number;
+  /** Counts at the start, for tests from before campaigns. Empty for campaigns. */
   baseline: Record<string, Counts>;
   /** Counts at the end. Null while running. */
   final: Record<string, Counts> | null;
@@ -180,7 +180,6 @@ export class FlowTests {
       baseline: {},
       final: null,
     };
-    test.baseline = await this.counts(test);
     await this.repo.saveTest(test);
     await this.serve(placement);
     return this.report(test);
@@ -279,9 +278,14 @@ export class FlowTests {
     return (await this.repo.listTests()).filter((t) => t.placement === placement && !t.endedAt);
   }
 
-  /** Each flow's counts since it was first published, on the platform the test covers. */
-  private async counts({ placement, platform, goal }: FlowTest): Promise<Record<string, Counts>> {
-    const funnels = await this.repo.getFunnel(placement, platform === 'all' ? undefined : platform);
+  /**
+   * Each flow's counts. A campaign has its own. A test from before campaigns uses the flow's
+   * counts since it was first published, on the platform the test covers, minus its baseline.
+   */
+  private async counts({ id, campaign, placement, platform, goal }: FlowTest): Promise<Record<string, Counts>> {
+    const funnels = campaign
+      ? await this.repo.getCampaignFunnel(placement, id)
+      : await this.repo.getFunnel(placement, platform === 'all' ? undefined : platform);
     const reached = (f: VariantFunnel) =>
       goal.type === 'completed' ? f.completions : (f.steps.find((s) => s.screenId === goal.screenId)?.views ?? 0);
     return Object.fromEntries(funnels.map((f) => [f.variantId, { starts: f.starts, reached: reached(f) }]));

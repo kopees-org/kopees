@@ -81,6 +81,8 @@ function isDevBuild(): boolean {
 interface CachedEntry {
   etag?: string;
   flow: Flow;
+  /** From the flow response. Undefined when the server is older than campaigns. */
+  campaignId?: string | null;
   cachedAt: number;
 }
 
@@ -102,6 +104,8 @@ export class KopeesClient {
   private eventQueue: AnalyticsEvent[] = [];
   private headers: Record<string, string>;
   private debug: boolean;
+  /** Which campaign each placement's flow came from, so events can say it. */
+  private campaigns = new Map<string, { variantId: string; campaignId: string | null }>();
 
   constructor(config: FlowClientConfig) {
     this.baseUrl = (config.baseUrl ?? DEFAULT_API_URL).replace(/\/+$/, '');
@@ -201,18 +205,22 @@ export class KopeesClient {
       const latencyMs = Date.now() - startedAt;
 
       if (res.status === 304 && cached) {
+        this.rememberCampaign(placement, cached.flow, cached.campaignId);
         this.log(`"${placement}" is up to date (304, ${latencyMs} ms): showing cached v${cached.flow.version}.`);
         return { flow: cached.flow, source: 'cache', diagnostics: { status, latencyMs } };
       }
 
       if (res.ok) {
-        const json = (await res.json()) as { flow?: unknown };
+        const json = (await res.json()) as { flow?: unknown; campaignId?: unknown };
         const validated = FlowSchema.safeParse(json.flow);
         if (validated.success) {
+          const campaignId = typeof json.campaignId === 'string' || json.campaignId === null ? json.campaignId : undefined;
+          this.rememberCampaign(placement, validated.data, campaignId);
           const etag = res.headers.get('ETag') ?? undefined;
           await this.writeCache(placement, {
             etag,
             flow: validated.data,
+            campaignId,
             cachedAt: Date.now(),
           });
           this.log(
@@ -235,8 +243,11 @@ export class KopeesClient {
     const source = cached ? 'cache' : 'fallback';
     this.warn(`${problem} Showing the ${source === 'cache' ? 'cached' : 'bundled fallback'} flow.`);
     if (cached) {
+      this.rememberCampaign(placement, cached.flow, cached.campaignId);
       return { flow: cached.flow, source: 'cache', diagnostics };
     }
+    // No campaign chose the bundled flow.
+    this.rememberCampaign(placement, fallback, null);
     return { flow: fallback, source: 'fallback', diagnostics };
   }
 
@@ -295,8 +306,15 @@ export class KopeesClient {
     }
   }
 
+  private rememberCampaign(placement: string, { variantId }: Flow, campaignId: string | null | undefined): void {
+    if (campaignId === undefined) this.campaigns.delete(placement);
+    else this.campaigns.set(placement, { variantId, campaignId });
+  }
+
   track(event: Omit<AnalyticsEvent, 'userId' | 'timestamp'>): void {
+    const from = this.campaigns.get(event.placement);
     this.eventQueue.push({
+      ...(from && from.variantId === event.variantId ? { campaignId: from.campaignId } : {}),
       ...event,
       userId: this.userId,
       timestamp: Date.now(),

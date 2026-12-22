@@ -8,7 +8,7 @@ import {
   type PlacementConfig,
 } from '@kopees/core';
 import type { FlowTest } from './flowTests.js';
-import { buildFunnel, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from './funnel.js';
+import { attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from './funnel.js';
 import {
   applyHeartbeat,
   installKeyOf,
@@ -39,11 +39,14 @@ export interface FlowRepositoryState {
   funnelCounts?: FunnelCount[];
   /** Left out by state saved before daily counts existed. */
   dailyCounts?: DailyCount[];
+  campaignCounts?: CampaignCount[];
   tests?: FlowTest[];
 }
 
 /** Raw events kept, and people remembered so nobody is counted twice. */
 const MAX_EVENTS = 50_000;
+/** A person's step can be remembered twice: for the flow, and for the campaign. */
+const MAX_COUNTED = 2 * MAX_EVENTS;
 
 /**
  * Storage for one workspace's published placements and analytics.
@@ -65,6 +68,8 @@ export interface FlowRepository extends SdkInstallStore {
   recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
+  /** Like getFunnel, for the people one campaign gave a flow. */
+  getCampaignFunnel(placement: string, campaignId: string): Promise<VariantFunnel[]>;
   /** Replaces the placement's running campaigns, in order. Use FlowTests to change them. */
   setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig>;
   /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
@@ -139,6 +144,16 @@ export function withCampaigns({ campaigns: _old, ...config }: PlacementConfig, c
   return campaigns.length > 0 ? { ...config, campaigns } : config;
 }
 
+export interface ChangedCounts {
+  counts: FunnelCount[];
+  daily: DailyCount[];
+  campaigns: CampaignCount[];
+}
+
+export function campaignKey(c: Omit<CampaignCount, 'users'>): string {
+  return JSON.stringify([c.campaignId, c.variantId, c.event, c.screenId, c.platform]);
+}
+
 export function dailyKey(c: Omit<DailyCount, 'users'>): string {
   return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform]);
 }
@@ -154,6 +169,7 @@ export class InMemoryFlowRepository implements FlowRepository {
   private tests = new Map<string, FlowTest>();
   private counts = new Map<string, FunnelCount>();
   private daily = new Map<string, DailyCount>();
+  private campaignCounts = new Map<string, CampaignCount>();
   private counted = new Set<string>();
   protected sdkInstalls = new Map<string, SdkInstall>();
 
@@ -172,6 +188,7 @@ export class InMemoryFlowRepository implements FlowRepository {
           initialState.funnelCounts.map((c) => [JSON.stringify([c.placement, c.variantId, c.event, c.screenId, c.platform]), c]),
         );
       }
+      if (initialState.campaignCounts) this.campaignCounts = new Map(initialState.campaignCounts.map((c) => [campaignKey(c), c]));
       if (initialState.dailyCounts) this.daily = new Map(initialState.dailyCounts.map((c) => [dailyKey(c), c]));
       return;
     }
@@ -196,6 +213,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       events: [...this.events],
       funnelCounts: [...this.counts.values()],
       dailyCounts: [...this.daily.values()],
+      campaignCounts: [...this.campaignCounts.values()],
       tests: [...this.tests.values()],
     };
   }
@@ -258,10 +276,16 @@ export class InMemoryFlowRepository implements FlowRepository {
   }
 
   async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
+    const events = await attributeEvents(
+      batch,
+      this.configsOf(batch),
+      platform,
+      async (placement) => new Set([...this.tests.values()].filter((t) => t.placement === placement && !t.endedAt).map((t) => t.id)),
+    );
     const today = dayOf(Date.now());
-    const changed = this.count(batch, platform, () => today);
-    this.onCounts(changed.counts, changed.daily);
-    this.events.push(...batch);
+    this.onCounts(this.count(events, platform, () => today));
+    this.events.push(...events);
+    this.onEvents(events);
     // Keep bounded in dev memory
     if (this.events.length > MAX_EVENTS) {
       this.events.splice(0, this.events.length - MAX_EVENTS);
@@ -277,7 +301,10 @@ export class InMemoryFlowRepository implements FlowRepository {
   }
 
   /** For subclasses that save the counts. */
-  protected onCounts(_counts: FunnelCount[], _daily: DailyCount[]): void {}
+  protected onCounts(_changed: ChangedCounts): void {}
+
+  /** For subclasses that save the events, as attributed to campaigns. */
+  protected onEvents(_events: AnalyticsEvent[]): void {}
 
   async recordSdkHeartbeat(heartbeat: SdkHeartbeat, at: string): Promise<SdkInstall> {
     const install = applyHeartbeat(this.sdkInstalls.get(installKeyOf(heartbeat)), heartbeat, at);
@@ -294,6 +321,11 @@ export class InMemoryFlowRepository implements FlowRepository {
     return config ? buildFunnel(config, [...this.counts.values()], platform) : [];
   }
 
+  async getCampaignFunnel(placement: string, campaignId: string): Promise<VariantFunnel[]> {
+    const config = this.placements.get(placement);
+    return config ? buildFunnel(config, [...this.campaignCounts.values()].filter((c) => c.campaignId === campaignId)) : [];
+  }
+
   async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
     return [...this.daily.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
   }
@@ -303,11 +335,23 @@ export class InMemoryFlowRepository implements FlowRepository {
     batch: AnalyticsEvent[],
     platform: FunnelPlatform,
     dayFor: (event: { timestamp: number }) => string,
-  ): { counts: FunnelCount[]; daily: DailyCount[] } {
+  ): ChangedCounts {
+    const changedCampaigns = new Map<string, CampaignCount>();
     const changed = new Map<string, FunnelCount>();
     const changedDaily = new Map<string, DailyCount>();
-    for (const { userId, timestamp, ...step } of funnelHits(batch, this.configsOf(batch))) {
+    for (const { userId, timestamp, campaignId, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
+      if (campaignId) {
+        const mark = JSON.stringify([campaignId, variantId, event, screenId, userId]);
+        if (!this.counted.has(mark)) {
+          this.remember(mark);
+          const own = { ...step, campaignId, platform };
+          const key = campaignKey(own);
+          const next = { ...own, users: (this.campaignCounts.get(key)?.users ?? 0) + 1 };
+          this.campaignCounts.set(key, next);
+          changedCampaigns.set(key, next);
+        }
+      }
       const mark = JSON.stringify([placement, variantId, event, screenId, userId]);
       if (this.counted.has(mark)) continue;
       this.remember(mark);
@@ -321,13 +365,13 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.daily.set(dayKey, nextDaily);
       changedDaily.set(dayKey, nextDaily);
     }
-    return { counts: [...changed.values()], daily: [...changedDaily.values()] };
+    return { counts: [...changed.values()], daily: [...changedDaily.values()], campaigns: [...changedCampaigns.values()] };
   }
 
   private remember(mark: string): void {
     this.counted.add(mark);
     // Sets keep insertion order, so the first entry is the oldest.
-    if (this.counted.size > MAX_EVENTS) this.counted.delete(this.counted.values().next().value!);
+    if (this.counted.size > MAX_COUNTED) this.counted.delete(this.counted.values().next().value!);
   }
 
   private configsOf(batch: AnalyticsEvent[]): PlacementConfig[] {

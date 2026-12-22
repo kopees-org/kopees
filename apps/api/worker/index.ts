@@ -17,7 +17,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { FlowTest } from '../src/flowTests.js';
-import type { DailyCount, FunnelCount, FunnelPlatform } from '../src/funnel.js';
+import type { CampaignCount, DailyCount, FunnelCount, FunnelPlatform } from '../src/funnel.js';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
@@ -44,7 +44,7 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { dailyKey, InMemoryFlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
+import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
@@ -141,7 +141,7 @@ function replicaReadsOf(db: D1Database): SqlDatabase {
 interface RepoHooks {
   onSave(config: PlacementConfig): void;
   onEvents(events: AnalyticsEvent[]): void;
-  onCounts(counts: FunnelCount[], daily: DailyCount[]): void;
+  onCounts(changed: ChangedCounts): void;
   onTests(tests: FlowTest[]): void;
 }
 
@@ -176,9 +176,8 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     return config;
   }
 
-  override async recordEvents(batch: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void> {
-    await super.recordEvents(batch, platform);
-    this.hooks.onEvents(batch);
+  protected override onEvents(events: AnalyticsEvent[]): void {
+    this.hooks.onEvents(events);
   }
 
   override async saveTest(test: FlowTest): Promise<void> {
@@ -186,8 +185,8 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     this.hooks.onTests(await this.listTests());
   }
 
-  protected override onCounts(counts: FunnelCount[], daily: DailyCount[]): void {
-    this.hooks.onCounts(counts, daily);
+  protected override onCounts(changed: ChangedCounts): void {
+    this.hooks.onCounts(changed);
   }
 }
 
@@ -228,6 +227,7 @@ export class KopeesHub extends DurableObject<Env> {
     // Who reached each step. Never pruned, so a stopped flow keeps its results.
     sql.exec('CREATE TABLE IF NOT EXISTS funnel_counts (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
 
+    sql.exec('CREATE TABLE IF NOT EXISTS campaign_counts (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
     sql.exec('CREATE TABLE IF NOT EXISTS funnel_daily (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
 
     const readJson = <T>(key: string): T | undefined => {
@@ -260,6 +260,10 @@ export class KopeesHub extends DurableObject<Env> {
       .exec<{ body: string }>('SELECT body FROM funnel_daily')
       .toArray()
       .map((r) => JSON.parse(r.body) as DailyCount);
+    const campaignCounts = sql
+      .exec<{ body: string }>('SELECT body FROM campaign_counts')
+      .toArray()
+      .map((r) => JSON.parse(r.body) as CampaignCount);
     const dailyCounts = storedDaily.length > 0 ? storedDaily : undefined;
     const saveDaily = (daily: DailyCount[]) => {
       for (const c of daily) {
@@ -282,7 +286,7 @@ export class KopeesHub extends DurableObject<Env> {
 
     // `default` is seeded with the demo flow; new workspaces start empty.
     const initialState: FlowRepositoryState | undefined = placements
-      ? { placements, events, funnelCounts, dailyCounts, tests: readJson<FlowTest[]>('tests') }
+      ? { placements, events, funnelCounts, dailyCounts, campaignCounts, tests: readJson<FlowTest[]>('tests') }
       : isDefault
         ? undefined
         : { placements: [], events: [] };
@@ -306,9 +310,16 @@ export class KopeesHub extends DurableObject<Env> {
           MAX_STORED_EVENTS,
         );
       },
-      onCounts: (counts, daily) => {
+      onCounts: ({ counts, daily, campaigns }) => {
         saveCounts(counts);
         saveDaily(daily);
+        for (const c of campaigns) {
+          sql.exec(
+            'INSERT INTO campaign_counts (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body',
+            campaignKey(c),
+            JSON.stringify(c),
+          );
+        }
       },
       onTests: (tests) => writeJson('tests', tests),
     });
