@@ -1,34 +1,11 @@
-/* Workspace home: sidebar and flow cards (DESIGN.md → Studio UX v2). Loads with the page. */
+/* What the pages with a list or numbers share: layout, dialogs, results (DESIGN.md → Studio UX v2). */
 
 .home-page {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  background: var(--canvas-bg);
-}
-
-.home-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 12px;
-  border-right: 1px solid var(--border-soft);
-  background: var(--panel);
-}
-
-.home-page.single {
   grid-template-columns: minmax(0, 1fr);
-}
-
-.home-sidebar h1 {
-  margin: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: var(--canvas-bg);
 }
 
 .home-nav {
@@ -36,7 +13,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 30px;
+  min-height: 32px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--ui-radius);
@@ -139,13 +116,6 @@
   background: var(--canvas-bg);
 }
 
-.home-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px 14px;
-}
-
 .home-card h3 {
   margin: 0;
   font-size: 13px;
@@ -177,20 +147,6 @@
   inset: 0;
 }
 
-.home-card-meta,
-.home-card-draft {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-
-.home-card-draft {
-  color: var(--text);
-}
-
 .home-status {
   display: inline-flex;
   align-items: center;
@@ -207,38 +163,6 @@
 
 .home-status.live::before {
   background: var(--ok);
-}
-
-.home-card-actions {
-  /* Above the name's stretched hit area. */
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 4px -6px -4px;
-}
-
-.home-card-action {
-  min-height: 26px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.home-card-action:hover {
-  background: var(--panel-hover);
-  color: var(--text);
-}
-
-.home-card-action:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
 }
 
 .home-dialog {
@@ -312,7 +236,7 @@
 
 .home-field span {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .home-field input,
@@ -392,7 +316,7 @@
 
 .home-results-totals dt {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .home-results-totals dd {
@@ -441,13 +365,7 @@
 
 @media (max-width: 810px) {
   .home-page {
-    grid-template-columns: minmax(0, 1fr);
     overflow-y: auto;
-  }
-
-  .home-sidebar {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-soft);
   }
 
   .home-main {

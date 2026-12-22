@@ -21,8 +21,8 @@
   --ui-gap-4: 16px;
   --ui-section-pad: 12px 16px;
 
-  /* Type: 11px labels, 12px values, 13px titles */
-  --ui-text-xs: 11px;
+  /* Type: 12px labels and values, 13px titles. Nothing in the interface is smaller. */
+  --ui-text-xs: 12px;
   --ui-text-sm: 12px;
   --ui-text-md: 13px;
   --ui-weight-label: 500;

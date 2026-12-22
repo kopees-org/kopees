@@ -55,10 +55,6 @@ export function enableSessionAuth(workspaceId: string): void {
   storage()?.setItem(WORKSPACE_STORAGE, workspaceId);
 }
 
-export function isSessionAuth(): boolean {
-  return sessionWorkspace !== null;
-}
-
 /** The workspace last picked in this browser (session mode). */
 export function getStoredWorkspace(): string | null {
   return storage()?.getItem(WORKSPACE_STORAGE) ?? null;

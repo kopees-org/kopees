@@ -150,7 +150,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] N.3 Campaigns list and campaign page, with audiences (`CampaignsPage.tsx`, `CampaignPage.tsx`, `CampaignDialogs.tsx`).
 - [x] N.4 Flows page instead of Home; who sees a flow is decided only in campaigns (`FlowsPage.tsx`, `shell/MenuButton.tsx`).
 - [x] N.5 Overview page, Studio's first (`OverviewPage.tsx`, `overview.ts`); MCP's `set_studio_view` can open it.
-- [ ] N.6 Unused code removed; accessibility pass over every page.
+- [x] N.6 Unused code removed; accessibility pass over every page, the editor and its dialogs, in both themes.
 - [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)

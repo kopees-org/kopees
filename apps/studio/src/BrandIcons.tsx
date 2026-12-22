@@ -381,11 +381,6 @@ export const BrandIconFlutter = simpleIcon(
   '#47C5FB',
 );
 
-export const BrandIconKotlin = simpleIcon(
-  'M24 24H0V0h24L12 12Z',
-  '#7F52FF',
-);
-
 /** A neutral globe for "Web" (no single official mark). */
 export const BrandIconWeb: React.FC<BrandIconProps> = ({ size = 20, className }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth={1.6}>

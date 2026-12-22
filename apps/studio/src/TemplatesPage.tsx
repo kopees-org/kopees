@@ -113,7 +113,8 @@ export function TemplatesPage({
           return (
             <article key={tpl.id} className={`tpl-card ${spotlightClass ? 'has-spotlight' : ''}`}>
               {/* Dual Live Phone Preview Strip */}
-              <div className={`tpl-preview-stage ${spotlightClass}`}>
+              {/* A picture: the card's text is what screen readers get. */}
+              <div className={`tpl-preview-stage ${spotlightClass}`} aria-hidden="true" inert>
                 {firstScreen && (
                   <div className="tpl-mini-phone primary" style={{ pointerEvents: 'none' }}>
                     <PhonePreview

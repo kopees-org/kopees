@@ -65,7 +65,7 @@ export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged
     return <CampaignPage key={open.placement} campaign={open} cards={loaded.cards} view={view} onView={onView} change={change} onRefresh={() => void load()} onOpenDraft={onOpenDraft} adding={adding} onAdding={onAdding} />;
   }
   return (
-    <main id="studio-main" className="home-page single">
+    <main id="studio-main" className="home-page">
       <section className="home-main" aria-busy={loaded.status === 'loading'}>
         <header className="home-head">
           <PageTitle>Campaigns</PageTitle>

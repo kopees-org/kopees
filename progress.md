@@ -1191,3 +1191,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **New workspaces** see a checklist with one next step instead of empty charts.
 - **MCP:** `set_studio_view` accepts `page: "overview"`. Nothing else in the tool changed.
 - **Verified** in Chromium in both themes, at 1440, 1024 and 390px, with real events and with an example series for the trend lines (the server stamps events with the day they arrive). No serious axe issues.
+
+### Iteration 78: Clean-up and accessibility pass (step N.6)
+
+- **Text:** nothing in Studio's own interface is under 12px. Text inside phone previews and the Add element diagram keeps its size, because it is a picture of a phone.
+- **Accent text** has its own token, `--accent-ink`: the same blue in dark, a darker one in light, so it passes AA on every surface.
+- **Names and keyboard:** color pickers say their value, the preview's Back button is called what it shows, code blocks scroll by keyboard, and template previews are pictures to screen readers.
+- **Removed:** CSS of the old menu, sidebar and flow cards, and helpers nothing used.
+- **Verified** with axe in both themes: every page, at 390px too, the editor's tabs and layers, and its main dialogs. No serious issues left there.

@@ -46,7 +46,7 @@
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .tpl-title {
@@ -254,7 +254,7 @@
 }
 
 .tpl-screen-count {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
@@ -278,7 +278,7 @@
 }
 
 .tpl-pattern-pill {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 3px 8px;
   border-radius: var(--radius-sm);

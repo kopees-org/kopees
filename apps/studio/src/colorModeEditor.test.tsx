@@ -185,7 +185,7 @@ describe('@kopees/studio Light Mode / Dark Mode editing UI', () => {
         onOpenAddElement={noop}
       />,
     );
-    expect(themeHtml).toContain('Theme Appearance Mode');
+    expect(themeHtml).toContain('>Appearance<');
     expect(themeHtml).toContain('Light Mode');
     expect(themeHtml).toContain('Dark Mode');
     expect(themeHtml).toContain('Auto from Dark');

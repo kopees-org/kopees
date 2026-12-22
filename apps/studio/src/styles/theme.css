@@ -32,6 +32,8 @@
   --accent: #0099ff;
   --accent-hover: #0088e6;
   --accent-bright: #0099ff;
+  /* The accent as text: AA on every surface. */
+  --accent-ink: #0099ff;
   --accent-tint: rgba(0, 153, 255, 0.14);
   --accent-ring: rgba(0, 153, 255, 0.22);
   --accent-text: #ffffff;
@@ -96,6 +98,7 @@
   --accent: #0099ff;
   --accent-hover: #007acc;
   --accent-bright: #0080d6;
+  --accent-ink: #005fb8;
   --accent-tint: rgba(0, 153, 255, 0.11);
   --accent-ring: rgba(0, 153, 255, 0.22);
   --accent-text: #ffffff;

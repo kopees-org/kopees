@@ -68,11 +68,6 @@ export function verdictText(test: AbTest): { title: string; detail: string } {
 
 export const statusOf = (test: AbTest): 'Running' | 'Paused' | 'Ended' => (test.endedAt ? 'Ended' : test.paused ? 'Paused' : 'Running');
 
-/** A placement's running and paused campaigns, in the order apps check them. The API sorts them. */
-export function campaignsOn(tests: AbTest[], placement: string): AbTest[] {
-  return tests.filter((t) => t.placement === placement && t.campaign && !t.endedAt);
-}
-
 /** Running campaigns that get some or all of the people a campaign for `platform` is for, when checked before it. */
 export function takenBy(earlier: AbTest[], platform: TestPlatform): { some: AbTest[]; all: boolean } {
   const some = earlier.filter((t) => !t.paused && (t.platform === 'all' || platform === 'all' || t.platform === platform));

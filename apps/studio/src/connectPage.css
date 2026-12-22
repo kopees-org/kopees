@@ -345,7 +345,7 @@
 }
 
 .connect-install-title span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -356,7 +356,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -496,6 +496,6 @@
 }
 
 .connect-works-with li span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-secondary);
 }

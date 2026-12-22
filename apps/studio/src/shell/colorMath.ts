@@ -150,12 +150,6 @@ export function combineHexAlpha(rgbHex: string, alpha: number): string {
   return `${base}${toHexByte((clamped / 100) * 255)}`;
 }
 
-export function hsvToCss(hsva: Hsva): string {
-  const { r, g, b } = hsvToRgb(hsva.h, hsva.s, hsva.v);
-  const a = clamp(hsva.a, 0, 100) / 100;
-  return `rgba(${r}, ${g}, ${b}, ${a})`;
-}
-
 // ── Saved color styles (persisted per browser) ───────────────────────────────
 
 function readStorage(): Storage | null {

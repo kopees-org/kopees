@@ -708,6 +708,7 @@ export function ColorPickerTrigger({
   const { triggerRef, popoverRef, pos } = useAnchoredPopover(open, close);
   const { rgbHex, alpha: hexAlpha } = splitHexAlpha(value);
   const displayAlpha = alpha !== undefined ? alpha : hexAlpha;
+  const shown = displayAlpha < 100 ? `${rgbHex} ${displayAlpha}%` : rgbHex;
 
   return (
     <>
@@ -718,7 +719,7 @@ export function ColorPickerTrigger({
         className={`cp-trigger ${compact ? 'is-compact' : ''} ${open ? 'is-open' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={ariaLabel ?? `Pick color (${rgbHex})`}
+        aria-label={`${ariaLabel ?? 'Pick color'}, ${shown}`}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="cp-trigger-checker" aria-hidden="true">
@@ -802,7 +803,7 @@ export function FillPickerTrigger({
         className={`cp-fill-trigger ${open ? 'is-open' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={`${ariaLabel}, ${label}`}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="cp-trigger-checker" aria-hidden="true">

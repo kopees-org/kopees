@@ -572,7 +572,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
   Row actions (move, duplicate, delete) appear on hover or keyboard focus.
 - **The canvas** shows every screen as a phone artboard, with its name above the frame and flow arrows between frames. Click an artboard to select its screen; click a block inside it to select the block.
 - **The right panel** shows the properties of the selection, grouped in collapsible sections with the most-used controls first. A header row holds actions for the selection (duplicate, delete, move). It doesn't jump around between selections of the same kind.
-- **Studio's other pages** (Campaigns, Analytics, Connect app, Settings, Templates, MCP & agents) open from the **Studio menu** (top left, the brand and the current page) and later the command palette, instead of top-level tabs. A green dot on the menu shows that an app or an MCP client is live.
+- **Studio's other pages** open from the sidebar (Studio UX v2). The editor is full screen; “Flows” at the top left goes back.
 - **The canvas has two views** in the top bar: **Device**, one phone at a time with Edit and Preview, and **Canvas**, every screen as an artboard on the flow map.
 
 ## Density
@@ -581,7 +581,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
 |---|---|---|
 | `--ui-row-h` | 32px | layer and screen rows, property rows |
 | `--ui-control-h` | 28px | inputs, selects, segmented controls |
-| `--ui-text-xs` / `sm` / `md` | 11 / 12 / 13px | labels / values / panel titles |
+| `--ui-text-xs` / `sm` / `md` | 12 / 12 / 13px | labels / values / panel titles. Nothing in the interface is smaller |
 | `--ui-radius` | 6px | controls inside the chrome |
 | `--ui-gap-*` | 4px grid | all spacing in the chrome |
 
@@ -589,6 +589,7 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
 
 ## Selection and focus
 
+- Blue text uses `--accent-ink`, which passes AA on every surface in both themes. `--accent` is for fills and lines.
 - Selection is the one blue (`--accent`): a 1.5px outline on the canvas, and a tinted row in Layers and Screens.
 - Hover shows a 1px outline at 50% accent on the canvas, and `--panel-hover` on rows.
 - Keyboard focus uses `--shadow-focus` everywhere; never remove outlines without a replacement.
