@@ -1109,3 +1109,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Host callbacks:** a permission callback that throws counts as denied, and a second tap while the dialog is up doesn't skip a screen. Errors from haptics and from opening links are ignored.
 - **New optional prop** `renderLoading`.
 - **Not checked:** a real phone, a throttled network, and how much faster it feels.
+
+### Iteration 68: SDK motion and redraws (Phase 4, part 2)
+
+- **Transitions** start before the first paint, so a new screen doesn't flash. A running one stops when the next begins.
+- **Easing** follows Studio's preview curves. Before, every non-spring easing used React Native's default.
+- **Reduce motion:** screens and elements fade without moving, and loops stand still.
+- **Scroll:** every screen starts at the top.
+- **Redraws:** `MemoBlock` draws a block again only when something it shows changed. Blocks get callbacks that keep their identity.
+- **Fixed:** an answer was lost when another question on the same screen moved on right after it, because the block passed on its own older copy of the answers.
+- **Verified** by running the real component in a headless browser, with stand-ins for the native parts: 13 checks pass, and the version before fails 4 of them.
+- **Not checked:** a real phone or simulator.
