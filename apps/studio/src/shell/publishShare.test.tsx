@@ -66,7 +66,7 @@ describe('summarizePublish', () => {
 
   it('finds the live version of the edited variant and the next one', () => {
     const s = summarizePublish({ placement: 'main_onboarding', variantId: 'b', placements: PLACEMENTS, installs, now: NOW });
-    expect(s).toEqual({ liveVersion: 2, liveAge: '2 days ago', nextVersion: 3, variantCount: 2, recentInstalls: 2 });
+    expect(s).toEqual({ liveVersion: 2, liveAge: '2 days ago', nextVersion: 3, share: '50%', variantCount: 2, recentInstalls: 2 });
   });
 
   it('starts at v1 for a placement or variant that was never published', () => {
@@ -110,7 +110,7 @@ describe('Publish popover', () => {
     expect(html).toContain('aria-label="Publish main_onboarding"');
     expect(html).toContain('v7 · 3 h ago');
     expect(html).toContain('1 app install seen in the last 24 h');
-    expect(html).toContain('Publishes variant <strong>control</strong> only, out of 2');
+    expect(html).toContain('Publishes this flow (<strong>control</strong>) only, out of 2');
     expect(html).toContain('Copy flow URL');
     expect(html).toContain('Publish v8');
     expect(html).toContain('placement-pill-dot');

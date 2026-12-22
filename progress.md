@@ -1014,3 +1014,15 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Self-review findings & fixes:**
   - A flow live only on iOS would have counted as paused on Home and could have been archived. Both now look at every split.
   - Republishing keeps the platform shares too, in both storage backends.
+
+### Iteration 58: Flow controls in Studio (Phase 2b, step F.3)
+
+- **Home (`HomePage.tsx`, `HomeDialogs.tsx`, `homeCards.ts`, `traffic.ts`):** a card per flow with its share of users. Opening one opens its own draft, so nothing is replaced any more. New flow (name and placement), rename, duplicate, archive and restore.
+- **Traffic:** "Make live" gives a flow 100% on both platforms. "Split users" edits whole percentages, shared or separate for iOS and Android, and can't be saved until they add up to 100. Both are dialogs that say they change live apps (invariant 6). With separate splits, platforms other than iOS and Android use the iOS one.
+- **One flow per Studio:** each Studio streams its own draft (`?flow=` in the link), so two people can work on different flows. When an AI tool opens a flow, every Studio follows it (new `flow_opened` event).
+- **Publish popover:** shows the flow's share of users, and says when nobody gets it yet.
+- **Templates** still replace the open flow's content, but keep its placement and variant.
+- **Self-review findings & fixes:**
+  - Edits waiting for the 320 ms debounce are sent before another flow opens or Home loads, so none are lost or shown late.
+  - A link to a flow that isn't in the workspace falls back to the current one.
+  - Studio connects its sync only after the server's first snapshot, so a slow start can't write the starter flow over a real draft.

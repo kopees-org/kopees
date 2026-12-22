@@ -735,7 +735,7 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
   - Solid, Linear and Radial tabs, a saturation square and a hue slider.
   - HEX and alpha fields and an eyedropper.
   - The flow's colors as saved styles, and "New color style".
-- **Workspace home** (Studio's first page): a sidebar (All flows, Live, Unpublished changes, Templates, Connect app) and a grid of flow cards (thumbnail, name, placement, publish time, status), the draft first. Each A/B variant has its own card. A workspace has one draft, so opening another flow replaces it: Studio asks first when the draft has unpublished changes, and the toast offers Undo. Folders wait until flows can be stored in them.
+- **Workspace home** (Studio's first page): a sidebar (All flows, Live, Unpublished changes, Archived, Templates, Connect app) and a grid of flow cards (thumbnail, name, placement, variant, share of users, published version), the current flow first. Opening a card opens that flow's own draft. Card actions: Make live, Split users, Rename, Duplicate, Archive. **Make live** and **Split users** change what live apps show, so each opens a dialog whose last button is the confirmation. The split is a table of whole percentages that must add up to 100, with one column, or one each for iOS and Android. Folders wait until flows can be stored in them.
 - **Settings:**
   - Account; General (logo, name, data and AI); Members; API keys; Usage; Danger zone.
   - Grouped rows, with the label and description on the left and the control on the right.

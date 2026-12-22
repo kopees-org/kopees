@@ -1,37 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Flow } from '@kopees/core';
 import { useAuth } from './AuthGate';
 import { apiFetch } from './apiConfig';
 import { getDevicePreset } from './devices';
-import {
-  HOME_FILTERS,
-  buildFlowCards,
-  filterFlowCards,
-  freePlacement,
-  toPublishedFlows,
-  type CardStatus,
-  type FlowCard,
-  type HomeFilter,
-  type PublishedFlow,
-} from './homeCards';
+import { HOME_FILTERS, filterFlowCards, toFlowCards, trafficRows, type CardStatus, type FlowCard, type HomeFilter } from './homeCards';
+import { HomeDialog, TrafficDialog } from './HomeDialogs';
 import { IconPlus } from './icons';
 import { PhonePreview } from './PhonePreview';
 import { formatAge } from './shell/PublishPopover';
+import { shareLabel } from './traffic';
 import './styles/home-page.css';
 
-const FILTER_LABEL: Record<HomeFilter, string> = { all: 'All flows', live: 'Live', unpublished: 'Unpublished changes' };
-const STATUS_LABEL: Record<CardStatus, string> = { live: 'Live', paused: 'Paused', draft: 'Not published' };
+const FILTER_LABEL: Record<HomeFilter, string> = {
+  all: 'All flows',
+  live: 'Live',
+  unpublished: 'Unpublished changes',
+  archived: 'Archived',
+};
+const STATUS_LABEL: Record<CardStatus, string> = { live: 'Live', stopped: 'Not live', draft: 'Not published' };
+const EMPTY: Record<HomeFilter, string> = {
+  all: 'No flows yet.',
+  live: 'Nothing is live yet.',
+  unpublished: 'Everything is published.',
+  archived: 'No archived flows.',
+};
 
-type Loaded = { status: 'loading' } | { status: 'error' } | { status: 'ok'; flows: PublishedFlow[] };
+type Loaded = { status: 'loading' } | { status: 'error' } | { status: 'ok'; cards: FlowCard[] };
+type CardAction = 'live' | 'traffic' | 'rename' | 'duplicate' | 'archive' | 'restore';
+type Dialog = { kind: 'new' } | { kind: 'live' | 'traffic' | 'rename'; card: FlowCard };
 
 interface HomePageProps {
-  /** The flow open in the editor. */
-  draft: Flow;
+  /** The flow open in this Studio's editor. */
+  openDraftId: string | null;
+  /** Saves edits that are still on their way, so the cards show them. */
+  beforeLoad: () => Promise<void>;
   onContinueEditing: () => void;
-  /** Replaces the draft with a published flow (one undo step). */
-  onOpenFlow: (flow: Flow) => void;
-  /** Replaces the draft with a blank flow on `placement` (one undo step). */
-  onNewFlow: (placement: string) => void;
+  onOpenDraft: (draftId: string) => Promise<boolean>;
+  /** What's published or live changed. */
+  onChanged: () => void;
   onOpenTemplates: () => void;
   onOpenConnect: () => void;
 }
@@ -39,21 +44,28 @@ interface HomePageProps {
 export function FlowCardView({
   card,
   now,
-  confirming,
+  isOpen,
+  canSplit,
   onOpen,
-  onConfirm,
-  onCancel,
+  onAction,
 }: {
   card: FlowCard;
   now: number;
-  /** Asking before the draft's unpublished changes are replaced. */
-  confirming: boolean;
+  /** It's the flow in this Studio's editor. */
+  isOpen: boolean;
+  /** Other published flows share the placement. */
+  canSplit: boolean;
   onOpen: () => void;
-  onConfirm: () => void;
-  onCancel: () => void;
+  onAction: (action: CardAction) => void;
 }) {
   const { flow, published } = card;
   const age = formatAge(published?.updatedAt, now);
+  const share = published ? shareLabel(published) : null;
+  const action = (name: CardAction, label: string) => (
+    <button type="button" className="home-card-action" aria-label={`${label}: ${card.name}`} onClick={() => onAction(name)}>
+      {label}
+    </button>
+  );
   return (
     <article className="home-card">
       <div className="home-card-stage" aria-hidden="true" inert>
@@ -68,79 +80,134 @@ export function FlowCardView({
       </div>
       <div className="home-card-body">
         <h3>
-          <button type="button" className="home-card-open" onClick={onOpen}>
-            {flow.name}
-          </button>
+          {card.archived ? (
+            card.name
+          ) : (
+            <button type="button" className="home-card-open" onClick={onOpen}>
+              {card.name}
+            </button>
+          )}
         </h3>
         <p className="home-card-meta">
-          <span translate="no">{flow.placement}</span>
-          {card.variantCount > 1 && <span>Variant {flow.variantId}</span>}
+          <span translate="no">{card.placement}</span>
+          <span translate="no">{card.variantId}</span>
           <span>
-            {flow.screens.length} {flow.screens.length === 1 ? 'screen' : 'screens'}
+            {card.screenCount} {card.screenCount === 1 ? 'screen' : 'screens'}
           </span>
         </p>
         <p className="home-card-meta">
           <span className={`home-status ${card.status}`}>
             {STATUS_LABEL[card.status]}
-            {published && ` v${published.version}`}
+            {card.status === 'live' && ` · ${share}`}
           </span>
-          {age && <span>Published {age}</span>}
+          {published && (
+            <span>
+              v{published.version}
+              {age && ` published ${age}`}
+            </span>
+          )}
         </p>
-        {card.isDraft && (
-          <p className="home-card-draft">{card.published && card.unpublished ? 'In the editor, with unpublished changes' : 'In the editor'}</p>
+        {(isOpen || (published && card.unpublishedChanges)) && (
+          <p className="home-card-draft">
+            {[isOpen && 'In the editor', published && card.unpublishedChanges && 'Unpublished changes'].filter(Boolean).join(' · ')}
+          </p>
         )}
+        <div className="home-card-actions">
+          {card.archived ? (
+            action('restore', 'Restore')
+          ) : (
+            <>
+              {published && share !== '100%' && action('live', 'Make live')}
+              {published && canSplit && action('traffic', 'Split users')}
+              {action('rename', 'Rename')}
+              {action('duplicate', 'Duplicate')}
+              {!isOpen && card.status !== 'live' && action('archive', 'Archive')}
+            </>
+          )}
+        </div>
       </div>
-      {confirming && <ReplaceDraft onConfirm={onConfirm} onCancel={onCancel} />}
     </article>
   );
 }
 
-function ReplaceDraft({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
-  return (
-    <div className="home-confirm" role="alertdialog" aria-label="Replace the draft?">
-      <p>The flow in the editor has unpublished changes. Opening another one replaces it. You can undo this.</p>
-      <div>
-        <button type="button" className="ghost-btn" autoFocus onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="button" className="primary-btn" onClick={onConfirm}>
-          Replace draft
-        </button>
-      </div>
-    </div>
-  );
+/** Calls the flow library. Returns the response body, or throws with the reason. */
+async function request(path: string, method: string, body?: unknown): Promise<unknown> {
+  const res = await apiFetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `The request failed (${res.status}).`);
+  return data;
 }
 
+const draftUrl = (card: FlowCard) => `/v1/studio/drafts/${encodeURIComponent(card.draftId)}`;
+const trafficUrl = (placement: string) => `/v1/studio/placements/${encodeURIComponent(placement)}/traffic`;
+
 /**
- * Workspace home (DESIGN.md → Studio UX v2 → Popovers and pages): every published flow and the
- * draft as cards. A workspace has one draft, so opening another flow loads it into the editor.
+ * Workspace home (DESIGN.md → Studio UX v2 → Popovers and pages): every flow as a card, each
+ * with its own draft, and the controls for who sees which one.
  */
-export function HomePage({ draft, onContinueEditing, onOpenFlow, onNewFlow, onOpenTemplates, onOpenConnect }: HomePageProps) {
+export function HomePage({
+  openDraftId,
+  beforeLoad,
+  onContinueEditing,
+  onOpenDraft,
+  onChanged,
+  onOpenTemplates,
+  onOpenConnect,
+}: HomePageProps) {
   const auth = useAuth();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [filter, setFilter] = useState<HomeFilter>('all');
   const [query, setQuery] = useState('');
-  /** The card key (or `new`) waiting for a yes before the draft is replaced. */
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const now = Date.now();
 
   const load = useCallback(async () => {
     try {
-      const res = await apiFetch('/v1/studio/placements');
-      setLoaded(res.ok ? { status: 'ok', flows: toPublishedFlows(await res.json()) } : { status: 'error' });
+      await beforeLoad();
+      const res = await apiFetch('/v1/studio/drafts');
+      if (!res.ok) throw new Error();
+      setLoaded({ status: 'ok', cards: toFlowCards(await res.json()) });
     } catch {
       setLoaded({ status: 'error' });
     }
-  }, []);
+  }, [beforeLoad]);
   useEffect(() => void load(), [load]);
 
-  const cards = useMemo(() => (loaded.status === 'ok' ? buildFlowCards(draft, loaded.flows) : []), [loaded, draft]);
+  const cards = useMemo(() => (loaded.status === 'ok' ? loaded.cards : []), [loaded]);
   const shown = filterFlowCards(cards, filter, query);
-  const draftAtRisk = cards.some((c) => c.isDraft && c.unpublished);
+  const current = cards.find((c) => c.draftId === openDraftId) ?? cards.find((c) => c.current);
+  const placements = [...new Set(cards.map((c) => c.placement))];
   const workspaceName =
     auth.mode === 'session' ? (auth.workspaces.find((w) => w.id === auth.workspaceId)?.name ?? 'Workspace') : 'Workspace';
 
-  const newFlow = () => onNewFlow(freePlacement(cards.map((c) => c.flow.placement)));
+  /** Runs a change, then reloads the cards. Returns what went wrong, if anything. */
+  const change = async (run: () => Promise<unknown>): Promise<string | null> => {
+    setProblem(null);
+    try {
+      await run();
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Something went wrong. Try again.';
+    }
+    await load();
+    onChanged();
+    return null;
+  };
+
+  const onAction = async (action: CardAction, card: FlowCard) => {
+    if (action === 'live' || action === 'traffic' || action === 'rename') return setDialog({ kind: action, card });
+    setProblem(
+      await change(() =>
+        action === 'duplicate'
+          ? request('/v1/studio/drafts', 'POST', { copyOf: card.draftId })
+          : request(draftUrl(card), 'PATCH', { archived: action === 'archive' }),
+      ),
+    );
+  };
 
   return (
     <main id="studio-main" className="home-page">
@@ -175,22 +242,21 @@ export function HomePage({ draft, onContinueEditing, onOpenFlow, onNewFlow, onOp
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button
-            type="button"
-            className="primary-btn"
-            disabled={loaded.status !== 'ok'}
-            onClick={() => (draftAtRisk ? setConfirming('new') : newFlow())}
-          >
+          <button type="button" className="primary-btn" disabled={loaded.status !== 'ok'} onClick={() => setDialog({ kind: 'new' })}>
             <IconPlus size={12} />
             <span>New flow</span>
           </button>
         </header>
-        {confirming === 'new' && <ReplaceDraft onConfirm={newFlow} onCancel={() => setConfirming(null)} />}
 
+        {problem && (
+          <p className="home-dialog-error" role="alert">
+            {problem}
+          </p>
+        )}
         {loaded.status === 'loading' && <p className="home-note">Loading flows…</p>}
         {loaded.status === 'error' && (
           <div className="home-note" role="alert">
-            <p>Couldn't load this workspace's flows. Your draft is safe in the editor.</p>
+            <p>Couldn't load this workspace's flows. The one in the editor is safe.</p>
             <button type="button" className="ghost-btn" onClick={() => void load()}>
               Try again
             </button>
@@ -200,26 +266,138 @@ export function HomePage({ draft, onContinueEditing, onOpenFlow, onNewFlow, onOp
           </div>
         )}
         {loaded.status === 'ok' && shown.length === 0 && (
-          <p className="home-note">{query ? `No flows match “${query}”.` : filter === 'live' ? 'Nothing is live yet.' : 'Everything is published.'}</p>
+          <p className="home-note">{query ? `No flows match “${query}”.` : EMPTY[filter]}</p>
         )}
         <div className="home-grid">
           {shown.map((card) => (
             <FlowCardView
-              key={card.key}
+              key={card.draftId}
               card={card}
               now={now}
-              confirming={confirming === card.key}
-              onOpen={() => {
-                if (card.isDraft) onContinueEditing();
-                else if (draftAtRisk) setConfirming(card.key);
-                else onOpenFlow(card.flow);
-              }}
-              onConfirm={() => onOpenFlow(card.flow)}
-              onCancel={() => setConfirming(null)}
+              isOpen={card.draftId === openDraftId}
+              canSplit={trafficRows(cards, card.placement).length > 1}
+              onOpen={() => (card.draftId === openDraftId ? onContinueEditing() : void onOpenDraft(card.draftId))}
+              onAction={(action) => void onAction(action, card)}
             />
           ))}
         </div>
       </section>
+
+      {dialog?.kind === 'new' && (
+        <NewFlowDialog
+          placement={current?.placement ?? 'main_onboarding'}
+          placements={placements}
+          onCreate={async (input) => {
+            try {
+              const { draft } = (await request('/v1/studio/drafts', 'POST', input)) as { draft: { draftId: string } };
+              await onOpenDraft(draft.draftId);
+              return null;
+            } catch (err) {
+              return err instanceof Error ? err.message : 'Something went wrong. Try again.';
+            }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'rename' && (
+        <RenameDialog
+          name={dialog.card.name}
+          onRename={(name) => change(() => request(draftUrl(dialog.card), 'PATCH', { name, actor: 'studio' }))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'live' && (
+        <HomeDialog
+          title={`Make “${dialog.card.name}” live?`}
+          submitLabel="Make live"
+          busyLabel="Updating…"
+          onSubmit={() =>
+            change(() => request(trafficUrl(dialog.card.placement), 'PUT', { shares: { [dialog.card.variantId]: 100 } }))
+          }
+          onClose={() => setDialog(null)}
+        >
+          <p className="modal-sub">
+            Everyone on iOS and Android whose app asks for <strong translate="no">{dialog.card.placement}</strong> gets version{' '}
+            {dialog.card.published?.version} of this flow. Other flows there stop, and keep their drafts.
+            {dialog.card.unpublishedChanges && ' Your unpublished changes aren’t included until you publish them.'}
+          </p>
+        </HomeDialog>
+      )}
+      {dialog?.kind === 'traffic' && (
+        <TrafficDialog
+          placement={dialog.card.placement}
+          rows={trafficRows(cards, dialog.card.placement)}
+          onSave={(traffic) => change(() => request(trafficUrl(dialog.card.placement), 'PUT', traffic))}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </main>
+  );
+}
+
+function NewFlowDialog({
+  placement: initial,
+  placements,
+  onCreate,
+  onClose,
+}: {
+  placement: string;
+  placements: string[];
+  onCreate: (input: { name: string; placement: string }) => Promise<string | null>;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [placement, setPlacement] = useState(initial);
+  return (
+    <HomeDialog
+      title="New flow"
+      submitLabel="Create flow"
+      busyLabel="Creating…"
+      disabled={!name.trim() || !placement.trim()}
+      onSubmit={() => onCreate({ name: name.trim(), placement: placement.trim() })}
+      onClose={onClose}
+    >
+      <label className="home-field">
+        Name
+        <input autoFocus maxLength={100} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="home-field">
+        Placement
+        <input
+          list="home-placements"
+          maxLength={64}
+          autoComplete="off"
+          spellCheck={false}
+          translate="no"
+          value={placement}
+          onChange={(e) => setPlacement(e.target.value)}
+        />
+        <span>Where your app shows it. Flows on the same placement can share users.</span>
+      </label>
+      <datalist id="home-placements">
+        {placements.map((p) => (
+          <option key={p} value={p} />
+        ))}
+      </datalist>
+    </HomeDialog>
+  );
+}
+
+function RenameDialog({ name: initial, onRename, onClose }: { name: string; onRename: (name: string) => Promise<string | null>; onClose: () => void }) {
+  const [name, setName] = useState(initial);
+  return (
+    <HomeDialog
+      title="Rename flow"
+      submitLabel="Rename"
+      busyLabel="Renaming…"
+      disabled={!name.trim()}
+      onSubmit={() => onRename(name.trim())}
+      onClose={onClose}
+    >
+      <label className="home-field">
+        Name
+        <input autoFocus maxLength={100} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+    </HomeDialog>
   );
 }

@@ -89,7 +89,7 @@ import {
   getDevicePreset,
   type PreviewPlatform,
 } from './devices';
-import { draftPath, isOtherDraft } from './draftSync';
+import { activeDraft, draftPath, isOtherDraft, setActiveDraft } from './draftSync';
 import { FlowCanvas, type FlowMapEdgeContext } from './FlowCanvas';
 import {
   IconAlert,
@@ -175,6 +175,7 @@ function readInitialQuery() {
     studioTheme,
     appearance,
     screenId,
+    draftId: params.get('flow'),
   };
 }
 
@@ -347,8 +348,13 @@ export function App() {
   const [mcpActivity, setMcpActivity] = useState<AgentActivityEntry[]>([]);
 
   const suppressOutboundRef = useRef<boolean>(false);
-  /** The flow on the canvas, as the server names it. Edits are sent to this draft. */
-  const draftIdRef = useRef<string | null>(null);
+  /** The draft this Studio streams. Null until the server says which flow is current. */
+  const [draftId, setDraftId] = useState<string | null>(initial.draftId);
+  /** The flow as it came from the server: nothing to send back until it's edited. */
+  const syncedFlowRef = useRef<Flow | null>(null);
+  /** Sends the edit that's waiting for the debounce, if there is one. */
+  const pendingSyncRef = useRef<(() => Promise<void>) | null>(null);
+  const flushDraft = useCallback(async () => pendingSyncRef.current?.(), []);
   const suppressTimerRef = useRef<number | null>(null);
   const agentTurnActiveRef = useRef<boolean>(false);
   const lastRemoteRevisionRef = useRef<number>(0);
@@ -360,6 +366,7 @@ export function App() {
       suppressTimerRef.current = null;
     }, ms);
   }, []);
+  const openDraftRef = useRef<(id: string, announce?: boolean) => Promise<boolean>>(async () => false);
   const flowRef = useRef<Flow>(flow);
   flowRef.current = flow;
   const historyRef = useRef(history);
@@ -473,7 +480,7 @@ export function App() {
         const before = structuredClone(h.present);
         // The agent reads the server's draft: send the latest canvas edits first.
         try {
-          const res = await apiFetch(draftPath('/v1/workspace', draftIdRef.current), {
+          const res = await apiFetch(draftPath('/v1/workspace', activeDraft()), {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -621,13 +628,9 @@ export function App() {
   // Live SSE Bridge to Edge API / MCP Server (auto-syncs external agent edits into Studio!)
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const eventsUrl = workspaceEventsUrl();
+    const eventsUrl = workspaceEventsUrl(draftId);
     if (!eventsUrl) return; // Hosted API and no key entered: Studio keeps working offline.
     const es = new EventSource(eventsUrl, eventSourceInit());
-
-    es.onopen = () => {
-      setMcpLiveConnected(true);
-    };
 
     es.addEventListener('workspace_snapshot', (ev) => {
       setMcpLiveConnected(true);
@@ -636,9 +639,11 @@ export function App() {
         if (snap.activity) setMcpActivity(snap.activity);
         if (agentTurnActiveRef.current) return;
         // Another flow was opened while this Studio was disconnected: show it with a fresh history.
-        const switched = isOtherDraft(draftIdRef.current, snap.draftId);
+        const switched = isOtherDraft(activeDraft(), snap.draftId);
         if (switched) lastRemoteRevisionRef.current = 0;
-        draftIdRef.current = snap.draftId ?? null;
+        setActiveDraft(snap.draftId ?? null);
+        // From here on this Studio stays on its flow, whatever others open.
+        setDraftId(snap.draftId ?? null);
         // Only adopt remote snapshot on connect/reconnect if server has a newer revision.
         if ((switched || snap.revision > 1) && snap.revision > lastRemoteRevisionRef.current && snap.flow) {
           lastRemoteRevisionRef.current = snap.revision;
@@ -667,15 +672,12 @@ export function App() {
         }
         // Studio agent edits arrive in-band on /v1/agent/chat; skip duplicate/stale SSE frames.
         if (agentTurnActiveRef.current && payload.actor === 'studio-agent') return;
-        // Revisions and undo history belong to one flow, so opening another starts over.
-        const switched = isOtherDraft(draftIdRef.current, payload.snapshot.draftId);
-        if (switched) lastRemoteRevisionRef.current = 0;
+        if (isOtherDraft(activeDraft(), payload.snapshot.draftId)) return;
         if (payload.snapshot.revision <= lastRemoteRevisionRef.current) return;
-        draftIdRef.current = payload.snapshot.draftId ?? null;
         lastRemoteRevisionRef.current = payload.snapshot.revision;
         suppressOutbound(450);
         setHistory((h) => ({
-          past: switched ? [] : [...h.past.slice(-49), h.present],
+          past: [...h.past.slice(-49), h.present],
           present: payload.snapshot.flow,
           future: [],
         }));
@@ -688,10 +690,23 @@ export function App() {
         // The Agent tab shows its own steps; other MCP clients get a toast.
         if (payload.actor !== 'studio-agent') {
           setToast({
-            kind: switched ? 'ok' : 'undo',
+            kind: 'undo',
             msg: `MCP (${payload.actor}): ${payload.summary}`,
           });
         }
+      } catch {
+        // Ignore malformed SSE event
+      }
+    });
+
+    // An AI tool opened another flow: show it. When a person did, their Studio moves, not this one.
+    es.addEventListener('flow_opened', (ev) => {
+      try {
+        const opened = JSON.parse((ev as MessageEvent<string>).data) as { draftId: string; name: string; actor: string };
+        if (opened.actor === 'studio' || opened.draftId === activeDraft()) return;
+        void openDraftRef.current(opened.draftId, false).then((ok) => {
+          if (ok) setToast({ kind: 'ok', msg: `MCP (${opened.actor}) opened “${opened.name}”` });
+        });
       } catch {
         // Ignore malformed SSE event
       }
@@ -725,6 +740,8 @@ export function App() {
 
     es.onerror = () => {
       setMcpLiveConnected(false);
+      // Refused, not just offline: the flow in the link isn't in this workspace. Show the current one.
+      if (es.readyState === EventSource.CLOSED && draftId) setDraftId(null);
     };
 
     return () => {
@@ -734,16 +751,19 @@ export function App() {
         suppressTimerRef.current = null;
       }
     };
-  }, [applyRemoteStudioPatch, suppressOutbound]);
+  }, [applyRemoteStudioPatch, suppressOutbound, draftId]);
 
   // Debounced outbound Studio → Edge API workspace sync so external agents see latest edits.
   // Never fires while an AI agent turn is active (otherwise stale canvas state could clobber it).
   useEffect(() => {
     if (!mcpLiveConnected || suppressOutboundRef.current || agentTurnActiveRef.current) return;
-    const draftId = draftIdRef.current;
-    const timer = window.setTimeout(() => {
+    if (flow === syncedFlowRef.current) return;
+    const target = activeDraft();
+    const send = async () => {
+      window.clearTimeout(timer);
+      pendingSyncRef.current = null;
       if (suppressOutboundRef.current || agentTurnActiveRef.current) return;
-      void apiFetch(draftPath('/v1/workspace', draftId), {
+      await apiFetch(draftPath('/v1/workspace', target), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -758,15 +778,20 @@ export function App() {
         .then(async (res) => {
           if (!res.ok) return;
           const snap = (await res.json()) as { revision?: number };
-          if (typeof snap.revision === 'number') {
+          if (typeof snap.revision === 'number' && activeDraft() === target) {
             lastRemoteRevisionRef.current = Math.max(lastRemoteRevisionRef.current, snap.revision);
           }
         })
         .catch(() => {
           // API may have stopped; SSE error handler updates status
         });
-    }, 320);
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(() => void send(), 320);
+    pendingSyncRef.current = send;
+    return () => {
+      window.clearTimeout(timer);
+      pendingSyncRef.current = null;
+    };
   }, [flow, mcpLiveConnected]);
 
   // Execute MCP tools from the Showcase Playground (live API when online, seamless local adapter when offline)
@@ -774,7 +799,7 @@ export function App() {
     async (tool: string, args: Record<string, unknown>): Promise<McpToolExecutionResult> => {
       if (mcpLiveConnected) {
         try {
-          const res = await apiFetch('/v1/mcp/execute', {
+          const res = await apiFetch(draftPath('/v1/mcp/execute', activeDraft()), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tool, args, actor: 'studio-playground' }),
@@ -908,6 +933,7 @@ export function App() {
   useEffect(() => {
     const params = new URLSearchParams();
     params.set('page', page);
+    if (draftId) params.set('flow', draftId);
     params.set('screen', selectedScreen.id);
     params.set('tab', tab);
     params.set('platform', platform);
@@ -919,6 +945,7 @@ export function App() {
     window.history.replaceState(null, '', `?${params.toString()}`);
   }, [
     page,
+    draftId,
     selectedScreen.id,
     tab,
     platform,
@@ -1424,18 +1451,12 @@ export function App() {
     [updateFlowLive],
   );
 
-  /** Makes `next` the draft (one undo step) and opens it in the editor. */
-  const openInEditor = (next: Flow) => {
-    const cloned = structuredClone(next);
-    // This is a new draft, never an echo of the server's: always sync it, even right after load.
-    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
-    suppressTimerRef.current = null;
-    suppressOutboundRef.current = false;
-    commitFlow(() => cloned);
-    setSelectedScreenId(cloned.entryScreenId);
-    const entry = cloned.screens.find((s) => s.id === cloned.entryScreenId) ?? cloned.screens[0];
+  /** Shows a flow in the editor, from its entry screen. */
+  const focusEditor = (next: Flow) => {
+    setSelectedScreenId(next.entryScreenId);
+    const entry = next.screens.find((s) => s.id === next.entryScreenId) ?? next.screens[0];
     setSelection(entry?.blocks[0] ? { kind: 'block', blockId: entry.blocks[0].id } : { kind: 'frame' });
-    setPreviewColorMode(inferThemeMode(cloned.theme));
+    setPreviewColorMode(inferThemeMode(next.theme));
     setEditModeScope('both');
     setInteractive(false);
     setCanvasView('single');
@@ -1443,19 +1464,63 @@ export function App() {
     setPage('studio');
   };
 
+  /**
+   * Opens another of the workspace's flows, with its own draft and a fresh undo history.
+   * `announce` also makes it current, so AI tools work on it.
+   */
+  const openDraft = async (id: string, announce = true): Promise<boolean> => {
+    try {
+      if (agentTurnActiveRef.current) throw new Error('The agent is editing. Open another flow when it finishes.');
+      await flushDraft();
+      if (announce) {
+        const res = await apiFetch(`/v1/studio/drafts/${encodeURIComponent(id)}/open`, { method: 'POST' });
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error);
+      }
+      const res = await apiFetch(draftPath('/v1/workspace', id));
+      if (!res.ok) throw new Error();
+      const snap = (await res.json()) as WorkspaceSnapshot;
+      setActiveDraft(id);
+      setDraftId(id);
+      lastRemoteRevisionRef.current = snap.revision;
+      syncedFlowRef.current = snap.flow;
+      clearNudgeRun();
+      setHistory({ past: [], present: snap.flow, future: [] });
+      setIsDirty(false);
+      focusEditor(snap.flow);
+      return true;
+    } catch (err) {
+      setToast({ kind: 'err', msg: (err instanceof Error && err.message) || 'Couldn’t open that flow. Check your connection and try again.' });
+      return false;
+    }
+  };
+  openDraftRef.current = openDraft;
+
+  /**
+   * Replaces the open flow's content (one undo step) and shows it in the editor. The flow keeps
+   * its placement and variant, so publishing it can't replace another flow.
+   */
+  const openInEditor = (next: Flow) => {
+    const { placement, variantId, version } = flowRef.current;
+    const cloned: Flow = { ...structuredClone(next), placement, variantId, version };
+    // This is a new draft, never an echo of the server's: always sync it, even right after load.
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = null;
+    suppressOutboundRef.current = false;
+    commitFlow(() => cloned);
+    focusEditor(cloned);
+  };
+
   const handleUseAppTemplate = (tpl: AppOnboardingTemplate) => {
     openInEditor(tpl.flow);
     setToast({ kind: 'ok', msg: `Loaded “${tpl.appName}” template (${tpl.flow.screens.length} screens).` });
   };
 
-  const handleStartBlankFlow = (placement = DEMO_FLOW.placement) => {
+  const handleStartBlankFlow = () => {
     const blankScreen = createScreenFromTemplate('blank');
     const blankFlow: Flow = {
       ...structuredClone(DEMO_FLOW),
       id: `flow_custom_${Date.now().toString(36).slice(-4)}`,
       name: 'Untitled Onboarding Flow',
-      placement,
-      version: 1,
       entryScreenId: blankScreen.id,
       screens: [blankScreen],
       notes: [],
@@ -2131,16 +2196,11 @@ export function App() {
       {page === 'home' ? (
         <LazyBoundary label="Home">
         <HomePage
-          draft={flow}
+          openDraftId={draftId}
+          beforeLoad={flushDraft}
           onContinueEditing={() => setPage('studio')}
-          onOpenFlow={(next) => {
-            openInEditor(next);
-            setToast({ kind: 'undo', msg: `Opened “${next.name}”.` });
-          }}
-          onNewFlow={(placement) => {
-            handleStartBlankFlow(placement);
-            setToast({ kind: 'undo', msg: `New flow on the placement “${placement}”.` });
-          }}
+          onOpenDraft={openDraft}
+          onChanged={refreshPlacements}
           onOpenTemplates={() => setPage('templates')}
           onOpenConnect={() => setPage('connect')}
         />
@@ -2150,7 +2210,7 @@ export function App() {
         <TemplatesPage
           activeFlowId={flow.id}
           onUseTemplate={handleUseAppTemplate}
-          onStartBlank={() => handleStartBlankFlow()}
+          onStartBlank={handleStartBlankFlow}
           onContinueEditing={() => setPage('studio')}
         />
         </LazyBoundary>

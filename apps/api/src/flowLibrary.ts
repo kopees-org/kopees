@@ -1,4 +1,4 @@
-import type { Flow } from '@kopees/core';
+import { FlowSchema, type Flow } from '@kopees/core';
 import {
   buildFlowTemplate,
   type CreateDraftInput,
@@ -104,7 +104,8 @@ export class FlowLibrary implements FlowLibraryAdapter {
           current: draftId === this.currentId,
           archived: entry.archived,
           updatedAt: entry.updatedAt,
-          published: live ?? null,
+          published: live ? publishedInfo(live) : null,
+          unpublishedChanges: !live || !sameContent(flow, live.flow),
           flow: structuredClone(flow),
         };
       })
@@ -163,6 +164,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           // Ignore broken subscriber streams; cleanup runs on stream cancel
         }
       }
+      this.notify({ type: 'flow_opened', draftId, name: snapshot.flow.name, actor });
     }
     return this.summaryOf(draftId);
   }
@@ -212,7 +214,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
     };
   }
 
-  notify(event: Extract<WorkspaceEvent, { type: 'sdk_heartbeat' }>): void {
+  notify(event: Extract<WorkspaceEvent, { type: 'sdk_heartbeat' | 'flow_opened' }>): void {
     for (const { live } of this.entries.values()) live.notify(event);
   }
 
@@ -235,7 +237,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
    * Gives every published flow without a draft one, starting from its published version: flows
    * published before the library existed, or straight through the API. Returns what's published.
    */
-  private async adoptPublished(): Promise<Map<string, PublishedInfo>> {
+  private async adoptPublished(): Promise<Map<string, PublishedInfo & { flow: Flow }>> {
     const placements = await this.repo.listPlacements();
     const drafted = new Set(
       [...this.entries.values()].map(({ live }) => {
@@ -243,7 +245,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
         return slotOf(present.placement, present.variantId);
       }),
     );
-    const published = new Map<string, PublishedInfo>();
+    const published = new Map<string, PublishedInfo & { flow: Flow }>();
     for (const { placement, variants } of placements) {
       for (const { id: variantId, weight, platformWeights, flow } of variants) {
         const slot = slotOf(placement, variantId);
@@ -252,6 +254,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           weight,
           ...(platformWeights ? { platformWeights } : {}),
           updatedAt: flow.updatedAt,
+          flow,
         });
         const draftId = `published:${slot}`;
         if (!drafted.has(slot) && !this.entries.has(draftId)) this.addFlow(draftId, flow, flow.updatedAt ?? null);
@@ -294,6 +297,24 @@ export class FlowLibrary implements FlowLibraryAdapter {
       drafts: [...this.entries].map(([id, { archived, updatedAt }]) => ({ id, archived, updatedAt })),
     });
   }
+}
+
+function publishedInfo({ flow: _flow, ...info }: PublishedInfo & { flow: Flow }): PublishedInfo {
+  return info;
+}
+
+/** True when two flows show the same thing: publishing only stamps the version and time. */
+export function sameContent(a: Flow, b: Flow): boolean {
+  const content = (flow: Flow) => {
+    const parsed = FlowSchema.safeParse(flow);
+    return JSON.stringify({ ...(parsed.success ? parsed.data : flow), version: 0, updatedAt: '' }, (_key, v: unknown) =>
+      // Sorted keys, so the same content always reads the same.
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
+        : v,
+    );
+  };
+  return content(a) === content(b);
 }
 
 /** Where a flow is published: a variant of a placement. Encoded, so names can't run together. */

@@ -2,6 +2,7 @@
  * Talks to the Studio AI agent API (apps/api/src/agent): GET /v1/agent/status and the SSE
  * stream of POST /v1/agent/chat. EventSource can't POST, so the stream is read with fetch.
  */
+import { activeDraft, draftPath } from '../draftSync';
 import type { Flow } from '@kopees/core';
 import type { StudioViewState, WorkspaceSnapshot } from '@kopees/mcp/engine';
 import { apiFetch } from '../apiConfig';
@@ -55,7 +56,7 @@ export async function fetchAgentStatus(): Promise<AgentStatus | null> {
 /** Fetches the server's current draft snapshot as a fallback when an agent turn finishes. */
 export async function fetchWorkspaceSnapshot(): Promise<WorkspaceSnapshot | null> {
   try {
-    const res = await apiFetch('/v1/workspace');
+    const res = await apiFetch(draftPath('/v1/workspace', activeDraft()));
     if (!res.ok) return null;
     return (await res.json()) as WorkspaceSnapshot;
   } catch {
@@ -96,7 +97,7 @@ export async function streamAgentChat(options: {
 }): Promise<AgentChatResult> {
   let res: Response;
   try {
-    res = await apiFetch('/v1/agent/chat', {
+    res = await apiFetch(draftPath('/v1/agent/chat', activeDraft()), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
