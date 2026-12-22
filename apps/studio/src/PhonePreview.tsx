@@ -7,6 +7,7 @@ import {
   goBackSession,
   inferThemeMode,
   interpolateCopy,
+  optionLabelsOf,
   isScreenValid,
   resolveFlowTheme,
   resolveScreenForMode,
@@ -396,8 +397,9 @@ export function PhonePreview({
   const showBuiltInBack = screen.showBack && (!interactive || session.history.length > 1);
   const showFooterRegion = !screen.hideCta || footerBlocks.length > 0;
 
+  const labels = optionLabelsOf(flow);
   const t = (str: string) =>
-    interpolateCopy(str, interactive ? session.answers : {}, session.attributes);
+    interpolateCopy(str, interactive ? session.answers : {}, session.attributes, labels);
 
   const bezelPad = 12;
   const outerWidth = device.width + bezelPad * 2;

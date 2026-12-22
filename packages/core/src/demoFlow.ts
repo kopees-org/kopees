@@ -298,7 +298,7 @@ export const DEMO_FLOW: Flow = {
         {
           id: 'loader_title',
           type: 'heading',
-          text: 'Crafting your {{answers.goal | focus}} blueprint…',
+          text: 'Building your plan: {{answers.goal.label | better focus}}…',
           fontSize: 23,
           fontWeight: '700',
           align: 'center',

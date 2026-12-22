@@ -17,6 +17,7 @@ import {
   createFlowSession,
   inferThemeMode,
   interpolateCopy,
+  optionLabelsOf,
   isScreenValid,
   resolveBlockForMode,
   resolveScreenForMode,
@@ -1740,7 +1741,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           .filter((b) => b.type === 'heading' || b.type === 'subtext' || b.type === 'hero')
           .map((b) => {
             const raw = b.type === 'hero' ? b.title : b.text;
-            return interpolateCopy(raw, session.answers, session.attributes);
+            return interpolateCopy(raw, session.answers, session.attributes, optionLabelsOf(flow));
           });
         steps.push({
           step: i + 1,

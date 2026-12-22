@@ -270,15 +270,31 @@ export function chooseVariant(
   return { variant: kept ?? selectWeightedVariant(split, userId, config.placement), campaignId: null };
 }
 
+/** The words people saw for each quiz option: answer key, then option id. */
+export type OptionLabels = Record<string, Record<string, string>>;
+
+/** Collects the option labels of every quiz in a flow, for `{{answers.<key>.label}}`. */
+export function optionLabelsOf(flow: Flow): OptionLabels {
+  const labels: OptionLabels = {};
+  for (const block of flow.screens.flatMap((s) => s.blocks)) {
+    if (block.type !== 'quiz_single' && block.type !== 'quiz_multi') continue;
+    const known = (labels[block.answerKey] ??= {});
+    for (const option of block.options) known[option.id] = option.label;
+  }
+  return labels;
+}
+
 /**
  * Safely interpolates template tokens such as:
  *   "Welcome, {{answers.name | friend}}!"
+ *   "Your plan: {{answers.goal.label | better focus}}" (a quiz option's words, not its id)
  *   "Campaign: {{attr.utm_campaign | organic}}"
  */
 export function interpolateCopy(
   template: string,
   answers: AnswerMap,
   attributes: Record<string, string | number | boolean> = {},
+  labels: OptionLabels = {},
 ): string {
   return template.replace(/\{\{\s*([^}|]+?)(?:\s*\|\s*([^}]+?))?\s*\}\}/g, (_match, rawPath, fallback) => {
     const path = String(rawPath).trim();
@@ -286,7 +302,13 @@ export function interpolateCopy(
 
     let resolved: unknown;
     if (path.startsWith('answers.')) {
-      resolved = answers[path.slice('answers.'.length)];
+      const key = path.slice('answers.'.length);
+      resolved = answers[key];
+      if (resolved === undefined && key.endsWith('.label')) {
+        const question = key.slice(0, -'.label'.length);
+        const words = [answers[question] ?? []].flat().flatMap((id) => labels[question]?.[String(id)] ?? []);
+        resolved = words.join(', ');
+      }
     } else if (path.startsWith('attr.')) {
       resolved = attributes[path.slice('attr.'.length)];
     } else {

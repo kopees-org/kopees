@@ -2403,7 +2403,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       <textarea
                         id="txt-body"
                         rows={selectedBlock.type === 'heading' ? 2 : 3}
-                        placeholder="Supports {{answers.goal | focus}} tokens…"
+                        placeholder="Supports {{answers.goal.label | focus}} tokens…"
                         value={selectedBlock.text}
                         onChange={(e) =>
                           updateSelectedBlock((b) =>

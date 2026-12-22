@@ -314,7 +314,7 @@ const CAL_AI_FLOW: Flow = {
           type: 'loader',
           steps: [
             'Estimating metabolic age & BMR',
-            'Calculating daily {{answers.goal | target}} macros',
+            'Calculating daily macros: {{answers.goal.label | your target}}',
             'Finalizing your custom AI meal plan',
           ],
           durationMs: 3000,
@@ -907,7 +907,7 @@ const HEADWAY_FLOW: Flow = {
         {
           id: 'hw_h4',
           type: 'heading',
-          text: 'Curating your {{answers.daily_minutes | 15m}} growth plan…',
+          text: 'Curating your growth plan: {{answers.daily_minutes.label | 15 min / day}}…',
           fontSize: 23,
           fontWeight: '700',
           align: 'center',
@@ -1191,7 +1191,7 @@ const PHOTOROOM_FLOW: Flow = {
         {
           id: 'pr_h3',
           type: 'heading',
-          text: 'Preparing your {{answers.use_case | creative}} studio…',
+          text: 'Preparing your studio: {{answers.use_case.label | creative work}}…',
           fontSize: 23,
           fontWeight: '700',
           align: 'center',
