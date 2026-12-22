@@ -1,0 +1,80 @@
+/* Settings: grouped rows, label left and control right (DESIGN.md → Studio UX v2). Loads with the page. */
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+}
+
+.settings-body h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.settings-row > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.settings-row h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.settings-row p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.settings-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.settings-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-control meter {
+  width: 140px;
+}
+
+.settings-status {
+  min-height: 18px;
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.settings-members {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-invite {
+  max-width: 460px;
+  margin-bottom: 8px;
+}
+
+.home-nav[aria-current='page'] {
+  background: var(--panel-elevated);
+  color: var(--text);
+}

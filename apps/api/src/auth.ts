@@ -130,6 +130,34 @@ export interface MemberRecord {
   joinedAt: string;
 }
 
+export type MemberChangeResult = 'ok' | 'not_found' | 'forbidden' | 'last_owner' | 'only_workspace';
+
+/**
+ * Whether someone may change a member's role, or remove them (`next` is null). Owners manage
+ * everyone, admins everyone but owners, and anyone can leave. A workspace always keeps an owner.
+ */
+export function checkMemberChange(change: {
+  actor: MembershipRecord['role'] | undefined;
+  target: MembershipRecord['role'] | undefined;
+  /** The person is changing themselves. */
+  self: boolean;
+  next: MembershipRecord['role'] | null;
+  owners: number;
+  /** How many workspaces the target belongs to. */
+  workspaces: number;
+}): MemberChangeResult {
+  const { actor, target, self, next, owners, workspaces } = change;
+  if (!actor) return 'not_found';
+  const leaving = self && next === null;
+  if (actor === 'member' && !leaving) return 'forbidden';
+  if (!target) return 'not_found';
+  if (actor === 'admin' && (target === 'owner' || next === 'owner')) return 'forbidden';
+  if (target === 'owner' && next !== 'owner' && owners <= 1) return 'last_owner';
+  // Studio needs a workspace to open.
+  if (leaving && workspaces <= 1) return 'only_workspace';
+  return 'ok';
+}
+
 const ROLE_ORDER: Record<MembershipRecord['role'], number> = { owner: 0, admin: 1, member: 2 };
 
 /** Owners first, then admins, then members; earliest joiners first within a role. */
@@ -160,6 +188,8 @@ export interface AuthStore {
   updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult>;
   /** The workspace's members, for someone who belongs to it; `not_found` otherwise. */
   listMembers(userId: string, workspaceId: string): Promise<MemberRecord[] | 'not_found'>;
+  /** Changes a member's role, or removes them when `role` is null. See `checkMemberChange`. */
+  changeMember(userId: string, workspaceId: string, memberId: string, role: MembershipRecord['role'] | null): Promise<MemberChangeResult>;
   /** Invites an email address, replacing its pending invite if there is one. Owners and admins only. */
   createInvite(userId: string, workspaceId: string, invite: NewInvite): Promise<CreateInviteResult>;
   /** Pending invites, newest first. Owners and admins only. */
@@ -258,6 +288,28 @@ export class InMemoryAuthStore implements AuthStore {
       members.push({ userId: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl, role: m.role, joinedAt: m.joinedAt });
     }
     return sortMembers(members);
+  }
+
+  async changeMember(
+    userId: string,
+    workspaceId: string,
+    memberId: string,
+    role: MembershipRecord['role'] | null,
+  ): Promise<MemberChangeResult> {
+    const inWorkspace = this.memberships.filter((m) => m.workspaceId === workspaceId);
+    const target = inWorkspace.find((m) => m.userId === memberId);
+    const result = checkMemberChange({
+      actor: inWorkspace.find((m) => m.userId === userId)?.role,
+      target: target?.role,
+      self: userId === memberId,
+      next: role,
+      owners: inWorkspace.filter((m) => m.role === 'owner').length,
+      workspaces: this.memberships.filter((m) => m.userId === memberId).length,
+    });
+    if (result !== 'ok' || !target) return result;
+    if (role) target.role = role;
+    else this.memberships = this.memberships.filter((m) => m !== target);
+    return 'ok';
   }
 
   /** Null when the user may manage the workspace's invites. */
@@ -738,6 +790,37 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     c.header('Cache-Control', 'no-store');
     return c.json({ members });
   });
+
+  const changeMember = async (c: Context, role: MembershipRecord['role'] | null) => {
+    const token = readSessionCookie(c);
+    const session = await sessions.session(token);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const memberId = c.req.param('member')!;
+    const result = await options.store.changeMember(session.user.id, c.req.param('id')!, memberId, role);
+    if (result === 'not_found') return c.json({ error: 'Member not found' }, 404);
+    if (result === 'forbidden') {
+      return c.json({ error: 'Owners can manage everyone, and admins everyone but owners' }, 403);
+    }
+    if (result === 'last_owner') {
+      return c.json({ code: result, error: 'A workspace needs an owner. Make someone else an owner first.' }, 409);
+    }
+    if (result === 'only_workspace') {
+      return c.json({ code: result, error: "This is your only workspace, so you can't leave it." }, 409);
+    }
+    // Other people's cached sessions catch up within SESSION_CACHE_TTL_MS.
+    if (memberId === session.user.id) await sessions.forget(token);
+    return c.json({ updated: true });
+  };
+
+  app.patch('/v1/auth/workspaces/:id/members/:member', async (c) => {
+    const role = ((await c.req.json().catch(() => null)) as { role?: unknown } | null)?.role;
+    if (role !== 'owner' && role !== 'admin' && role !== 'member') return c.json({ error: 'role must be owner, admin or member' }, 400);
+    return changeMember(c, role);
+  });
+
+  // Removes someone, or leaves the workspace when it's yourself.
+  app.delete('/v1/auth/workspaces/:id/members/:member', (c) => changeMember(c, null));
 
   app.get('/v1/auth/workspaces/:id/invites', async (c) => {
     const session = await sessions.session(readSessionCookie(c));

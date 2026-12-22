@@ -300,3 +300,15 @@ export function workspaceEventsUrl(draftId: string | null = null): string | null
 export function eventSourceInit(): EventSourceInit {
   return sessionWorkspace ? { withCredentials: true } : {};
 }
+
+const memberPath = (workspaceId: string, userId: string) =>
+  `/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`;
+
+export function changeMemberRole(workspaceId: string, userId: string, role: WorkspaceMember['role']) {
+  return sessionRequest<object>('PATCH', memberPath(workspaceId, userId), "Couldn't change the role", { role });
+}
+
+/** Removes someone from the workspace. With your own id, you leave it. */
+export function removeMember(workspaceId: string, userId: string) {
+  return sessionRequest<object>('DELETE', memberPath(workspaceId, userId), "Couldn't remove this person");
+}

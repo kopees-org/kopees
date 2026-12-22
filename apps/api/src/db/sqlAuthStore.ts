@@ -1,8 +1,10 @@
 import {
   personalWorkspaceName,
+  checkMemberChange,
   sortMembers,
   type AuthStore,
   type MemberRecord,
+  type MemberChangeResult,
   type MembershipRecord,
   type OAuthProfile,
   type SessionRecord,
@@ -175,6 +177,51 @@ export class SqlAuthStore implements AuthStore {
     return sortMembers(
       results.map((r) => ({ userId: r.id, email: r.email, name: r.name, avatarUrl: r.avatar_url, role: r.role, joinedAt: r.created_at })),
     );
+  }
+
+  async changeMember(
+    userId: string,
+    workspaceId: string,
+    memberId: string,
+    role: MembershipRecord['role'] | null,
+  ): Promise<MemberChangeResult> {
+    const state = await this.db
+      .prepare(
+        `SELECT
+           (SELECT role FROM memberships WHERE workspace_id = ?1 AND user_id = ?2) AS actor,
+           (SELECT role FROM memberships WHERE workspace_id = ?1 AND user_id = ?3) AS target,
+           (SELECT COUNT(*) FROM memberships WHERE workspace_id = ?1 AND role = 'owner') AS owners,
+           (SELECT COUNT(*) FROM memberships WHERE user_id = ?3) AS workspaces`,
+      )
+      .bind(workspaceId, userId, memberId)
+      .first<{ actor: MembershipRecord['role'] | null; target: MembershipRecord['role'] | null; owners: number; workspaces: number }>();
+    const result = checkMemberChange({
+      actor: state?.actor ?? undefined,
+      target: state?.target ?? undefined,
+      self: userId === memberId,
+      next: role,
+      owners: Number(state?.owners ?? 0),
+      workspaces: Number(state?.workspaces ?? 0),
+    });
+    if (result !== 'ok') return result;
+
+    // Checked again in the write, so two owners stepping down at once can't leave none.
+    const guard = `workspace_id = ?1 AND user_id = ?2 AND (role <> 'owner' OR ?3 = 'owner'
+      OR (SELECT COUNT(*) FROM memberships o WHERE o.workspace_id = ?1 AND o.role = 'owner') > 1)`;
+    const change = role
+      ? this.db.prepare(`UPDATE memberships SET role = ?3 WHERE ${guard}`)
+      : this.db.prepare(`DELETE FROM memberships WHERE ${guard}`);
+    await change.bind(workspaceId, memberId, role ?? '').run();
+    const now = await this.db
+      .prepare('SELECT role FROM memberships WHERE workspace_id = ? AND user_id = ?')
+      .bind(workspaceId, memberId)
+      .first<{ role: string }>();
+    if ((now?.role ?? null) !== role) return 'last_owner';
+    await this.db
+      .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
+      .bind(workspaceId, `user:${userId}`, role ? 'member.role' : 'member.remove', memberId, JSON.stringify({ from: state!.target, to: role }))
+      .run();
+    return 'ok';
   }
 
   /** Null when the user may manage the workspace's invites. */

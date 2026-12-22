@@ -1,0 +1,401 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth, type AuthContextValue } from './AuthGate';
+import { fetchAgentMemory, fetchAgentStatus, forgetAgentMemory, type AgentStatus } from './agent/agentClient';
+import {
+  API_REQUIRES_KEY,
+  changeMemberRole,
+  fetchMembers,
+  promptForWorkspaceKey,
+  removeMember,
+  updateWorkspace,
+  type WorkspaceMember,
+} from './apiConfig';
+import { KeysPanel } from './ApiKeys';
+import type { SdkInstallReport } from './ConnectPage';
+import { HomeDialog } from './HomeDialogs';
+import { InvitePeople } from './shell/InvitePeople';
+import { SETTINGS_SECTIONS, assignableRoles, type SettingsSection } from './settingsSections';
+import './styles/home-page.css';
+import './styles/settings-page.css';
+
+type Session = Extract<AuthContextValue, { mode: 'session' }>;
+type Role = WorkspaceMember['role'];
+const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' };
+
+interface SettingsPageProps {
+  section: SettingsSection;
+  onSection: (section: SettingsSection) => void;
+  /** Apps that contacted the API lately. */
+  installs: SdkInstallReport[];
+}
+
+/** One setting: what it is on the left, its control on the right (DESIGN.md → Settings). */
+function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="settings-row">
+      <div>
+        <h3>{label}</h3>
+        {hint && <p>{hint}</p>}
+      </div>
+      {children && <div className="settings-control">{children}</div>}
+    </div>
+  );
+}
+
+const NoSignIn = ({ what }: { what: string }) => (
+  <Row label="This server runs without sign-in" hint={`Everyone with the workspace key works in the same workspace, so ${what}.`} />
+);
+
+export function SettingsPage({ section, onSection, installs }: SettingsPageProps) {
+  const auth = useAuth();
+  const session = auth.mode === 'session' ? auth : null;
+  const workspace = session?.workspaces.find((w) => w.id === session.workspaceId);
+  return (
+    <main id="studio-main" className="home-page">
+      <aside className="home-sidebar">
+        <h1>Settings</h1>
+        <nav aria-label="Settings">
+          {(Object.keys(SETTINGS_SECTIONS) as SettingsSection[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className="home-nav"
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => onSection(id)}
+            >
+              {SETTINGS_SECTIONS[id]}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <section className="home-main" aria-labelledby="settings-title">
+        <div className="settings-body">
+          <h2 id="settings-title">{SETTINGS_SECTIONS[section]}</h2>
+          {section === 'account' && <Account session={session} />}
+          {section === 'general' && (
+            <>
+              {session && workspace && <WorkspaceName key={workspace.id} session={session} workspace={workspace} />}
+              <AgentMemory />
+            </>
+          )}
+          {section === 'members' &&
+            (session && workspace ? (
+              <Members key={workspace.id} session={session} role={workspace.role} />
+            ) : (
+              <NoSignIn what="there are no members to manage" />
+            ))}
+          {section === 'keys' && <KeysPanel />}
+          {section === 'usage' && <Usage installs={installs} />}
+          {section === 'danger' &&
+            (session && workspace ? (
+              <LeaveWorkspace session={session} name={workspace.name} />
+            ) : (
+              <NoSignIn what="there is nothing to leave" />
+            ))}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Account({ session }: { session: Session | null }) {
+  if (!session) {
+    return (
+      <>
+        <NoSignIn what="there are no accounts" />
+        {API_REQUIRES_KEY && (
+          <Row label="Workspace key" hint="Kept in this browser.">
+            <button type="button" className="ghost-btn" onClick={() => promptForWorkspaceKey('Enter your Kopees workspace key:')}>
+              Change key
+            </button>
+          </Row>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <Row label={session.user.name ?? session.user.email} hint={session.user.name ? session.user.email : undefined} />
+      <Row label="Name and picture" hint="They come from the Google or GitHub account you sign in with." />
+      <Row label="Sign out" hint="Only in this browser.">
+        <button type="button" className="ghost-btn" onClick={() => void session.signOut()}>
+          Sign out
+        </button>
+      </Row>
+    </>
+  );
+}
+
+function WorkspaceName({ session, workspace }: { session: Session; workspace: Session['workspaces'][number] }) {
+  const [name, setName] = useState(workspace.name);
+  const [status, setStatus] = useState<{ kind: 'idle' | 'saving' | 'saved' } | { kind: 'error'; message: string }>({ kind: 'idle' });
+  if (workspace.role === 'member') return <Row label={workspace.name} hint="Owners and admins can rename this workspace." />;
+  const next = name.trim();
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setStatus({ kind: 'saving' });
+        const result = await updateWorkspace(workspace.id, { name: next });
+        if (!result.ok) return setStatus({ kind: 'error', message: result.error });
+        await session.refresh();
+        setStatus({ kind: 'saved' });
+      }}
+    >
+      <Row label="Workspace name" hint="Everyone in the workspace sees it.">
+        <input
+          aria-label="Workspace name"
+          className="keys-input"
+          maxLength={80}
+          autoComplete="off"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setStatus({ kind: 'idle' });
+          }}
+        />
+        <button type="submit" className="ghost-btn" disabled={!next || next === workspace.name || status.kind === 'saving'}>
+          {status.kind === 'saving' ? 'Saving…' : 'Save'}
+        </button>
+      </Row>
+      <p role="status" className="settings-status">
+        {status.kind === 'saved' && 'Saved.'}
+        {status.kind === 'error' && <span className="home-dialog-error">{status.message}</span>}
+      </p>
+    </form>
+  );
+}
+
+function AgentMemory() {
+  const [count, setCount] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const load = useCallback(async () => setCount((await fetchAgentMemory()).length), []);
+  useEffect(() => void load(), [load]);
+  return (
+    <>
+      <Row
+        label="What the AI agent remembers"
+        hint={
+          count === null
+            ? 'Loading…'
+            : count === 0
+              ? 'Nothing. The agent keeps notes about your product here when they help.'
+              : `${count} ${count === 1 ? 'note' : 'notes'} about this workspace. You can read them in the agent panel.`
+        }
+      >
+        {count ? (
+          <button type="button" className="ghost-btn" onClick={() => setConfirming(true)}>
+            Clear
+          </button>
+        ) : null}
+      </Row>
+      {confirming && (
+        <HomeDialog
+          title="Clear the agent’s memory?"
+          submitLabel="Clear memory"
+          busyLabel="Clearing…"
+          onSubmit={async () => {
+            if (!(await forgetAgentMemory())) return 'Couldn’t clear the memory. Try again.';
+            await load();
+            return null;
+          }}
+          onClose={() => setConfirming(false)}
+        >
+          <p className="modal-sub">The agent forgets everything it noted about this workspace, for everyone in it. This can’t be undone.</p>
+        </HomeDialog>
+      )}
+    </>
+  );
+}
+
+function Members({ session, role }: { session: Session; role: Role }) {
+  const { workspaceId, user } = session;
+  const [members, setMembers] = useState<WorkspaceMember[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<WorkspaceMember | null>(null);
+
+  const load = useCallback(async () => {
+    const result = await fetchMembers(workspaceId);
+    if (result.ok) setMembers(result.members);
+    else setProblem(result.error);
+  }, [workspaceId]);
+  useEffect(() => void load(), [load]);
+
+  const changeRole = async (member: WorkspaceMember, next: Role) => {
+    setBusy(true);
+    setProblem(null);
+    const result = await changeMemberRole(workspaceId, member.userId, next);
+    if (!result.ok) setProblem(result.error);
+    await load();
+    // What this page offers depends on your own role.
+    if (result.ok && member.userId === user.id) await session.refresh();
+    setBusy(false);
+  };
+
+  return (
+    <>
+      {role !== 'member' && (
+        <div className="settings-invite">
+          <InvitePeople workspaceId={workspaceId} />
+        </div>
+      )}
+      {problem && (
+        <p className="home-dialog-error" role="alert">
+          {problem}
+        </p>
+      )}
+      {!members && !problem && <p className="modal-sub">Loading members…</p>}
+      {members && <MemberList members={members} me={user.id} role={role} busy={busy} onRole={changeRole} onRemove={setRemoving} />}
+      {removing && (
+        <HomeDialog
+          title={`Remove ${removing.name ?? removing.email}?`}
+          submitLabel="Remove"
+          busyLabel="Removing…"
+          onSubmit={async () => {
+            const result = await removeMember(workspaceId, removing.userId);
+            if (!result.ok) return result.error;
+            await load();
+            return null;
+          }}
+          onClose={() => setRemoving(null)}
+        >
+          <p className="modal-sub">
+            Within a minute they can’t open or change this workspace. API keys they made keep working, so revoke the ones they shouldn’t have.
+          </p>
+        </HomeDialog>
+      )}
+    </>
+  );
+}
+
+export function MemberList({
+  members,
+  me,
+  role,
+  busy = false,
+  onRole,
+  onRemove,
+}: {
+  members: WorkspaceMember[];
+  me: string;
+  /** The viewer's role. */
+  role: Role;
+  busy?: boolean;
+  onRole: (member: WorkspaceMember, role: Role) => void;
+  onRemove: (member: WorkspaceMember) => void;
+}) {
+  return (
+    <ul className="settings-members" aria-label="Members">
+      {members.map((m) => {
+        const who = m.name ?? m.email;
+        const roles = assignableRoles(role, m.role);
+        return (
+          <li key={m.userId}>
+            <Row label={m.userId === me ? `${who} (you)` : who} hint={m.name ? m.email : undefined}>
+              {roles.length > 0 ? (
+                <select
+                  className="keys-input"
+                  aria-label={`Role of ${who}`}
+                  value={m.role}
+                  disabled={busy}
+                  onChange={(e) => onRole(m, e.target.value as Role)}
+                >
+                  {roles.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span>{ROLE_LABEL[m.role]}</span>
+              )}
+              {roles.length > 0 && m.userId !== me && (
+                <button type="button" className="ghost-btn" aria-label={`Remove ${who}`} disabled={busy} onClick={() => onRemove(m)}>
+                  Remove
+                </button>
+              )}
+            </Row>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Usage({ installs }: { installs: SdkInstallReport[] }) {
+  const [agent, setAgent] = useState<AgentStatus | null | 'loading'>('loading');
+  useEffect(() => {
+    let active = true;
+    void fetchAgentStatus()
+      .catch(() => null)
+      .then((status) => active && setAgent(status));
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <>
+      <AgentUsage status={agent} />
+      <Row label="App versions seen" hint="Different apps, platforms and versions that contacted Kopees lately.">
+        <span className="settings-number">{installs.length}</span>
+      </Row>
+    </>
+  );
+}
+
+export function AgentUsage({ status }: { status: AgentStatus | null | 'loading' }) {
+  const label = 'AI agent messages today';
+  if (status === 'loading') return <Row label={label} hint="Loading…" />;
+  if (!status) return <Row label={label} hint="Couldn’t load the usage. Open this page again to retry." />;
+  if (!status.enabled) return <Row label={label} hint="The AI agent is off on this server." />;
+  const { usedToday = 0, dailyLimit = 0 } = status;
+  return (
+    <Row label={label} hint="Shared by everyone in the workspace. The count starts over at midnight UTC.">
+      <meter min={0} max={dailyLimit} value={usedToday} aria-label={label} />
+      <span className="settings-number">
+        {usedToday} of {dailyLimit}
+      </span>
+    </Row>
+  );
+}
+
+function LeaveWorkspace({ session, name }: { session: Session; name: string }) {
+  const [confirming, setConfirming] = useState(false);
+  const other = session.workspaces.find((w) => w.id !== session.workspaceId);
+  return (
+    <>
+      <Row
+        label="Leave this workspace"
+        hint={
+          other
+            ? 'You lose access to its flows, results and keys. Someone has to invite you to come back.'
+            : 'This is your only workspace, so you can’t leave it.'
+        }
+      >
+        {other && (
+          <button type="button" className="danger-btn" onClick={() => setConfirming(true)}>
+            Leave
+          </button>
+        )}
+      </Row>
+      <Row label="Delete this workspace" hint="Not available in Studio yet. Deleting would also stop its flows in live apps." />
+      {confirming && other && (
+        <HomeDialog
+          title={`Leave “${name}”?`}
+          submitLabel="Leave workspace"
+          busyLabel="Leaving…"
+          onSubmit={async () => {
+            const result = await removeMember(session.workspaceId, session.user.id);
+            if (!result.ok) return result.error;
+            session.switchWorkspace(other.id);
+            return null;
+          }}
+          onClose={() => setConfirming(false)}
+        >
+          <p className="modal-sub">Studio opens “{other.name}” next.</p>
+        </HomeDialog>
+      )}
+    </>
+  );
+}

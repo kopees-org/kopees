@@ -25,6 +25,8 @@ export type AuthContextValue =
       workspaces: SessionInfo['workspaces'];
       workspaceId: string;
       switchWorkspace: (id: string) => void;
+      /** Loads the account again, after a name or role changed. */
+      refresh: () => Promise<void>;
       signOut: () => Promise<void>;
     };
 
@@ -119,6 +121,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         // Studio's draft, history and live stream belong to one workspace: start fresh.
         window.location.reload();
       },
+      refresh: load,
       signOut: async () => {
         await signOut();
         setState({ status: 'signed_out', providers, invited: false });

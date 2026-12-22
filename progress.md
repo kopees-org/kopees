@@ -1037,3 +1037,14 @@ User feedback: show official logos wherever the app names a platform, and make t
   - Only published flows and their screens are counted, so made-up names sent with a publishable key can't grow storage.
   - "Most people leave here" shows only for flows without branches or unpublished changes. Otherwise fewer people on a screen doesn't mean they left.
 - **Limits:** someone who comes back after their events were pruned counts again. Republishing a flow adds to the same numbers. Date ranges come with U.11.
+
+### Iteration 60: Settings page (Phase 2b, step U.9)
+
+- **Settings (`SettingsPage.tsx`, ⌥5, `?page=settings&section=…`):** Account, General (workspace name, clearing what the agent remembers), Members, API keys, Usage (the agent's daily quota, app versions seen) and Danger zone (leave). The API keys dialog became the API keys section. A server without sign-in explains why there are no members.
+- **Members API:** `PATCH` and `DELETE /v1/auth/workspaces/:id/members/:member`. Owners manage everyone, admins everyone but owners, and anyone can leave. Changes are in the audit log.
+- **Self-review findings & fixes:**
+  - A workspace always keeps an owner. The SQL write checks again, so two owners stepping down at once can't leave none.
+  - Nobody can leave their only workspace, because Studio would have nothing to open.
+  - An accepted invite link doesn't let a removed person back in.
+- **Limits:** a removed person's requests can work for up to 30 seconds (the session cache), and a Studio they already have open keeps showing live edits until it reconnects. API keys they made keep working, and the dialog says so. Deleting a workspace and a workspace logo aren't built.
+- **Deploy:** F.1 to F.4 went live on 2026-12-22. Published flows, drafts and earlier analytics carried over.
