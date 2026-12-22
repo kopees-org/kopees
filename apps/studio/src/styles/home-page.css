@@ -1,0 +1,263 @@
+/* Workspace home: sidebar and flow cards (DESIGN.md → Studio UX v2). Loads with the page. */
+
+.home-page {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  background: var(--canvas-bg);
+}
+
+.home-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 12px;
+  border-right: 1px solid var(--border-soft);
+  background: var(--panel);
+}
+
+.home-sidebar h1 {
+  margin: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-nav:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.home-nav[aria-pressed='true'] {
+  background: var(--panel-elevated);
+  color: var(--text);
+}
+
+.home-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.home-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 28px 64px;
+  overflow-y: auto;
+}
+
+.home-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.home-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.home-head input {
+  width: 220px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.home-head input:focus-visible,
+.home-nav:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.home-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  /* Phone previews off screen cost nothing until they scroll into view. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 400px;
+  transition: border-color 140ms ease;
+}
+
+.home-card:hover {
+  border-color: var(--border-strong);
+}
+
+.home-card:has(.home-card-open:focus-visible) {
+  box-shadow: var(--shadow-focus);
+}
+
+.home-card-stage {
+  display: grid;
+  place-items: center;
+  height: 290px;
+  overflow: hidden;
+  background: var(--canvas-bg);
+}
+
+.home-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 14px;
+}
+
+.home-card h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.home-card-open {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-card-open:focus-visible {
+  outline: none;
+}
+
+/* The whole card opens the flow; only the name is a button. */
+.home-card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.home-card-meta,
+.home-card-draft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.home-card-draft {
+  color: var(--text);
+}
+
+.home-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.home-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+
+.home-status.live::before {
+  background: var(--ok);
+}
+
+.home-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel-elevated);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.home-confirm p,
+.home-note p {
+  margin: 0;
+}
+
+.home-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.home-card .home-confirm {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 1;
+  box-shadow: var(--shadow-modal);
+}
+
+.home-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+@media (max-width: 810px) {
+  .home-page {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .home-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .home-main {
+    padding: 20px 16px 48px;
+    overflow: visible;
+  }
+}

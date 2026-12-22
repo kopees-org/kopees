@@ -1,6 +1,6 @@
 import type { ColorMode, Flow } from '@kopees/core';
 
-export type StudioPage = 'templates' | 'studio' | 'mcp' | 'connect';
+export type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect';
 export type CanvasView = 'single' | 'map';
 export type StudioAppearance = 'dark' | 'light';
 export type InspectorTab = 'design' | 'prototype' | 'theme' | 'code';

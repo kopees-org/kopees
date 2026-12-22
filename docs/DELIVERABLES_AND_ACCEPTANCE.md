@@ -129,7 +129,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
     - [x] Invites by link live in production (2026-12-22): migration `0006` applied, API and Studio deployed.
     - [ ] Emails turned on in production: Workers Paid confirmed, kopees.com onboarded for sending, and one real invite email received.
   - [ ] Member presence in Share, and the publishing author in Publish (neither is stored yet).
-- [ ] U.8 Workspace home: flow cards grid.
+- [x] U.8 Workspace home (`HomePage.tsx`, `homeCards.ts`), Studio's first page: flow cards (thumbnail, name, placement, status, publish time) for every published variant and the draft; Live and Unpublished filters; search; "New flow" on a free placement; a confirm before unpublished changes are replaced.
+  - [ ] Folders, and a draft per flow (a workspace stores one draft today).
 - [ ] U.9 Settings page: Account, General, Members, API keys, Usage, Danger zone.
 - [ ] U.10 A/B tests page per flow: tests list, Setup (variants, traffic split, platforms, new installs only, goal, stop rule) and Results (verdict, KPIs, cumulative chart, chance to beat control, promote). Saving or promoting confirms first (invariant 6).
 - [x] Onboarding-only scope: "Finish" replaces "Paywall Handoff" across Studio, core messages and MCP. The trial timeline block is legacy (renders and edits, not offered). Demo flow, starter flows and templates have no paywall screens.

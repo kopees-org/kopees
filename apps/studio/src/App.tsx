@@ -112,7 +112,7 @@ import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
-type StudioPage = 'templates' | 'studio' | 'mcp' | 'connect';
+type StudioPage = 'home' | 'templates' | 'studio' | 'mcp' | 'connect';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
@@ -155,7 +155,7 @@ function readInitialQuery() {
   const canvasView: CanvasView = params.get('view') === 'map' ? 'map' : 'single';
   const pageParam = params.get('page');
   const page: StudioPage =
-    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' ? pageParam : 'templates';
+    pageParam === 'studio' || pageParam === 'mcp' || pageParam === 'connect' || pageParam === 'templates' ? pageParam : 'home';
   const studioTheme: StudioAppearance = params.get('ui') === 'light' ? 'light' : 'dark';
   const appearanceParam = params.get('appearance');
   const appearance: ColorMode =
@@ -179,15 +179,17 @@ function readInitialQuery() {
 
 // Pages most sessions never open load on demand, then are preloaded once the browser is
 // idle so switching to them is still instant (docs/DELIVERABLES_AND_ACCEPTANCE.md, 2.4).
+const loadHomePage = () => import('./HomePage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadMcpEngine = () => import('@kopees/mcp/engine');
+const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
 const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
+  for (const load of [loadHomePage, loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
 }
 
 export function App() {
@@ -1410,8 +1412,13 @@ export function App() {
     [updateFlowLive],
   );
 
-  const handleUseAppTemplate = (tpl: AppOnboardingTemplate) => {
-    const cloned = structuredClone(tpl.flow);
+  /** Makes `next` the draft (one undo step) and opens it in the editor. */
+  const openInEditor = (next: Flow) => {
+    const cloned = structuredClone(next);
+    // This is a new draft, never an echo of the server's: always sync it, even right after load.
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = null;
+    suppressOutboundRef.current = false;
     commitFlow(() => cloned);
     setSelectedScreenId(cloned.entryScreenId);
     const entry = cloned.screens.find((s) => s.id === cloned.entryScreenId) ?? cloned.screens[0];
@@ -1422,28 +1429,26 @@ export function App() {
     setCanvasView('single');
     setTab('design');
     setPage('studio');
-    setToast({ kind: 'ok', msg: `Loaded “${tpl.appName}” template (${cloned.screens.length} screens).` });
   };
 
-  const handleStartBlankFlow = () => {
+  const handleUseAppTemplate = (tpl: AppOnboardingTemplate) => {
+    openInEditor(tpl.flow);
+    setToast({ kind: 'ok', msg: `Loaded “${tpl.appName}” template (${tpl.flow.screens.length} screens).` });
+  };
+
+  const handleStartBlankFlow = (placement = DEMO_FLOW.placement) => {
     const blankScreen = createScreenFromTemplate('blank');
     const blankFlow: Flow = {
       ...structuredClone(DEMO_FLOW),
       id: `flow_custom_${Date.now().toString(36).slice(-4)}`,
       name: 'Untitled Onboarding Flow',
+      placement,
+      version: 1,
       entryScreenId: blankScreen.id,
       screens: [blankScreen],
       notes: [],
     };
-    commitFlow(() => blankFlow);
-    setSelectedScreenId(blankScreen.id);
-    setSelection(blankScreen.blocks[0] ? { kind: 'block', blockId: blankScreen.blocks[0].id } : { kind: 'frame' });
-    setPreviewColorMode(inferThemeMode(blankFlow.theme));
-    setEditModeScope('both');
-    setInteractive(false);
-    setCanvasView('single');
-    setTab('design');
-    setPage('studio');
+    openInEditor(blankFlow);
   };
 
   const handleDeleteStickyNote = useCallback(
@@ -1731,7 +1736,7 @@ export function App() {
   };
 
   const commands: Command[] = [
-    ...(['studio', 'templates', 'connect', 'mcp'] as const).map(
+    ...(['home', 'studio', 'templates', 'connect', 'mcp'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
         title: `Go to ${SHELL_PAGE_LABELS[target]}`,
@@ -2111,12 +2116,29 @@ export function App() {
       </div>
 
       {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
-      {page === 'templates' ? (
+      {page === 'home' ? (
+        <LazyBoundary label="Home">
+        <HomePage
+          draft={flow}
+          onContinueEditing={() => setPage('studio')}
+          onOpenFlow={(next) => {
+            openInEditor(next);
+            setToast({ kind: 'undo', msg: `Opened “${next.name}”.` });
+          }}
+          onNewFlow={(placement) => {
+            handleStartBlankFlow(placement);
+            setToast({ kind: 'undo', msg: `New flow on the placement “${placement}”.` });
+          }}
+          onOpenTemplates={() => setPage('templates')}
+          onOpenConnect={() => setPage('connect')}
+        />
+        </LazyBoundary>
+      ) : page === 'templates' ? (
         <LazyBoundary label="Templates">
         <TemplatesPage
           activeFlowId={flow.id}
           onUseTemplate={handleUseAppTemplate}
-          onStartBlank={handleStartBlankFlow}
+          onStartBlank={() => handleStartBlankFlow()}
           onContinueEditing={() => setPage('studio')}
         />
         </LazyBoundary>
