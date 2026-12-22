@@ -19,8 +19,8 @@ Setup: `npm run dev:expo` at the repo root, then scan the QR code with Expo Go. 
 | 11 | Offline with cache | Airplane mode, then **Probe flow** | `source: cache`, and the flow still launches | | |
 | 12 | Offline, no cache | Airplane mode, **Clear cache**, then **Probe** | `source: fallback` within the timeout, and `DEMO_FLOW` launches | | |
 | 13 | Forced fallback | Target **Offline**, then **Launch** | Launches `DEMO_FLOW` with no crash or hang | | |
-| 14 | OTA update | Edit a heading in app.kopees.com, **Publish OTA**, wait about 60s, then **Probe** and **Launch** | `source: network`, and the new copy is visible | | |
-| 15 | A/B bucketing | Publish 2 variants, then tap **New user ID** a few times and probe | `variantId` changes between users and stays fixed per user | | |
+| 14 | OTA update | Edit a heading in app.kopees.com, **Publish** and confirm, wait about 60s, then **Probe** and **Launch** | `source: network`, and the new copy is visible | | |
+| 15 | A/B bucketing | Publish 2 flows on the placement, use **Split users** on Studio's Home, then tap **New user ID** a few times and probe | `variantId` changes between users and stays fixed per user | | |
 | 16 | Custom screen | In Studio, add a Custom element with componentName `NativePromo`, then publish and launch | The host-app card renders, and Continue advances | | |
 | 17 | Exit paths | **✕** edge tab, Android back button, and the flow's own skip/dismiss | Returns to the panel, and the log records why | | |
 | 18 | Cold start persistence | Kill the app, reopen it while offline, then **Probe** | Settings persist and the source is `cache` | | |

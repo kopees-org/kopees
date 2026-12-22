@@ -12,7 +12,7 @@ Publishing changes what real users see. **Get explicit confirmation before publi
 - through the Kopees MCP tools (`update_element`, `add_screen`, …). Run `validate_flow` first.
 
 ## 2. Publish
-- Studio: the **Publish OTA** button.
+- Studio: **Publish** in the top bar, then **Publish vN** in the popover, which is the confirmation.
 - MCP: `publish_flow_ota` with `confirm: true`.
 - REST:
   ```bash
@@ -31,4 +31,4 @@ The ETag must change. In prod, KV propagation can take about 60 seconds.
 In `examples/expo-demo`, tap **Probe flow**. You should see `source: network` and the new `flowId`/`variantId`. Then tap **Launch onboarding**. If the app shows `cache`, the server returned 304 because nothing changed.
 
 ## A/B
-Variants are bucketed per `userId`. Use **New user ID** in the demo panel to land in other buckets.
+Publishing a flow doesn't change its share of users: use **Make live** or **Split users** on Studio's Home (or `set_flow_traffic`), or a campaign. Those change live apps too, so confirm first. Flows are bucketed per `userId`, and people keep the flow they got. Use **New user ID** in the demo panel to land in other buckets.

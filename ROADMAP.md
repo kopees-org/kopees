@@ -21,16 +21,23 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Persistent storage for the Node server (SQLite via `DATABASE_PATH`) for self-hosters
 - [x] Workspace API keys: secret and publishable, stored hashed, revocable
 - [x] Live "is my app connected?" check in Studio (Connect app), plus SDK `debug` logs and `verifyKopeesSetup()`
+- [x] Faster, smoother SDK: images load ahead, the time limit covers storage too, transitions match Studio, "reduce motion" is respected, and apps can read how long each screen took (in the next npm release)
+- [ ] Original, launch-quality templates for common app categories
 - [ ] Example apps: bare React Native, Expo Router 🙋
 - [x] Regional speed on Cloudflare: edge key cache and D1 read replicas (Durable Object placement comes with data residency)
 
 ## Later: grow the platform
 
 - [x] Kopees Cloud basics: sign-in, workspaces and per-workspace keys on kopees.com
-- [ ] AI agent in Studio: describe a change, and it edits the flow with the MCP tools (bring your own key when self-hosting)
+- [x] AI agent in Studio: describe a change, and it edits the flow with the MCP tools (bring your own key when self-hosting)
+- [x] Many flows per workspace, with traffic shares per platform
+- [x] Campaigns: several A/B tests on one placement, with results per campaign
+- [x] Analytics page: starts, completions and screen funnels by date, platform and flow
+- [x] Several workspaces per person, one for each app or brand
 - [x] Team invites by email, or by link when the server sends no email
 - [ ] Data residency: choose where a workspace's data lives (Asia-Pacific, EU, US)
-- [ ] Richer experiments: targeting rules, statistical significance in analytics
+- [ ] Analytics storage for large event volumes
+- [ ] Richer campaigns: audiences by app version, country and custom attributes; more goals
 - [ ] Native SDKs: Swift (iOS), Kotlin (Android), Flutter 🙋
 - [ ] Web SDK
 - [ ] Localization of flow copy

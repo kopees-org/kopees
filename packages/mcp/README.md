@@ -2,6 +2,15 @@
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server for [Kopees](https://github.com/kopees-org/kopees). It lets AI agents (Claude, Cursor, Codex and others) design, edit, validate and publish mobile onboarding flows. Every edit is validated against the flow schema and can be undone. Publishing over the air requires explicit confirmation.
 
+## What the tools cover
+
+44 tools, listed by `npx -y @kopees/mcp --list-tools`:
+
+- **Flows:** list, create, open and archive the workspace's flows, load a template, import JSON, undo and redo.
+- **Screens and elements:** add, edit, reorder, duplicate and remove; layout, animation, transitions, theme and flow-map notes.
+- **Checks:** validate a flow, simulate it, read its analytics, and generate the SDK code.
+- **Live apps:** publish, set each flow's share of users, and start, change or end campaigns. These need `confirm: true`.
+
 ## Run over stdio
 
 ```bash

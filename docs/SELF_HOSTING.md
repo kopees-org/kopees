@@ -40,7 +40,7 @@ PORT=8787 REQUIRE_AUTH=1 STUDIO_API_KEY=<your-key> DATABASE_PATH=./data/kopees.d
 
 Studio is now static files in `apps/studio/dist`. Serve them with any static host (nginx, Caddy, S3, Netlify, and so on) using single-page-app fallback to `index.html`. `VITE_API_URL` is baked in at build time and must be the URL your **browser** uses to reach the API.
 
-`DATABASE_PATH` keeps published flows and analytics in a SQLite file. The schema is created and upgraded automatically on start (from `apps/api/migrations`). Back up that file like any database. Without `DATABASE_PATH`, data lives in memory and is lost on restart.
+`DATABASE_PATH` keeps published flows and analytics in a SQLite file. The schema is created and upgraded automatically on start (from `apps/api/migrations`). Back up that file like any database. Without `DATABASE_PATH`, data lives in memory and is lost on restart. Drafts always live in memory on Node, so publish a flow before you restart to keep its changes.
 
 Run the Node process under a process manager (systemd, pm2) and put HTTPS in front of it (Caddy or nginx).
 
@@ -175,6 +175,14 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
   - On Cloudflare, invites can go out by email through [Email Service](https://developers.cloudflare.com/email-service/). Onboard a sending domain, then add the `EMAIL` binding and `EMAIL_FROM` (see the comments in `wrangler.toml`). Sending to any address needs the Workers Paid plan. If a send fails, Studio falls back to the link.
   - On D1, apply migration `0006_invites.sql` before upgrading. Node applies it on start.
 
+## Several flows, splits and campaigns
+
+These work on every setup, with no configuration:
+
+- **Flows:** Studio's **Home** lists every flow in the workspace, each with its own draft. **Make live** gives one flow all users of its placement, and **Split users** shares them by percentage, with separate splits for iOS and Android if you want them.
+- **Campaigns** compare published flows for everyone or one platform. A placement can run several, in order.
+- **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare. The counts are kept after that.
+
 ## Studio AI agent (optional)
 
 Studio includes a built-in AI assistant (the **Agent** tab in the right panel) that edits the live draft using the same tools as `/mcp`. Without an Anthropic key, the agent is off (`GET /v1/agent/status` returns `{ enabled: false }`), Studio hides the Agent tab, and a fresh clone still runs with zero config.
@@ -189,7 +197,7 @@ Optional tuning:
 - `AGENT_DAILY_LIMIT` — replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.
 - `AGENT_MODEL` / `AGENT_EFFORT` — Claude model ID and effort level (`low` | `medium` | `high` | `xhigh` | `max`; defaults `claude-opus-5-5`, `medium`).
 
-Safety defaults: the agent cannot publish live (`publish_flow_ota` is excluded), cannot create legacy `paywall_handoff` blocks, collapses each reply into one Studio Undo step, and lets you accept, decline, or request follow-up edits per screen. Workspace memory notes live under `/memories` in SQLite (`DATABASE_PATH`) or D1 and can be viewed or cleared in Studio's **Memory** panel.
+Safety defaults: the agent cannot publish live, split users or change campaigns (those tools are excluded), cannot create legacy `paywall_handoff` blocks, collapses each reply into one Studio Undo step, and lets you accept, decline, or request follow-up edits per screen. Workspace memory notes live under `/memories` in SQLite (`DATABASE_PATH`) or D1 and can be viewed or cleared in Studio's **Memory** panel.
 
 ## Check that your app is connected
 
@@ -252,7 +260,7 @@ See [`.env.example`](../.env.example).
 
 ## Upgrading
 
-Pull the latest release, rebuild and redeploy. Kopees keeps flows backward compatible: new SDK versions read old flows, and old SDKs fall back safely if a flow needs a newer schema. Read the `CHANGELOG.md` files for anything marked as a breaking change.
+Pull the latest release, rebuild and redeploy. On Cloudflare with D1, apply new migrations first (`npx wrangler d1 migrations apply kopees --remote` in `apps/api`); Node applies them on start. Kopees keeps flows backward compatible: new SDK versions read old flows, and old SDKs fall back safely if a flow needs a newer schema. Read the `CHANGELOG.md` files for anything marked as a breaking change.
 
 ## Getting help
 

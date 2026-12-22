@@ -11,6 +11,11 @@ Full details are in `docs/DEPLOY_CLOUDFLARE.md`. Read it first.
 
 Production config lives in `apps/api/wrangler.kopees.toml` and `apps/studio/wrangler.kopees.toml`. The plain `wrangler.toml` files are generic self-hosting templates with a placeholder KV id. For any manual `wrangler` command against production (`secret put`, `tail`, `kv`), pass `-c wrangler.kopees.toml`.
 
+If `apps/api/migrations/` has files production doesn't have yet, apply them before deploying the API (also with the user's OK):
+```bash
+cd apps/api && npx wrangler d1 migrations apply kopees --remote -c wrangler.kopees.toml
+```
+
 ```bash
 npm run build && npm test          # must be green first
 npm run deploy:api                 # Worker kopees-api + DO KopeesHub + KV FLOWS

@@ -25,7 +25,7 @@ If this is your first open-source contribution, welcome. This guide assumes no p
 ## Set up your machine
 
 You need:
-- [Node.js](https://nodejs.org) 20 or newer (`node -v` to check)
+- [Node.js](https://nodejs.org) 22 or newer (`node -v` to check)
 - git
 
 ```bash
@@ -122,7 +122,7 @@ The detailed checklist is in [.claude/skills/sdui-block-change/SKILL.md](.claude
 
 ### Storage changes
 
-The API stores flows (Cloudflare KV and Durable Objects in production, memory locally). If your change alters the *shape* of stored data, the PR must include code that reads the old shape, and you must add the `needs-migration` label. Live data must keep working after deploy.
+The API stores flows (Cloudflare KV and Durable Objects in production; memory locally, or SQLite with `DATABASE_PATH`). If your change alters the *shape* of stored data, the PR must include code that reads the old shape, and you must add the `needs-migration` label. Live data must keep working after deploy.
 
 ## Rules every change must follow
 

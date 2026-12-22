@@ -25,7 +25,9 @@ Onboarding is the screen sequence you change most and can ship least often. With
 - **Never blocks your app.** A 700 ms network budget, then the cached flow, then a bundled fallback. Every payload is schema-validated.
 - **Visual Studio.** A Figma-like editor with a live phone preview, a flow map with branching, themes, light and dark modes, and undo.
 - **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders and more — focused on onboarding only.
-- **Experiments built in.** Weighted variants with deterministic per-user bucketing, plus funnel analytics per screen.
+- **Many flows, one switch.** Keep as many flows as you like, each with its own draft. Make one live, or split users between several by percentage, with separate splits for iOS and Android.
+- **Experiments built in.** Run campaigns that compare flows for everyone or one platform. Each user keeps the flow they got, and results say when it's too early to tell.
+- **Analytics.** Starts, completions and the drop-off per screen, for each flow, by day and platform.
 - **AI-native editing.** Chat with a built-in Claude agent right inside Studio (with attachments, workspace memory, and per-screen accept/decline review), or connect external agents like Claude Code, Cursor, and Codex over [MCP](https://modelcontextprotocol.io).
 - **Self-host or use the cloud.** Run it on Node, your own Cloudflare account, or use the hosted kopees.com.
 
