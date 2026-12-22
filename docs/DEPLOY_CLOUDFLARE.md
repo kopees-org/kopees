@@ -65,7 +65,7 @@ The Studio is a static-assets Worker rather than a Pages project: Cloudflare has
 
 ## Later deploys
 
-If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0012_campaign_counts.sql`.
+If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0012_campaign_counts.sql`; `0013_campaign_names.sql` is next.
 
 ```bash
 npm run deploy          # API, then Studio

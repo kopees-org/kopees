@@ -71,6 +71,8 @@ flowchart LR
 3. **Fetch.** The SDK calls `GET /v1/flows/:placement?userId=…&schemaVersion=…`.
    - The API picks a flow (`chooseVariant` in core). The first running *campaign* for the caller's platform decides, or the placement's own split when there is none.
    - Within a split it hashes the `userId`, so the same user gets the same flow.
+   - In Studio, a *campaign* is a placement with a name, and what the API and the SDK call campaigns are its *audiences* (`apps/api/src/campaigns.ts`). "Everyone else" is the placement's own split.
+   - One flow can be used on several placements. The extra ones are linked to the flow's own variant (`flow_links`), and every publish updates all of them (`publishEverywhere`).
    - When a split changes, people keep the flow they have: the SDK's `ETag` says which flow and campaign that was, so nothing about people is stored. They move only when that flow gets no users, an earlier campaign takes them, or their campaign ends.
    - It replies with an `ETag`. On the next launch the SDK sends `If-None-Match`, and an unchanged flow costs a tiny `304`.
 4. **Render.** The SDK validates the payload with `FlowSchema.safeParse`, caches it, and renders it.

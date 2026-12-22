@@ -18,7 +18,7 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 
 **Scope:** Kopees is **onboarding only**. It has no paywalls, prices, trials or billing, and no wording about them in Studio, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next.
 
-Last updated: 2026-12-22 (handoff: see "Next up").
+Last updated: 2026-12-23 (handoff: see "Next up").
 
 ---
 
@@ -30,6 +30,7 @@ Built and deployed: all of Phase 2b's Studio pages (Home, Campaigns, Analytics, 
 
 What's next, in order:
 
+0. **Navigation, flows and campaigns (N.1–N.6),** under Phase 2b.
 1. **Phase 4 device check:** run the Expo demo in an iPhone simulator, then on a low-end Android.
 2. **npm release:** PR #59, when the maintainer approves it.
 3. **Phase 5:** original templates.
@@ -91,6 +92,7 @@ Working notes for a new session:
 | 2026-12-22 | **Email invites use Cloudflare Email Service** (the Worker's `send_email` binding), not a third-party provider such as Resend: no extra vendor or API key for an open-source project already on Cloudflare. Email sending sits behind a small `Mailer` interface. Self-hosters on Node with no mailer get a copyable invite link in Studio, so zero config still works. |
 | 2026-12-22 | **One brand is one workspace,** with many flows (10 to 12 or more). One flow is live, or users are split by percentage, with separate splits for iOS and Android. |
 | 2026-12-22 | **Campaigns** replace single A/B tests: several per placement, in order, each with its own flows and results. People keep the flow they got. There is no "control" to pick: results compare with the flow that has the most users. |
+| 2026-12-23 | **Flows go live only through campaigns,** and any flow can be used in any campaign. A campaign is one placement with several ordered **audiences**, each with its own flows and split; "Everyone else" is the placement's normal split. This replaces several campaigns per placement: they become audiences, in the same order. Studio gets one sidebar with an Overview. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
 
 ---
@@ -212,6 +214,19 @@ A **campaign** has a name, one placement, an audience, flows with whole percenta
 | C.2 ✅ | **Results per campaign:** `campaignId` in the response, the SDK's events and the counts. A minor SDK release. | One flow in two campaigns has two separate results; the published SDK still works |
 | C.3 ✅ | **Studio:** the A/B tests page becomes Campaigns: list with order and status, assign flows, audience, split, results. Everything that changes live apps confirms first (invariant 6). | A person can run two campaigns on one placement without the API |
 | C.4 ✅ | **People keep their flow** when the split changes, and MCP tools for campaigns. | Going from 50/50 to 25/75 moves nobody who already has a flow |
+
+**Navigation, flows and campaigns (N.1–N.6, requested 2026-12-23):**
+
+Studio was hard to follow: pages hid in a menu, two places decided what goes live, and a campaign needed two published flows first.
+
+| Step | What | Acceptance |
+|---|---|---|
+| N.1 ✅ | **API:** campaign names, audiences with one flow or more, flows used on several placements (migration 0013). | Apps get the same responses as before; publishing a flow updates every placement that uses it |
+| N.2 | **Sidebar** on every page but the editor, real links, and browser Back. | Every page is one click away, by mouse or keyboard |
+| N.3 | **Campaigns:** a list, and a page per campaign with its audiences (Flows, Results, Settings). | A new placement with two flows and an iOS audience goes live without leaving Campaigns |
+| N.4 | **Flows** replaces Home: a library with one status per flow. "Make live" and "Split users" go. | One place decides what people see |
+| N.5 | **Overview:** starts, completions, rate, campaigns and recent flows. | A new workspace sees what to do first |
+| N.6 | **Finish:** unused code out, accessibility pass. | No serious axe issues on any page |
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.

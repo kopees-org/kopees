@@ -8,6 +8,7 @@ import {
   type WorkspaceAdapter,
   type WorkspaceSnapshot,
 } from '@kopees/mcp';
+import { publishEverywhere } from './campaigns.js';
 import type { SdkInstallReport } from './sdkHealth.js';
 import type { FlowRepository } from './store.js';
 
@@ -312,7 +313,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
 
   async publishOta(flow: Flow, placement: string, actor = 'mcp-agent') {
     flow = (await this.slotGuard?.({ ...flow, placement })) ?? flow;
-    const config = await this.repo.saveFlow(placement, flow, flow.variantId);
+    const config = await publishEverywhere(this.repo, placement, flow);
     const saved = config.variants.find((v) => v.id === flow.variantId)?.flow ?? flow;
     this.present = structuredClone(saved);
     this.revision += 1;

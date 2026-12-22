@@ -123,6 +123,8 @@ function normalCdf(z: number): number {
  */
 export function judge(variants: Array<Counts & { id: string }>): FlowTestReport['verdict'] {
   if (variants.some((v) => v.starts < NEEDED_PER_FLOW)) return { status: 'collecting', variantId: null };
+  // Nothing to compare with.
+  if (variants.length < 2) return { status: 'collecting', variantId: null };
   const bar = 1 - 0.025 / (variants.length - 1);
   const winner = variants.find((v) => variants.every((o) => o === v || chanceToBeat(v, o) >= bar));
   return winner ? { status: 'winner', variantId: winner.id } : { status: 'no_difference', variantId: null };
@@ -150,7 +152,7 @@ export class FlowTests {
     const config = await this.repo.getPlacement(placement);
     if (!config) throw new FlowTestError('Nothing is published on this placement', 404);
     const ids = Object.keys(shares).filter((id) => shares[id]! > 0);
-    if (ids.length < 2) throw new FlowTestError('A test needs at least two flows with users', 400);
+    if (ids.length < 1) throw new FlowTestError('Give at least one flow users', 400);
     if (!ids.includes(controlId)) throw new FlowTestError('The control must be one of the flows in the test', 400);
     // Refuses unknown flows and shares that don't add up, before anything is saved.
     applyTraffic(config.variants, { shares });
@@ -195,17 +197,35 @@ export class FlowTests {
     return this.report(next);
   }
 
-  /** A new split between the same flows. People who already have one keep it (see `chooseVariant`). */
+  async rename(id: string, name: string): Promise<FlowTestReport> {
+    const next = { ...(await this.open(id)), name };
+    await this.repo.saveTest(next);
+    return this.report(next);
+  }
+
+  /**
+   * A new split. People who already have a flow keep it while it gets users (see `chooseVariant`).
+   * Flows can join. One at 0% stops, and keeps its results.
+   */
   async setShares(id: string, shares: TrafficShares): Promise<FlowTestReport> {
     const test = await this.open(id);
     if (!test.campaign) throw new FlowTestError('This test started before campaigns, so it can only be ended', 409);
-    const ids = Object.keys(shares);
-    if (ids.length !== test.variants.length || !test.variants.every((v) => (shares[v.id] ?? 0) > 0)) {
-      throw new FlowTestError('Give every flow in the campaign a share above 0', 400);
-    }
+    const missing = test.variants.find((v) => shares[v.id] === undefined);
+    if (missing) throw new FlowTestError(`Send a share for “${missing.name}” too. 0 stops it.`, 400);
     const config = await this.repo.getPlacement(test.placement);
     applyTraffic(config?.variants ?? [], { shares });
-    const next = { ...test, variants: test.variants.map((v) => ({ ...v, share: shares[v.id]! })) };
+    const { goal } = test;
+    const joining = (config?.variants ?? []).filter((v) => (shares[v.id] ?? 0) > 0 && !test.variants.some((t) => t.id === v.id));
+    if (goal.type === 'screen' && !joining.every((v) => v.flow.screens.some((s) => s.id === goal.screenId))) {
+      throw new FlowTestError('Every published flow in the test needs the goal screen', 400);
+    }
+    const next = {
+      ...test,
+      variants: [
+        ...test.variants.map((v) => ({ ...v, share: shares[v.id]! })),
+        ...joining.map((v) => ({ id: v.id, name: v.flow.name, share: shares[v.id]!, version: v.flow.version })),
+      ],
+    };
     await this.repo.saveTest(next);
     await this.serve(test.placement);
     return this.report(next);
@@ -221,9 +241,9 @@ export class FlowTests {
     await this.serve(placement);
   }
 
-  /** The running tests a flow is in, paused ones included. */
+  /** The running tests that give a flow users, paused ones included. */
   async using(placement: string, variantId: string): Promise<FlowTest[]> {
-    return (await this.running(placement)).filter((t) => t.variants.some((v) => v.id === variantId));
+    return (await this.running(placement)).filter((t) => t.variants.some((v) => v.id === variantId && v.share > 0));
   }
 
   private async open(id: string): Promise<FlowTest> {
@@ -241,7 +261,7 @@ export class FlowTests {
       .map((t): CampaignRule => ({
         id: t.id,
         audience: t.platform,
-        shares: Object.fromEntries(t.variants.map((v) => [v.id, v.share])),
+        shares: Object.fromEntries(t.variants.filter((v) => v.share > 0).map((v) => [v.id, v.share])),
       }));
     await this.repo.setCampaigns(placement, rules);
   }
@@ -327,7 +347,7 @@ export class FlowTests {
         changed: published !== undefined && published !== version,
       };
     });
-    return { ...rest, paused: test.paused ?? false, order: test.order ?? 0, variants: results, verdict: judge(results), neededPerFlow: NEEDED_PER_FLOW };
+    return { ...rest, paused: test.paused ?? false, order: test.order ?? 0, variants: results, verdict: judge(results.filter((v) => v.share > 0)), neededPerFlow: NEEDED_PER_FLOW };
   }
 }
 

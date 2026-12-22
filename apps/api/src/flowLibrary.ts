@@ -1,4 +1,4 @@
-import { FlowSchema, type Flow } from '@kopees/core';
+import { FlowSchema, validateFlowGraph, type Flow, type PlacementConfig } from '@kopees/core';
 import {
   buildFlowTemplate,
   type CreateDraftInput,
@@ -8,6 +8,7 @@ import {
   type PublishedInfo,
   type TrafficInput,
 } from '@kopees/mcp';
+import { Campaigns, type FlowLink } from './campaigns.js';
 import { FlowTests } from './flowTests.js';
 import { reachesUsers, type FlowRepository } from './store.js';
 import { LiveWorkspaceService, type LiveWorkspaceState, type WorkspaceEvent } from './workspace.js';
@@ -60,7 +61,11 @@ export class FlowLibrary implements FlowLibraryAdapter {
   /** Clients on "the current flow": they move along when another flow is opened. */
   private followers = new Set<(event: WorkspaceEvent) => void>();
   private busy = 0;
+  /** Flows used on a second placement, as of the last `adoptPublished`. */
+  private links: FlowLink[] = [];
   readonly tests: FlowTests;
+  /** Placements with their names, audiences and results. */
+  readonly overview: Campaigns;
 
   constructor(
     private readonly repo: FlowRepository,
@@ -68,6 +73,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
     private readonly storage?: DraftStorage,
   ) {
     this.tests = new FlowTests(repo);
+    this.overview = new Campaigns(repo, this.tests);
     const index = storage?.readIndex();
     const known = new Map(index?.drafts.map((d) => [d.id, d]));
     this.add(MAIN_DRAFT_ID, main, known.get(MAIN_DRAFT_ID));
@@ -95,6 +101,17 @@ export class FlowLibrary implements FlowLibraryAdapter {
   /** The list with each draft's flow (Studio's cards draw it), current first, then newest. */
   async listWithFlows(): Promise<Array<FlowDraftSummary & { flow: Flow }>> {
     const published = await this.adoptPublished();
+    const inTests = new Set(
+      (await this.repo.listTests())
+        .filter((t) => !t.endedAt)
+        .flatMap((t) => t.variants.filter((v) => v.share > 0).map((v) => slotOf(t.placement, v.id))),
+    );
+    const usesOf = (home: string) =>
+      this.slotsShowing(home).flatMap(({ placement, variantId }) => {
+        const slot = slotOf(placement, variantId);
+        const info = published.get(slot);
+        return info ? [{ placement, variantId, live: reachesUsers(info) || inTests.has(slot) }] : [];
+      });
     return [...this.entries]
       .map(([draftId, entry]) => {
         const flow = entry.live.exportState().present;
@@ -110,6 +127,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           updatedAt: entry.updatedAt,
           published: live ? publishedInfo(live) : null,
           unpublishedChanges: !live || !sameContent(flow, live.flow),
+          uses: usesOf(slotOfFlow(flow)),
           flow: structuredClone(flow),
         };
       })
@@ -180,17 +198,53 @@ export class FlowLibrary implements FlowLibraryAdapter {
     const entry = await this.entry(draftId);
     if (archived) {
       if (draftId === this.currentId) throw new FlowLibraryError('This flow is open. Open another one first.', 409);
-      const { published } = await this.summaryOf(draftId);
-      if (published && reachesUsers(published)) {
-        throw new FlowLibraryError('Apps are showing this flow. Stop its traffic first.', 409);
+      const published = await this.adoptPublished();
+      for (const { placement, variantId } of this.slotsShowing(slotOfFlow(entry.live.exportState().present))) {
+        const info = published.get(slotOf(placement, variantId));
+        if (info && reachesUsers(info)) throw new FlowLibraryError('Apps are showing this flow. Stop its traffic first.', 409);
+        const [test] = await this.tests.using(placement, variantId);
+        if (test) throw new FlowLibraryError(`This flow is in the campaign “${test.name}”. End the campaign first.`, 409);
       }
-      const { placement, variantId } = entry.live.exportState().present;
-      const [test] = await this.tests.using(placement, variantId);
-      if (test) throw new FlowLibraryError(`This flow is in the campaign “${test.name}”. End the campaign first.`, 409);
     }
     entry.archived = archived;
     this.saveIndex();
     return this.summaryOf(draftId);
+  }
+
+  /**
+   * Makes a flow available on a placement and returns its variant there. It gets no users until
+   * someone gives it a share, unless it's the first flow there: that one gets everyone.
+   *
+   * A flow that was never published moves to the placement and is published. One that was is
+   * linked, so publishing it later updates both. Safe to repeat.
+   */
+  async addToPlacement(draftId: string, placement: string, actor = 'studio'): Promise<{ variantId: string; config: PlacementConfig }> {
+    const published = await this.adoptPublished();
+    const entry = await this.entry(draftId);
+    if (entry.archived) throw new FlowLibraryError('This flow is archived. Restore it first.', 409);
+    const flow = entry.live.exportState().present;
+    const home = published.get(slotOfFlow(flow));
+
+    if (!home) {
+      const parsed = FlowSchema.safeParse(flow);
+      const [issue] = parsed.success ? validateFlowGraph(parsed.data) : [{ message: 'Some of its content isn’t valid.' }];
+      if (issue) throw new FlowLibraryError(`“${flow.name}” can’t be published yet. ${issue.message}`, 400);
+      const { variantId } = await entry.live.publishOta(flow, placement, actor);
+      return { variantId, config: (await this.repo.getPlacement(placement))! };
+    }
+
+    const known = this.slotsShowing(slotOfFlow(flow)).find((s) => s.placement === placement);
+    const variantId = known?.variantId ?? freeVariant(placement, new Set([...published.keys(), ...this.slotsExcept()]));
+    if (!known) {
+      // The link goes first: without it, the published copy would look like another flow.
+      const link: FlowLink = { placement, variantId, home: { placement: flow.placement, variantId: flow.variantId } };
+      await this.repo.saveLink(link);
+      this.links.push(link);
+    }
+    const config = published.has(slotOf(placement, variantId))
+      ? (await this.repo.getPlacement(placement))!
+      : await this.repo.saveFlow(placement, home.flow, variantId);
+    return { variantId, config };
   }
 
   async setTraffic(placement: string, traffic: TrafficInput): Promise<void> {
@@ -250,7 +304,8 @@ export class FlowLibrary implements FlowLibraryAdapter {
    * published before the library existed, or straight through the API. Returns what's published.
    */
   private async adoptPublished(): Promise<Map<string, PublishedInfo & { flow: Flow }>> {
-    const placements = await this.repo.listPlacements();
+    const [placements, links] = await Promise.all([this.repo.listPlacements(), this.repo.listLinks()]);
+    this.links = links;
     const drafted = this.slotsExcept();
     const published = new Map<string, PublishedInfo & { flow: Flow }>();
     for (const { placement, variants } of placements) {
@@ -271,10 +326,19 @@ export class FlowLibrary implements FlowLibraryAdapter {
     return published;
   }
 
-  /** The slots of every draft but one. */
+  /** The slots a draft can't take: those of every other draft, and the linked ones. */
   private slotsExcept(id?: string): Set<string> {
     const others = [...this.entries].filter(([other]) => other !== id);
-    return new Set(others.map(([, { live }]) => slotOfFlow(live.exportState().present)));
+    return new Set([
+      ...others.map(([, { live }]) => slotOfFlow(live.exportState().present)),
+      ...this.links.map((l) => slotOf(l.placement, l.variantId)),
+    ]);
+  }
+
+  /** A flow's own slot, then the ones linked to it. */
+  private slotsShowing(home: string): Array<{ placement: string; variantId: string }> {
+    const [placement, variantId] = home.split('/').map(decodeURIComponent) as [string, string];
+    return [{ placement, variantId }, ...this.links.filter((l) => slotOf(l.home.placement, l.home.variantId) === home)];
   }
 
   /**
