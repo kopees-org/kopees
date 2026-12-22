@@ -52,7 +52,7 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
   const session = auth.mode === 'session' ? auth : null;
   const workspace = session?.workspaces.find((w) => w.id === session.workspaceId);
   return (
-    <main id="studio-main" className="home-page single">
+    <main id="studio-main" className="home-page">
       <section className="home-main" aria-labelledby="settings-title">
         <div className="settings-body">
           <PageTitle id="settings-title">{SETTINGS_SECTIONS[section]}</PageTitle>

@@ -226,7 +226,7 @@ Studio was hard to follow: pages hid in a menu, two places decided what goes liv
 | N.3 ✅ | **Campaigns:** a list, and a page per campaign with its audiences (Flows, Results, Settings). | A new placement with two flows and an iOS audience goes live without leaving Campaigns |
 | N.4 ✅ | **Flows** replaces Home: a library with one status per flow. "Make live" and "Split users" go. | One place decides what people see |
 | N.5 ✅ | **Overview:** starts, completions, rate, campaigns and recent flows. | A new workspace sees what to do first |
-| N.6 | **Finish:** unused code out, accessibility pass. | No serious axe issues on any page |
+| N.6 ✅ | **Finish:** unused code out, accessibility pass. | No serious axe issues on any page |
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.

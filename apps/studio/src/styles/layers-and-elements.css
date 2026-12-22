@@ -77,27 +77,6 @@
   font-weight: 500;
 }
 
-.layer-kind-dot {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  background: var(--panel-elevated);
-  border: 1px solid var(--border);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-}
-
-.layer-row.selected .layer-kind-dot,
-.layer-item.selected .layer-kind-dot {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
 .layer-label {
   flex: 1;
   min-width: 0;
@@ -195,7 +174,7 @@
 .sel-chip.add-chip {
   margin-left: auto;
   border-style: dashed;
-  color: var(--accent-bright);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 
@@ -216,7 +195,7 @@
   border-radius: 6px;
   padding: 5px 8px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .step-edit-row {
@@ -268,21 +247,6 @@
   transform: translateY(-2px);
 }
 
-.element-badge {
-  min-width: 38px;
-  height: 34px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--accent-tint);
-  border: 1px solid var(--accent);
-  color: var(--accent-bright);
-  font-size: 11px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
 .element-card-text {
   display: flex;
   flex-direction: column;
@@ -296,7 +260,7 @@
 }
 
 .element-card-text span {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
 }

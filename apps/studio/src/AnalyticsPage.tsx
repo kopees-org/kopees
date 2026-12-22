@@ -94,7 +94,7 @@ export function AnalyticsPage({
   }, []);
 
   return (
-    <main id="studio-main" className="home-page single">
+    <main id="studio-main" className="home-page">
       <section className="home-main" aria-labelledby="analytics-title">
         <div className="analytics-body">
           <header>

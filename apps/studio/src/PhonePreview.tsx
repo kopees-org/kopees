@@ -840,7 +840,7 @@ export function PhonePreview({
                     <button
                       type="button"
                       className="phone-ghost-btn"
-                      aria-label="Previous Screen"
+                      aria-label="Back"
                       style={{ color: theme.textSecondary }}
                       onClick={(e) => {
                         if (canDirectSelect) {

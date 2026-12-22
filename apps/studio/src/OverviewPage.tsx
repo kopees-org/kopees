@@ -85,7 +85,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
   const summary = loaded && numbers ? summarize(numbers.rows, loaded.campaigns, numbers.range, numbers.today, platform) : null;
 
   return (
-    <main id="studio-main" className="home-page single">
+    <main id="studio-main" className="home-page">
       <section className="home-main overview" aria-busy={!loaded}>
         <header className="home-head">
           <PageTitle>Overview</PageTitle>

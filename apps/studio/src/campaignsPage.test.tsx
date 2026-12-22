@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW, type Flow } from '@kopees/core';
-import { campaignsOn, commonScreens, moved, takenBy, verdictText, type AbTest, type TestVariant } from './abTests';
+import { commonScreens, moved, takenBy, verdictText, type AbTest, type TestVariant } from './abTests';
 import { AudienceList, AudienceResults, AudienceSettings, EveryoneResults, FlowTiles } from './CampaignPage';
 import { ConfirmChange, NewAudienceDialog, TakenNote, publishNote } from './CampaignDialogs';
 import { CampaignList } from './CampaignsPage';
@@ -189,8 +189,6 @@ describe('Campaign page', () => {
     expect(takenBy([ios, paused], 'android')).toEqual({ some: [], all: false });
     expect(takenBy([ios, android], 'all')).toEqual({ some: [ios, android], all: false });
     expect(takenBy([ios], 'ios').all).toBe(true);
-    const open = [test({ id: '1' }), test({ id: '2', paused: true }), test({ id: '3', endedAt: 'x' }), test({ id: '4', campaign: undefined }), test({ id: '5', placement: 'other' })];
-    expect(campaignsOn(open, 'main').map((t) => t.id)).toEqual(['1', '2']);
   });
 
   it('offers only goal screens every flow has', () => {

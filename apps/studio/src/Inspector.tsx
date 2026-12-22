@@ -4897,7 +4897,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
           <div className="field-stack">
             <FigSection
               id="theme-appearance-mode"
-              title={<>Theme Appearance Mode</>}
+              title="Appearance"
               actions={
                 <>
                   <button
@@ -5272,7 +5272,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 </>
               }
             >
-              <pre className="code-view" translate="no">
+              <pre className="code-view" translate="no" tabIndex={0} aria-label="SDK code">
                 {sdkSnippet}
               </pre>
             </FigSection>
@@ -5300,7 +5300,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 </>
               }
             >
-              <pre className="code-view" translate="no">
+              <pre className="code-view" translate="no" tabIndex={0} aria-label="Flow JSON">
                 {JSON.stringify(flow, null, 2)}
               </pre>
             </FigSection>

@@ -122,12 +122,12 @@
 }
 
 .gallery-tag {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .gallery-card p {
@@ -257,7 +257,7 @@
 
 .wf-stars {
   font-size: 10px;
-  color: var(--accent-bright);
+  color: var(--accent-ink);
   letter-spacing: 2px;
 }
 

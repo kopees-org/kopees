@@ -71,7 +71,7 @@ a.placement-pill {
 
 .topbar .preview-btn[aria-pressed='true'] {
   background: var(--accent-tint);
-  color: var(--accent-bright);
+  color: var(--accent-ink);
 }
 
 /* Publish: the one blue fill in Studio. #0074e0 keeps white text at 4.6:1 (WCAG AA). */
@@ -101,18 +101,6 @@ a.placement-pill {
 .publish-btn:disabled {
   opacity: 0.55;
   cursor: progress;
-}
-
-.studio-menu-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.studio-menu-kbd {
-  font-family: inherit;
-  font-size: var(--ui-text-xs);
-  color: var(--text-secondary);
 }
 
 /* ── Floating view bar (bottom of the canvas) ────────────────────────────── */
@@ -215,58 +203,6 @@ a.placement-pill {
 
 .topbar .account-trigger {
   height: var(--ui-control-h);
-}
-
-/* Studio menu: brand + current page */
-.studio-menu {
-  position: relative;
-}
-
-.studio-menu-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-gap-2);
-  height: 32px;
-  padding: 0 8px 0 6px;
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius);
-  background: none;
-  color: var(--text);
-  font-size: var(--ui-text-md);
-  font-weight: var(--ui-weight-title);
-  cursor: pointer;
-  transition: background-color var(--ui-dur-fast) var(--ui-ease);
-}
-
-.studio-menu-trigger:hover,
-.studio-menu-trigger[aria-expanded='true'] {
-  background: var(--panel-hover);
-}
-
-.studio-menu-trigger:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.studio-menu-page {
-  white-space: nowrap;
-}
-
-.studio-menu-caret {
-  color: var(--text-secondary);
-}
-
-.studio-menu-popover {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 50;
-  width: 220px;
-  padding: 6px;
-  background: var(--panel-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-modal);
 }
 
 .live-dot {
@@ -423,7 +359,6 @@ a.placement-pill {
 }
 
 .canvas-toolbar .tool-btn,
-.canvas-toolbar .tool-icon-btn,
 .canvas-toolbar .device-select {
   height: var(--ui-control-h);
   font-size: var(--ui-text-sm);
@@ -500,12 +435,6 @@ a.placement-pill {
 .canvas-toolbar .tool-btn {
   height: calc(var(--ui-control-h) - 4px);
   padding: 0 8px;
-  border-radius: var(--ui-radius-sm);
-}
-
-.canvas-toolbar .tool-icon-btn {
-  width: calc(var(--ui-control-h) - 4px);
-  height: calc(var(--ui-control-h) - 4px);
   border-radius: var(--ui-radius-sm);
 }
 
@@ -638,7 +567,7 @@ a.placement-pill {
 
 .palette-group {
   padding: 8px 8px 4px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: var(--ui-weight-title);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1502,7 +1431,7 @@ body.is-resizing-panel {
   border-radius: 4px;
   background: transparent;
   color: #ffffff;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -1552,7 +1481,7 @@ body.is-resizing-panel {
 }
 
 .agent-review-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1595,7 +1524,7 @@ body.is-resizing-panel {
 }
 
 .agent-review-badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 999px;
@@ -1667,7 +1596,7 @@ body.is-resizing-panel {
   border: 1px solid var(--border);
   background: var(--panel-elevated);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1695,7 +1624,7 @@ body.is-resizing-panel {
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-sm);
   background: var(--input-bg);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -1891,7 +1820,7 @@ body.is-resizing-panel {
 
 .cp-field-tag {
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1911,7 +1840,7 @@ body.is-resizing-panel {
 }
 
 .cp-styles-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1931,7 +1860,7 @@ body.is-resizing-panel {
   border-radius: var(--ui-radius-sm);
   background: var(--input-bg);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .cp-swatch-grid {
@@ -1993,7 +1922,7 @@ body.is-resizing-panel {
   border-radius: var(--ui-radius-sm);
   background: transparent;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2014,7 +1943,7 @@ body.is-resizing-panel {
 
 .cp-saved-hex {
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .cp-saved-remove {
@@ -2113,7 +2042,7 @@ body.is-resizing-panel {
 
 .cp-trigger-alpha {
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .sel-colors-list {
@@ -2137,7 +2066,7 @@ body.is-resizing-panel {
 }
 
 .sel-color-labels {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2187,7 +2116,7 @@ body.is-resizing-panel {
 }
 
 .device-frame-header.is-selected .device-frame-title {
-  color: var(--accent-bright);
+  color: var(--accent-ink);
 }
 
 .device-frame-header-left,
@@ -2255,11 +2184,11 @@ body.is-resizing-panel {
 .device-frame-icon-btn.is-active {
   background: var(--accent-tint);
   border-color: var(--accent);
-  color: var(--accent-bright);
+  color: var(--accent-ink);
 }
 
 .flowmap-device-chip {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
   padding: 1px 5px;
@@ -2367,7 +2296,7 @@ body.is-resizing-panel {
   border-radius: 4px;
   background: #0074e0;
   color: #ffffff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
   white-space: pre;

@@ -113,7 +113,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   };
 
   return (
-    <main id="studio-main" className="home-page single">
+    <main id="studio-main" className="home-page">
       <section className="home-main" aria-busy={loaded.status === 'loading'}>
         <header className="home-head">
           <PageTitle>Flows</PageTitle>
