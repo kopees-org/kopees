@@ -28,9 +28,10 @@ State on 2026-12-22: `main` is at #77 or later, the CI is green, and production 
 
 1. **Turn on invite emails (U.7b).** Invites are live by link. Real emails wait on the open item below.
 2. **U.8: workspace home.** Built, not deployed (Studio and `@kopees/mcp`, no migration).
-3. **U.9: Settings page** (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
-4. **U.10 A/B tests** (⌥2) and **U.11 Analytics** (⌥3).
-5. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
+3. **Many flows per project (F.1–F.4, requested 2026-12-22).** The design is under Phase 2b below. It comes before U.10 and U.11, which build on it.
+4. **U.9: Settings page** (Account, General, Members, API keys, Usage, Danger zone). Members reuses the U.7/U.7b endpoints, and Usage shows the agent quota.
+5. **U.10 A/B tests** (⌥2) and **U.11 Analytics** (⌥3).
+6. Then **Phase 4** (SDK speed). Phase 3.5 sign-off happens whenever the maintainer has tried a real chat.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -154,6 +155,23 @@ U.5–U.11 interleave with Phase 3. U.9 Usage shows the agent quota from Phase 3
 Deployed 2026-12-22: API `5f002a37`, Studio `ce4e9781` (U.5–U.7). No migrations. Smoke: `/health`, `/v1/flows/main_onboarding` 200, `/v1/auth/workspaces/:id/members` 401 without a session, and the Studio bundle includes the popovers.
 
 Deployed 2026-12-22: API `1cd2906f`, Studio `29f28fe3` (U.7b), after migration `0006_invites`.
+
+**Many flows per project (F.1–F.4, proposed design):**
+
+The maintainer's requirements (2026-12-22): a project holds many onboarding flows; one is live, and the others stay as they are; or traffic is shared by percentage (50/50, 25/75, up to 100% for one flow); and every flow has its own analytics.
+
+*Today:* the API already splits a placement's users by weight and reports a funnel per variant. But a workspace has one draft, nothing in Studio sets the weights, and `saveFlow` stores weight 100 on every publish. So publishing a second variant sends it traffic at once, and republishing resets a variant's share.
+
+| Step | What | Acceptance |
+|---|---|---|
+| F.1 | **Flow library (API and MCP):** each flow has its own draft and undo history. List, create, rename, duplicate and archive. The current draft and published variants carry over, and MCP tools and the Studio agent work on a named flow. | Existing drafts, live flows and analytics survive the upgrade; two flows can be edited without touching each other |
+| F.2 | **Traffic:** shares are whole percentages that add up to 100, saved together for a placement. Making a flow live gives it 100% and the others 0%. Publishing saves a new version and never changes shares, except that the first flow on an empty placement goes live. | The served split matches the shares; republishing keeps them; an inactive flow gets no users |
+| F.3 | **Studio:** Home lists every flow and opens its own draft, so the "replace draft" question goes away. "Make live" and a percentage editor, both confirmed first (invariant 6). | A person can go from one live flow to 25/75 and back without the API |
+| F.4 | **Analytics per flow:** views, completion and drop-off for each flow, kept when it stops being live. The full page is U.11. | Stopping a flow keeps its numbers |
+
+- Apps don't change: they keep asking for the same placement, and `GET /v1/flows/:placement` keeps its shape.
+- Shares belong to a placement. A project with one placement has one live flow; one with a second placement (say, a feature tour) can have one live there too.
+- **Open question:** is a project the same as a workspace (proposed), or does a workspace hold several projects?
 
 **U.7b design (email invites):**
 - **Data:** migration `0006_invites`: `invites` (id, workspace, lowercased email, role `admin` or `member`, token hash, invited by, created, expires after 7 days, accepted or revoked). Only the token's hash is stored, like API keys.
