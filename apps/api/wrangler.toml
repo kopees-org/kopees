@@ -41,3 +41,11 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # database_name = "kopees"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 # migrations_dir = "migrations"
+
+# Optional: email workspace invites through Cloudflare Email Service (needs D1 and sign-in).
+# Without it, Studio shows an invite link to copy. See docs/SELF_HOSTING.md.
+# [[send_email]]
+# name = "EMAIL"
+#
+# [vars]
+# EMAIL_FROM = "team@example.com"   # an address on a domain you onboarded for sending

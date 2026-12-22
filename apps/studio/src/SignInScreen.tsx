@@ -32,16 +32,22 @@ function GoogleMark() {
 interface SignInScreenProps {
   providers: string[];
   error: string | null;
+  /** Opened from an invite link: signing in accepts it. */
+  invited?: boolean;
   onUseKey: () => void;
 }
 
-export function SignInScreen({ providers, error, onUseKey }: SignInScreenProps) {
+export function SignInScreen({ providers, error, invited = false, onUseKey }: SignInScreenProps) {
   return (
     <main className="auth-screen">
       <section className="auth-card" aria-labelledby="auth-title">
         <span className="brand-mark auth-mark" aria-hidden="true" />
-        <h1 id="auth-title">Sign in to Kopees</h1>
-        <p className="auth-sub">Design onboarding flows and ship them to your app over the air.</p>
+        <h1 id="auth-title">{invited ? 'Accept your invite' : 'Sign in to Kopees'}</h1>
+        <p className="auth-sub">
+          {invited
+            ? 'Sign in with the email address the invite was sent to, and the shared workspace opens.'
+            : 'Design onboarding flows and ship them to your app over the air.'}
+        </p>
 
         {error && (
           <p className="auth-error" role="alert">
@@ -61,9 +67,11 @@ export function SignInScreen({ providers, error, onUseKey }: SignInScreenProps) 
         <p className="auth-fine">
           New here? Signing in creates your workspace. We only read your name, email and avatar.
         </p>
-        <button type="button" className="auth-link" onClick={onUseKey}>
-          Use a workspace key instead
-        </button>
+        {!invited && (
+          <button type="button" className="auth-link" onClick={onUseKey}>
+            Use a workspace key instead
+          </button>
+        )}
       </section>
     </main>
   );

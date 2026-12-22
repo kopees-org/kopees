@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   SIGNED_OUT_EVENT,
+  acceptInvite,
   enableSessionAuth,
   fetchProviders,
   fetchSession,
@@ -11,6 +12,7 @@ import {
   type SessionInfo,
 } from './apiConfig';
 import { preloadEditor, rememberEditor } from './editorChunk';
+import { InviteProblem } from './InviteProblem';
 import { SignInScreen } from './SignInScreen';
 import { WorkspaceSetup, type SetupDestination } from './WorkspaceSetup';
 import './auth.css';
@@ -39,7 +41,8 @@ export function pickWorkspace(session: SessionInfo, stored: string | null): stri
 
 type GateState =
   | { status: 'loading' }
-  | { status: 'signed_out'; providers: string[] }
+  | { status: 'signed_out'; providers: string[]; invited: boolean }
+  | { status: 'invite_problem'; message: string; wrongAccount: boolean; email: string; providers: string[] }
   | { status: 'setup'; workspace: SessionInfo['workspaces'][number]; userName: string | null }
   | { status: 'ready'; value: AuthContextValue };
 
@@ -48,10 +51,24 @@ function authErrorFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('auth_error');
 }
 
+/** The token of an invite link (`/?invite=…`), or null. */
+export function inviteTokenFrom(search: string): string | null {
+  return new URLSearchParams(search).get('invite')?.trim() || null;
+}
+
+/** Drops a used invite from the address bar, so it isn't copied, bookmarked or sent again. */
+function clearInviteFromUrl(): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('invite');
+  url.searchParams.delete('auth_error');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 /**
  * Decides how Studio authenticates before it renders:
  * - the server offers no sign-in (self-hosting, local dev): workspace key, as before;
  * - signed in: session mode in the chosen workspace;
+ * - opened from an invite link: sign in first, then join that workspace and open it;
  * - otherwise: the sign-in screen, with a "use a workspace key" escape hatch.
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -59,15 +76,34 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   const load = useCallback(async () => {
     const providers = await fetchProviders();
-    if (providers.length === 0 || prefersKeyAuth()) {
+    const invite = inviteTokenFrom(window.location.search);
+    // An invite needs an account, so it wins over a remembered workspace key.
+    if (providers.length === 0 || (prefersKeyAuth() && !invite)) {
       preloadEditor();
       setState({ status: 'ready', value: { mode: 'key' } });
       return;
     }
-    const session = await fetchSession();
+    let session = await fetchSession();
+    if (session && invite) {
+      const joined = await acceptInvite(invite);
+      if (!joined.ok) {
+        setState({
+          status: 'invite_problem',
+          message: joined.error,
+          wrongAccount: joined.code === 'wrong_email',
+          email: session.user.email,
+          providers,
+        });
+        return;
+      }
+      clearInviteFromUrl();
+      setPrefersKeyAuth(false);
+      enableSessionAuth(joined.workspaceId);
+      session = await fetchSession();
+    }
     const workspaceId = session ? pickWorkspace(session, getStoredWorkspace()) : null;
     if (!session || !workspaceId) {
-      setState({ status: 'signed_out', providers });
+      setState({ status: 'signed_out', providers, invited: invite !== null });
       return;
     }
     // The editor (or setup, then the editor) is next: fetch it while the rest resolves.
@@ -85,7 +121,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       },
       signOut: async () => {
         await signOut();
-        setState({ status: 'signed_out', providers });
+        setState({ status: 'signed_out', providers, invited: false });
       },
     };
     // First sign-in: owners and admins set up the workspace before the editor opens.
@@ -121,10 +157,27 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <SignInScreen
         providers={state.providers}
         error={authErrorFromUrl()}
+        invited={state.invited}
         onUseKey={() => {
           setPrefersKeyAuth(true);
           preloadEditor();
           setState({ status: 'ready', value: { mode: 'key' } });
+        }}
+      />
+    );
+  }
+  if (state.status === 'invite_problem') {
+    const { providers } = state;
+    return (
+      <InviteProblem
+        message={state.message}
+        wrongAccount={state.wrongAccount}
+        email={state.email}
+        onSwitchAccount={() => void signOut().finally(() => setState({ status: 'signed_out', providers, invited: true }))}
+        onContinue={() => {
+          clearInviteFromUrl();
+          setState({ status: 'loading' });
+          void load();
         }}
       />
     );

@@ -10,6 +10,17 @@ import {
   type WorkspaceUpdate,
   type WorkspaceUpdateResult,
 } from '../auth.js';
+import {
+  INVITE_DAILY_LIMIT,
+  INVITE_DAY_MS,
+  INVITE_TTL_MS,
+  type AcceptInviteResult,
+  type CreateInviteResult,
+  type InviteAccessError,
+  type InviteRecord,
+  type InviteRole,
+  type NewInvite,
+} from '../invites.js';
 import { newId, slugify } from '../keys.js';
 import type { SqlDatabase } from './sql.js';
 
@@ -164,6 +175,139 @@ export class SqlAuthStore implements AuthStore {
     return sortMembers(
       results.map((r) => ({ userId: r.id, email: r.email, name: r.name, avatarUrl: r.avatar_url, role: r.role, joinedAt: r.created_at })),
     );
+  }
+
+  /** Null when the user may manage the workspace's invites. */
+  private async inviteAccess(userId: string, workspaceId: string): Promise<InviteAccessError | null> {
+    const membership = await this.db
+      .prepare('SELECT role FROM memberships WHERE user_id = ? AND workspace_id = ?')
+      .bind(userId, workspaceId)
+      .first<{ role: MembershipRecord['role'] }>();
+    if (!membership) return 'not_found';
+    return membership.role === 'member' ? 'forbidden' : null;
+  }
+
+  async createInvite(userId: string, workspaceId: string, invite: NewInvite): Promise<CreateInviteResult> {
+    const denied = await this.inviteAccess(userId, workspaceId);
+    if (denied) return denied;
+    const now = Date.now();
+    const state = await this.db
+      .prepare(
+        `SELECT
+           EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = ? AND u.email = ?) AS is_member,
+           (SELECT COUNT(*) FROM invites WHERE workspace_id = ? AND created_at > ?) AS today`,
+      )
+      .bind(workspaceId, invite.email, workspaceId, new Date(now - INVITE_DAY_MS).toISOString())
+      .first<{ is_member: number; today: number }>();
+    if (state?.is_member) return 'already_member';
+    if ((state?.today ?? 0) >= INVITE_DAILY_LIMIT) return 'limit';
+
+    const record: InviteRecord = {
+      id: newId('inv'),
+      email: invite.email,
+      role: invite.role,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + INVITE_TTL_MS).toISOString(),
+    };
+    await this.db.batch([
+      // One live link per address: a new invite replaces the pending one.
+      this.db
+        .prepare('UPDATE invites SET revoked_at = ? WHERE workspace_id = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL')
+        .bind(record.createdAt, workspaceId, record.email),
+      this.db
+        .prepare(
+          `INSERT INTO invites (id, workspace_id, email, role, token_hash, invited_by, created_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(record.id, workspaceId, record.email, record.role, invite.tokenHash, userId, record.createdAt, record.expiresAt),
+      this.db
+        .prepare("INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, 'invite.create', ?, ?)")
+        .bind(workspaceId, `user:${userId}`, record.id, JSON.stringify({ role: record.role })),
+    ]);
+    return record;
+  }
+
+  async listInvites(userId: string, workspaceId: string): Promise<InviteRecord[] | InviteAccessError> {
+    const denied = await this.inviteAccess(userId, workspaceId);
+    if (denied) return denied;
+    const { results } = await this.db
+      .prepare(
+        `SELECT id, email, role, created_at, expires_at FROM invites
+          WHERE workspace_id = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+          ORDER BY created_at DESC, rowid DESC`,
+      )
+      .bind(workspaceId, new Date().toISOString())
+      .all<{ id: string; email: string; role: InviteRole; created_at: string; expires_at: string }>();
+    return results.map((r) => ({ id: r.id, email: r.email, role: r.role, createdAt: r.created_at, expiresAt: r.expires_at }));
+  }
+
+  async revokeInvite(userId: string, workspaceId: string, inviteId: string): Promise<'ok' | InviteAccessError> {
+    const denied = await this.inviteAccess(userId, workspaceId);
+    if (denied) return denied;
+    const now = new Date().toISOString();
+    const pending = await this.db
+      .prepare('SELECT id FROM invites WHERE id = ? AND workspace_id = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?')
+      .bind(inviteId, workspaceId, now)
+      .first();
+    if (!pending) return 'not_found';
+    await this.db.batch([
+      this.db.prepare('UPDATE invites SET revoked_at = ? WHERE id = ? AND accepted_at IS NULL').bind(now, inviteId),
+      this.db
+        .prepare("INSERT INTO audit_log (workspace_id, actor, action, target) VALUES (?, ?, 'invite.revoke', ?)")
+        .bind(workspaceId, `user:${userId}`, inviteId),
+    ]);
+    return 'ok';
+  }
+
+  async acceptInvite(userId: string, tokenHash: string): Promise<AcceptInviteResult> {
+    const load = () =>
+      this.db
+        .prepare(
+          `SELECT i.id, i.workspace_id, i.email, i.expires_at, i.accepted_by, i.accepted_at, i.revoked_at,
+                  w.name AS workspace_name, u.email AS user_email,
+                  EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = i.workspace_id AND m.user_id = u.id) AS is_member
+             FROM invites i JOIN workspaces w ON w.id = i.workspace_id JOIN users u ON u.id = ?
+            WHERE i.token_hash = ?`,
+        )
+        .bind(userId, tokenHash)
+        .first<{
+          id: string;
+          workspace_id: string;
+          email: string;
+          expires_at: string;
+          accepted_by: string | null;
+          accepted_at: string | null;
+          revoked_at: string | null;
+          workspace_name: string;
+          user_email: string;
+          is_member: number;
+        }>();
+
+    let invite = await load();
+    if (!invite || invite.revoked_at) return 'invalid';
+    if (invite.email !== invite.user_email) return 'wrong_email';
+    if (!invite.accepted_at) {
+      const now = new Date().toISOString();
+      if (invite.expires_at <= now) return 'expired';
+      // One transaction, and each step depends on the claim, so an invite revoked or used in
+      // the meantime adds nobody.
+      const claimed = 'FROM invites WHERE id = ? AND accepted_by = ? AND accepted_at = ?';
+      await this.db.batch([
+        this.db
+          .prepare('UPDATE invites SET accepted_at = ?, accepted_by = ? WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL')
+          .bind(now, userId, invite.id),
+        this.db
+          .prepare(`INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) SELECT workspace_id, ?, 'invite.accept', id, ? ${claimed}`)
+          .bind(`user:${userId}`, JSON.stringify({ userId }), invite.id, userId, now),
+        // Someone who is already a member keeps the role they have.
+        this.db
+          .prepare(`INSERT OR IGNORE INTO memberships (workspace_id, user_id, role) SELECT workspace_id, accepted_by, role ${claimed}`)
+          .bind(invite.id, userId, now),
+      ]);
+      invite = await load();
+    }
+    if (!invite || invite.accepted_by !== userId || !invite.is_member) return 'invalid';
+    return { workspaceId: invite.workspace_id, workspaceName: invite.workspace_name };
   }
 
   /** The stored first-run setup, or null. */

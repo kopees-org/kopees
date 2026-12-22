@@ -126,6 +126,65 @@ export async function fetchMembers(
   }
 }
 
+export type InviteRole = 'admin' | 'member';
+
+/** An invite nobody has accepted yet (`GET /v1/auth/workspaces/:id/invites`). */
+export interface PendingInvite {
+  id: string;
+  email: string;
+  role: InviteRole;
+  createdAt: string;
+  expiresAt: string;
+}
+
+type ApiResult<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string };
+
+/** Calls a session route and turns every failure into a message to show. */
+async function sessionRequest<T extends object>(method: string, path: string, fallback: string, body?: unknown): Promise<ApiResult<T>> {
+  try {
+    const res = await fetch(apiUrl(path), {
+      method,
+      credentials: 'include',
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+    if (res.ok) return { ...data, ok: true };
+    return { ok: false, error: data.error ?? `${fallback} (HTTP ${res.status})`, code: data.code };
+  } catch {
+    return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
+  }
+}
+
+const invitesPath = (workspaceId: string) => `/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/invites`;
+
+export function fetchInvites(workspaceId: string) {
+  return sessionRequest<{ invites: PendingInvite[] }>('GET', invitesPath(workspaceId), "Couldn't load the invites");
+}
+
+/** `link` is set when the server didn't email the invite, so the inviter passes it on. */
+export function createInvite(workspaceId: string, email: string, role: InviteRole) {
+  return sessionRequest<{ invite: PendingInvite; sent: boolean; link?: string }>(
+    'POST',
+    invitesPath(workspaceId),
+    "Couldn't create the invite",
+    { email, role },
+  );
+}
+
+export function revokeInvite(workspaceId: string, inviteId: string) {
+  return sessionRequest<object>('DELETE', `${invitesPath(workspaceId)}/${encodeURIComponent(inviteId)}`, "Couldn't revoke the invite");
+}
+
+/** Joins the invite's workspace as the signed-in user. */
+export function acceptInvite(token: string) {
+  return sessionRequest<{ workspaceId: string; workspaceName: string }>(
+    'POST',
+    '/v1/auth/invites/accept',
+    "Couldn't accept the invite",
+    { token },
+  );
+}
+
 /** Providers this server offers ([] when sign-in is off or the API is unreachable). */
 export async function fetchProviders(): Promise<string[]> {
   try {

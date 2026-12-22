@@ -39,6 +39,7 @@ import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
 import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
 import type { SqlDatabase } from '../src/db/sql.js';
 import { kindOfKey } from '../src/keys.js';
+import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
 import { InMemoryFlowRepository, type FlowRepositoryState } from '../src/store.js';
@@ -62,6 +63,9 @@ export interface Env extends AgentEnv {
   STUDIO_URL?: string;
   /** This API's public origin, e.g. https://api.kopees.com (OAuth redirect URIs). */
   AUTH_BASE_URL?: string;
+  /** Invite emails: a Cloudflare Email Service binding and the sender address. Optional: without them Studio shows a link to copy. */
+  EMAIL?: EmailBinding;
+  EMAIL_FROM?: string;
 }
 
 function oauthClient(id: string | undefined, secret: string | undefined): OAuthClient | undefined {
@@ -81,6 +85,7 @@ function authOptionsFor(env: Env): AuthOptions | undefined {
     providers,
     baseUrl: env.AUTH_BASE_URL,
     studioUrl: env.STUDIO_URL,
+    mailer: mailerFromEnv(env),
   };
 }
 
