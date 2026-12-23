@@ -320,9 +320,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 - **Performance:**
   - 🟡 Lighthouse budgets in CI (`npm run lighthouse`), and a local load test of `GET /v1/flows` and `POST /v1/events` (`npm run load-test`). Done (#118); left: the maintainer's OK for a load test on Cloudflare, which adds usage to the live account.
-  - 🟡 Cloudflare's request logs leave out what follows the `?`, because flow requests have the app user's id there. Left: the maintainer's OK to deploy the API.
+  - ✅ Cloudflare's request logs leave out what follows the `?`, because flow requests have the app user's id there. (#131)
   - ⬜ Traces: useful, but they count toward billed usage, so they need the maintainer's OK. Start with 1% of requests (`[observability.traces]`, `head_sampling_rate = 0.01`).
-  - ⬜ Real-user Web Vitals for Studio: needs a choice between Cloudflare's script (a change to Studio's content policy and the privacy policy) and our own small endpoint.
+  - ✅ Real-user Web Vitals for Studio, measured by Studio itself and written to the API's log (#132, see [DEPLOY_CLOUDFLARE](DEPLOY_CLOUDFLARE.md#how-fast-studio-is-for-real-users)).
   - ❌ Smart Placement: not used. Flows are answered from KV near the phone, and each workspace's data has its own place, so there is no single spot to move the Worker to.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). zod 4: tried, and [proposed to wait](https://github.com/kopees-org/kopees/issues/130), because it adds 84 kB (compressed) to every app. One accepted warning until 2027-03-31, see `scripts/audit.mjs`.

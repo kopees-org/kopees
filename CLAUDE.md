@@ -63,7 +63,7 @@ Kopees is open source in the Supabase model: free self-hostable code, with kopee
 
 ## Auth and environments
 
-- Public routes: `/health`, `GET /v1/flows/*`, `POST /v1/events`. Everything else needs the workspace key (`X-API-Key` or `Authorization: Bearer`). Locally the key is `dev_studio_key`. In prod it is the `STUDIO_API_KEY` secret, also kept in `~/.config/kopees/studio_api_key`. Never print or commit it.
+- Public routes: `/health`, `GET /v1/flows/*`, `POST /v1/events`, `POST /v1/studio-speed` (only logged). Everything else needs the workspace key (`X-API-Key` or `Authorization: Bearer`). Locally the key is `dev_studio_key`. In prod it is the `STUDIO_API_KEY` secret, also kept in `~/.config/kopees/studio_api_key`. Never print or commit it.
 - Prod: https://api.kopees.com (API + `/mcp`) and https://app.kopees.com (Studio). See `docs/DEPLOY_CLOUDFLARE.md`.
 
 ## Docs

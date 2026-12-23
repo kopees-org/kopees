@@ -1394,3 +1394,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Request logs:** both Wrangler configs set `redact_query_string`. Flow requests have `?userId=…` in the address, so ids were kept in Cloudflare's logs for as long as those last.
 - **zod 4:** tried in a copy. Flows validate the same, but apps grow by 84 kB compressed. Proposed to wait (#130).
 - **Smart Placement:** decided against, reasons in the launch plan.
+
+### Iteration 102: how fast Studio is for real users (Phase 6)
+
+- **Studio** measures loading, reactions and layout jumps itself, without a library, and sends one report when a visit ends. Off unless built with `VITE_SPEED_REPORTS=1`, which `deploy:studio` sets.
+- **API:** `POST /v1/studio-speed` logs it. No ids, cookies or workspace, only known words and numbers, and a limit per address. The privacy policy says so.

@@ -58,6 +58,7 @@ import {
   type QueuedBatch,
 } from '../src/eventPipeline.js';
 import { DELETED_WITHIN_MS, PeopleToDelete, type RewritableFiles } from '../src/deletePerson.js';
+import { registerStudioSpeed } from '../src/studioSpeed.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
   SessionResolver,
@@ -874,6 +875,9 @@ function rewritableFiles(bucket: R2Bucket): RewritableFiles {
 
 /** Counted per isolate, so it's looser than the object's own limit, but it needs no round trip. */
 const edgeLimiter = new MemoryRateLimiter();
+
+// Only logged, so it doesn't need a workspace.
+registerStudioSpeed(edge, edgeLimiter, defaultClientIp);
 
 edge.use('/v1/events', async (c, next) => {
   if (c.req.method !== 'POST' || !c.env.EVENTS || !c.env.ARCHIVE || !c.env.STUDIO_API_KEY) return next();

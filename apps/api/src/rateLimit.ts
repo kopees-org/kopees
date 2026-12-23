@@ -57,6 +57,8 @@ export const RATE_RULES = {
   invites: { name: 'invites', limit: 10, windowSeconds: 60 },
   /** Analytics batches (up to 100 events each), per IP. Shared NATs still fit comfortably. */
   events: { name: 'events', limit: 300, windowSeconds: 60 },
+  /** Studio's speed reports, per IP: one per visit. */
+  speed: { name: 'speed', limit: 30, windowSeconds: 60 },
   /** Creating and revoking API keys, per caller. */
   keys: { name: 'keys', limit: 20, windowSeconds: 60 },
   /** Publishing to live apps, per caller. */
