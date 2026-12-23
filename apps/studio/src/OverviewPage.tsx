@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CHARTS, PLATFORMS, RANGES, addDays, type DailyRow, type PlatformFilter, type Range } from './analytics';
+import { CHARTS, PLATFORMS, RANGES, addDays, unitOf, type DailyRow, type PlatformFilter, type Range } from './analytics';
 import { Select } from './AnalyticsPage';
 import type { Campaign } from './campaigns';
 import { FlowThumb } from './FlowThumb';
@@ -154,7 +154,7 @@ export function StatTile({ tile, range, onNavigate }: { tile: Tile; range: Range
           {CHARTS[tile.metric].label}
         </PageLink>
       </h2>
-      <p className="tile-value">{tile.value === null ? '–' : formatValue(tile.value, tile.metric === 'rate')}</p>
+      <p className="tile-value">{tile.value === null ? '–' : formatValue(tile.value, unitOf(tile.metric))}</p>
       <p className="tile-change">{tile.value === null ? 'No starts in this period' : tile.change === null ? `Last ${RANGES[range]}` : tile.change === 'Same as before' ? tile.change : `${tile.change} from the ${RANGES[range]} before`}</p>
       <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} aria-hidden="true">
         <path d={path} className="tile-line" />

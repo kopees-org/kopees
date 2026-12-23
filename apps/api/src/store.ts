@@ -448,7 +448,13 @@ export class InMemoryFlowRepository implements FlowRepository {
     const changedCampaigns = new Map<string, CampaignCount>();
     const changed = new Map<string, FunnelCount>();
     const changedDaily = new Map<string, DailyCount>();
-    for (const { userId, timestamp, campaignId, ...step } of funnelHits(batch, this.configsOf(batch))) {
+    const addDaily = (dated: Omit<DailyCount, 'users'>) => {
+      const key = dailyKey(dated);
+      const next = { ...dated, users: (this.daily.get(key)?.users ?? 0) + 1 };
+      this.daily.set(key, next);
+      changedDaily.set(key, next);
+    };
+    for (const { userId, timestamp, campaignId, took, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
       if (campaignId) {
         if (this.people.add(JSON.stringify(['campaign', campaignId, variantId, event, screenId]), userId, dayFor({ timestamp }))) {
@@ -465,10 +471,8 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.counts.set(key, next);
       changed.set(key, next);
       const dated = { ...step, platform, day: dayFor({ timestamp }) };
-      const dayKey = dailyKey(dated);
-      const nextDaily = { ...dated, users: (this.daily.get(dayKey)?.users ?? 0) + 1 };
-      this.daily.set(dayKey, nextDaily);
-      changedDaily.set(dayKey, nextDaily);
+      addDaily(dated);
+      if (took) addDaily({ ...dated, event: 'completed_in', screenId: took });
     }
     return { counts: [...changed.values()], daily: [...changedDaily.values()], campaigns: [...changedCampaigns.values()] };
   }

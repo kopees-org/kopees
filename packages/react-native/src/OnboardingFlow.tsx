@@ -212,6 +212,7 @@ export function OnboardingFlow({
   /** When the wait for the next screen began, until that screen is ready. */
   const waitingSince = useRef<{ at: number; first: boolean } | null>(null);
   const flowSource = useRef<LoadFlowResult['source']>('fallback');
+  const startedAt = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -219,6 +220,7 @@ export function OnboardingFlow({
     void client.loadFlow(placement, fallback).then(({ flow: loaded, source }) => {
       if (!active) return;
       flowSource.current = source;
+      startedAt.current = Date.now();
       typedKeys.current.clear();
       setFlow(loaded);
       updateSession(createFlowSession(loaded, userAttributes));
@@ -420,6 +422,7 @@ export function OnboardingFlow({
       flowId: flow.id,
       variantId: flow.variantId,
       placement: flow.placement,
+      properties: { durationMs: Math.max(0, Date.now() - startedAt.current) },
     });
     onComplete({
       answers,

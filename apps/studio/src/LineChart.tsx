@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { axisTicks, type Bucket, type Series } from './analytics';
+import { axisTicks, type Bucket, type Series, type Unit } from './analytics';
 import { formatCount } from './results';
 
 const HEIGHT = 300;
-const PAD = { top: 12, right: 16, bottom: 28, left: 48 };
+const PAD = { top: 12, right: 16, bottom: 28, left: 56 };
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const formatBucket = ({ from, to }: Bucket) =>
   from === to ? shortDate.format(Date.parse(from)) : `${shortDate.format(Date.parse(from))} to ${shortDate.format(Date.parse(to))}`;
-export const formatValue = (v: number | null, percent: boolean, none = 'No starts') => (v === null ? none : percent ? `${v}%` : formatCount(v));
+const formatTime = (seconds: number) =>
+  seconds < 60 ? `${seconds}s` : seconds % 60 === 0 ? `${seconds / 60}m` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+export const formatValue = (v: number | null, unit: Unit, none = 'No starts') =>
+  v === null ? none : unit === 'percent' ? `${v}%` : unit === 'seconds' ? formatTime(v) : formatCount(v);
 
 /** Splits a line where a value is missing, so a gap doesn't read as a drop to zero. */
 function segments(points: Array<{ x: number; y: number } | null>): Array<Array<{ x: number; y: number }>> {
@@ -24,14 +27,14 @@ export function LineChart({
   label,
   buckets,
   series,
-  percent,
+  unit,
   none,
   marks = [],
 }: {
   label: string;
   buckets: Bucket[];
   series: Series[];
-  percent: boolean;
+  unit: Unit;
   /** Says why a value is missing. */
   none?: string;
   /** What changed in each bucket. */
@@ -48,7 +51,7 @@ export function LineChart({
     return () => observer.disconnect();
   }, []);
 
-  const ticks = axisTicks(Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0))), percent);
+  const ticks = axisTicks(Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0))), unit);
   const max = ticks.at(-1)!;
   const last = buckets.length - 1;
   const plotWidth = width - PAD.left - PAD.right;
@@ -82,7 +85,7 @@ export function LineChart({
           <g key={t}>
             <line className="chart-grid" x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} />
             <text className="chart-tick" x={PAD.left - 8} y={y(t) + 4} textAnchor="end">
-              {percent ? `${t}%` : formatCount(t)}
+              {formatValue(t, unit)}
             </text>
           </g>
         ))}
@@ -129,7 +132,7 @@ export function LineChart({
           {series.map((s) => (
             <div key={s.id} className={`chart-tip-row chart-s${s.slot}`}>
               <span className="chart-key" aria-hidden="true" />
-              <strong>{formatValue(s.values[shown] ?? null, percent, none)}</strong>
+              <strong>{formatValue(s.values[shown] ?? null, unit, none)}</strong>
               <span>{s.label}</span>
             </div>
           ))}

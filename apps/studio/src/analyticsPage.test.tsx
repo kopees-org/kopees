@@ -64,13 +64,15 @@ describe('analytics numbers', () => {
   });
 
   it('puts gridlines on round numbers that cover the data', () => {
-    expect(axisTicks(0, false)).toEqual([0, 1]);
+    expect(axisTicks(0, 'people')).toEqual([0, 1]);
     for (const max of [1, 3, 7, 42, 999, 1000, 12345]) {
-      const ticks = axisTicks(max, false);
+      const ticks = axisTicks(max, 'people');
       expect(ticks.at(-1)).toBeGreaterThanOrEqual(max);
       expect(ticks.length).toBeLessThanOrEqual(6);
       expect(ticks.every(Number.isInteger)).toBe(true);
     }
+    expect(axisTicks(85, 'seconds')).toEqual([0, 30, 60, 90]);
+    expect(axisTicks(1800, 'seconds').at(-1)).toBe(1800);
     expect(toChart('toString')).toBe('starts');
   });
 });
@@ -102,6 +104,15 @@ describe('Analytics page', () => {
     expect(html).not.toContain('onRequestPermission');
     expect(view('notifications', answers(0, 4))).toContain('onRequestPermission');
     expect(view('notifications', [row(today, 50)])).toContain('No one was asked');
+  });
+
+  it('shows the time half of the people needed', () => {
+    const took = (range: string, users: number) => row(today, users, { event: 'completed_in', screenId: range });
+    // Sorted by time, not by text: 10 people under 30 s, 20 between 60 and 90 s, 10 above half an hour.
+    const html = view('time', [took('1800-', 10), took('60-90', 20), took('20-30', 10)]);
+    expect(html).toContain('<strong>1m 15s</strong>');
+    expect(html).toContain('<td>No times</td>');
+    expect(view('time', [row(today, 5)])).toContain('No times in this period');
   });
 
   it('draws the funnel of a flow', () => {

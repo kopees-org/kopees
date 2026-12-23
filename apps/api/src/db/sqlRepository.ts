@@ -195,6 +195,15 @@ export class SqlFlowRepository implements FlowRepository {
       `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew}`,
     );
+    // The time counts with the person's first completion.
+    const countTime = this.db.prepare(
+      `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
+       SELECT ?1, ?2, ?3, 'completed_in', ?4, ?5, ?7, 1
+        WHERE NOT EXISTS (
+          SELECT 1 FROM events
+           WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = 'flow_completed' AND user_id = ?6)
+       ON CONFLICT DO UPDATE SET users = users + 1`,
+    );
     const countCampaign = this.db.prepare(
       `INSERT INTO campaign_counts (workspace_id, placement, variant_id, event, screen_id, platform, campaign_id, users)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew.replace('user_id = ?7', 'user_id = ?7 AND campaign_id = ?8')}`,
@@ -205,14 +214,20 @@ export class SqlFlowRepository implements FlowRepository {
     );
     const retentionMs = (this.options.eventRetentionDays ?? DEFAULT_EVENT_RETENTION_DAYS) * 86_400_000;
     // Repeats inside this batch aren't stored yet when they're checked, so drop them here.
-    const steps = funnelHits(batch, configs).map(({ timestamp: _at, ...h }) => h);
+    const steps = funnelHits(batch, configs).map(({ timestamp: _at, took: _took, ...h }) => h);
     const hits = new Map(steps.map(({ campaignId: _c, ...h }) => [JSON.stringify(h), h]));
+    const times = new Map<string, { placement: string; variantId: string; userId: string; took: string }>();
+    for (const { placement, variantId, userId, event, took } of funnelHits(batch, configs)) {
+      const key = JSON.stringify([placement, variantId, userId]);
+      if (event === 'flow_completed' && took && !times.has(key)) times.set(key, { placement, variantId, userId, took });
+    }
     const campaignHits = new Map(steps.flatMap((h) => (h.campaignId ? [[JSON.stringify(h), { ...h, campaignId: h.campaignId }] as const] : [])));
     await this.db.batch([
       ...[...hits.values()].flatMap((h) => {
         const values = [this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId];
         return [count.bind(...values), countDay.bind(...values, today)];
       }),
+      ...[...times.values()].map((t) => countTime.bind(this.workspaceId, t.placement, t.variantId, t.took, platform, t.userId, today)),
       ...[...campaignHits.values()].map((h) =>
         countCampaign.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId, h.campaignId),
       ),

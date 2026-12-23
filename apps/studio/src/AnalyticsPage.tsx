@@ -7,12 +7,12 @@ import {
   addDays,
   bucketsFor,
   changeLabel,
-  isPercent,
   measure,
   onPlatform,
   toFunnel,
   toMarks,
   toSeries,
+  unitOf,
   type Breakdown,
   type ChangeRow,
   type ChartId,
@@ -211,14 +211,21 @@ export function ChartView({
   }
   if (chart === 'funnel') return <Funnel rows={now} flows={flows} />;
 
-  const percent = isPercent(chart);
-  const none = chart === 'notifications' ? 'Not asked' : undefined;
+  const unit = unitOf(chart);
+  const none = chart === 'notifications' ? 'Not asked' : chart === 'time' ? 'No times' : undefined;
   const buckets = bucketsFor(range, today);
   const names = flows.map((f) => ({ id: f.variantId, name: f.name }));
   const series = toSeries(now, chart, breakdown, buckets, names);
   const marks = toMarks(changes, buckets, names);
   const marked = marks.some((texts) => texts.length > 0);
   const total = measure(now, chart);
+  if (chart === 'time' && total === null) {
+    return (
+      <div className="analytics-empty">
+        <p>No times in this period. Apps send them from version 0.8 of the Kopees SDK, when someone finishes a flow.</p>
+      </div>
+    );
+  }
   if (chart === 'notifications' && total === null) {
     return (
       <div className="analytics-empty">
@@ -230,7 +237,7 @@ export function ChartView({
   return (
     <>
       <p className="analytics-total">
-        <strong>{formatValue(total, percent, none)}</strong>
+        <strong>{formatValue(total, unit, none)}</strong>
         {change && <span>{change === 'Same as before' ? change : `${change} from the ${RANGES[range]} before`}</span>}
       </p>
       {series.length > 1 && (
@@ -238,12 +245,12 @@ export function ChartView({
           {series.map((s) => (
             <li key={s.id} className={`chart-s${s.slot}`}>
               <span className="chart-key" aria-hidden="true" />
-              {s.label} <span>{formatValue(s.total, percent, none)}</span>
+              {s.label} <span>{formatValue(s.total, unit, none)}</span>
             </li>
           ))}
         </ul>
       )}
-      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} percent={percent} none={none} marks={marks} />
+      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} unit={unit} none={none} marks={marks} />
       {marked && <p className="modal-sub">A dotted line marks a {range > 28 ? 'week' : 'day'} when someone published a flow or changed who sees it.</p>}
       {chart === 'notifications' && total === 0 && (
         <p className="modal-sub">
@@ -271,7 +278,7 @@ export function ChartView({
                   <tr key={b.from}>
                     <th scope="row">{formatBucket(b)}</th>
                     {series.map((s) => (
-                      <td key={s.id}>{formatValue(s.values[i] ?? null, percent, none)}</td>
+                      <td key={s.id}>{formatValue(s.values[i] ?? null, unit, none)}</td>
                     ))}
                     {marked && <td>{marks[i]!.join(', ')}</td>}
                   </tr>

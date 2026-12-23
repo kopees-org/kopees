@@ -154,7 +154,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] N.6 Unused code removed; accessibility pass over every page, the editor and its dialogs, in both themes.
 - [x] U.11 follow-up: notification opt-in, the share of people who allowed notifications out of those who answered.
 - [x] U.11 follow-up: the charts mark when flows were published, and when splits or audiences changed.
-- [ ] U.11 follow-ups: time to complete, quiz answers, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, Ask bar.
+- [x] U.11 follow-up: time to complete, the median of how long people take (`flow_completed` sends `durationMs`). Needs the next SDK release.
+- [ ] U.11 follow-ups: quiz answers, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
 

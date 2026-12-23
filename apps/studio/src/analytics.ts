@@ -4,7 +4,8 @@ import type { Flow } from '@kopees/core';
 export interface DailyRow {
   day: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied';
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in';
+  /** For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
   screenId: string;
   platform: 'ios' | 'android' | 'other';
   users: number;
@@ -22,6 +23,7 @@ export const CHARTS = {
   starts: { label: 'Flow starts', about: 'People who started a flow for the first time.' },
   completed: { label: 'Completed flows', about: 'People who finished a flow for the first time.' },
   rate: { label: 'Completion rate', about: 'People who finished, out of the people who started in the same days.' },
+  time: { label: 'Time to complete', about: 'How long a flow typically takes, from its first screen to the end. Half of the people were faster.' },
   notifications: { label: 'Notifications allowed', about: 'People who allowed notifications, out of the people who were asked and answered.' },
   funnel: { label: 'Screen funnel', about: 'How many people reached each screen of a flow.' },
 } as const;
@@ -31,8 +33,9 @@ export type Metric = Exclude<ChartId, 'funnel'>;
 export const PLATFORMS = { all: 'Everyone', ios: 'iOS', android: 'Android' } as const;
 export type PlatformFilter = keyof typeof PLATFORMS;
 
-/** Metrics that are a share of people, not a number of them. */
-export const isPercent = (metric: ChartId): boolean => metric === 'rate' || metric === 'notifications';
+export type Unit = 'people' | 'percent' | 'seconds';
+export const unitOf = (metric: ChartId): Unit =>
+  metric === 'time' ? 'seconds' : metric === 'rate' || metric === 'notifications' ? 'percent' : 'people';
 
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
@@ -69,8 +72,26 @@ const sum = (rows: DailyRow[], event: DailyRow['event']) => rows.reduce((n, r) =
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.round((part / whole) * 1000) / 10) : null);
 
-/** The metric over some rows. A percentage is null when nobody started, or nobody was asked. */
+/** The middle of the counted times, in seconds, assuming people are spread evenly inside a range. */
+function medianTime(rows: DailyRow[]): number | null {
+  const ranges = new Map<number, { width: number; users: number }>();
+  for (const { event, screenId, users } of rows) {
+    if (event !== 'completed_in') continue;
+    const [from = 0, to = 0] = screenId.split('-').map(Number);
+    ranges.set(from, { width: Math.max(0, to - from), users: users + (ranges.get(from)?.users ?? 0) });
+  }
+  const half = [...ranges.values()].reduce((n, r) => n + r.users, 0) / 2;
+  let before = 0;
+  for (const [from, { width, users }] of [...ranges].sort(([a], [b]) => a - b)) {
+    if (before + users >= half) return Math.round(from + (width * (half - before)) / users);
+    before += users;
+  }
+  return null;
+}
+
+/** The metric over some rows. Null when nobody started, was asked, or sent a time. */
 export function measure(rows: DailyRow[], metric: Metric): number | null {
+  if (metric === 'time') return medianTime(rows);
   if (metric === 'notifications') {
     const allowed = sum(rows, 'notifications_allowed');
     return share(allowed, allowed + sum(rows, 'notifications_denied'));
@@ -126,11 +147,12 @@ export function toSeries(
 
 /** "+12%", "+3.1 points" or null when there's nothing earlier to compare with. */
 export function changeLabel(now: number | null, before: number | null, metric: Metric): string | null {
-  if (now === null || before === null || (!isPercent(metric) && before === 0)) return null;
-  const diff = isPercent(metric) ? Math.round((now - before) * 10) / 10 : Math.round(((now - before) / before) * 100);
+  if (now === null || before === null || (unitOf(metric) !== 'percent' && before === 0)) return null;
+  const percent = unitOf(metric) === 'percent';
+  const diff = percent ? Math.round((now - before) * 10) / 10 : Math.round(((now - before) / before) * 100);
   if (diff === 0) return 'Same as before';
   const sign = diff > 0 ? '+' : '−';
-  return isPercent(metric) ? `${sign}${Math.abs(diff)} points` : `${sign}${Math.abs(diff)}%`;
+  return percent ? `${sign}${Math.abs(diff)} points` : `${sign}${Math.abs(diff)}%`;
 }
 
 /** What changed in each bucket, in words. A flow published more than once shows its last version. */
@@ -169,8 +191,12 @@ export function toFunnel(rows: DailyRow[], flow: Flow): { starts: number; comple
 }
 
 /** The top of the axis and its three or four gridlines, on round numbers. */
-export function axisTicks(max: number, percent: boolean): number[] {
-  if (percent) return [0, 25, 50, 75, 100];
+export function axisTicks(max: number, unit: Unit): number[] {
+  if (unit === 'percent') return [0, 25, 50, 75, 100];
+  if (unit === 'seconds') {
+    const step = [5, 15, 30, 60, 120, 300, 600].find((s) => s * 4 >= max) ?? 600;
+    return Array.from({ length: Math.max(1, Math.ceil(max / step)) + 1 }, (_, i) => i * step);
+  }
   const target = Math.max(1, max) / 4;
   const power = 10 ** Math.floor(Math.log10(target));
   const step = Math.max(1, [1, 2, 5, 10].map((n) => n * power).find((s) => s >= target)!);

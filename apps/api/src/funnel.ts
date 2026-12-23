@@ -12,7 +12,8 @@ export function toFunnelPlatform(platform: string | undefined): FunnelPlatform {
 export interface FunnelStep {
   placement: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied';
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in';
+  /** For `completed_in`, a range of seconds (`30-45`) instead. */
   screenId: string;
 }
 
@@ -87,7 +88,20 @@ export async function attributeEvents(
 
 export const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
 
-type FunnelHit = FunnelStep & { userId: string; timestamp: number; campaignId?: string | null };
+const TIME_STEPS = [0, 10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 600, 1200, 1800];
+
+/**
+ * The range of seconds a completion falls in, such as `30-45`, or `1800-` for half an hour and
+ * more. Counting ranges gives a typical time without keeping anyone's own.
+ */
+export function timeRange(durationMs: unknown): string | null {
+  if (typeof durationMs !== 'number' || !(durationMs >= 0)) return null;
+  const to = TIME_STEPS.find((step) => durationMs < step * 1000);
+  return to === undefined ? `${TIME_STEPS.at(-1)}-` : `${TIME_STEPS[TIME_STEPS.indexOf(to) - 1]}-${to}`;
+}
+
+/** `took` is on completions from SDKs that say how long the flow took. */
+type FunnelHit = FunnelStep & { took?: string | null; userId: string; timestamp: number; campaignId?: string | null };
 
 /**
  * The steps a batch reached. Only published flows and their screens count: anyone holding an
@@ -105,7 +119,8 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
     const screens = flows.get(JSON.stringify([placement, variantId]));
     if (!screens || !event) return [];
     if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId, timestamp, campaignId }] : [];
-    return [{ placement, variantId, event, screenId: '', userId, timestamp, campaignId }];
+    const took = event === 'flow_completed' ? timeRange(received.properties?.durationMs) : null;
+    return [{ placement, variantId, event, screenId: '', userId, timestamp, campaignId, ...(took ? { took } : {}) }];
   });
 }
 
