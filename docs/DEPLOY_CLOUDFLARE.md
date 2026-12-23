@@ -88,6 +88,8 @@ With `REGIONS` set, the owner of a new workspace chooses where its data is store
 | Asia-Pacific (`apac`) | A preference for the workspace's object. The other stores are the shared ones |
 | Automatic | Nothing. Usually close to the person who created the workspace |
 
+kopees.com has had all three since 2026-12-23.
+
 **To turn it on**, for `eu` (repeat with `us`):
 
 ```bash
