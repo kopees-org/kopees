@@ -8,7 +8,6 @@ import {
   Linking,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -57,6 +56,8 @@ import { FeatureCards, ReviewCards } from './Cards.js';
 import { fontOf } from './fonts.js';
 import { Illustration } from './Illustration.js';
 import { NumberPicker } from './NumberPicker.js';
+import { SafeArea } from './SafeArea.js';
+import type { ScreenInsets } from './androidInsets.js';
 import { canDrawGradients, gradientStyle } from './Shape.js';
 import { DecorLayer, Sticker } from './Stickers.js';
 import { answerEventProperties, type AnswerInput } from './answerEvents.js';
@@ -121,6 +122,11 @@ export interface OnboardingFlowProps {
     variantId: string;
   }) => void;
   onDismiss?: () => void;
+  /**
+   * Android only: the space to keep free at the top and bottom, such as `useSafeAreaInsets()` from
+   * react-native-safe-area-context. Without it, the flow adds space when it fills the screen.
+   */
+  androidInsets?: Partial<ScreenInsets>;
   /** Called once for each screen shown, for your own performance monitoring. */
   onScreenTiming?: (timing: ScreenTiming) => void;
 }
@@ -174,6 +180,7 @@ export function OnboardingFlow({
   renderLoading,
   onComplete,
   onDismiss,
+  androidInsets,
   onScreenTiming,
 }: OnboardingFlowProps) {
   const client = useMemo(
@@ -504,7 +511,7 @@ export function OnboardingFlow({
 
   return (
     <ReduceMotionContext.Provider value={reduceMotion}>
-    <SafeAreaView style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
+    <SafeArea insets={androidInsets} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
       {/* Optional Full-Screen Background Media Layer */}
       {resolvedScreen.backgroundMedia && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -705,7 +712,7 @@ export function OnboardingFlow({
         )}
       </KeyboardAvoidingView>
       {decor?.playful ? <DecorLayer key={`decor-${resolvedScreen.id}`} part="stickers" decor={decor} theme={theme} onTouch={decorTouched} /> : null}
-    </SafeAreaView>
+    </SafeArea>
     </ReduceMotionContext.Provider>
   );
 }

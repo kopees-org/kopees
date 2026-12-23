@@ -1452,6 +1452,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Demo app:** the start page lists all 10 starter templates. A tapped template runs as the bundled flow, so nothing is published or counted. Checked two of them on the iPhone simulator. CI now builds the MCP package before the demo's typecheck.
 - **Released:** loading time (#141).
 
+### Iteration 111: Android system bars
+
+- **Found by** the first run on a real Android phone: Back and Skip were under the status bar. React Native's `SafeAreaView` does nothing on Android, and newer versions draw apps behind the bars.
+- **SDK:** a flow that fills the screen now keeps clear of the status and navigation bars. New optional `androidInsets` prop for exact numbers. iPhones are unchanged.
+
 ### Iteration 112: a warning for text people can't read
 
 - **Found by** the Android test: the live flow had white text on white in light mode, and nothing said so before publishing.
