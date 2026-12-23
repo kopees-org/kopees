@@ -1362,3 +1362,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Legal drafts:** filled in what the maintainer agreed to: age 18, free for now, team@kopees.com, accounts deleted within 30 days, 30 days' notice of prices and 90 days' notice of closing.
 - **`security.txt`** for kopees.com. A test fails a month before its date runs out.
 - **Studio:** a flow with example reviews no longer says "broken link". The flow map counts issues and names this one.
+
+### Iteration 97: the company on the legal drafts (Phase 6)
+
+- **Released:** `@kopees/react-native` 0.7.0 (typed text stays out of analytics). #124 is deployed to Studio.
+- **Privacy policy and terms** name Kopees Inc. in the United States. Still marked: street and city, the date, transfers outside the EU, the data processing agreement, the liability limit, and California law (to confirm).
