@@ -154,7 +154,7 @@ A picture, title and text in one block, for a welcome screen.
 
 ## Questions
 
-The answer is saved under `answerKey`. Your app gets all answers in `onComplete`, and they are sent with your analytics.
+The answer is saved under `answerKey`. Your app gets all answers in `onComplete`. Choices and numbers are also sent with your analytics; typed text isn't.
 
 ### quiz_single
 
