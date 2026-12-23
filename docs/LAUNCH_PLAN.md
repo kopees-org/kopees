@@ -320,13 +320,16 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 - **Performance:**
   - 🟡 Lighthouse budgets in CI (`npm run lighthouse`), and a local load test of `GET /v1/flows` and `POST /v1/events` (`npm run load-test`). Done (#118); left: the maintainer's OK for a load test on Cloudflare, which adds usage to the live account.
-  - ⬜ Real-user Web Vitals, Workers Observability traces, and Smart Placement.
+  - ✅ Cloudflare's request logs leave out what follows the `?`, because flow requests have the app user's id there. (#131)
+  - ⬜ Traces: useful, but they count toward billed usage, so they need the maintainer's OK. Start with 1% of requests (`[observability.traces]`, `head_sampling_rate = 0.01`).
+  - ✅ Real-user Web Vitals for Studio, measured by Studio itself and written to the API's log (#132, see [DEPLOY_CLOUDFLARE](DEPLOY_CLOUDFLARE.md#how-fast-studio-is-for-real-users)).
+  - ❌ Smart Placement: not used. Flows are answered from KV near the phone, and each workspace's data has its own place, so there is no single spot to move the Worker to.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
-- **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). Left: move the flow schema to zod 4, which needs its own Proposal (one accepted warning until then, see `scripts/audit.mjs`).
+- **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). zod 4: tried, and [proposed to wait](https://github.com/kopees-org/kopees/issues/130), because it adds 84 kB (compressed) to every app. One accepted warning until 2027-03-31, see `scripts/audit.mjs`.
 - **Product:** 🟡 a landing page (`apps/site`, drafted with sign-up as its main button; left: the maintainer's review and the first `npm run deploy:site`), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (drafts in `apps/site`; the deploy refuses to run until the maintainer's facts are filled in, and a lawyer should check them), a data processing agreement, a status page, and `security.txt` (written, goes live with the site).
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
 - **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
-- **Deleting one app user's data:** 🟡 built (Settings → Danger zone). Left: the maintainer's OK to merge and deploy the API, then Studio. No migration.
+- **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
 - **Not in launch scope:** billing, native Kotlin or Flutter SDKs, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
 
 ## Later (after launch): Mascots, media hosting & motion graphics
