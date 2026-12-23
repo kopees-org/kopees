@@ -24,15 +24,14 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #114; 0.6.0 of all three packages is on npm, CI is green, and production runs API `9995fbc3` and Studio `f1ff8cc6` (everything up to #114, with D1 migrations up to `0013_campaign_names.sql`). In progress: R.5, data regions.
+State on 2026-12-23: `main` is at #116; 0.6.0 of all three packages is on npm, CI is green, and production runs everything up to #116 (Studio `3e10e235`, with D1 migrations up to `0013_campaign_names.sql`). Data regions are on.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **R.5 (data regions):** create the EU and US stores, then turn it on in production.
-3. **Phase 6.**
+2. **Phase 6:** launch hardening.
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
@@ -47,7 +46,7 @@ Working notes for a new session:
 |---|---|---|
 | 0 | Housekeeping (deploy, first npm releases, repo governance) | ✅ Done |
 | 1 | Multi-tenant foundation and security | ✅ Done (one check open, below) |
-| 1b | Regional data and latency | 🟡 R.1–R.3 done, R.4 folded into R.5; R.5–R.6 before Phase 6 |
+| 1b | Regional data and latency | ✅ Done (R.4 folded into R.5) |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | **2b** | **Studio UX v2** | **🟡 Built and deployed: U.1–U.11, F.1–F.4 (many flows), C.1–C.4 (campaigns) and N.1–N.6 (navigation, audiences, Overview). Open: turning on invite emails, and the follow-ups in Deliverable 11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
@@ -116,7 +115,7 @@ Deliverable 8. Steps 1.1–1.8 are merged and deployed (#33–#44):
 
 Open: the maintainer's real browser sign-in check (see Open items).
 
-## Phase 1b: Regional data and latency 🟡
+## Phase 1b: Regional data and latency ✅
 
 Deliverable 10. Goal: every request is fast wherever users and editors are, and workspaces can choose where their data lives.
 
@@ -126,7 +125,7 @@ Deliverable 10. Goal: every request is fast wherever users and editors are, and 
 | R.2 | Edge key cache in KV (app traffic never waits on D1) | ✅ #50 |
 | R.3 | D1 global read replication through the Sessions API | ✅ #51, #52 |
 | R.4 | Durable Object placement | Folded into R.5 |
-| R.5 | Data residency: EU, US or Asia-Pacific (preferred, not guaranteed) for new workspaces. Proposal and decisions: [issue 115](https://github.com/kopees-org/kopees/issues/115). Accounts stay in one D1 database. | 🟡 Built. Left: create the EU and US stores and turn it on |
+| R.5 | Data residency: EU, US or Asia-Pacific (preferred, not guaranteed) for new workspaces. Proposal and decisions: [issue 115](https://github.com/kopees-org/kopees/issues/115). Accounts stay in one D1 database. | ✅ Built (#116) and turned on |
 | R.6 | Docs: regions in DEPLOY_CLOUDFLARE, SELF_HOSTING and ARCHITECTURE | ✅ With R.5 |
 
 ## Phase 2: Studio shell ✅

@@ -35,7 +35,7 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Analytics page: starts, completions and screen funnels by date, platform and flow
 - [x] Several workspaces per person, one for each app or brand
 - [x] Team invites by email, or by link when the server sends no email
-- [ ] Data residency: choose where a workspace's data lives (Asia-Pacific, EU, US)
+- [x] Data residency: choose where a workspace's data lives (EU or US, or Asia-Pacific as a preference)
 - [ ] Analytics storage for large event volumes
 - [ ] Richer campaigns: audiences by app version, country and custom attributes; more goals
 - [ ] Native SDKs: Swift (iOS), Kotlin (Android), Flutter 🙋
