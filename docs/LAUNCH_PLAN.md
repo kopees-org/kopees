@@ -325,7 +325,8 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). Left: move the flow schema to zod 4, which needs its own Proposal (one accepted warning until then, see `scripts/audit.mjs`).
 - **Product:** 🟡 a landing page (`apps/site`, drafted with sign-up as its main button; left: the maintainer's review and the first `npm run deploy:site`), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (drafts in `apps/site`; the deploy refuses to run until the maintainer's facts are filled in, and a lawyer should check them), a data processing agreement, a status page, and `security.txt` (written, goes live with the site).
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
-- **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts, a lawyer's check, and a way to delete one app user's data (the draft promises it on request; there is no tool for it yet).
+- **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
+- **Deleting one app user's data:** 🟡 built (Settings → Danger zone). Left: the maintainer's OK to merge and deploy the API, then Studio. No migration.
 - **Not in launch scope:** billing, native Kotlin or Flutter SDKs, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
 
 ## Later (after launch): Mascots, media hosting & motion graphics

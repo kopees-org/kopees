@@ -65,6 +65,20 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(await starts()).toBe(2);
   });
 
+  it("deletes one person's events and nobody else's, and keeps the totals", async () => {
+    const repo = await create();
+    const start = (userId: string) => event({ event: 'flow_started', userId });
+    const starts = async () => (await repo.getFunnel(DEMO_FLOW.placement))[0]?.starts;
+    await repo.recordEvents([start('a'), start('b'), start('A')]);
+    expect(await repo.deletePerson('a')).toEqual({ found: true, pendingUntil: null });
+    expect(await repo.deletePerson('a')).toMatchObject({ found: false });
+    expect(await repo.deletePerson('%')).toMatchObject({ found: false });
+    expect(await starts()).toBe(3);
+    // Only the deleted person counts as new.
+    await repo.recordEvents([start('a'), start('b'), start('A')]);
+    expect(await starts()).toBe(4);
+  });
+
   it('bumps the version on every publish and returns the saved flow', async () => {
     const repo = await create();
     const before = (await repo.getPlacement(DEMO_FLOW.placement))!.variants[0]!.flow.version;

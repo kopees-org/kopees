@@ -53,9 +53,11 @@ import {
   toQueuedBatches,
   workspaceOfKey,
   type ArchiveFolders,
+  type CountedEvent,
   type PipelineSteps,
   type QueuedBatch,
 } from '../src/eventPipeline.js';
+import { DELETED_WITHIN_MS, PeopleToDelete, type RewritableFiles } from '../src/deletePerson.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
   SessionResolver,
@@ -74,7 +76,7 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
+import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { eraseDueWorkspaces } from '../src/erase.js';
@@ -182,6 +184,8 @@ const PERSISTED_HISTORY = 20;
 const MAX_STORED_EVENTS = 50_000;
 /** Older raw events moved to the archive at a time. */
 const MOVE_EVENTS_AT_ONCE = 5_000;
+/** How long background work waits after a failure. */
+const RETRY_WORK_MS = 600_000;
 /** Each isolate forwards a given install's unchanged heartbeat at most this often. */
 const EDGE_HEARTBEAT_INTERVAL_MS = 30_000;
 
@@ -251,6 +255,7 @@ interface RepoHooks {
   onLinks(links: FlowLink[]): void;
   /** Deletes stored and archived raw events. */
   onDeleteRawEvents(): Promise<void>;
+  onDeletePerson(userId: string): DeletedPerson;
   /** Runs `write` in one transaction. */
   save(write: () => void): void;
 }
@@ -267,6 +272,12 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
   override async deleteRawEvents(): Promise<void> {
     await super.deleteRawEvents();
     await this.hooks.onDeleteRawEvents();
+  }
+
+  override async deletePerson(userId: string): Promise<DeletedPerson> {
+    const { found } = await super.deletePerson(userId);
+    const stored = this.hooks.onDeletePerson(userId);
+    return { ...stored, found: found || stored.found };
   }
 
   protected override save(write: () => void): void {
@@ -332,6 +343,7 @@ export class KopeesHub extends DurableObject<Env> {
   private router: WorkspaceRouter | null = null;
   private keys: KvCachedKeyStore | undefined;
   private workspaceId: string | null = null;
+  private peopleToDelete: PeopleToDelete | null = null;
   /** The workspace was erased. Only this marker is left, so a late event can't start it again. */
   private erased = false;
 
@@ -389,6 +401,7 @@ export class KopeesHub extends DurableObject<Env> {
     const queued = Boolean(stores.events && stores.archive);
     const placements = readJson<PlacementConfig[]>('placements');
     const people = new SqlitePeopleLedger(sql);
+    const peopleToDelete = (this.peopleToDelete = new PeopleToDelete(sql));
     // Read once, to fill the list of people when an object first starts with one.
     const events = !people.isEmpty() ? [] : sql
       .exec<{ body: string }>('SELECT body FROM events ORDER BY id DESC LIMIT ?', MAX_STORED_EVENTS)
@@ -455,6 +468,13 @@ export class KopeesHub extends DurableObject<Env> {
         sql.exec('DELETE FROM events');
         if (stores.archive) await deleteArchivedEvents(archiveFolders(stores.archive), workspaceId);
       },
+      onDeletePerson: (userId) => {
+        const rows = sql.exec("DELETE FROM events WHERE json_extract(body, '$.userId') = ? RETURNING 1", userId).toArray();
+        if (!stores.archive) return { found: rows.length > 0, pendingUntil: null };
+        peopleToDelete.add(userId);
+        this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()));
+        return { found: rows.length > 0, pendingUntil: new Date(Date.now() + DELETED_WITHIN_MS).toISOString() };
+      },
       save: (write) => {
         try {
           this.ctx.storage.transactionSync(write);
@@ -491,9 +511,7 @@ export class KopeesHub extends DurableObject<Env> {
       onLinks: (links) => writeJson('flow_links', links),
     }, people);
     this.repo = repo;
-    if (queued && this.hasStoredEvents()) {
-      this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + 1_000));
-    }
+    this.ctx.waitUntil(this.scheduleWork());
     // First start with counts: keep what the stored events add up to.
     if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);
     if (!dailyCounts) saveDaily(repo.exportState().dailyCounts ?? []);
@@ -552,21 +570,43 @@ export class KopeesHub extends DurableObject<Env> {
     return this.ctx.storage.sql.exec('SELECT 1 FROM events LIMIT 1').toArray().length > 0;
   }
 
-  /**
-   * Moves raw events stored before there was an archive to R2, a part at a time. They are
-   * deleted here only after R2 has them. Cloudflare runs a failed alarm again by itself.
-   */
+  /** Sets the alarm for the next background work, if there is any. */
+  private async scheduleWork(): Promise<void> {
+    const stores = storesFor(this.env, this.workspaceId!);
+    if (!stores.archive) return;
+    const now = Date.now();
+    const next = stores.events && this.hasStoredEvents() ? now : this.peopleToDelete!.nextAt(now);
+    if (next !== null) await this.ctx.storage.setAlarm(Math.max(next, now + 1_000));
+  }
+
+  /** Background work, a part at a time. Cloudflare runs a failed alarm again by itself. */
   override async alarm(): Promise<void> {
     if (this.erased || !this.workspaceId) return;
     const stores = storesFor(this.env, this.workspaceId);
-    if (!stores.archive || !stores.events) return;
+    if (!stores.archive) return;
+    if (stores.events) await this.moveStoredEvents(this.workspaceId);
+    try {
+      await this.peopleToDelete!.step(rewritableFiles(stores.archive), this.workspaceId);
+    } catch (err) {
+      // Cloudflare gives up on an alarm after a few failures, so this one goes on by itself.
+      console.error("Deleting people's archived events failed, trying again later", err);
+      if (!this.erased) await this.ctx.storage.setAlarm(Date.now() + RETRY_WORK_MS);
+      return;
+    }
+    if (!this.erased) await this.scheduleWork();
+  }
+
+  /**
+   * Moves raw events stored before there was an archive to R2, a part at a time. They are
+   * deleted here only after R2 has them.
+   */
+  private async moveStoredEvents(workspaceId: string): Promise<void> {
     const { sql } = this.ctx.storage;
     const rows = sql.exec<{ id: number; body: string }>('SELECT id, body FROM events ORDER BY id LIMIT ?', MOVE_EVENTS_AT_ONCE).toArray();
     if (rows.length === 0) return;
     const { archive } = pipelineSteps(this.env);
-    await Promise.all([...olderEventFiles(this.workspaceId, rows)].map(([key, body]) => archive(key, body)));
+    await Promise.all([...olderEventFiles(workspaceId, rows)].map(([key, body]) => archive(key, body)));
     sql.exec('DELETE FROM events WHERE id <= ?', rows.at(-1)!.id);
-    if (this.hasStoredEvents()) await this.ctx.storage.setAlarm(Date.now() + 1_000);
   }
 
   /** RPC from the edge fast path: records an SDK heartbeat and notifies connected Studios. */
@@ -606,12 +646,14 @@ export class KopeesHub extends DurableObject<Env> {
     mark();
   }
 
-  /** RPC from the queue consumer: counts a batch. Returns the campaign of each event, in order, or null once erased. */
-  async countEvents({ workspaceId, events, platform, receivedAt }: QueuedBatch): Promise<Array<string | null> | null> {
+  /** RPC from the queue consumer: counts a batch. See `PipelineSteps.count` for what it returns. */
+  async countEvents({ workspaceId, events, platform, receivedAt }: QueuedBatch): Promise<CountedEvent[] | null> {
     if (this.erased) return null;
     if (!this.ensureWorkspace(workspaceId)) throw new Error('This object belongs to another workspace');
-    const recorded = await this.repo!.recordEvents(events, platform, receivedAt);
-    return recorded.map((e) => e.campaignId ?? null);
+    const deleted = events.map((e) => this.peopleToDelete!.covers(e.userId, receivedAt));
+    const recorded = await this.repo!.recordEvents(events.filter((_, i) => !deleted[i]), platform, receivedAt);
+    let next = 0;
+    return deleted.map((gone) => !gone && (recorded[next++]?.campaignId ?? null));
   }
 }
 
@@ -810,6 +852,23 @@ function archiveFolders(bucket: R2Bucket): ArchiveFolders {
         if (!truncated) return;
       }
     },
+  };
+}
+
+function rewritableFiles(bucket: R2Bucket): RewritableFiles {
+  return {
+    async list(prefix, after, limit) {
+      const { objects, truncated } = await bucket.list({ prefix, limit, ...(after && { startAfter: after }) });
+      return { keys: objects.map((o) => o.key), more: truncated };
+    },
+    async read(key) {
+      const object = await bucket.get(key);
+      return object && { body: await object.text(), etag: object.etag };
+    },
+    async replace(key, body, etag) {
+      await bucket.put(key, body, { httpMetadata: { contentType: 'application/x-ndjson' }, onlyIf: { etagMatches: etag } });
+    },
+    remove: (key) => bucket.delete(key),
   };
 }
 

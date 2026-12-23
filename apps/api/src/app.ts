@@ -240,6 +240,14 @@ function runInBackground(c: Context, task: Promise<unknown>): void {
 }
 
 /** Who to name in the audit log for a request. */
+/**
+ * Deleting events can't be undone, so it takes an owner, or the server's own key where there
+ * is no sign-in. An API key made in Studio may be in the hands of an AI agent.
+ */
+function mayDeleteEvents(caller: ResolvedCaller): boolean {
+  return caller.kind === 'session' ? caller.role === 'owner' : caller.keyPrefix === null;
+}
+
 function actorOf(caller: ResolvedCaller): string {
   if (caller.kind === 'session') return `user:${caller.userId}`;
   return caller.keyPrefix ?? (caller.kind === 'secret' ? 'workspace-key' : 'local-dev');
@@ -296,6 +304,7 @@ const StartTestBody = z
     shares: Shares,
   })
   .strict();
+const DeletePersonBody = z.object({ userId: z.string().min(1).max(128) }).strict();
 const OrderBody = z.object({ ids: z.array(z.string().max(64)).max(MAX_RUNNING) }).strict();
 const SharesBody = z.object({ shares: Shares }).strict();
 const RenameTestBody = z.object({ name: z.string().trim().min(1).max(100) }).strict();
@@ -463,7 +472,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
   app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
-  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/raw-events']) {
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/raw-events', '/v1/studio/people']) {
     app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
   }
 
@@ -952,16 +961,28 @@ export function createApiApp(options: ApiOptions = {}) {
 
   /**
    * Deletes the workspace's raw events and the list of who was counted. Totals stay. It can't
-   * be undone, so it takes an owner, or the server's own key where there is no sign-in: an
-   * API key made in Studio may be in the hands of an AI agent.
+   * be undone, so not everyone may (see `mayDeleteEvents`).
    */
   app.delete('/v1/studio/raw-events', async (c) => {
     const caller = c.get('caller');
-    const allowed = caller.kind === 'session' ? caller.role === 'owner' : caller.keyPrefix === null;
-    if (!allowed) return c.json({ error: 'Only an owner signed in to Studio can delete raw events' }, 403);
+    if (!mayDeleteEvents(caller)) return c.json({ error: 'Only an owner signed in to Studio can delete raw events' }, 403);
     await c.get('ws').repo.deleteRawEvents();
     console.log('Raw events deleted', { workspace: caller.workspaceId, by: actorOf(caller) });
     return c.body(null, 204);
+  });
+
+  /**
+   * Deletes what is stored about one app user, for someone who asks the app's company to. The
+   * id is in the body, because addresses end up in logs.
+   */
+  app.delete('/v1/studio/people', async (c) => {
+    const caller = c.get('caller');
+    if (!mayDeleteEvents(caller)) return c.json({ error: "Only an owner signed in to Studio can delete a person's data" }, 403);
+    const parsed = DeletePersonBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send the id your app gives this person as "userId" (1 to 128 characters)' }, 400);
+    const result = await c.get('ws').repo.deletePerson(parsed.data.userId);
+    console.log("A person's data deleted", { workspace: caller.workspaceId, by: actorOf(caller) });
+    return c.json(result);
   });
 
   // -------------------------------------------------------------------------

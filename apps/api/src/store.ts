@@ -52,6 +52,13 @@ const MAX_EVENTS = 50_000;
 /** A person's step can be remembered twice: for the flow, and for the campaign. */
 const MAX_COUNTED = 2 * MAX_EVENTS;
 
+export interface DeletedPerson {
+  /** Whether anything recent was stored about them. False can mean the id is misspelled. */
+  found: boolean;
+  /** When copies in the archive are gone too, or null when nothing is left already. */
+  pendingUntil: string | null;
+}
+
 /**
  * Storage for one workspace's published placements and analytics.
  * Implementations: InMemoryFlowRepository (dev and tests) and SqlFlowRepository
@@ -79,6 +86,8 @@ export interface FlowRepository extends SdkInstallStore {
    * totals stay, as they name nobody. Someone who comes back afterwards counts again.
    */
   deleteRawEvents(): Promise<void>;
+  /** The same for one person, by the id the app gave them. */
+  deletePerson(userId: string): Promise<DeletedPerson>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
   /** Like getFunnel, for the people one campaign gave a flow. */
@@ -328,6 +337,17 @@ export class InMemoryFlowRepository implements FlowRepository {
   async deleteRawEvents(): Promise<void> {
     this.save(() => this.people.clear());
     this.events = [];
+  }
+
+  async deletePerson(userId: string): Promise<DeletedPerson> {
+    let found = false;
+    this.save(() => {
+      found = this.people.remove(userId);
+    });
+    const kept = this.events.filter((e) => e.userId !== userId);
+    found ||= kept.length < this.events.length;
+    this.events = kept;
+    return { found, pendingUntil: null };
   }
 
   /** For subclasses that save to a database: everything in `write` is saved, or none of it. */

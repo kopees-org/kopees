@@ -1381,3 +1381,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Data processing agreement** for kopees.com, linked from the terms, the privacy policy and every footer. `deploy:site` also checks it for facts to fill in.
 - **Corrected:** the privacy policy now says the AI agent can read result totals.
 - **Found:** there is no tool to delete one app user's data, which the agreement promises on request.
+
+### Iteration 100: delete one app user's data (Phase 6)
+
+- **Studio:** an owner deletes a person by the `userId` the app gave them, in Settings → Danger zone.
+- **API:** `DELETE /v1/studio/people`. Events and the counted-people entry go at once. On Cloudflare the archive is rewritten in the background, and again after 8 days for batches that were still being retried.
+- **Checked:** both flow stores, more files than fit in one step, a failure halfway, a restart, and the real Worker with local storage (one person gone; other people and another workspace untouched; a batch on its way dropped).
