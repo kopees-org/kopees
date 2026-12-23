@@ -317,10 +317,10 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 ## Phase 6: Launch hardening
 
 - **Performance:**
-  - 🟡 Lighthouse budgets in CI (`npm run lighthouse`), and a local load test of `GET /v1/flows` and `POST /v1/events` (`npm run load-test`). Built; left: merge, and the maintainer's OK for a load test on Cloudflare, which adds usage to the live account.
+  - 🟡 Lighthouse budgets in CI (`npm run lighthouse`), and a local load test of `GET /v1/flows` and `POST /v1/events` (`npm run load-test`). Done (#118); left: the maintainer's OK for a load test on Cloudflare, which adds usage to the live account.
   - ⬜ Real-user Web Vitals, Workers Observability traces, and Smart Placement.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
-- **Hygiene:** `knip` for unused code, `npm audit` gating, and the secret scan (already in CI).
+- **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Built. Left: move the flow schema to zod 4, which needs its own Proposal (one accepted warning until then, see `scripts/audit.mjs`).
 - **Product:** a landing page, docs (quick start and block reference), privacy policy and terms, a status page, and `security.txt`.
 - **Not in launch scope:** billing, native Kotlin or Flutter SDKs, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
 

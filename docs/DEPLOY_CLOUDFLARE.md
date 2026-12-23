@@ -111,7 +111,7 @@ npx wrangler r2 bucket create kopees-events-eu --jurisdiction eu
 
 ## Later deploys
 
-If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0013_campaign_names.sql`; `0014_events_person_index.sql` is next.
+If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0014_events_person_index.sql`.
 
 ```bash
 npm run deploy          # API, then Studio

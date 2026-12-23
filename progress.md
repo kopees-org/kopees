@@ -1317,3 +1317,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 | Send 10 events | 135/s, p95 663 ms | 2,102/s, p95 29 ms |
 
 - **Not done:** a load test on Cloudflare. It would add usage to the live account, so it's the maintainer's decision.
+
+### Iteration 91: request limits, unused code and package security (Phase 6)
+
+- **Production:** #118 is merged and migration `0014` is applied.
+- **Request limits:** lists are counted before a body is validated (`jsonLimits.ts`). `POST /v1/events` takes at most 100 events, as before, and now answers a longer list with one short error. Other routes take 20,000 list entries in total.
+- **`npm run unused`** (knip) finds code and dependencies nothing uses. It found one unused constant (removed) and a dependency of the API that wasn't listed (added). It runs in CI.
+- **`npm run audit`** fails CI on known high or critical problems. One is accepted until 2027-03-31: zod's memory use on huge lists, which is only fixed in zod 4. Moving the flow schema to zod 4 affects shipped apps, so it needs a Proposal.
+- **Not covered:** `examples/expo-demo` has 14 warnings in Expo's build tools. They come with Expo's own versions and aren't part of what we publish.
