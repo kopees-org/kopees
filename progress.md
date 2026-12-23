@@ -1337,7 +1337,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 ### Iteration 93: a new logo
 
-- **The mark:** one upright screen and two sheets that slide out from it, together a K. The maintainer asked for sheets of frames; the two sheets also stand for the next screens or the two sides of an A/B test. It's one solid shape in one color, so it stays clear at 16 pixels.
-- **Files and rules** are in `docs/brand`: logo and mark for dark and light, and an app icon. The name is Mona Sans, turned into outlines.
+- **The mark:** a phone screen drawn as an outline, with the arms of a K beside it. The maintainer turned down a first version (the upright was too long to look like a screen) and picked this one from ten options.
+- **Two weights:** at small sizes the thin version reads as "OK", so icons and anything under 64 pixels use a heavier one with the arms touching the screen.
+- **Files and rules** are in `docs/brand`. The name is Mona Sans, turned into outlines.
 - **Where it's used:** Studio (it also had no tab icon until now), the landing page and its social image, the README, and the Expo demo's icons and splash screen.
 - **Not checked:** a trademark search. One web search found no other product called Kopees, but that isn't a legal check.
