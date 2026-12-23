@@ -41,7 +41,7 @@ section { padding: clamp(72px, 10vw, 150px) max(20px, 4vw) 0; max-width: 1480px;
 .nav nav a, .quiet { padding: 11px 14px; font-size: 15px; color: #d0d0d0; text-decoration: none; }
 .nav nav a:hover, .quiet:hover { color: #fff; }
 .nav-end { justify-self: end; display: flex; align-items: center; gap: 6px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 600 20px/1 var(--display); letter-spacing: -0.03em; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; }
 
 .hero { padding-top: clamp(36px, 4.4vw, 64px); }
 .intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 26px 40px; margin-top: 28px; }

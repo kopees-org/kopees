@@ -34,7 +34,8 @@ async function shoot(name, path) {
   const waiting = new Map();
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    waiting.get(message.id)?.(message.result);
+    const done = waiting.get(message.id);
+    if (typeof done === 'function') done(message.result);
   };
   const send = (method, params = {}) => new Promise((done) => {
     waiting.set(++id, done);

@@ -1,6 +1,9 @@
 <div align="center">
 
-# Kopees
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/kopees-logo-white.svg">
+  <img src="docs/brand/kopees-logo-black.svg" alt="Kopees" width="280">
+</picture>
 
 **Open-source, server-driven onboarding for React Native and Expo.**
 Design native onboarding flows visually, A/B test them, and ship changes over the air, with no App Store release.
