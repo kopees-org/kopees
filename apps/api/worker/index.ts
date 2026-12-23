@@ -44,10 +44,14 @@ import {
 } from '../src/app.js';
 import {
   consumeBatches,
+  deleteArchivedEvents,
+  expireArchive,
   keepFailedBatches,
   olderEventFiles,
   recountFailedBatches,
+  retentionDays,
   toQueuedBatches,
+  type ArchiveFolders,
   type PipelineSteps,
   type QueuedBatch,
 } from '../src/eventPipeline.js';
@@ -80,6 +84,8 @@ export interface Env extends AgentEnv {
   /** Analytics queue and raw event archive. Optional, but only together. */
   EVENTS?: Queue<QueuedBatch>;
   ARCHIVE?: R2Bucket;
+  /** Days to keep raw events in ARCHIVE. Empty keeps them until someone deletes them. */
+  EVENT_RETENTION_DAYS?: string;
   /** Workspaces and API keys. Optional: without it the Worker serves only `default`. */
   DB?: D1Database;
   /** Set with `wrangler secret put STUDIO_API_KEY`. Required: the API refuses to start without it. */
@@ -174,6 +180,8 @@ interface RepoHooks {
   onTests(tests: FlowTest[]): void;
   onCampaignNames(names: CampaignName[]): void;
   onLinks(links: FlowLink[]): void;
+  /** Deletes stored and archived raw events. */
+  onDeleteRawEvents(): Promise<void>;
   /** Runs `write` in one transaction. */
   save(write: () => void): void;
 }
@@ -185,6 +193,11 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     people: SqlitePeopleLedger,
   ) {
     super(initialState, { people, keepEvents: false });
+  }
+
+  override async deleteRawEvents(): Promise<void> {
+    await super.deleteRawEvents();
+    await this.hooks.onDeleteRawEvents();
   }
 
   protected override save(write: () => void): void {
@@ -361,6 +374,10 @@ export class KopeesHub extends DurableObject<Env> {
             console.error('KV mirror failed', err),
           ),
         );
+      },
+      onDeleteRawEvents: async () => {
+        sql.exec('DELETE FROM events');
+        if (this.env.ARCHIVE) await deleteArchivedEvents(archiveFolders(this.env.ARCHIVE), workspaceId);
       },
       save: (write) => {
         try {
@@ -655,6 +672,29 @@ function pipelineSteps(env: Env, bucket: R2Bucket): PipelineSteps {
   };
 }
 
+function archiveFolders(bucket: R2Bucket): ArchiveFolders {
+  return {
+    async folders(prefix) {
+      const found: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await bucket.list({ prefix, delimiter: '/', cursor });
+        found.push(...page.delimitedPrefixes);
+        cursor = page.truncated ? page.cursor : undefined;
+      } while (cursor);
+      return found;
+    },
+    async removeAll(prefix) {
+      // Listing starts over each time, since the files just listed are gone.
+      for (;;) {
+        const { objects, truncated } = await bucket.list({ prefix });
+        if (objects.length > 0) await bucket.delete(objects.map((o) => o.key));
+        if (!truncated) return;
+      }
+    },
+  };
+}
+
 /** Counted per isolate, so it's looser than the object's own limit, but it needs no round trip. */
 const edgeLimiter = new MemoryRateLimiter();
 
@@ -732,7 +772,8 @@ export default {
     if (delivery.queue.endsWith(FAILED_QUEUE_SUFFIX)) await keepFailedBatches(delivery.messages, steps.archive);
     else await consumeBatches(delivery.messages, steps);
   },
-  // Every hour (see [triggers] in the Wrangler config): count batches that failed again.
+  // Every hour (see [triggers] in the Wrangler config): count batches that failed again, and
+  // delete raw events that are past their time.
   async scheduled(_event, env) {
     const bucket = env.ARCHIVE;
     if (!bucket) return;
@@ -747,5 +788,10 @@ export default {
       count,
     );
     if (result.counted + result.failed > 0) console.log('Counted failed event batches again', result);
+    const days = retentionDays(env.EVENT_RETENTION_DAYS);
+    if (days) {
+      const expired = await expireArchive(archiveFolders(bucket), days);
+      if (expired > 0) console.log('Deleted old raw events', { days: expired });
+    }
   },
 } satisfies ExportedHandler<Env, QueuedBatch>;

@@ -13,6 +13,7 @@ import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvid
 import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
 import { SqlKeyStore } from './db/sqlKeyStore.js';
+import { retentionDays } from './eventPipeline.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
 import { InMemoryKeyStore } from './keys.js';
 import { inMemoryWorkspaceRepo } from './tenancy.js';
@@ -35,6 +36,8 @@ if (process.env.REQUIRE_AUTH === '1') {
 // Storage: DATABASE_PATH=<file> keeps published flows, analytics and API keys in SQLite
 // across restarts. Without it, everything lives in memory (fine for development).
 const databasePath = process.env.DATABASE_PATH?.trim();
+// Raw events are kept for 90 days in SQLite, unless EVENT_RETENTION_DAYS says otherwise.
+const eventRetentionDays = retentionDays(process.env.EVENT_RETENTION_DAYS);
 const db = databasePath ? await openMigratedNodeSqlite(databasePath) : undefined;
 
 // Sign-in (optional): set a provider's client id and secret to turn it on. See docs/SELF_HOSTING.md.
@@ -84,8 +87,8 @@ const agent = agentFromEnv(
 );
 const app = createApiApp({
   agent,
-  repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio' }) : undefined,
-  openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio' }) : inMemoryWorkspaceRepo,
+  repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio', eventRetentionDays }) : undefined,
+  openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio', eventRetentionDays }) : inMemoryWorkspaceRepo,
   keys,
   clientIp,
   auth: authOptions(db ? new SqlAuthStore(db) : new InMemoryAuthStore((name) => keys.createWorkspace(name, 'signup'))),

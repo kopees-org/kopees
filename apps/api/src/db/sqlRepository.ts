@@ -223,6 +223,15 @@ export class SqlFlowRepository implements FlowRepository {
     return batch;
   }
 
+  async deleteRawEvents(): Promise<void> {
+    await this.db.batch([
+      this.db.prepare('DELETE FROM events WHERE workspace_id = ?').bind(this.workspaceId),
+      this.db
+        .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(this.workspaceId, this.options.actor ?? 'system', 'events.delete', 'raw_events', null),
+    ]);
+  }
+
   async getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]> {
     const config = await this.getPlacement(placement);
     if (!config) return [];

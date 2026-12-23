@@ -61,13 +61,22 @@ The queue and the bucket are optional. Without them the object counts events its
 
 - Free-form questions over raw events are slow. Cloudflare's Basin SQL (formerly R2 SQL) can query the archive for $2.50 per TB scanned if the files are Parquet, not the NDJSON in step A.2.
 - After 90 days, a returning person counts as new.
-- At about 70 bytes per person and step, 1 million events a day fills 6.3 GB of the object's 10 GB. A workspace above roughly 1.5 million a day needs its object split by flow.
+- At about 52 bytes per person and step (measured below), 1 million events a day fills 4.7 GB of the object's 10 GB in 90 days. A workspace above roughly 2 million a day needs its object split by flow.
 
 **When to move to ClickHouse:** a workspace passes 1 million events a day, or customers need to explore raw events live in Studio. The archive makes that a backfill rather than a loss, and the `AnalyticsStore` interface keeps the rest of the code the same.
 
-## Not measured yet
+## Measured (step A.5, 2026-12-23)
 
-The row sizes, the rows written per event and the query times are estimates. Step A.5 load-tests them. If the 90-day funnel misses 500 ms at p95, this decision is reopened.
+On a Mac with Node's SQLite, through the same code the Durable Object runs: 4.45 million events in 40 seconds, each from a new person at a step (the worst case), over 12 flows and 90 days.
+
+| | Result |
+|---|---|
+| Stored per person and step | 1 row, 51.8 bytes |
+| Counting a batch of 90 events | 0.65 ms (p50), 2.3 ms (p95) |
+| 90-day report, 1,620 daily rows | 0.2 ms (p95) |
+| Funnel | 0.05 ms (p95) |
+
+**Not measured:** the same load on Cloudflare, where the network adds to every request, and a list at its full 90 million rows. A 90-day report can also have up to about 29,000 daily rows for 12 flows, 18 times the test. The target of 500 ms leaves plenty of room for all three, but check it when a workspace gets near 1 million events a day.
 
 ## Sources
 

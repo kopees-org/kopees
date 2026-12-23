@@ -399,7 +399,7 @@ export function createApiApp(options: ApiOptions = {}) {
         if (!SAFE_METHODS.has(c.req.method) && (!origin || (!allowedOrigins.has(origin) && origin !== new URL(c.req.url).origin))) {
           return c.json({ error: 'Cross-site request blocked' }, 403);
         }
-        caller = { ok: true, workspaceId: session.workspaceId, kind: 'session', keyPrefix: null, userId: session.userId };
+        caller = { ok: true, workspaceId: session.workspaceId, kind: 'session', keyPrefix: null, userId: session.userId, role: session.role };
       }
     }
     if (!isPublic && caller.kind === 'publishable') {
@@ -445,7 +445,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
   app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
-  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*']) {
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/raw-events']) {
     app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
   }
 
@@ -922,6 +922,20 @@ export function createApiApp(options: ApiOptions = {}) {
     }
     callers.forget(record.prefix);
     return c.json({ revoked: true, id });
+  });
+
+  /**
+   * Deletes the workspace's raw events and the list of who was counted. Totals stay. It can't
+   * be undone, so it takes an owner, or the server's own key where there is no sign-in: an
+   * API key made in Studio may be in the hands of an AI agent.
+   */
+  app.delete('/v1/studio/raw-events', async (c) => {
+    const caller = c.get('caller');
+    const allowed = caller.kind === 'session' ? caller.role === 'owner' : caller.keyPrefix === null;
+    if (!allowed) return c.json({ error: 'Only an owner signed in to Studio can delete raw events' }, 403);
+    await c.get('ws').repo.deleteRawEvents();
+    console.log('Raw events deleted', { workspace: caller.workspaceId, by: actorOf(caller) });
+    return c.body(null, 204);
   });
 
   // -------------------------------------------------------------------------

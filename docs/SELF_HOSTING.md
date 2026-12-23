@@ -190,7 +190,7 @@ These work on every setup, with no configuration:
 
 - **Flows:** Studio's **Flows** page lists every flow in the workspace, each with its own draft.
 - **Campaigns** decide who sees which flow. A campaign is one placement with a name. Add flows to it and share its people between them by percentage, with separate splits for iOS and Android if you want them. Audiences give people on one platform their own flows, checked in order, and compare them fairly.
-- **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare (or all of them, with the archive in [C](#c-your-own-cloudflare-account)). The counts are kept after that.
+- **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare (or all of them, with the archive in [C](#c-your-own-cloudflare-account)). The counts are kept after that. `EVENT_RETENTION_DAYS` changes how long. An owner can delete all of a workspace's raw events under **Settings → Danger zone**; the totals stay.
 
 ## Studio AI agent (optional)
 
@@ -260,6 +260,7 @@ You get these without configuring anything:
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-or-google-optional). |
 | `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |
 | `ANTHROPIC_API_KEY` | API | empty = agent off | Turns on the Studio AI agent, which edits the draft through the MCP tools and never publishes. Keep it in `.env.local` or a secret store; on Cloudflare, `wrangler secret put ANTHROPIC_API_KEY`. |
+| `EVENT_RETENTION_DAYS` | API | 90 in SQLite; no limit in the R2 archive | Days to keep raw analytics events. On Cloudflare put it under `[vars]`; it applies to the archive and needs the hourly `[triggers]`. The totals in Analytics always stay |
 | `AGENT_DAILY_LIMIT` | API | `50` | Agent replies per workspace per UTC day. Counts and the agent's memory notes are kept in SQLite with `DATABASE_PATH` (or D1 on Cloudflare), otherwise in memory. |
 | `AGENT_MODEL`, `AGENT_EFFORT` | API | `claude-opus-5-5`, `medium` | The Claude model and effort level the agent uses. |
 | `VITE_API_URL` | Studio (build) | empty = same origin | The API URL as seen from the browser. |

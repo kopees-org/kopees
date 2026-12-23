@@ -208,3 +208,46 @@ export function olderEventFiles(
   }
   return files;
 }
+
+/** The parts of an R2 bucket used to delete events. */
+export interface ArchiveFolders {
+  /** Folders directly inside `prefix`, as full prefixes ending in `/`. */
+  folders(prefix: string): Promise<string[]>;
+  /** Deletes every file whose key starts with `prefix`. */
+  removeAll(prefix: string): Promise<void>;
+}
+
+const EVENT_FOLDERS = ['events', 'failed-events', 'uncounted-events'];
+
+/** Deletes everything the archive holds about one workspace. */
+export async function deleteArchivedEvents(archive: ArchiveFolders, workspaceId: string): Promise<void> {
+  for (const folder of EVENT_FOLDERS) await archive.removeAll(`${folder}/${encodeURIComponent(workspaceId)}/`);
+}
+
+/** Days from `EVENT_RETENTION_DAYS`: a whole number of at least 1, or undefined when it isn't set. */
+export function retentionDays(value: string | undefined): number | undefined {
+  if (!value?.trim()) return undefined;
+  const days = Number(value);
+  if (!Number.isInteger(days) || days < 1) throw new Error('EVENT_RETENTION_DAYS must be a whole number of days, 1 or more');
+  return days;
+}
+
+/** Day folders deleted in one run; the next run goes on. */
+const EXPIRE_LIMIT = 200;
+
+/** Deletes archived days older than `days`. Returns how many. */
+export async function expireArchive(archive: ArchiveFolders, days: number, now = Date.now()): Promise<number> {
+  const oldest = dayOf(now - days * 86_400_000);
+  let expired = 0;
+  for (const folder of EVENT_FOLDERS) {
+    for (const workspace of await archive.folders(`${folder}/`)) {
+      for (const day of await archive.folders(workspace)) {
+        if (day.split('/')[2]! >= oldest) continue;
+        if (expired >= EXPIRE_LIMIT) return expired;
+        await archive.removeAll(day);
+        expired += 1;
+      }
+    }
+  }
+  return expired;
+}

@@ -1281,3 +1281,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Failed batches:** an hourly job counts `failed-events/` again, on the day the events arrived, and moves them to the archive. A batch that still fails after a week goes to `uncounted-events/`, so it can't block newer ones.
 - **Limits:** older events don't say which platform they came from, so their archive lines have `platform: null`. The job tries 100 batches an hour.
 - **Verified** on Cloudflare's local runtime: 12,000 events stored by the previous version all moved with the counts unchanged. A batch that failed during an outage was counted once by the job, and running the job again changed nothing.
+
+### Iteration 88: keeping and deleting raw events (Phase 5b, A.5)
+
+- **Production:** #113 is deployed. The `default` workspace's 185 older events are in the archive.
+- **Retention:** `EVENT_RETENTION_DAYS` sets how long raw events are kept, in SQLite (90 by default) and in the R2 archive (no limit by default). The API refuses to start, and the hourly job to delete, when the value isn't a whole number of days.
+- **Deleting:** Settings → Danger zone → Delete raw events, or `DELETE /v1/studio/raw-events`. It removes raw events, the archive and the list of who was counted. Totals stay. Afterwards a returning person counts once more.
+- **Who can:** an owner signed in to Studio. API keys made in Studio can't, because AI agents often hold one. On a server without sign-in, its own key can.
+- **Load test:** 4.45 million events locally; results in ADR 0001. Not run on Cloudflare.
+- **Limits:** it's the whole workspace, not one person. Events still in the queue arrive afterwards.
+- **Verified** on Cloudflare's local runtime: with 30 days, only the 31 and 40 day old events were deleted; deleting everything emptied the archive with the total unchanged. The Studio button was pressed on a local server.

@@ -203,5 +203,6 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Event queue with retries, a raw event archive and a place for failed batches (`eventPipeline.ts`), optional for self-hosters.
 - [x] Queue and archive turned on in production (#112), and `/v1/events` p95 compared: 289 ms, up from 162. The SDK doesn't wait for it.
 - [x] Older raw events move to the archive, and failed batches are counted again every hour.
-- [ ] Both deployed to production.
-- [ ] Load test at 1 million events a day, retention settings, and deleting a workspace's events.
+- [x] Both deployed to production (#113).
+- [x] Load test (local; results in ADR 0001), a retention setting, and deleting a workspace's raw events from Studio.
+- [ ] A.5 deployed, and a retention time chosen for kopees.com (owner: maintainer).

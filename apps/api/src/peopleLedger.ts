@@ -8,6 +8,8 @@
 export interface PeopleLedger {
   /** Notes that a person reached a step. True the first time. `day` is `2026-12-22`. */
   add(step: string, userId: string, day: string): boolean;
+  /** Forgets everyone. */
+  clear(): void;
 }
 
 export class MemoryPeopleLedger implements PeopleLedger {
@@ -22,6 +24,10 @@ export class MemoryPeopleLedger implements PeopleLedger {
     // Sets keep insertion order, so the first entry is the oldest.
     if (this.seen.size > this.max) this.seen.delete(this.seen.values().next().value!);
     return true;
+  }
+
+  clear(): void {
+    this.seen.clear();
   }
 }
 
@@ -79,6 +85,10 @@ export class SqlitePeopleLedger implements PeopleLedger {
     if (!due) return;
     this.sql.exec('DELETE FROM people WHERE step_id = ? AND day < ?', Number(due.id), today - PEOPLE_RETENTION_DAYS);
     this.sql.exec('UPDATE people_steps SET pruned = ? WHERE id = ?', today, Number(due.id));
+  }
+
+  clear(): void {
+    this.sql.exec('DELETE FROM people');
   }
 
   private idOf(step: string): number {

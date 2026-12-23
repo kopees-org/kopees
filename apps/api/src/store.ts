@@ -74,6 +74,11 @@ export interface FlowRepository extends SdkInstallStore {
    * the campaign each one was credited to.
    */
   recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform, receivedAt?: number): Promise<AnalyticsEvent[]>;
+  /**
+   * Deletes everything stored about single people: raw events and who reached which step. The
+   * totals stay, as they name nobody. Someone who comes back afterwards counts again.
+   */
+  deleteRawEvents(): Promise<void>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
   /** Like getFunnel, for the people one campaign gave a flow. */
@@ -318,6 +323,11 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.events.splice(0, this.events.length - MAX_EVENTS);
     }
     return events;
+  }
+
+  async deleteRawEvents(): Promise<void> {
+    this.save(() => this.people.clear());
+    this.events = [];
   }
 
   /** For subclasses that save to a database: everything in `write` is saved, or none of it. */
