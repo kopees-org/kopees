@@ -1387,3 +1387,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** an owner deletes a person by the `userId` the app gave them, in Settings → Danger zone.
 - **API:** `DELETE /v1/studio/people`. Events and the counted-people entry go at once. On Cloudflare the archive is rewritten in the background, and again after 8 days for batches that were still being retried.
 - **Checked:** both flow stores, more files than fit in one step, a failure halfway, a restart, and the real Worker with local storage (one person gone; other people and another workspace untouched; a batch on its way dropped).
+
+### Iteration 101: ids out of the request logs (Phase 6)
+
+- **Released:** deleting one app user's data (#129).
+- **Request logs:** both Wrangler configs set `redact_query_string`. Flow requests have `?userId=…` in the address, so ids were kept in Cloudflare's logs for as long as those last.
+- **zod 4:** tried in a copy. Flows validate the same, but apps grow by 84 kB compressed. Proposed to wait (#130).
+- **Smart Placement:** decided against, reasons in the launch plan.
