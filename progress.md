@@ -1440,3 +1440,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Privacy:** the list that keeps people from being counted twice now says which options they picked. Deleting a person or the raw events clears it, as before. The privacy page draft says so.
 - **Studio:** Analytics → Quiz answers, one block per quiz of a flow.
 - **Released:** fallback rate (#139) and `@kopees/react-native` 0.9.0 (#138).
+
+### Iteration 109: loading time (Phase 2b, U.11)
+
+- **API:** counts how long each person waited for their first screen, in ranges of milliseconds, with their first view of it. No migration, and no SDK change: apps send this since 0.5.
+- **Studio:** Analytics → Loading time, with the median as the line and the slowest 5% below it. This is what people wait for, so it replaces the planned fetch count and latency charts.
+- **Released:** quiz answers (#140).

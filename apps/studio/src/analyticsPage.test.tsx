@@ -135,6 +135,14 @@ describe('Analytics page', () => {
     expect(html).toContain('No answers in this period, and could pick more than one');
   });
 
+  it('shows how long people wait for the first screen', () => {
+    const loaded = (range: string, users: number) => row(today, users, { event: 'loaded_in', screenId: range });
+    const html = view('load', [loaded('1000-1500', 10), loaded('100-150', 50), loaded('150-200', 40)]);
+    expect(html).toContain('<strong>150 ms</strong>');
+    expect(html).toContain('One in 20 waited 1.3 s or longer');
+    expect(view('load', [row(today, 5)])).toContain('No times in this period');
+  });
+
   it('draws the funnel of a flow', () => {
     const [first, second] = DEMO_FLOW.screens;
     const html = view('funnel', [

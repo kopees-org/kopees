@@ -454,7 +454,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.daily.set(key, next);
       changedDaily.set(key, next);
     };
-    for (const { userId, timestamp, campaignId, took, ...step } of funnelHits(batch, this.configsOf(batch))) {
+    for (const { userId, timestamp, campaignId, timed, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
       if (campaignId) {
         if (this.people.add(JSON.stringify(['campaign', campaignId, variantId, event, screenId]), userId, dayFor({ timestamp }))) {
@@ -472,7 +472,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       changed.set(key, next);
       const dated = { ...step, platform, day: dayFor({ timestamp }) };
       addDaily(dated);
-      if (took) addDaily({ ...dated, event: 'completed_in', screenId: took });
+      if (timed) addDaily({ ...dated, event: timed.event, screenId: timed.range });
     }
     return { counts: [...changed.values()], daily: [...changedDaily.values()], campaigns: [...changedCampaigns.values()] };
   }

@@ -198,13 +198,13 @@ export class SqlFlowRepository implements FlowRepository {
       `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew}`,
     );
-    // The time counts with the person's first completion.
+    // A time counts when the person first reaches its step: the end, or the first screen.
     const countTime = this.db.prepare(
       `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
-       SELECT ?1, ?2, ?3, 'completed_in', ?4, ?5, ?7, 1
+       SELECT ?1, ?2, ?3, ?8, ?4, ?5, ?7, 1
         WHERE NOT EXISTS (
           SELECT 1 FROM events
-           WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = 'flow_completed' AND user_id = ?6)
+           WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = ?9 AND (?10 = '' OR screen_id = ?10) AND user_id = ?6)
        ON CONFLICT DO UPDATE SET users = users + 1`,
     );
     const countCampaign = this.db.prepare(
@@ -218,12 +218,13 @@ export class SqlFlowRepository implements FlowRepository {
     const retentionMs = (this.options.eventRetentionDays ?? DEFAULT_EVENT_RETENTION_DAYS) * 86_400_000;
     // Repeats inside this batch aren't stored yet when they're checked, so drop them here.
     const reached = funnelHits(batch, configs);
-    const steps = reached.map(({ timestamp: _at, took: _took, ...h }) => h);
+    const steps = reached.map(({ timestamp: _at, timed: _timed, ...h }) => h);
     const hits = new Map(steps.map(({ campaignId: _c, ...h }) => [JSON.stringify(h), h]));
-    const times = new Map<string, { placement: string; variantId: string; userId: string; took: string }>();
-    for (const { placement, variantId, userId, event, took } of reached) {
-      const key = JSON.stringify([placement, variantId, userId]);
-      if (event === 'flow_completed' && took && !times.has(key)) times.set(key, { placement, variantId, userId, took });
+    // Only the first time a step appears in this batch counts, with or without a time.
+    const firsts = new Map<string, (typeof reached)[number]>();
+    for (const hit of reached) {
+      const key = JSON.stringify([hit.placement, hit.variantId, hit.userId, hit.event, hit.screenId]);
+      if (!firsts.has(key)) firsts.set(key, hit);
     }
     const campaignHits = new Map(steps.flatMap((h) => (h.campaignId ? [[JSON.stringify(h), { ...h, campaignId: h.campaignId }] as const] : [])));
     await this.db.batch([
@@ -231,7 +232,9 @@ export class SqlFlowRepository implements FlowRepository {
         const values = [this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId];
         return [count.bind(...values), countDay.bind(...values, today)];
       }),
-      ...[...times.values()].map((t) => countTime.bind(this.workspaceId, t.placement, t.variantId, t.took, platform, t.userId, today)),
+      ...[...firsts.values()].flatMap(({ timed, ...h }) =>
+        timed ? [countTime.bind(this.workspaceId, h.placement, h.variantId, timed.range, platform, h.userId, today, timed.event, h.event, h.screenId)] : [],
+      ),
       ...[...campaignHits.values()].map((h) =>
         countCampaign.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId, h.campaignId),
       ),

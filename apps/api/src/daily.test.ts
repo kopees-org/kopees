@@ -159,6 +159,29 @@ describe.each<[string, () => Promise<FlowRepository>]>([
   });
 });
 
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('loading time (%s)', (_name, create) => {
+  const [first, second] = DEMO_FLOW.screens.map((s) => s.id) as [string, string];
+  const view = (userId: string, readyMs: unknown, patch: Record<string, unknown> = {}, screenId = first) =>
+    event(userId, 'screen_viewed', { screenId, properties: { first: true, readyMs, ...patch } });
+
+  it('counts how long each person’s first screen took, in ranges', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    await repo.recordEvents([view('a', 220), view('a', 40), view('b', 299.5), view('c', 60_000), view('d', 'fast'), view('e', -1)], 'ios');
+    // Later screens don't wait for the flow, and coming back doesn't count again.
+    await repo.recordEvents([view('a', 5, { first: false }, second), view('b', 10), event('old', 'screen_viewed', { screenId: first })], 'ios');
+    expect(await rows(repo)).toEqual([
+      '2026-03-01 loaded_in 200-300 ios 2',
+      '2026-03-01 loaded_in 5000- ios 1',
+      `2026-03-01 screen_viewed ${first} ios 6`,
+      `2026-03-01 screen_viewed ${second} ios 1`,
+    ].sort());
+  });
+});
+
 describe('daily counts from before they existed', () => {
   const old = [
     event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),
