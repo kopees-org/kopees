@@ -1,5 +1,11 @@
 # @kopees/react-native
 
+## 0.7.0
+
+### Minor Changes
+
+- 653c780: Text people type into a text field is no longer sent to analytics. The `answer_selected` event says once that the field was filled in (`{ key, typed: true }`), instead of sending the text after every keystroke. Your app still gets the full text in `onComplete`.
+
 ## 0.6.0
 
 ### Minor Changes
