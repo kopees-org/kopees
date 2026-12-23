@@ -28,6 +28,8 @@ export function upcomingImages(flow: Flow, screenId: string, mode: ColorMode, ne
       uris.add(buildImageUri(media.url, media.cacheWithNextImage === true, nextImageBaseUrl, width));
       return;
     }
+    // A photo on a card is asked for as it is.
+    if ('photo' in media && typeof media.photo === 'string') uris.add(media.photo);
     // `modes` holds the other color mode's overrides, which are already applied for this one.
     for (const [key, child] of Object.entries(value)) if (key !== 'modes') collect(child, background || key === 'backgroundMedia');
   };

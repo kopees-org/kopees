@@ -25,6 +25,13 @@ export function backgroundFillCss(fill: BackgroundFill): string {
   return fill.kind === 'radial' ? `radial-gradient(circle at 50% 25%, ${stops})` : `linear-gradient(${fill.angle}deg, ${stops})`;
 }
 
+/** The shade over a full-screen photo: light at the top, so the photo shows, and full strength at the bottom, behind the text. */
+export function mediaShadeCss(overlayOpacity: number): string {
+  if (overlayOpacity <= 0) return 'linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 100%)';
+  const full = overlayOpacity / 100;
+  return `linear-gradient(180deg, rgba(0, 0, 0, ${Math.max(0.12, full * 0.55).toFixed(2)}) 0%, rgba(0, 0, 0, ${full}) 100%)`;
+}
+
 /** The tile behind each 3D icon, from its top left to its bottom right corner. */
 export const ICON_3D_COLORS: Record<Icon3DName, { from: string; to: string; edge: string }> = {
   rocket: { from: '#4ADE80', to: '#166534', edge: '#BBF7D0' },
@@ -51,8 +58,10 @@ export function darkerAccent(accent: string): string {
 
 /** Only shapes that plain React Native views can draw, so the SDK needs no SVG library. */
 export type IllustrationShape = { opacity?: number } & (
-  | { kind: 'oval'; cx: number; cy: number; rx: number; ry: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
-  | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number; rotate?: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
+  | { kind: 'oval'; cx: number; cy: number; rx: number; ry: number; rotate?: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
+  | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number | [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number]; rotate?: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
+  /** Its tip is at `x`, `y`. It points up, before it's turned around its tip. */
+  | { kind: 'triangle'; x: number; y: number; length: number; base: number; rotate?: number; fill: ShapeColor }
   | { kind: 'line'; points: Array<[number, number]>; color: ShapeColor; width: number }
 );
 

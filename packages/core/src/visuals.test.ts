@@ -26,7 +26,7 @@ describe('built-in visuals', () => {
     expect(Object.keys(ILLUSTRATION_SHAPES).sort()).toEqual([...IllustrationNameSchema.options].sort());
     for (const [name, shapes] of Object.entries(ILLUSTRATION_SHAPES)) {
       for (const shape of shapes) {
-        const points = shape.kind === 'line' ? shape.points : shape.kind === 'rect' ? [[shape.x, shape.y]] : [[shape.cx, Math.min(shape.cy, shape.cy - shape.ry)]];
+        const points = shape.kind === 'line' ? shape.points : shape.kind !== 'oval' ? [[shape.x, shape.y]] : [[shape.cx, Math.min(shape.cy, shape.cy - shape.ry)]];
         for (const [x, y] of points) {
           expect(x! >= 0 && x! <= ILLUSTRATION_WIDTH && y! >= 0 && y! <= ILLUSTRATION_HEIGHT, `${name} ${JSON.stringify(shape)}`).toBe(true);
         }

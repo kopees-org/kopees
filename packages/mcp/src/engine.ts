@@ -1,5 +1,6 @@
 import {
   BackgroundFillSchema,
+  BackStyleSchema,
   BlockSchema,
   COMPLETE_TARGET,
   ColorModeSchema,
@@ -8,8 +9,11 @@ import {
   EffectKindSchema,
   ElementLayoutSchema,
   FlowSchema,
+  FontStyleSchema,
   ScreenAnimationSchema,
   ScreenBackgroundMediaSchema,
+  ScreenDecorSchema,
+  STICKER_NAMES,
   TransitionRuleSchema,
   advanceSession,
   applyBlockDiffToMode,
@@ -38,6 +42,7 @@ import {
   DEFAULT_CTA_STYLE,
   DEFAULT_ELEMENT_LAYOUT,
   ELEMENT_CATALOG_LIST,
+  LEGACY_THEME_PRESET_IDS,
   MCP_THEME_PRESETS,
   SCREEN_TEMPLATE_LIST,
   assertSafeMediaUrl,
@@ -51,6 +56,7 @@ import {
   type ScreenTemplateKind,
   type ThemePresetId,
 } from './catalog.js';
+import { FLOW_TEMPLATE_KEYS } from './templates.js';
 import type {
   AgentActivityEntry,
   CampaignsAdapter,
@@ -110,16 +116,25 @@ const ElementKindEnum = z.enum([
 ]);
 
 const ThemePresetEnum = z.enum([
-  'framer_dark',
-  'framer_spotlight',
+  'midnight',
+  'spotlight',
   'forest_slate',
   'soft_daylight',
   'graphite_studio',
   'emerald_aurora',
+  ...(Object.keys(LEGACY_THEME_PRESET_IDS) as ['framer_dark', 'framer_spotlight']), // old names, accepted but not advertised
 ]);
 
 const SharesInput = z.record(z.string(), z.number().int().min(0).max(100));
-const FlowTemplateEnum = z.enum(['demo', 'blank', 'saas_sprint', 'wellness_ai', 'creator_pro']);
+const FlowTemplateEnum = z.enum([
+  'demo',
+  'blank',
+  ...FLOW_TEMPLATE_KEYS,
+  // Older templates, accepted but not advertised.
+  'saas_sprint',
+  'wellness_ai',
+  'creator_pro',
+]);
 
 function formatZodError(err: z.ZodError): string {
   return err.issues
@@ -588,12 +603,12 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'flow',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Replace the draft workspace with a curated multi-screen onboarding template (demo, blank, saas_sprint, wellness_ai, creator_pro). Fully undoable.',
+      'Replace the draft workspace with a complete onboarding flow, in light and dark: nutrition, fitness, sleep, finance, language, habits, recipes, dating, journal, saas. Or use demo, or blank. Fully undoable.',
     inputSchema: z.object({
       template: FlowTemplateEnum.describe('Curated flow template identifier'),
       openInStudio: z.boolean().optional().default(true).describe('Focus Studio on the template entry screen'),
     }),
-    exampleArgs: { template: 'creator_pro', openInStudio: true },
+    exampleArgs: { template: 'nutrition', openInStudio: true },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     handler: async (args, adapter, actor) => {
       const { placement, variantId } = (await adapter.getSnapshot()).flow;
@@ -835,7 +850,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill, full-screen backgroundMedia, or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
+      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill and inkColor, decor (a pattern plus stickers that float, fall or rise), full-screen backgroundMedia, or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('ID of the screen to edit'),
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" mode to edit mode-specific overrides'),
@@ -854,6 +869,12 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       backgroundMedia: ScreenBackgroundMediaSchema.nullable()
         .optional()
         .describe('Full-screen background photo/illustration/Lottie with scrim & blur, or null to clear'),
+      inkColor: HexColorInput.nullable()
+        .optional()
+        .describe('Color of text that is not on a card, for a screen with its own backgroundFill. null inherits the theme'),
+      decor: ScreenDecorSchema.nullable()
+        .optional()
+        .describe(`Pattern and stickers around the content; replaces the whole decor, null clears it. x and y are percents of the screen. A sticker is an emoji, an https image or one of: ${STICKER_NAMES.join(', ')}`),
       canvasPos: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
     }),
     exampleArgs: {
@@ -892,6 +913,14 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
             validateSafeMedia(args.backgroundMedia.media);
             next.backgroundMedia = args.backgroundMedia;
           }
+        }
+        if (args.inkColor !== undefined) {
+          if (args.inkColor === null) delete next.inkColor;
+          else next.inkColor = args.inkColor;
+        }
+        if (args.decor !== undefined) {
+          if (args.decor === null) delete next.decor;
+          else next.decor = args.decor;
         }
         if (args.canvasPos !== undefined) {
           if (args.canvasPos === null) delete next.canvasPos;
@@ -1438,16 +1467,16 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Apply one of the 6 curated Kopees visual themes: framer_dark, framer_spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora. Optionally pass colorMode ("light" or "dark") to target Light or Dark Mode theme specifically.',
+      'Apply one of the 6 curated Kopees visual themes: midnight, spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora. Optionally pass colorMode ("light" or "dark") to target Light or Dark Mode theme specifically.',
     inputSchema: z.object({
       preset: ThemePresetEnum.describe('Curated theme preset ID'),
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" theme slot to update'),
     }),
-    exampleArgs: { preset: 'framer_spotlight' },
+    exampleArgs: { preset: 'spotlight' },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     handler: async (args, adapter, actor) => {
       const snap = await adapter.getSnapshot();
-      const found = MCP_THEME_PRESETS.find((p) => p.id === (args.preset as ThemePresetId));
+      const found = MCP_THEME_PRESETS.find((p) => p.id === (LEGACY_THEME_PRESET_IDS[args.preset] ?? args.preset));
       if (!found) throw new Error(`Unknown theme preset "${args.preset}"`);
       const targetMode: ColorMode | undefined = args.colorMode;
       const candidateFlow = targetMode
@@ -1493,7 +1522,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
+      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), font (lettering of headings and buttons: system, rounded, serif, condensed, mono), backStyle (the back button: text, chevron, round), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
     inputSchema: z.object({
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" theme slot to update'),
       background: HexColorInput.optional(),
@@ -1507,6 +1536,8 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       accent: HexColorInput.optional(),
       radius: z.number().min(0).max(32).optional(),
       cardEffect: EffectKindSchema.optional(),
+      font: FontStyleSchema.optional(),
+      backStyle: BackStyleSchema.optional().describe('The back button: the word "Back", a chevron, or a chevron on a round button.'),
     }),
     exampleArgs: {
       primary: '#FFFFFF',

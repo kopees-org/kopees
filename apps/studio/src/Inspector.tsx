@@ -3,6 +3,7 @@ import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
 import type { SavedColorStyle } from './shell/colorMath';
 import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
 import { FigSection } from './shell/FigSection';
+import { BlockLookFields, DecorFields, LookColors } from './LookFields';
 import { collectColorAssets } from './shell/flowAssets';
 import { collectSelectionColors, replaceSelectionColor } from './shell/selectionColors';
 import {
@@ -14,6 +15,7 @@ import {
   resolveFlowTheme,
   resolveScreenForMode,
   type BackgroundFill,
+  type BackStyle,
   type Block,
   type BlockSlot,
   type ColorMode,
@@ -27,6 +29,7 @@ import {
   type ElementLoopAnimation,
   type ElementTapEffect,
   type Flow,
+  type FontStyle,
   type FontWeight,
   type GradientStop,
   type Screen,
@@ -345,7 +348,7 @@ const DEFAULT_CTA: CtaStyle = {
 
 const THEME_PRESETS: Array<{ name: string; modeHint: ColorMode; theme: Theme }> = [
   {
-    name: 'Framer Dark',
+    name: 'Midnight',
     modeHint: 'dark',
     theme: {
       background: '#090909',
@@ -363,7 +366,7 @@ const THEME_PRESETS: Array<{ name: string; modeHint: ColorMode; theme: Theme }> 
     },
   },
   {
-    name: 'Framer Light',
+    name: 'Clear Light',
     modeHint: 'light',
     theme: {
       background: '#FFFFFF',
@@ -381,7 +384,7 @@ const THEME_PRESETS: Array<{ name: string; modeHint: ColorMode; theme: Theme }> 
     },
   },
   {
-    name: 'Framer Spotlight',
+    name: 'Spotlight',
     modeHint: 'dark',
     theme: {
       background: '#090909',
@@ -1189,6 +1192,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
   }
 
   return (
+    <LookColors value={{ flowColors: activeFlowColors, savedStyles: savedColorStyles, onSaveStyle: onSaveColorStyle, onDeleteStyle: onDeleteColorStyle }}>
     <aside className="pane right-pane" aria-label="Design Inspector">
       {tabStrip}
 
@@ -1919,6 +1923,20 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     </div>
                   </>
                 )}
+              </FigSection>
+            )}
+
+            {selection.kind === 'frame' && (
+              <FigSection id="stickers-and-pattern" title={<>Stickers &amp; Pattern</>} empty={!screen.decor && !screen.inkColor} addLabel="Add stickers or a pattern">
+                <DecorFields
+                  decor={screen.decor}
+                  inkColor={screen.inkColor}
+                  textColor={activeTheme.textPrimary}
+                  surface={activeTheme.surface}
+                  onChange={(decor) => onUpdateScreen((s) => ({ ...s, decor }))}
+                  onInkChange={(inkColor) => onUpdateScreen((s) => ({ ...s, inkColor }))}
+                  tag={renderModeTag}
+                />
               </FigSection>
             )}
 
@@ -4531,6 +4549,8 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     </div>
                   </>
                 )}
+
+                <BlockLookFields block={selectedBlock} onEdit={updateSelectedBlock} tag={renderModeTag} />
               </FigSection>
             )}
 
@@ -5213,6 +5233,34 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
               ))}
 
               <div className="field">
+                <label htmlFor="tok-font">Lettering of headings and buttons</label>
+                <select
+                  id="tok-font"
+                  value={themeTabTheme.font ?? 'system'}
+                  onChange={(e) => onUpdateTheme((t) => ({ ...t, font: e.target.value === 'system' ? undefined : (e.target.value as FontStyle) }))}
+                >
+                  <option value="system">Standard</option>
+                  <option value="rounded">Rounded</option>
+                  <option value="serif">Serif</option>
+                  <option value="condensed">Condensed</option>
+                  <option value="mono">Typewriter</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="tok-back">Back button</label>
+                <select
+                  id="tok-back"
+                  value={themeTabTheme.backStyle ?? 'text'}
+                  onChange={(e) => onUpdateTheme((t) => ({ ...t, backStyle: e.target.value === 'text' ? undefined : (e.target.value as BackStyle) }))}
+                >
+                  <option value="text">The word “Back”</option>
+                  <option value="chevron">Chevron</option>
+                  <option value="round">Chevron on a round button</option>
+                </select>
+              </div>
+
+              <div className="field">
                 <label htmlFor="tok-rad">
                   Global Radius (<span className="tabular">{themeTabTheme.radius} px</span>)
                 </label>
@@ -5308,5 +5356,6 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
         )}
       </div>
     </aside>
+    </LookColors>
   );
 }

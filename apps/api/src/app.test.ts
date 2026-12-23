@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_FLOW } from '@kopees/core';
+import { BlockSchema, DEMO_FLOW } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { InMemoryFlowRepository } from './store.js';
 import { LiveWorkspaceService } from './workspace.js';
@@ -63,6 +63,17 @@ describe('@kopees/api', () => {
     expect(brokenRes.status).toBe(400);
     const brokenJson = (await brokenRes.json()) as { graphIssues?: Array<{ code: string }> };
     expect(brokenJson.graphIssues?.some((i) => i.code === 'disconnected_screen')).toBe(true);
+
+    // A template's sample reviews can't go live
+    const sampleFlow = structuredClone(DEMO_FLOW);
+    sampleFlow.screens[0]!.blocks.push(BlockSchema.parse({ id: 'reviews', type: 'social_proof', sample: true, testimonials: [{ author: 'Sample: Mia', quote: 'Lovely.' }] }));
+    const sampleRes = await app.request('/v1/studio/placements/main_onboarding/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': 'test_secret' },
+      body: JSON.stringify(sampleFlow),
+    });
+    expect(sampleRes.status).toBe(400);
+    expect(((await sampleRes.json()) as { graphIssues?: Array<{ code: string }> }).graphIssues?.map((i) => i.code)).toEqual(['sample_reviews']);
   });
 
   it('ingests analytics events and computes funnel metrics', async () => {

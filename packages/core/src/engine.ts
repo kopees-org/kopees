@@ -1,3 +1,4 @@
+import { pickerValue } from './picker.js';
 import { SPLIT_PLATFORMS, type Block, type Condition, type ExperimentVariant, type Flow, type PlacementConfig, type PlatformWeights, type Screen } from './schema.js';
 
 export type AnswerValue = string | string[] | number | boolean | undefined;
@@ -27,7 +28,8 @@ export interface FlowGraphIssue {
     | 'unreachable_screen'
     | 'no_completion_path'
     | 'dead_end_screen'
-    | 'missing_target';
+    | 'missing_target'
+    | 'sample_reviews';
   screenId?: string;
   screenName?: string;
   message: string;
@@ -125,6 +127,16 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
     }
 
     outgoingMap.set(screen.id, validTargets);
+  }
+
+  for (const screen of flow.screens) {
+    if (!screen.blocks.some((b) => b.type === 'social_proof' && b.sample)) continue;
+    issues.push({
+      code: 'sample_reviews',
+      screenId: screen.id,
+      screenName: screen.name,
+      message: `“${screen.name}” still has the template’s made-up reviews. Put in real ones and mark them as real, or remove the screen.`,
+    });
   }
 
   // Forward BFS from entryScreenId -> detect unreachable / orphan screens
@@ -386,7 +398,8 @@ export function isBlockValid(block: Block, answers: AnswerMap): boolean {
     return true;
   }
   if (block.type === 'text_input') {
-    if (!block.required) return true;
+    // A picker always points at a number.
+    if (!block.required || block.picker) return true;
     const value = answers[block.answerKey];
     return typeof value === 'string' && value.trim().length > 0;
   }
@@ -421,13 +434,24 @@ export function resolveNextScreenId(
   return nextScreen ? nextScreen.id : COMPLETE_TARGET;
 }
 
-export function advanceSession(flow: Flow, state: FlowSessionState): FlowSessionState {
-  if (state.completed) return state;
-
-  const currentScreen = getScreenById(flow, state.currentScreenId);
-  if (!currentScreen) {
-    return { ...state, completed: true };
+/** The answers, with the number a picker shows for each one the person left as it was. */
+function withPickedNumbers(screen: Screen, answers: AnswerMap): AnswerMap {
+  const picked: AnswerMap = {};
+  for (const block of screen.blocks) {
+    if (block.type !== 'text_input' || !block.picker || typeof answers[block.answerKey] === 'number') continue;
+    picked[block.answerKey] = pickerValue(block.picker, undefined);
   }
+  return Object.keys(picked).length > 0 ? { ...answers, ...picked } : answers;
+}
+
+export function advanceSession(flow: Flow, before: FlowSessionState): FlowSessionState {
+  if (before.completed) return before;
+
+  const currentScreen = getScreenById(flow, before.currentScreenId);
+  if (!currentScreen) {
+    return { ...before, completed: true };
+  }
+  const state = { ...before, answers: withPickedNumbers(currentScreen, before.answers) };
 
   const target = resolveNextScreenId(flow, currentScreen, state.answers, state.attributes);
   if (target === COMPLETE_TARGET || !getScreenById(flow, target)) {

@@ -1,4 +1,8 @@
+import { createContext } from 'react';
 import type { ScreenAnimation } from '@kopees/core';
+
+/** Whether the phone's "reduce motion" setting is on. */
+export const ReduceMotionContext = createContext(false);
 
 /** Where a screen starts before it moves into place. */
 export interface ScreenStart {
@@ -13,9 +17,9 @@ export function screenStart(transition: ScreenAnimation['transition'], reduceMot
   if (transition === 'none') return null;
   const still: ScreenStart = { opacity: 0, translateX: 0, translateY: 0, scale: 1 };
   if (reduceMotion) return still;
-  if (transition === 'slide_left') return { ...still, translateX: 28 };
-  if (transition === 'slide_up') return { ...still, translateY: 24 };
-  if (transition === 'scale') return { ...still, scale: 0.94 };
+  if (transition === 'slide_left') return { ...still, translateX: 14 };
+  if (transition === 'slide_up') return { ...still, translateY: 12 };
+  if (transition === 'scale') return { ...still, scale: 0.97 };
   return still;
 }
 

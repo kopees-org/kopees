@@ -67,7 +67,7 @@
 @keyframes enterSlideLeft {
   from {
     opacity: 0;
-    transform: translateX(26px);
+    transform: translateX(14px);
   }
   to {
     opacity: 1;
@@ -78,7 +78,7 @@
 @keyframes enterSlideUp {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -98,7 +98,7 @@
 @keyframes enterScale {
   from {
     opacity: 0;
-    transform: scale(0.93);
+    transform: scale(0.97);
   }
   to {
     opacity: 1;
@@ -228,6 +228,10 @@
   padding: 6px 4px;
   border-radius: 6px;
 }
+
+.back-mark { display: flex; align-items: center; width: 24px; height: 34px; }
+.back-mark::before { content: ''; width: 9px; height: 9px; margin-left: 4px; border: solid currentColor; border-width: 0 0 2.4px 2.4px; transform: rotate(45deg); }
+.back-mark.is-round { justify-content: center; width: 34px; border-radius: 50%; }
 
 .phone-progress-track {
   flex: 1;

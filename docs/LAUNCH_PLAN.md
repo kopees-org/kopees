@@ -31,7 +31,7 @@ Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **Phase 5:** original templates. First, phones draw the same gradients and illustrations as Studio.
+2. **Phase 5:** ten original templates are built. Left: the maintainer's design review.
 3. **Phase 5b, then Phase 6.**
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
@@ -52,7 +52,7 @@ Working notes for a new session:
 | **2b** | **Studio UX v2** | **🟡 Built and deployed: U.1–U.11, F.1–F.4 (many flows), C.1–C.4 (campaigns) and N.1–N.6 (navigation, audiences, Overview). Open: turning on invite emails, and the follow-ups in Deliverable 11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
-| 5 | Original, launch-quality templates | Planned |
+| 5 | Original, launch-quality templates | 🟡 Built; the maintainer's design review is next |
 | 5b | Analytics storage at scale | Planned (before Phase 6) |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
@@ -80,6 +80,8 @@ Working notes for a new session:
 | 2026-12-20 | kopees.com is **multi-tenant**: OAuth sign-in, a workspace per team, secret and publishable API keys, D1 as the system of record, and a Durable Object per workspace. Self-hosting stays single-workspace and zero-config. |
 | 2026-12-20 | AI agent: a **hosted Claude key with per-workspace daily limits**. Self-hosters bring their own `ANTHROPIC_API_KEY`, and the agent is hidden without one. |
 | 2026-12-20 | Studio: a new shell in the style of Figma and Framer, with existing features ported into it. |
+| 2026-12-23 | Templates: calm motion (few moving stickers, a short and slow slide), real photos in some, and a chevron as a choice for the back button. |
+| 2026-12-23 | Templates have to look bold and different from each other: stickers, moving slides, reviews and pickers for height and weight. Made-up reviews are allowed in a template, but such a flow can't be published until they are replaced. |
 | 2026-12-20 | Templates must be original: remove brand-named templates (trademark risk). |
 | 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. |
 | 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
@@ -293,9 +295,11 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 ## Phase 5: Original, launch-quality templates
 
 - **What:** replace the templates named after real apps with about 10 original category templates: nutrition, fitness, meditation and sleep, finance, language learning, habits and productivity, recipes, dating, journaling, and SaaS activation. Each gets an original name, copy and color system.
-- **What each shows off:** quizzes, personalization, a loader, social proof, permission prompts, a plan-ready finish, and tasteful motion. No paywalls.
-- **Assets:** licensed or self-made illustrations, self-hosted, served as AVIF/WebP.
-- **Where they live:** in `packages/mcp/src/catalog.ts`, so MCP and Studio share one source. Rename the theme presets that carry third-party names.
+- **What they show off:** quizzes, personalization, a loader, permission prompts, a plan-ready finish, and tasteful motion. No paywalls.
+- **Look:** each has its own colors, lettering, backgrounds and way of asking. Drawn stickers float, fall or rise, cards slide past, and numbers are picked on a ruler or slider.
+- **Reviews:** eight have a screen with sample reviews. They are marked `sample`, and a flow that has any can't be published from Studio, the API or MCP.
+- **Assets:** 64 stickers drawn from simple shapes in `packages/core/src/stickers.ts`, so most screens need no hosted files. Seven templates also show free photos from Unsplash (`PHOTOS` in `templates.ts`), loaded from its servers and meant to be replaced.
+- **Where they live:** in `packages/mcp/src/templates.ts`, so MCP and Studio share one source. The theme presets with third-party names are renamed; MCP still accepts the old ids.
 - **Verification:** `templates.test.ts` validates every template, each one renders in the Expo demo, and the maintainer reviews them for design.
 
 ## Phase 5b: Analytics storage at scale

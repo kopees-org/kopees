@@ -9,6 +9,7 @@ import {
   createKopeesMcpServer,
   executeMcpTool,
 } from './index.js';
+import { FLOW_TEMPLATE_KEYS } from './templates.js';
 
 describe('@kopees/mcp safe action engine', () => {
   it('reports the version from package.json (scripts/sync-sdk-version.mjs keeps them equal)', () => {
@@ -30,7 +31,7 @@ describe('@kopees/mcp safe action engine', () => {
     expect(overview.ok).toBe(true);
 
     // 2. Apply Theme Preset + Update Tokens + Set Radial Gradient
-    const presetRes = await executeMcpTool('apply_theme_preset', { preset: 'framer_spotlight' }, adapter);
+    const presetRes = await executeMcpTool('apply_theme_preset', { preset: 'spotlight' }, adapter);
     expect(presetRes.ok).toBe(true);
     expect(presetRes.flow?.theme.accent).toBe('#0099FF');
 
@@ -467,5 +468,52 @@ describe('@kopees/mcp safe action engine', () => {
     expect(updatedLayout.animation?.entrance).toBe('pop');
     expect(updatedLayout.animation?.loop).toBe('wiggle');
     expect(updatedLayout.animation?.tapEffect).toBe('bounce');
+  });
+
+  it('loads every listed flow template into the open flow, without moving it to another placement', async () => {
+    for (const key of FLOW_TEMPLATE_KEYS) {
+      const adapter = new InMemoryWorkspaceAdapter();
+      const before = (await adapter.getSnapshot()).flow;
+      const res = await executeMcpTool('load_flow_template', { template: key }, adapter);
+      expect(res.ok, key).toBe(true);
+      expect(res.flow?.id).toBe(`tpl_${key}`);
+      expect(res.flow?.placement).toBe(before.placement);
+    }
+  });
+
+  it('sets stickers, a pattern, text color and lettering, and clears them again', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    const screenId = (await adapter.getSnapshot()).flow.screens[0]!.id;
+    const look = {
+      inkColor: '#1E2A0A',
+      decor: { pattern: 'sunburst', patternColor: '#FFFFFF', motion: 'fall', items: [{ id: 'a', sticker: 'avocado', x: 20, y: 10, size: 80 }] },
+    };
+    const set = await executeMcpTool('update_screen', { screenId, ...look }, adapter);
+    expect(set.ok).toBe(true);
+    expect(set.flow?.screens[0]).toMatchObject(look);
+    const cleared = await executeMcpTool('update_screen', { screenId, inkColor: null, decor: null }, adapter);
+    expect(cleared.flow?.screens[0]?.decor).toBeUndefined();
+    expect(cleared.flow?.screens[0]?.inkColor).toBeUndefined();
+    expect((await executeMcpTool('update_theme_tokens', { font: 'serif' }, adapter)).flow?.theme.font).toBe('serif');
+    expect((await executeMcpTool('update_screen', { screenId, decor: { pattern: 'plaid' } }, adapter)).ok).toBe(false);
+  });
+
+  it('will not publish a template with sample reviews', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    await executeMcpTool('load_flow_template', { template: 'nutrition' }, adapter);
+    const res = await executeMcpTool('publish_flow_ota', { confirm: true }, adapter);
+    expect(res.ok).toBe(false);
+    expect(JSON.stringify(res)).toMatch(/made-up reviews/);
+  });
+
+  it('still accepts the old theme and template names', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    for (const [old, now] of [['framer_dark', 'midnight'], ['framer_spotlight', 'spotlight']]) {
+      const res = await executeMcpTool('apply_theme_preset', { preset: old }, adapter);
+      expect(res.data).toMatchObject({ preset: now });
+    }
+    for (const template of ['demo', 'blank', 'saas_sprint', 'wellness_ai', 'creator_pro']) {
+      expect((await executeMcpTool('load_flow_template', { template }, adapter)).ok, template).toBe(true);
+    }
   });
 });

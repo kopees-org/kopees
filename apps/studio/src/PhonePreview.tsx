@@ -6,9 +6,13 @@ import {
   getFlowProgress,
   getScreenById,
   goBackSession,
+  mediaShadeCss,
   inferThemeMode,
   interpolateCopy,
   optionLabelsOf,
+  readableOn,
+  stickerKind,
+  STICKERS,
   isScreenValid,
   resolveFlowTheme,
   resolveScreenForMode,
@@ -21,6 +25,7 @@ import {
   type ElementAnimation,
   type ElementAnimationEasing,
   type Flow,
+  type QuizOption,
   type FlowSessionState,
   type Theme,
 } from '@kopees/core';
@@ -34,6 +39,7 @@ import {
   type SafeAreaBounds,
 } from './shell/dragSnap';
 import { VectorIcon } from './VectorIcons';
+import { DecorLayer, FONT_STACKS, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
 import { MediaRenderer } from './VisualAssets';
 
 export type SelectionTarget =
@@ -278,6 +284,11 @@ export function PhonePreview({
     }
   };
 
+  const ink = screen.inkColor;
+  const quietInk = ink ? seeThrough(ink, 84) : theme.textSecondary;
+  const decor = screen.decor;
+  const layer = { width: device.width, height: device.height, theme, live: interactive };
+  const headingFont = FONT_STACKS[theme.font ?? 'system'];
   const screenBg = buildThemeBackground(theme, screen.backgroundFill ?? theme.backgroundFill);
 
   const modePillPrefix =
@@ -289,7 +300,7 @@ export function PhonePreview({
 
   const canContinue = !interactive || isScreenValid(screen, session.answers);
 
-  const setAnswer = (key: string, value: string | string[] | boolean) => {
+  const setAnswer = (key: string, value: string | string[] | number | boolean) => {
     if (!interactive) return;
     setSession((prev) => ({
       ...prev,
@@ -707,7 +718,8 @@ export function PhonePreview({
           style={{
             borderRadius: device.screenRadius,
             background: screenBg,
-            color: theme.textPrimary,
+            color: ink ?? theme.textPrimary,
+            ...(headingFont ? { ['--phone-heading-font' as string]: headingFont } : null),
           }}
           onClick={(e) => selectZone(e, { kind: 'frame' })}
         >
@@ -740,10 +752,15 @@ export function PhonePreview({
               <div
                 className="phone-bg-scrim"
                 style={{
-                  background: `linear-gradient(180deg, rgba(0,0,0,${Math.max(0.12, (screen.backgroundMedia.overlayOpacity / 100) * 0.55)}) 0%, rgba(0,0,0,${screen.backgroundMedia.overlayOpacity / 100}) 100%)`,
+                  background: mediaShadeCss(screen.backgroundMedia.overlayOpacity),
                 }}
               />
             </div>
+          )}
+
+          {decor && decor.pattern !== 'none' && <DecorLayer key={`pattern-${screen.id}`} part="pattern" decor={decor} {...layer} />}
+          {decor && decor.items.length > 0 && !(interactive && session.completed) && (
+            <DecorLayer key={`decor-${screen.id}-${animationReplayKey}`} part="stickers" decor={decor} {...layer} />
           )}
 
           {/* OS Status Bar */}
@@ -810,7 +827,7 @@ export function PhonePreview({
                       type="button"
                       className="phone-ghost-btn"
                       aria-label="Back"
-                      style={{ color: theme.textSecondary }}
+                      style={{ color: quietInk }}
                       onClick={(e) => {
                         if (canDirectSelect) {
                           selectZone(e, { kind: 'header' });
@@ -819,7 +836,14 @@ export function PhonePreview({
                         handleBack();
                       }}
                     >
-                      {device.platform === 'ios' ? '‹ Back' : '←'}
+                      {theme.backStyle === 'chevron' || theme.backStyle === 'round' ? (
+                        <span
+                          className={`back-mark ${theme.backStyle === 'round' ? 'is-round' : ''}`}
+                          style={{ color: ink ?? theme.textPrimary, backgroundColor: theme.backStyle === 'round' ? (ink ? seeThrough(ink, 20) : theme.surface) : undefined }}
+                        />
+                      ) : (
+                        'Back'
+                      )}
                     </button>
                   )}
                   {headerLeftBlocks.map((block) => (
@@ -830,6 +854,7 @@ export function PhonePreview({
                       screenReplayBase={screenReplayBase}
                       colorMode={activeColorMode}
                       theme={theme}
+                      ink={ink}
                       answers={session.answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
@@ -872,6 +897,7 @@ export function PhonePreview({
                         screenReplayBase={screenReplayBase}
                         colorMode={activeColorMode}
                         theme={theme}
+                        ink={ink}
                         answers={session.answers}
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
@@ -905,7 +931,7 @@ export function PhonePreview({
                   ) : screen.showProgress ? (
                     <div
                       className="phone-progress-track"
-                      style={{ backgroundColor: theme.surface }}
+                      style={{ backgroundColor: ink ? seeThrough(ink, 20) : theme.surface }}
                       role="progressbar"
                       aria-valuemin={0}
                       aria-valuemax={100}
@@ -916,7 +942,7 @@ export function PhonePreview({
                         className="phone-progress-fill"
                         style={{
                           width: `${Math.round(progress * 100)}%`,
-                          backgroundColor: theme.primary,
+                          backgroundColor: ink ?? theme.primary,
                         }}
                       />
                     </div>
@@ -932,6 +958,7 @@ export function PhonePreview({
                       screenReplayBase={screenReplayBase}
                       colorMode={activeColorMode}
                       theme={theme}
+                      ink={ink}
                       answers={session.answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
@@ -966,7 +993,7 @@ export function PhonePreview({
                     <button
                       type="button"
                       className="phone-ghost-btn"
-                      style={{ color: theme.textSecondary }}
+                      style={{ color: quietInk }}
                       onClick={(e) => {
                         if (canDirectSelect) {
                           selectZone(e, { kind: 'header' });
@@ -1005,6 +1032,7 @@ export function PhonePreview({
                       screenReplayBase={screenReplayBase}
                       colorMode={activeColorMode}
                       theme={theme}
+                      ink={ink}
                       answers={session.answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
@@ -1048,6 +1076,7 @@ export function PhonePreview({
                         screenReplayBase={screenReplayBase}
                         colorMode={activeColorMode}
                         theme={theme}
+                        ink={ink}
                         answers={session.answers}
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
@@ -1206,6 +1235,7 @@ function PreviewBlock({
   screenReplayBase,
   colorMode,
   theme,
+  ink,
   answers,
   interactive,
   canDirectSelect,
@@ -1228,6 +1258,8 @@ function PreviewBlock({
   screenReplayBase: string;
   colorMode: ColorMode;
   theme: Theme;
+  /** The screen's color for text that isn't on a card. */
+  ink?: string;
   answers: AnswerMap;
   interactive: boolean;
   canDirectSelect: boolean;
@@ -1241,7 +1273,7 @@ function PreviewBlock({
   onCancelDrag: (e: React.PointerEvent) => void;
   onKeyDown: (e: React.KeyboardEvent) => void;
   t: (s: string) => string;
-  onSetAnswer: (key: string, val: string | string[] | boolean) => void;
+  onSetAnswer: (key: string, val: string | string[] | number | boolean) => void;
   onNext: (override?: AnswerMap) => void;
   onTriggerAction: (action: ElementAction, opts?: { url?: string }) => void;
 }) {
@@ -1343,23 +1375,70 @@ function PreviewBlock({
   const elText = layout?.textColor ?? theme.textPrimary;
   const elAccent = layout?.accentColor ?? theme.accent;
 
+  // Text that lies on the screen itself, not on a card.
+  const openText = layout?.textColor ?? ink ?? theme.textPrimary;
+  const openMuted = ink ? seeThrough(ink, 84) : theme.textSecondary;
+  // The theme's accent may not show on a screen with its own color.
+  const markColor = layout?.accentColor ?? ink ?? theme.accent;
+  const openTrack = ink ? seeThrough(ink, 20) : cardSurface;
+  const look = { theme, surface: cardSurface, border: cardBorder, text: elText, radius: layout?.cornerRadius ?? theme.radius, t };
+
+  /** A quiz option as a tile with a big picture, or as a small pill. */
+  const optionTile = (option: QuizOption, display: 'tiles' | 'chips', active: boolean, role: 'radio' | 'checkbox', pick: () => void) => {
+    const chip = display === 'chips';
+    const art = option.sticker ?? option.emoji;
+    return (
+      <button
+        key={option.id}
+        type="button"
+        role={role}
+        aria-checked={active}
+        className={chip ? 'blk-chip' : 'blk-tile'}
+        style={{
+          backgroundColor: active ? theme.surfaceActive : cardSurface,
+          borderColor: active ? theme.primary : cardBorder,
+          borderRadius: chip ? undefined : look.radius + 4,
+          color: elText,
+        }}
+        onClick={(e) => (canDirectSelect ? onSelect(e) : pick())}
+      >
+        {art && <Sticker sticker={art} size={chip ? 24 : 92} outline={!chip && Boolean(option.sticker)} />}
+        <span className="blk-opt-label">{t(option.label)}</span>
+        {option.subtitle && !chip && <span className="blk-opt-sub" style={{ color: theme.textSecondary }}>{t(option.subtitle)}</span>}
+        {active && !chip && <span className="blk-tile-check" aria-hidden="true" style={{ backgroundColor: theme.primary, color: theme.primaryText }}>✓</span>}
+      </button>
+    );
+  };
+
   const inner = (() => {
     switch (block.type) {
-      case 'heading':
+      case 'heading': {
+        const text = t(block.text);
+        const from = block.highlight ? text.indexOf(block.highlight) : -1;
+        const marker = block.highlightColor ?? theme.accent;
         return (
           <h2
             className="blk-atomic-heading"
             style={{
-              fontSize: `${block.fontSize}px`,
+              fontSize: `${block.displaySize ?? block.fontSize}px`,
               fontWeight: Number(block.fontWeight),
               textAlign: block.align,
-              color: block.textColor ?? elText,
+              color: block.textColor ?? openText,
               lineHeight: block.lineHeight,
             }}
           >
-            {t(block.text)}
+            {block.highlight && from >= 0 ? (
+              <>
+                {text.slice(0, from)}
+                <mark style={{ ['--marker' as string]: marker, ['--marker-text' as string]: readableOn(marker) }}>{block.highlight}</mark>
+                {text.slice(from + block.highlight.length)}
+              </>
+            ) : (
+              text
+            )}
           </h2>
         );
+      }
 
       case 'subtext':
         return (
@@ -1369,7 +1448,7 @@ function PreviewBlock({
               fontSize: `${block.fontSize}px`,
               fontWeight: Number(block.fontWeight),
               textAlign: block.align,
-              color: block.textColor ?? layout?.textColor ?? theme.textSecondary,
+              color: block.textColor ?? layout?.textColor ?? openMuted,
               lineHeight: block.lineHeight,
             }}
           >
@@ -1417,7 +1496,13 @@ function PreviewBlock({
                     : 'center',
             }}
           >
-            <MediaRenderer media={block.media} theme={theme} />
+            <PhoneFrame on={block.frame === 'phone'}>
+              {block.sticker && stickerKind(block.sticker, STICKERS) !== 'none' ? (
+                <Sticker sticker={block.sticker} size={block.stickerSize ?? 200} />
+              ) : (
+                <MediaRenderer media={block.media} theme={theme} />
+              )}
+            </PhoneFrame>
           </div>
         );
 
@@ -1736,11 +1821,11 @@ function PreviewBlock({
                 </div>
               )
             )}
-            <h2 className="blk-title" style={{ color: elText }}>
+            <h2 className="blk-title" style={{ color: openText }}>
               {t(block.title)}
             </h2>
             {block.subtitle && (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.subtitle)}
               </p>
             )}
@@ -1749,21 +1834,27 @@ function PreviewBlock({
 
       case 'quiz_single': {
         const selected = answers[block.answerKey];
+        const display = block.display ?? 'list';
         return (
           <div className="blk-stack">
             {block.question ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.question)}
               </h2>
             ) : null}
             {block.subtitle ? (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.subtitle)}
               </p>
             ) : null}
-            <div className="blk-options" role="radiogroup" aria-label={block.question || 'Quiz options'}>
+            <div className={`blk-options ${display === 'list' ? '' : `is-${display}`}`} role="radiogroup" aria-label={block.question || 'Quiz options'}>
               {block.options.map((opt) => {
                 const active = selected === opt.id;
+                const pick = () => {
+                  onSetAnswer(block.answerKey, opt.id);
+                  if (interactive && block.autoAdvance) onNext({ ...answers, [block.answerKey]: opt.id });
+                };
+                if (display !== 'list') return optionTile(opt, display, active, 'radio', pick);
                 return (
                   <button
                     key={opt.id}
@@ -1775,10 +1866,7 @@ function PreviewBlock({
                         onSelect(e);
                         return;
                       }
-                      onSetAnswer(block.answerKey, opt.id);
-                      if (interactive && block.autoAdvance) {
-                        onNext({ ...answers, [block.answerKey]: opt.id });
-                      }
+                      pick();
                     }}
                     className="blk-option"
                     style={{
@@ -1789,7 +1877,7 @@ function PreviewBlock({
                       ...cardFx,
                     }}
                   >
-                    {opt.emoji && (
+                    {opt.sticker ? <Sticker sticker={opt.sticker} size={36} /> : opt.emoji && (
                       <span className="blk-opt-emoji" aria-hidden="true">
                         {opt.emoji}
                       </span>
@@ -1820,21 +1908,23 @@ function PreviewBlock({
             : [...selected, id];
           onSetAnswer(block.answerKey, next);
         };
+        const display = block.display ?? 'list';
         return (
           <div className="blk-stack">
             {block.question ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.question)}
               </h2>
             ) : null}
             {block.subtitle ? (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.subtitle)}
               </p>
             ) : null}
-            <div className="blk-options" role="group" aria-label={block.question || 'Multi select options'}>
+            <div className={`blk-options ${display === 'list' ? '' : `is-${display}`}`} role="group" aria-label={block.question || 'Multi select options'}>
               {block.options.map((opt) => {
                 const active = selected.includes(opt.id);
+                if (display !== 'list') return optionTile(opt, display, active, 'checkbox', () => toggle(opt.id));
                 return (
                   <button
                     key={opt.id}
@@ -1857,7 +1947,7 @@ function PreviewBlock({
                       ...cardFx,
                     }}
                   >
-                    {opt.emoji && (
+                    {opt.sticker ? <Sticker sticker={opt.sticker} size={36} /> : opt.emoji && (
                       <span className="blk-opt-emoji" aria-hidden="true">
                         {opt.emoji}
                       </span>
@@ -1888,16 +1978,24 @@ function PreviewBlock({
         return (
           <div className="blk-stack">
             {block.label ? (
-              <label className="blk-title" htmlFor={`preview-input-${block.id}`} style={{ color: elText }}>
+              <label className="blk-title" htmlFor={`preview-input-${block.id}`} style={{ color: openText }}>
                 {t(block.label)}
               </label>
             ) : null}
             {block.subtitle ? (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.subtitle)}
               </p>
             ) : null}
-            <input
+            {block.picker ? (
+              <NumberPickerPreview
+                picker={block.picker}
+                answer={answers[block.answerKey]}
+                label={block.label ? t(block.label) : block.placeholder}
+                colors={{ text: openText, muted: openMuted, accent: markColor, track: openTrack }}
+                onChange={(value) => onSetAnswer(block.answerKey, value)}
+              />
+            ) : <input
               id={`preview-input-${block.id}`}
               name={block.answerKey}
               autoComplete="off"
@@ -1915,11 +2013,24 @@ function PreviewBlock({
                 color: elText,
                 borderRadius: layout?.cornerRadius ?? theme.radius,
               }}
-            />
+            />}
           </div>
         );
 
       case 'social_proof':
+        if (block.display && block.display !== 'list') {
+          return (
+            <div className="blk-stack" style={{ gap: 18 }}>
+              <div className="big-rating" style={{ color: openText }}>
+                <strong>{block.rating.toFixed(1)}</strong>
+                <span aria-hidden="true" style={{ color: markColor }}>{'★'.repeat(Math.round(block.rating))}</span>
+                <small style={{ color: openMuted }}>{block.ratingCountLabel}</small>
+              </div>
+              {block.headline ? <h2 className="blk-title" style={{ color: openText, textAlign: 'center' }}>{t(block.headline)}</h2> : null}
+              <ReviewCards items={block.testimonials} layout={block.display} look={look} dots={openText} stars={elAccent} />
+            </div>
+          );
+        }
         return (
           <div className="blk-stack">
             <div className="blk-rating" style={{ color: elAccent }}>
@@ -1927,7 +2038,7 @@ function PreviewBlock({
               {block.ratingCountLabel}
             </div>
             {block.headline ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.headline)}
               </h2>
             ) : null}
@@ -1954,11 +2065,24 @@ function PreviewBlock({
         );
 
       case 'loader':
+        if (block.display === 'percent') {
+          return (
+            <PercentLoader
+              durationMs={block.durationMs}
+              title={block.title ? t(block.title) : undefined}
+              step={t(block.steps[Math.min(loaderStep, block.steps.length - 1)] ?? '')}
+              text={openText}
+              muted={openMuted}
+              accent={markColor}
+              track={openTrack}
+            />
+          );
+        }
         return (
           <div className="blk-stack" style={{ textAlign: 'center', alignItems: 'center' }}>
             {block.media && <MediaRenderer media={block.media} theme={theme} />}
             {block.title ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.title)}
               </h2>
             ) : null}
@@ -1996,12 +2120,12 @@ function PreviewBlock({
           <div className="blk-hero" style={{ alignItems: 'center', textAlign: 'center' }}>
             {block.media && <MediaRenderer media={block.media} theme={theme} />}
             {block.title ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.title)}
               </h2>
             ) : null}
             {block.description ? (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.description)}
               </p>
             ) : null}
@@ -2028,7 +2152,7 @@ function PreviewBlock({
             <button
               type="button"
               className="phone-ghost-btn"
-              style={{ color: theme.textSecondary, marginTop: 2 }}
+              style={{ color: openMuted, marginTop: 2 }}
               onClick={(e) => {
                 if (canDirectSelect) {
                   onSelect(e);
@@ -2046,16 +2170,18 @@ function PreviewBlock({
         return (
           <div className="blk-stack">
             {block.headline ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.headline)}
               </h2>
             ) : null}
             {block.subtitle ? (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.subtitle)}
               </p>
             ) : null}
-            <div className="blk-options">
+            {block.display && block.display !== 'list' ? (
+              <FeatureCards items={block.items} layout={block.display} look={look} dots={openText} />
+            ) : <div className="blk-options">
               {block.items.map((item) => (
                 <div
                   key={item.id}
@@ -2068,9 +2194,11 @@ function PreviewBlock({
                     ...cardFx,
                   }}
                 >
-                  <span style={{ color: elAccent, fontSize: 18 }} aria-hidden="true">
-                    {item.icon}
-                  </span>
+                  {item.sticker ? <Sticker sticker={item.sticker} size={44} /> : (
+                    <span style={{ color: elAccent, fontSize: 18 }} aria-hidden="true">
+                      {item.icon}
+                    </span>
+                  )}
                   <div className="blk-opt-text">
                     <div className="blk-opt-label">{t(item.title)}</div>
                     {item.description && (
@@ -2081,7 +2209,7 @@ function PreviewBlock({
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         );
 
@@ -2102,12 +2230,12 @@ function PreviewBlock({
               </span>
             )}
             {block.title ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.title)}
               </h2>
             ) : null}
             {block.description ? (
-              <p className="blk-subtitle" style={{ color: theme.textSecondary }}>
+              <p className="blk-subtitle" style={{ color: openMuted }}>
                 {t(block.description)}
               </p>
             ) : null}
@@ -2118,7 +2246,7 @@ function PreviewBlock({
         return (
           <div className="blk-stack">
             {block.headline ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.headline)}
               </h2>
             ) : null}
@@ -2167,7 +2295,7 @@ function PreviewBlock({
               </span>
             )}
             {block.headline ? (
-              <h2 className="blk-title" style={{ color: elText }}>
+              <h2 className="blk-title" style={{ color: openText }}>
                 {t(block.headline)}
               </h2>
             ) : null}

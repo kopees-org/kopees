@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@kopees/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
+      '@kopees/mcp/templates': path.resolve(__dirname, 'packages/mcp/src/templates.ts'),
       '@kopees/mcp/engine': path.resolve(__dirname, 'packages/mcp/src/engine.ts'),
       '@kopees/mcp': path.resolve(__dirname, 'packages/mcp/src/index.ts'),
     },

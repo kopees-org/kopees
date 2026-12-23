@@ -1230,3 +1230,36 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Limits:** gradients on phones need React Native 0.76 or later with the New Architecture. Others show a flat color. Phones still draw an emoji on the icon tiles, where Studio has a white symbol.
 - **MCP:** the server reports its real version instead of 0.1.0.
 - **Verified:** all six illustrations, eight icons and three gradients on the iPhone simulator, in dark and light. Not checked on Android.
+
+### Iteration 83: ten original templates (Phase 5)
+
+- **What:** `packages/mcp/src/templates.ts` has ten complete flows: nutrition, fitness, sleep, finance, language, habits, recipes, dating, journal and team software. Each has a made-up name, its own words and colors, a light and a dark look, and most take another path for some answers. The templates named after real apps are gone.
+- **One source:** Studio's Templates page and MCP's `load_flow_template` read the same list. The AI agent knows the new names. The older `saas_sprint`, `wellness_ai` and `creator_pro` still load, but aren't listed.
+- **No invented proof:** the plan asked for social proof, but made-up ratings and quotes are easy to publish by mistake, so no template has them. The Social Proof element is still in the Add menu. No photos or hosted files either.
+- **Theme names:** Framer Dark, Framer Spotlight and Framer Light are now Midnight, Spotlight and Clear Light. MCP still accepts `framer_dark` and `framer_spotlight`.
+- **Found while testing:** the iPhone keyboard covered Continue on text questions. `<OnboardingFlow>` now keeps the button above it.
+- **Tests:** every template is valid, readable (contrast of 4.5 or more in both looks), ends for every answer, reaches every screen, and only repeats answers it asked for, with a fallback.
+
+### Iteration 84: templates that don't look alike (Phase 5)
+
+- **Why:** the maintainer's review of the first ten was a no. They felt like one template in different colors, all on the same kind of gradient.
+- **New pieces, all optional fields, so older SDKs ignore them:**
+  - `screen.decor`: nine background patterns, and stickers that float, fall, rise or can be dragged. `screen.inkColor` is the text color for a painted screen.
+  - 64 stickers drawn from simple shapes in core. Studio draws them as SVG and phones as plain views, so there's still no native module.
+  - Headings at poster size with marked words, and `theme.font` (rounded, serif, condensed, mono).
+  - `display` on quizzes (tiles, chips), features and reviews (grid, carousel, drifting sideways or up) and the loader (a percentage).
+  - `text_input.picker`: a ruler, a tall ruler or a slider, with feet and pounds. The answer is a number.
+- **Templates:** all ten are redesigned, each with its own colors, lettering, patterns and questions.
+- **Sample reviews:** eight templates have a review screen. Its quotes are marked `sample`, and `validateFlowGraph` refuses to publish such a flow. Studio explains it next to the quotes.
+- **Reduced motion:** stickers stand still, and drifting cards become a row to swipe or a grid.
+- **Limits:** a sticker is up to about 20 views, so keep a screen to a dozen. Not checked on Android or a low-end phone.
+- **Verified:** every template played from start to finish on the iPhone simulator, with the pickers dragged, and the other color mode in Studio's preview.
+- **Found, not fixed here:** a template loaded in Studio within the first second after the page opens can be replaced by the saved draft that arrives after it.
+
+### Iteration 85: photos, a back chevron and calmer motion (Phase 5)
+
+- **Why:** the maintainer liked the new templates and asked for four changes: a chevron as a choice for the back button, stickers that don't all float, real photos in some templates, and a slower, subtler slide.
+- **Back button:** `theme.backStyle` is `text` (the default), `chevron` or `round`. Studio's preview now shows what the phone shows; before, it drew its own arrow.
+- **Photos:** a card in a feature list can have a `photo`, loaded one screen early. Seven templates use photos from Unsplash (free for commercial use, https://unsplash.com/license) on cards, behind a screen or as stickers. They load from Unsplash's servers, so replace them with your own before going live. A color shows until a photo has loaded.
+- **Shade over background photos:** phones now draw the same light-to-dark shade as Studio (`mediaShadeCss`), where the phone can draw gradients.
+- **Motion:** screens slide half as far, drifting cards move at half the speed, and the templates' screens take 420 ms instead of 280. Most template stickers stand still.
