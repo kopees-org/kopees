@@ -4,6 +4,7 @@ import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
 import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
 import { liveUses } from './homeCards';
 import { request } from './request';
+import { findUnreadableText } from './unreadableText';
 import { PublishPopover, toPlacementSummaries, type PlacementSummary } from './shell/PublishPopover';
 import { SharePopover } from './shell/SharePopover';
 import { AgentPanel, type AgentTurnHooks } from './agent/AgentPanel';
@@ -427,6 +428,7 @@ export function App() {
   );
   const validation = useMemo(() => FlowSchema.safeParse(flow), [flow]);
   const graphIssues = useMemo(() => validateFlowGraph(flow), [flow]);
+  const unreadable = useMemo(() => findUnreadableText(flow), [flow]);
   const schemaErrors = useMemo(
     () =>
       validation.success
@@ -2256,6 +2258,7 @@ export function App() {
             installs={sdkInstalls}
             targets={targets}
             issueCount={isFlowPublishable ? 0 : Math.max(1, totalPublishIssues)}
+            unreadable={unreadable}
             publishing={publishing}
             flowUrl={`${PUBLIC_API_URL}/v1/flows/${encodeURIComponent(flow.placement)}`}
             onOpen={() => {
@@ -2264,6 +2267,14 @@ export function App() {
             }}
             onPublish={publishOta}
             onShowIssues={() => setPublishErrorOpen(true)}
+            onShowText={({ screenId, blockId, mode }) => {
+              setPage('studio');
+              setCanvasView('single');
+              setInteractive(false);
+              setPreviewColorMode(mode);
+              setSelectedScreenId(screenId);
+              setSelection(blockId ? { kind: 'block', blockId } : { kind: 'frame' });
+            }}
           />
         </div>
       </header>

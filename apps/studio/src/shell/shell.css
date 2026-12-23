@@ -2419,6 +2419,55 @@ body.is-resizing-panel {
   box-shadow: var(--shadow-focus);
 }
 
+.publish-unreadable {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius);
+}
+
+.publish-unreadable ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.publish-unreadable button {
+  display: grid;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text);
+  font-size: var(--ui-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.publish-unreadable button:hover {
+  background: var(--panel-hover);
+}
+
+.publish-unreadable button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.publish-unreadable button span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.publish-unreadable button span:last-child {
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+}
+
 .publish-note,
 .share-empty {
   margin: 0;

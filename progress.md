@@ -1451,3 +1451,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Demo app:** the start page lists all 10 starter templates. A tapped template runs as the bundled flow, so nothing is published or counted. Checked two of them on the iPhone simulator. CI now builds the MCP package before the demo's typecheck.
 - **Released:** loading time (#141).
+
+### Iteration 112: a warning for text people can't read
+
+- **Found by** the Android test: the live flow had white text on white in light mode, and nothing said so before publishing.
+- **Studio:** the Publish window lists text whose color is too close to what's behind it (contrast under 2), in light and dark mode. Picking one opens that element in that mode. It warns and doesn't block. Text on photos isn't checked.
