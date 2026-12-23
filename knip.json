@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["wrangler"] },
+    "packages/*": {},
+    "apps/api": { "ignoreDependencies": ["wrangler"] },
+    "apps/studio": { "entry": ["src/main.tsx", "scripts/*.mjs"] }
+  },
+  "ignore": ["examples/**"],
+  "ignoreExportsUsedInFile": true,
+  "rules": { "duplicates": "off" }
+}

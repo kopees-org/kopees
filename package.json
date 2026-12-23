@@ -23,6 +23,8 @@
     "test:watch": "vitest",
     "lighthouse": "node scripts/lighthouse.mjs",
     "load-test": "node scripts/load-test.mjs",
+    "audit": "node scripts/audit.mjs",
+    "unused": "npx --yes knip@6.57.0 --no-progress",
     "dev:worker": "npm run build && cd apps/api && wrangler dev",
     "deploy:api": "npm run build && cd apps/api && wrangler deploy -c wrangler.kopees.toml",
     "deploy:studio": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && VITE_API_URL=https://api.kopees.com npm run build --workspace=@kopees/studio && cd apps/studio && wrangler deploy -c wrangler.kopees.toml",

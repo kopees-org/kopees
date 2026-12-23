@@ -48,6 +48,7 @@ import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLim
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { toFunnelPlatform, type FunnelPlatform } from './funnel.js';
 import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
+import { MAX_LIST_ENTRIES, hasTooManyEntries } from './jsonLimits.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
 import type { LiveWorkspaceService, WorkspaceEvent } from './workspace.js';
@@ -111,6 +112,8 @@ type AppEnv = { Variables: { caller: ResolvedCaller; ws: WorkspaceServices; draf
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 /** An analytics batch is at most 100 small events. */
 export const MAX_EVENTS_BODY_BYTES = 256 * 1024;
+/** As in AnalyticsBatchSchema, but checked before validating. */
+const MAX_EVENTS_PER_BATCH = 100;
 
 function isPublicRoute(method: string, path: string): boolean {
   if (method === 'OPTIONS') return true;
@@ -198,6 +201,10 @@ export async function readEvents(c: Context): Promise<{ events: AnalyticsEvent[]
     body = await c.req.json();
   } catch {
     return c.json({ error: 'Invalid JSON body' }, 400);
+  }
+  const { events } = (body ?? {}) as { events?: unknown };
+  if ((Array.isArray(events) && events.length > MAX_EVENTS_PER_BATCH) || hasTooManyEntries(body)) {
+    return c.json({ error: `Send at most ${MAX_EVENTS_PER_BATCH} events at once` }, 400);
   }
   const parsed = AnalyticsBatchSchema.safeParse(body);
   if (!parsed.success) {
@@ -421,6 +428,16 @@ export function createApiApp(options: ApiOptions = {}) {
       if (err instanceof UnknownWorkspaceError) return c.json({ error: 'Workspace not found' }, 404);
       throw err;
     }
+    return next();
+  });
+
+  // Callers are known by now. A list entry takes at least 2 bytes, so small bodies always pass.
+  app.use('*', async (c, next) => {
+    const size = Number(c.req.header('Content-Length') ?? Infinity);
+    if (SAFE_METHODS.has(c.req.method) || c.req.path === '/v1/events' || size < MAX_LIST_ENTRIES * 2) return next();
+    // A copy, so routes (and the MCP transport) can still read the body.
+    const body: unknown = await c.req.raw.clone().json().catch(() => null);
+    if (hasTooManyEntries(body)) return c.json({ error: `The lists in a request can hold ${MAX_LIST_ENTRIES} entries in total` }, 413);
     return next();
   });
 

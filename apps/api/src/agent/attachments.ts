@@ -22,7 +22,6 @@ export const ATTACHMENT_LIMITS = {
 };
 
 /** Accepted types, for the Studio file picker and error messages. */
-export const ACCEPTED_ATTACHMENT_TYPES = [...IMAGE_TYPES, 'application/pdf', ...TEXT_TYPES];
 
 const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 

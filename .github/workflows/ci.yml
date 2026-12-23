@@ -34,6 +34,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  hygiene:
+    name: Unused code and package security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Finds files, exports and dependencies nothing uses (knip.json).
+      - run: npm run unused
+      # Fails on known high or critical problems, except those accepted in scripts/audit.mjs.
+      - run: npm run audit
+
   speed:
     name: Speed (Lighthouse and load test)
     runs-on: ubuntu-latest
