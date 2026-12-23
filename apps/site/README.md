@@ -1,0 +1,13 @@
+# kopees.com
+
+The landing page. Self-hosters don't need it.
+
+```bash
+npm run dev --workspace=@kopees/site   # http://localhost:5174
+```
+
+- `index.html` holds all the text. `src/main.ts` adds the template picker and the split slider.
+- `play.html` is one playable phone, drawn by Studio's own `PhonePreview`. The page opens it in a frame when someone taps **Tap through it**, so visitors who don't never download it.
+- `src/apps.ts` lists the template apps with their stage colors and pictures.
+- The pictures in `public/screens` come from the real templates. After changing a template, take them again with `scripts/capture.mjs` (instructions inside).
+- The photos in them are from Unsplash, under the [Unsplash License](https://unsplash.com/license).

@@ -4,6 +4,7 @@
     ".": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["wrangler"] },
     "packages/*": {},
     "apps/api": { "ignoreDependencies": ["wrangler"] },
+    "apps/site": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["cwebp"] },
     "apps/studio": { "entry": ["src/main.tsx", "scripts/*.mjs"] }
   },
   "ignore": ["examples/**"],

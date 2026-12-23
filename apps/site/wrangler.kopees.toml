@@ -1,0 +1,10 @@
+# kopees.com landing page: PRODUCTION config (maintainers only).
+# Deploy:  npm run deploy:site   (from the repo root)
+name = "kopees-site"
+compatibility_date = "2026-12-01"
+
+# Cloudflare creates the kopees.com DNS record and certificate on the first deploy.
+routes = [{ pattern = "kopees.com", custom_domain = true }]
+
+[assets]
+directory = "./dist"
