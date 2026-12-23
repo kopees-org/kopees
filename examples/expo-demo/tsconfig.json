@@ -9,6 +9,9 @@
       "@kopees/react-native": [
         "../../packages/react-native/dist/index.d.ts"
       ],
+      "@kopees/mcp/templates": [
+        "../../packages/mcp/dist/templates.d.ts"
+      ],
       "react": [
         "./node_modules/@types/react/index.d.ts"
       ],
