@@ -384,6 +384,16 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     expect(await wipe({ 'X-API-Key': 'legacy' })).toEqual([204, null]);
     expect((await wipe({}))[0]).toBe(401);
 
+    // The same goes for deleting one person's data.
+    const forget = async (headers: Record<string, string>, body: unknown = { userId: 'someone' }) =>
+      (await app.request(`${API}/v1/studio/people`, { method: 'DELETE', headers: { Origin: STUDIO, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).status;
+    expect(await forget({ Cookie: owner, 'X-Kopees-Workspace': wsId })).toBe(200);
+    expect(await forget({ Cookie: joined, 'X-Kopees-Workspace': wsId })).toBe(403);
+    expect(await forget({ 'X-API-Key': key })).toBe(403);
+    expect(await forget({ 'X-API-Key': 'legacy' })).toBe(200);
+    expect(await forget({})).toBe(401);
+    for (const body of [{}, { userId: '' }, { userId: 'a'.repeat(129) }, { userId: 'a', all: true }]) expect(await forget({ 'X-API-Key': 'legacy' }, body)).toBe(400);
+
     // The owner still can't read the second person's own workspace.
     expect((await members(owner, m.workspaces[0]!.id)).status).toBe(404);
   });

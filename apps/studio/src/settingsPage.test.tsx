@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from './AuthGate';
 import type { WorkspaceMember } from './apiConfig';
 import { AccountPlan, deleteWorkspaceWarning, untilLabel } from './DeleteDialogs';
-import { AgentUsage, MemberList, SettingsPage } from './SettingsPage';
+import { AgentUsage, MemberList, SettingsPage, deletedPersonMessage } from './SettingsPage';
 import { assignableRoles, toSettingsSection, type SettingsSection } from './settingsSections';
 
 const session = (role: 'owner' | 'admin' | 'member', workspaces = 1): AuthContextValue => ({
@@ -88,6 +88,15 @@ describe('Settings', () => {
     expect(page('danger', session('owner'))).toContain('>Delete events</button>');
     expect(page('danger', session('admin'))).not.toContain('>Delete events</button>');
     expect(page('danger')).toContain('>Delete events</button>');
+  });
+
+  it('lets the same people delete one person’s data, and says what is left', () => {
+    expect(page('danger', session('owner'))).toContain('>Delete a person</button>');
+    expect(page('danger', session('admin'))).not.toContain('>Delete a person</button>');
+    expect(page('danger')).toContain('>Delete a person</button>');
+    expect(deletedPersonMessage({ found: true, pendingUntil: null })).toBe('Deleted.');
+    expect(deletedPersonMessage({ found: true, pendingUntil: '2027-01-01T12:00:00Z' }, 'en-US')).toBe('Deleted. Copies in the archive are gone by January 1.');
+    expect(deletedPersonMessage({ found: false, pendingUntil: null })).toContain('exactly the id your app sends');
   });
 
   it('shows the agent’s daily quota', () => {

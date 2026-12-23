@@ -8,6 +8,8 @@
 export interface PeopleLedger {
   /** Notes that a person reached a step. True the first time. `day` is `2026-12-22`. */
   add(step: string, userId: string, day: string): boolean;
+  /** Forgets one person. True if they were known. */
+  remove(userId: string): boolean;
   /** Forgets everyone. */
   clear(): void;
 }
@@ -24,6 +26,14 @@ export class MemoryPeopleLedger implements PeopleLedger {
     // Sets keep insertion order, so the first entry is the oldest.
     if (this.seen.size > this.max) this.seen.delete(this.seen.values().next().value!);
     return true;
+  }
+
+  remove(userId: string): boolean {
+    let known = false;
+    for (const mark of this.seen) {
+      if ((JSON.parse(mark) as [string, string])[1] === userId) known = this.seen.delete(mark);
+    }
+    return known;
   }
 
   clear(): void {
@@ -85,6 +95,12 @@ export class SqlitePeopleLedger implements PeopleLedger {
     if (!due) return;
     this.sql.exec('DELETE FROM people WHERE step_id = ? AND day < ?', Number(due.id), today - PEOPLE_RETENTION_DAYS);
     this.sql.exec('UPDATE people_steps SET pruned = ? WHERE id = ?', today, Number(due.id));
+  }
+
+  remove(userId: string): boolean {
+    // By step first, as the table is ordered: this doesn't read everyone.
+    const rows = this.sql.exec('DELETE FROM people WHERE step_id IN (SELECT id FROM people_steps) AND user_id = ? RETURNING 1', userId);
+    return rows.toArray().length > 0;
   }
 
   clear(): void {

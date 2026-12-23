@@ -93,6 +93,16 @@ describe('consumeBatches', () => {
     expect([...files.keys()]).toEqual([`events/default/2026-12-22/${RECEIVED}-2.ndjson`]);
   });
 
+  it("leaves a deleted person's events out of the archive, and writes no empty file", async () => {
+    const archive = vi.fn(async (_key: string, _body: string) => {});
+    const messages = [batchOf('one', ['gone', 'stays']), batchOf('two', ['gone'])].map((body) => ({ body, attempts: 1, ack: vi.fn(), retry: vi.fn() }));
+    await consumeBatches(messages, { archive, count: async (b) => b.events.map((e) => e.userId !== 'gone' && 'campaign') });
+    expect(archive).toHaveBeenCalledTimes(1);
+    const lines = archive.mock.calls[0]![1].trim().split('\n').map((l) => JSON.parse(l) as { userId: string; campaignId: string });
+    expect(lines.map((l) => [l.userId, l.campaignId])).toEqual([['stays', 'campaign']]);
+    for (const m of messages) expect(m.ack).toHaveBeenCalledTimes(1);
+  });
+
   it('retries only the batch that failed', async () => {
     const { steps, starts, lines } = setup();
     const [good, bad] = [message(batchOf('good', ['a'])), message(batchOf('bad', ['b']), 3)];

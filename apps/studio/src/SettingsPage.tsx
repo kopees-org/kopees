@@ -8,7 +8,9 @@ import {
   fetchDeletionPlan,
   fetchMembers,
   promptForWorkspaceKey,
+  deletePerson,
   deleteRawEvents,
+  type DeletedPerson,
   removeMember,
   restoreWorkspace,
   updateWorkspace,
@@ -86,6 +88,7 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
           {section === 'danger' &&
             (session && workspace ? (
               <>
+                <DeletePerson allowed={workspace.role === 'owner'} />
                 <DeleteRawEvents allowed={workspace.role === 'owner'} name={workspace.name} />
                 <LeaveWorkspace session={session} name={workspace.name} />
                 <DeleteWorkspace session={session} name={workspace.name} allowed={workspace.role === 'owner'} />
@@ -93,6 +96,7 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
             ) : (
               <>
                 <NoSignIn what="there is nothing to leave" />
+                <DeletePerson allowed />
                 <DeleteRawEvents allowed name={null} />
               </>
             ))}
@@ -429,6 +433,74 @@ export function AgentUsage({ status }: { status: AgentStatus | null | 'loading' 
         {usedToday} of {dailyLimit}
       </span>
     </Row>
+  );
+}
+
+/** What happened, without repeating the id. */
+export function deletedPersonMessage({ found, pendingUntil }: DeletedPerson, locale?: string): string {
+  const until = pendingUntil && new Date(pendingUntil).toLocaleDateString(locale, { month: 'long', day: 'numeric' });
+  if (!found) {
+    const none = 'Nothing recent was stored under this id. Check that it’s exactly the id your app sends, including capital letters.';
+    return until ? `${none} If older events have it, they’re gone by ${until}.` : none;
+  }
+  return until ? `Deleted. Copies in the archive are gone by ${until}.` : 'Deleted.';
+}
+
+function DeletePerson({ allowed }: { allowed: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const [userId, setUserId] = useState('');
+  const [result, setResult] = useState<DeletedPerson | null>(null);
+  const id = userId.trim();
+  return (
+    <>
+      <Row
+        label="Delete one person’s data"
+        hint={allowed ? 'For someone who uses your app and asks you to delete what you know about them.' : 'Only an owner can delete a person’s data.'}
+      >
+        {allowed && (
+          <button
+            type="button"
+            className="danger-btn"
+            onClick={() => {
+              setUserId('');
+              setResult(null);
+              setConfirming(true);
+            }}
+          >
+            Delete a person
+          </button>
+        )}
+      </Row>
+      <p role="status" className="settings-status">
+        {result && deletedPersonMessage(result)}
+      </p>
+      {confirming && (
+        <HomeDialog
+          title="Delete one person’s data?"
+          submitLabel="Delete data"
+          busyLabel="Deleting…"
+          disabled={!id}
+          onSubmit={async () => {
+            const deleted = await deletePerson(id);
+            if (!deleted.ok) return deleted.error;
+            setResult(deleted);
+            return null;
+          }}
+          onClose={() => setConfirming(false)}
+        >
+          <label className="home-field">
+            <span>
+              User id, the <code>userId</code> your app gives Kopees
+            </span>
+            <input value={userId} maxLength={128} autoFocus autoComplete="off" spellCheck={false} onChange={(e) => setUserId(e.target.value)} />
+          </label>
+          <p className="modal-sub">
+            This deletes what they did and answered in your flows, and can’t be undone. The totals in Analytics stay. If they use your app again, new events
+            are stored, so delete them in your app first.
+          </p>
+        </HomeDialog>
+      )}
+    </>
   );
 }
 

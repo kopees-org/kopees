@@ -9,6 +9,7 @@ import {
 import {
   applyTraffic,
   publishedShare,
+  type DeletedPerson,
   type FlowRepository,
   type TrafficSplit,
   type VariantFunnel,
@@ -230,6 +231,18 @@ export class SqlFlowRepository implements FlowRepository {
         .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
         .bind(this.workspaceId, this.options.actor ?? 'system', 'events.delete', 'raw_events', null),
     ]);
+  }
+
+  async deletePerson(userId: string): Promise<DeletedPerson> {
+    const found = await this.db.prepare('SELECT 1 FROM events WHERE workspace_id = ? AND user_id = ? LIMIT 1').bind(this.workspaceId, userId).first();
+    await this.db.batch([
+      this.db.prepare('DELETE FROM events WHERE workspace_id = ? AND user_id = ?').bind(this.workspaceId, userId),
+      // Without the id: the log would keep what was just deleted.
+      this.db
+        .prepare('INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(this.workspaceId, this.options.actor ?? 'system', 'events.delete', 'person', null),
+    ]);
+    return { found: found !== null, pendingUntil: null };
   }
 
   async getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]> {

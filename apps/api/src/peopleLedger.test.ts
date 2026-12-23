@@ -25,6 +25,14 @@ describe.each([
     expect(ledger.add('start', 'b', '2026-12-02')).toBe(true);
     expect(ledger.add('end', 'a', '2026-12-02')).toBe(true);
   });
+
+  it('forgets one person at every step', () => {
+    const ledger = create();
+    for (const step of ['start', 'end']) for (const user of ['a', 'b']) ledger.add(step, user, '2026-12-01');
+    expect(ledger.remove('a')).toBe(true);
+    expect(ledger.remove('a')).toBe(false);
+    expect(['start', 'end'].map((step) => [ledger.add(step, 'a', '2026-12-01'), ledger.add(step, 'b', '2026-12-01')])).toEqual([[true, false], [true, false]]);
+  });
 });
 
 describe('SqlitePeopleLedger', () => {

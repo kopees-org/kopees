@@ -377,6 +377,26 @@ export function removeMember(workspaceId: string, userId: string) {
   return sessionRequest<object>('DELETE', memberPath(workspaceId, userId), "Couldn't remove this person");
 }
 
+/** `pendingUntil`: when archived copies are gone too, or null when nothing is left already. */
+export type DeletedPerson = { found: boolean; pendingUntil: string | null };
+
+/** Deletes one app user's events, by the id the app gave them. Owners only; the totals stay. */
+export async function deletePerson(userId: string): Promise<({ ok: true } & DeletedPerson) | { ok: false; error: string }> {
+  const failed = "Couldn't delete this person's data. Try again.";
+  try {
+    const res = await apiFetch('/v1/studio/people', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    const body = (await res.json().catch(() => null)) as (Partial<DeletedPerson> & { error?: string }) | null;
+    if (!res.ok || !body) return { ok: false, error: body?.error ?? failed };
+    return { ok: true, found: body.found === true, pendingUntil: body.pendingUntil ?? null };
+  } catch {
+    return { ok: false, error: failed };
+  }
+}
+
 /** Deletes the workspace's raw events. Owners only; the totals stay. */
 export async function deleteRawEvents(): Promise<{ ok: true } | { ok: false; error: string }> {
   const failed = "Couldn't delete the events. Try again.";
