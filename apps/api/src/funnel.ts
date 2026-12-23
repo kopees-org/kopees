@@ -12,8 +12,19 @@ export function toFunnelPlatform(platform: string | undefined): FunnelPlatform {
 export interface FunnelStep {
   placement: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed';
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied';
   screenId: string;
+}
+
+/**
+ * What an event counts as. Answers to the notification prompt count by what the person chose,
+ * so someone who changes their mind is in both. Other permissions aren't counted.
+ */
+export function countedAs({ event, properties }: AnalyticsEvent): FunnelStep['event'] | null {
+  if (event === 'flow_started' || event === 'screen_viewed' || event === 'flow_completed') return event;
+  if (event !== 'permission_responded' || properties?.type !== 'push') return null;
+  if (properties.result === 'granted') return 'notifications_allowed';
+  return properties.result === 'denied' ? 'notifications_denied' : null;
 }
 
 export interface FunnelCount extends FunnelStep {
@@ -77,12 +88,13 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
       c.variants.map((v) => [JSON.stringify([c.placement, v.id]), new Set(v.flow.screens.map((s) => s.id))] as const),
     ),
   );
-  return batch.flatMap(({ placement, variantId, event, screenId = '', userId, timestamp, campaignId }): FunnelHit[] => {
+  return batch.flatMap((received): FunnelHit[] => {
+    const { placement, variantId, screenId = '', userId, timestamp, campaignId } = received;
+    const event = countedAs(received);
     const screens = flows.get(JSON.stringify([placement, variantId]));
-    if (!screens) return [];
+    if (!screens || !event) return [];
     if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId, timestamp, campaignId }] : [];
-    if (event === 'flow_started' || event === 'flow_completed') return [{ placement, variantId, event, screenId: '', userId, timestamp, campaignId }];
-    return [];
+    return [{ placement, variantId, event, screenId: '', userId, timestamp, campaignId }];
   });
 }
 

@@ -40,6 +40,24 @@ describe.each<[string, () => Promise<FlowRepository>]>([
   });
 });
 
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('answers to the notification prompt (%s)', (_name, create) => {
+  const answer = (userId: string, result: unknown, type = 'push') => event(userId, 'permission_responded', { screenId: 'any', properties: { type, result } });
+
+  it('count each person once per answer, and leave out other permissions', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    await repo.recordEvents([answer('a', 'granted'), answer('a', 'granted'), answer('b', 'denied'), answer('c', 'granted', 'location'), answer('d', 'maybe')], 'ios');
+    // Later, in another batch: `a` again, and `b` changes their mind.
+    await repo.recordEvents([answer('a', 'granted'), answer('b', 'granted')], 'ios');
+    await repo.recordEvents([event('e', 'permission_responded')], 'ios');
+    expect(await rows(repo)).toEqual(['2026-03-01 notifications_allowed ios 2', '2026-03-01 notifications_denied ios 1']);
+    expect((await repo.getFunnel(placement))[0]).toMatchObject({ starts: 0, completions: 0 });
+  });
+});
+
 describe('daily counts from before they existed', () => {
   const old = [
     event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),

@@ -74,6 +74,20 @@ describe('Analytics page', () => {
     expect(toPlacements({ placements: [{ placement: 'p', variants: [{ id: 'x', flow: { broken: true } }] }] })).toEqual([]);
   });
 
+  it('shows the share of people who allowed notifications', () => {
+    const answers = (allowed: number, denied: number) => [
+      row(today, 50),
+      row(today, allowed, { event: 'notifications_allowed' }),
+      row(today, denied, { event: 'notifications_denied' }),
+    ];
+    const html = view('notifications', answers(3, 1));
+    expect(html).toContain('<strong>75%</strong>');
+    expect(html).toContain('<td>Not asked</td>');
+    expect(html).not.toContain('onRequestPermission');
+    expect(view('notifications', answers(0, 4))).toContain('onRequestPermission');
+    expect(view('notifications', [row(today, 50)])).toContain('No one was asked');
+  });
+
   it('draws the funnel of a flow', () => {
     const [first, second] = DEMO_FLOW.screens;
     const html = view('funnel', [

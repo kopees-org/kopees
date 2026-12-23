@@ -1399,3 +1399,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Studio** measures loading, reactions and layout jumps itself, without a library, and sends one report when a visit ends. Off unless built with `VITE_SPEED_REPORTS=1`, which `deploy:studio` sets.
 - **API:** `POST /v1/studio-speed` logs it. No ids, cookies or workspace, only known words and numbers, and a limit per address. The privacy policy says so.
+
+### Iteration 103: how many people allow notifications (Phase 2b, U.11)
+
+- **API:** answers to the notification prompt are counted per flow, platform and day, like starts. Apps already send them, so there's no SDK release or migration. Counting starts with the deploy.
+- **Studio:** Analytics → Notifications allowed. It says so when nobody was asked, and points to `onRequestPermission` when every answer is no.
+- **Released:** #131 and #132. The status page is a later decision, noted in the launch plan.

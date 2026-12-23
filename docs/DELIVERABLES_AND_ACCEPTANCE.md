@@ -152,7 +152,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] N.4 Flows page instead of Home; who sees a flow is decided only in campaigns (`FlowsPage.tsx`, `shell/MenuButton.tsx`).
 - [x] N.5 Overview page, Studio's first (`OverviewPage.tsx`, `overview.ts`); MCP's `set_studio_view` can open it.
 - [x] N.6 Unused code removed; accessibility pass over every page, the editor and its dialogs, in both themes.
-- [ ] U.11 follow-ups: time to complete, quiz answers, notification opt-in, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
+- [x] U.11 follow-up: notification opt-in, the share of people who allowed notifications out of those who answered.
+- [ ] U.11 follow-ups: time to complete, quiz answers, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
 
@@ -216,5 +217,5 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Both deployed to production (2026-12-23).
 - [x] An owner can delete one app user's data everywhere, including archive files shared with other people and batches still on their way.
 - [x] That deployed to production (#129, 2026-12-23).
-- [ ] App users' ids stay out of Cloudflare's request logs (built; deploy the API).
+- [x] App users' ids stay out of Cloudflare's request logs (#131).
 - [ ] Privacy policy, terms and data processing agreement: drafted; left are the marked facts and a lawyer's check.

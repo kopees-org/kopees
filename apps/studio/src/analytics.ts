@@ -4,7 +4,7 @@ import type { Flow } from '@kopees/core';
 export interface DailyRow {
   day: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed';
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied';
   screenId: string;
   platform: 'ios' | 'android' | 'other';
   users: number;
@@ -14,6 +14,7 @@ export const CHARTS = {
   starts: { label: 'Flow starts', about: 'People who started a flow for the first time.' },
   completed: { label: 'Completed flows', about: 'People who finished a flow for the first time.' },
   rate: { label: 'Completion rate', about: 'People who finished, out of the people who started in the same days.' },
+  notifications: { label: 'Notifications allowed', about: 'People who allowed notifications, out of the people who were asked and answered.' },
   funnel: { label: 'Screen funnel', about: 'How many people reached each screen of a flow.' },
 } as const;
 export type ChartId = keyof typeof CHARTS;
@@ -21,6 +22,9 @@ export type Metric = Exclude<ChartId, 'funnel'>;
 
 export const PLATFORMS = { all: 'Everyone', ios: 'iOS', android: 'Android' } as const;
 export type PlatformFilter = keyof typeof PLATFORMS;
+
+/** Metrics that are a share of people, not a number of them. */
+export const isPercent = (metric: ChartId): boolean => metric === 'rate' || metric === 'notifications';
 
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
@@ -55,13 +59,19 @@ export function bucketsFor(range: Range, today: string): Bucket[] {
 
 const sum = (rows: DailyRow[], event: DailyRow['event']) => rows.reduce((n, r) => (r.event === event ? n + r.users : n), 0);
 
-/** The metric over some rows. A rate is null when nobody started. */
+const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.round((part / whole) * 1000) / 10) : null);
+
+/** The metric over some rows. A percentage is null when nobody started, or nobody was asked. */
 export function measure(rows: DailyRow[], metric: Metric): number | null {
+  if (metric === 'notifications') {
+    const allowed = sum(rows, 'notifications_allowed');
+    return share(allowed, allowed + sum(rows, 'notifications_denied'));
+  }
   const starts = sum(rows, 'flow_started');
   if (metric === 'starts') return starts;
   const completed = sum(rows, 'flow_completed');
   if (metric === 'completed') return completed;
-  return starts > 0 ? Math.min(100, Math.round((completed / starts) * 1000) / 10) : null;
+  return share(completed, starts);
 }
 
 const within = (rows: DailyRow[], { from, to }: Bucket) => rows.filter((r) => r.day >= from && r.day <= to);
@@ -108,11 +118,11 @@ export function toSeries(
 
 /** "+12%", "+3.1 points" or null when there's nothing earlier to compare with. */
 export function changeLabel(now: number | null, before: number | null, metric: Metric): string | null {
-  if (now === null || before === null || (metric !== 'rate' && before === 0)) return null;
-  const diff = metric === 'rate' ? Math.round((now - before) * 10) / 10 : Math.round(((now - before) / before) * 100);
+  if (now === null || before === null || (!isPercent(metric) && before === 0)) return null;
+  const diff = isPercent(metric) ? Math.round((now - before) * 10) / 10 : Math.round(((now - before) / before) * 100);
   if (diff === 0) return 'Same as before';
   const sign = diff > 0 ? '+' : '−';
-  return metric === 'rate' ? `${sign}${Math.abs(diff)} points` : `${sign}${Math.abs(diff)}%`;
+  return isPercent(metric) ? `${sign}${Math.abs(diff)} points` : `${sign}${Math.abs(diff)}%`;
 }
 
 export interface FunnelScreen {

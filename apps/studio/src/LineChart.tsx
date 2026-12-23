@@ -7,7 +7,7 @@ const PAD = { top: 12, right: 16, bottom: 28, left: 48 };
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const formatBucket = ({ from, to }: Bucket) =>
   from === to ? shortDate.format(Date.parse(from)) : `${shortDate.format(Date.parse(from))} to ${shortDate.format(Date.parse(to))}`;
-export const formatValue = (v: number | null, percent: boolean) => (v === null ? 'No starts' : percent ? `${v}%` : formatCount(v));
+export const formatValue = (v: number | null, percent: boolean, none = 'No starts') => (v === null ? none : percent ? `${v}%` : formatCount(v));
 
 /** Splits a line where a value is missing, so a gap doesn't read as a drop to zero. */
 function segments(points: Array<{ x: number; y: number } | null>): Array<Array<{ x: number; y: number }>> {
@@ -20,7 +20,7 @@ function segments(points: Array<{ x: number; y: number } | null>): Array<Array<{
 }
 
 /** Lines over time. Pointing at it, or the arrow keys, shows every line's value on that date. */
-export function LineChart({ label, buckets, series, percent }: { label: string; buckets: Bucket[]; series: Series[]; percent: boolean }) {
+export function LineChart({ label, buckets, series, percent, none }: { label: string; buckets: Bucket[]; series: Series[]; percent: boolean; /** Says why a value is missing. */ none?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
   const [active, setActive] = useState<number | null>(null);
@@ -110,7 +110,7 @@ export function LineChart({ label, buckets, series, percent }: { label: string; 
           {series.map((s) => (
             <div key={s.id} className={`chart-tip-row chart-s${s.slot}`}>
               <span className="chart-key" aria-hidden="true" />
-              <strong>{formatValue(s.values[shown] ?? null, percent)}</strong>
+              <strong>{formatValue(s.values[shown] ?? null, percent, none)}</strong>
               <span>{s.label}</span>
             </div>
           ))}
