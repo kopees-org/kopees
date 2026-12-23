@@ -27,7 +27,10 @@ The flow schema is a contract between Studio, the API, MCP and every installed a
 ## 4. MCP: `packages/mcp/src/catalog.ts`
 - `ELEMENT_CATALOG_LIST` and `createMcpBlockByKind` for new blocks. Update tool input schemas in `engine.ts` if needed.
 
-## 5. Tests and verification
+## 5. Reference: `docs/BLOCKS.md`
+- Add the block or field to its table. `packages/core/src/docs.test.ts` fails until you do.
+
+## 6. Tests and verification
 - `packages/core/src/engine.test.ts`: parse, defaults, and backward compatibility (old JSON without the field).
 - `apps/studio/src/templates.test.ts`: every template and element creator must pass `FlowSchema`.
 - `npm run build && npm test`.

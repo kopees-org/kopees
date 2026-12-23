@@ -1,0 +1,359 @@
+# Block reference
+
+A flow is a list of screens, and a screen is a list of blocks. Studio writes this JSON for you. Read on if you edit flows with an AI agent or in code, or want to know what's possible.
+
+The source of truth is [`packages/core/src/schema.ts`](../packages/core/src/schema.ts). A test compares this page with it.
+
+## A small flow
+
+```json
+{
+  "id": "welcome",
+  "placement": "main_onboarding",
+  "name": "Welcome",
+  "entryScreenId": "goal",
+  "screens": [
+    {
+      "id": "goal",
+      "name": "Goal",
+      "blocks": [
+        { "id": "title", "type": "heading", "text": "What brings you here?" },
+        {
+          "id": "goal_quiz",
+          "type": "quiz_single",
+          "answerKey": "goal",
+          "options": [
+            { "id": "focus", "label": "Focus better" },
+            { "id": "sleep", "label": "Sleep better" }
+          ]
+        }
+      ],
+      "next": [
+        { "when": { "key": "goal", "op": "eq", "value": "sleep" }, "target": "sleep_tips" },
+        { "target": "__complete__" }
+      ]
+    },
+    {
+      "id": "sleep_tips",
+      "name": "Sleep tips",
+      "blocks": [{ "id": "tips_title", "type": "heading", "text": "Let's fix your nights" }]
+    }
+  ]
+}
+```
+
+A flow holds 1 to 30 screens, and a screen 1 to 20 blocks.
+
+### Which screen comes next
+
+Rules in `next` are checked in order and the first match wins. A rule without `when` always matches. If nothing matches, the next screen in the list follows. The target `__complete__` ends the flow.
+
+`op` is `eq`, `neq`, `contains` (for answers with several choices) or `exists`.
+
+### Answers in text
+
+| Write | People see |
+|---|---|
+| `{{answers.name}}` | What they typed or picked |
+| `{{answers.goal.label}}` | The words of the option they picked, not its id |
+| `{{attr.plan}}` | A value your app passed in `userAttributes` |
+| `{{answers.name \| friend}}` | The answer, or "friend" when there is none |
+
+## What every block has
+
+| Field | What it does |
+|---|---|
+| `id` | Required. Unique on its screen |
+| `type` | Required. One of the names below |
+| `slot` | `header`, `body` or `footer`: which part of the screen it's in |
+| `layout` | Position, size, spacing, colors, effect and animation |
+| `modes` | Different values in `light` or `dark` mode |
+
+Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. In the tables, **bold** fields are required.
+
+## Text and pictures
+
+### heading
+
+| Field | Values | Default |
+|---|---|---|
+| **`text`** | Up to 180 characters | |
+| `fontSize` | 16 to 44 | 26 |
+| `displaySize` | 16 to 96. Used instead of `fontSize`. Older SDKs only know `fontSize`, so set both | |
+| `highlight` | Words of the text to mark | |
+| `highlightColor` | The color behind those words | |
+| `fontWeight` | `400` to `800` | `700` |
+| `align` | `left`, `center`, `right` | `left` |
+| `textColor` | Color | Theme |
+| `lineHeight` | 1 to 1.8 | 1.2 |
+
+### subtext
+
+| Field | Values | Default |
+|---|---|---|
+| **`text`** | Up to 400 characters | |
+| `fontSize` | 11 to 24 | 15 |
+| `fontWeight` | `400` to `800` | `400` |
+| `align` | `left`, `center`, `right` | `left` |
+| `textColor` | Color | Theme |
+| `lineHeight` | 1.1 to 2 | 1.48 |
+
+### badge
+
+A small label, often above a heading.
+
+| Field | Values | Default |
+|---|---|---|
+| **`text`** | Up to 64 characters | |
+| `align` | `left`, `center`, `right` | `center` |
+| `textColor`, `bgColor`, `borderColor` | Colors | Theme |
+
+### media
+
+A picture, sticker or animation.
+
+| Field | Values | Default |
+|---|---|---|
+| **`media`** | See [Pictures and animations](#pictures-and-animations) | |
+| `align` | `left`, `center`, `right` | `center` |
+| `fullBleed` | `true` fills the width of the screen | |
+| `sticker` | A [sticker](#stickers), shown instead of `media`. Older SDKs show `media` | |
+| `stickerSize` | 32 to 420 | |
+| `frame` | `none`, or `phone` to put the picture in a drawn phone | |
+
+### media_showcase
+
+A picture with a title and text in one card.
+
+| Field | Values | Default |
+|---|---|---|
+| **`media`** | See [Pictures and animations](#pictures-and-animations) | |
+| `captionBadge` | Up to 48 characters | |
+| `title` | Up to 140 characters | |
+| `description` | Up to 280 characters | |
+
+### hero
+
+A picture, title and text in one block, for a welcome screen.
+
+| Field | Values | Default |
+|---|---|---|
+| **`title`** | Up to 140 characters | |
+| `subtitle` | Up to 320 characters | |
+| `badge` | Up to 48 characters | |
+| `emoji`, `imageUrl`, `media` | The picture | |
+| `align` | `left`, `center`, `right` | `center` |
+
+### spacer
+
+| Field | Values | Default |
+|---|---|---|
+| `heightPx` | 4 to 120 | 16 |
+| `showDivider` | `true` draws a line | `false` |
+| `dividerColor` | Color | Theme |
+
+## Questions
+
+The answer is saved under `answerKey`. Your app gets all answers in `onComplete`, and they are sent with your analytics.
+
+### quiz_single
+
+One choice.
+
+| Field | Values | Default |
+|---|---|---|
+| **`answerKey`** | Up to 64 characters | |
+| **`options`** | 2 to 8, see below | |
+| `question` | Up to 160 characters | |
+| `subtitle` | Up to 240 characters | |
+| `required` | People must choose to continue | `true` |
+| `autoAdvance` | Go to the next screen right after a choice | `false` |
+| `display` | `list`, `tiles` (big pictures) or `chips` (small pills) | |
+
+An option has an **`id`**, a **`label`**, and optionally a `subtitle`, `emoji`, `media` or `sticker`. The answer is the option's `id`.
+
+### quiz_multi
+
+Several choices. The answer is a list of option ids.
+
+| Field | Values | Default |
+|---|---|---|
+| **`answerKey`** | Up to 64 characters | |
+| **`options`** | 2 to 10, the same as in `quiz_single` | |
+| `question` | Up to 160 characters | |
+| `subtitle` | Up to 240 characters | |
+| `minSelect` | 0 to 8 | 1 |
+| `maxSelect` | 1 to 8 | No limit |
+| `display` | `list`, `tiles` or `chips` | |
+
+### text_input
+
+A text field, or something to drag for a number.
+
+| Field | Values | Default |
+|---|---|---|
+| **`answerKey`** | Up to 64 characters | |
+| `label` | Up to 120 characters | |
+| `subtitle` | Up to 220 characters | |
+| `placeholder` | Up to 120 characters | `Type here…` |
+| `required` | People must fill it in to continue | `false` |
+| `picker` | Asks for a number instead of text, see below. Older SDKs show the text field | |
+
+`picker` has a `style` (`ruler`, `tall_ruler` or `slider`), `min`, `max`, `step`, `initial` and `unit`. `altUnit` lets people switch to `ft_in` or `lb`; the answer stays in `unit`. `stickers`, `minLabel` and `maxLabel` decorate it.
+
+```json
+{
+  "id": "height", "type": "text_input", "answerKey": "height",
+  "picker": { "style": "tall_ruler", "min": 120, "max": 220, "initial": 170, "unit": "cm", "altUnit": "ft_in" }
+}
+```
+
+### switch
+
+| Field | Values | Default |
+|---|---|---|
+| `label` | Up to 80 characters | `Dark Mode` |
+| `subtitle` | Up to 160 characters | |
+| `action` | `toggle_theme`, `set_answer` or `permission` | `toggle_theme` |
+| `answerKey` | Where `set_answer` saves `true` or `false` | |
+| `permissionType` | `push`, `att` or `location`, for `permission` | |
+| `defaultChecked` | On from the start | `false` |
+| `compact` | A smaller version | `false` |
+| `align` | `left`, `center`, `right` | `center` |
+| `activeTrackColor`, `inactiveTrackColor`, `thumbColor`, `textColor`, `bgColor` | Colors | Theme |
+
+## Buttons and permissions
+
+Every screen already has a main button (`ctaLabel`, `ctaStyle`, or `hideCta` to remove it). Use these for anything extra.
+
+`action` is one of `next`, `back`, `skip`, `complete`, `permission`, `open_url`, `toggle_theme`, `set_light_mode`, `set_dark_mode` or `none`.
+
+### button
+
+| Field | Values | Default |
+|---|---|---|
+| **`label`** | Up to 60 characters | |
+| `action` | See above | `next` |
+| `url` | For `open_url` | |
+| `permissionType` | `push`, `att` or `location`, for `permission` | |
+| `variant` | `primary`, `secondary`, `ghost` | `primary` |
+| `size` | `sm`, `md`, `lg` | |
+| `icon` | An icon name | |
+| `align` | `left`, `center`, `right` | |
+| `bgColor`, `textColor`, `borderColor` | Colors | Theme |
+
+### icon
+
+A round or square icon button.
+
+| Field | Values | Default |
+|---|---|---|
+| `icon` | An icon name, such as `close`, `bell` or `arrow_right` | `theme_auto` |
+| `action` | See above | `toggle_theme` |
+| `url` | For `open_url` | |
+| `permissionType` | `push`, `att` or `location`, for `permission` | |
+| `size` | 12 to 56 | 18 |
+| `containerSize` | 28 to 84 | 36 |
+| `variant` | `filled`, `tinted`, `outline`, `ghost` | `tinted` |
+| `shape` | `circle`, `rounded`, `square` | `circle` |
+| `align` | `left`, `center`, `right` | `right` |
+| `label` | Up to 40 characters. Screen readers say it, so always set it | |
+| `showLabel` | Also show the label | `false` |
+| `iconColor`, `bgColor`, `borderColor` | Colors | Theme |
+
+### permission
+
+Explains a permission and asks for it. Your app shows the system dialog through `onRequestPermission`.
+
+| Field | Values | Default |
+|---|---|---|
+| **`permissionType`** | `push`, `att` (tracking, iOS) or `location` | |
+| `title` | Up to 140 characters | |
+| `description` | Up to 320 characters | |
+| `emoji`, `media` | The picture | |
+| `allowLabel` | Up to 48 characters | `Enable` |
+| `skipLabel` | Up to 48 characters | `Not now` |
+
+## Showing what your app does
+
+### feature_list
+
+| Field | Values | Default |
+|---|---|---|
+| **`items`** | 1 to 6 | |
+| `headline` | Up to 140 characters | |
+| `subtitle` | Up to 240 characters | |
+| `display` | `list`, `grid`, `carousel` (swipe), `marquee` (drifts sideways) or `columns` (drifts up) | |
+
+An item has an **`id`**, a **`title`**, and optionally a `description`, `icon`, `sticker`, `photo` (an https address) or `color`.
+
+### comparison
+
+A before and after table.
+
+| Field | Values | Default |
+|---|---|---|
+| **`rows`** | 2 to 5. Each has an `id`, `metric`, `before` and `after` | |
+| `headline` | Up to 140 characters | |
+| `beforeLabel` | Up to 40 characters | `Without App` |
+| `afterLabel` | Up to 40 characters | `With App` |
+
+### social_proof
+
+A star rating and reviews. Use real ones.
+
+| Field | Values | Default |
+|---|---|---|
+| **`testimonials`** | 1 to 4. Each has an `author` and `quote`, and optionally a `role`, `sticker` or `color` | |
+| `rating` | 1 to 5 | 4.9 |
+| `ratingCountLabel` | Up to 64 characters | `12,400+ reviews` |
+| `headline` | Up to 140 characters | |
+| `display` | `list`, `carousel`, `marquee` or `columns` | |
+| `sample` | `true` marks made-up examples. A flow with samples can't be published | |
+
+**Always set `rating` and `ratingCountLabel`.** Their defaults are only placeholders.
+
+### loader
+
+Shows steps being ticked off, for example while your app prepares a plan.
+
+| Field | Values | Default |
+|---|---|---|
+| **`steps`** | 2 to 6 lines of text | |
+| `title` | Up to 120 characters | |
+| `media` | A picture above the steps | |
+| `durationMs` | 1200 to 12000 | 3200 |
+| `autoAdvance` | Go on when it's done | `true` |
+| `display` | `steps`, or `percent` to count up to 100 | |
+
+## Your own component
+
+### custom
+
+Shows a React Native component from your app.
+
+| Field | Values | Default |
+|---|---|---|
+| **`componentName`** | Its name in the SDK's `customScreens` | |
+| `props` | Anything you want to pass to it | |
+
+The component gets `answers`, `props`, `onNext()` and `onSetAnswer(key, value)`.
+
+## Pictures and animations
+
+`media` takes one of these:
+
+| `kind` | Fields |
+|---|---|
+| `emoji` | `value` |
+| `icon3d` | `name`: `rocket`, `shield`, `sparkle`, `trophy`, `bell`, `brain`, `flame`, `heart`, `compass`, `crown`, `chart` or `lock`. And `size` |
+| `illustration` | `name`: `focus_orbit`, `growth_wave`, `calm_meadow`, `celebration_burst`, `security_vault` or `roadmap_steps`. And `height` |
+| `image_url` | `url`, `alt`, `width`, `height`, `fit` (`cover` or `contain`) |
+| `device_asset` | `assetKey`, a picture inside your app from the SDK's `assetResolver`. And `alt`, `width`, `height` |
+| `lottie_url`, `lottie_asset` | `url` or `assetKey`, `loop`, `speed`, `height`. Your app draws it with `renderLottie` |
+
+Describe pictures in `alt`, because screen readers say it.
+
+### Stickers
+
+A sticker is a built-in name (such as `avocado`), an emoji, or a picture's https address. Built-in names are in [`stickers.ts`](../packages/core/src/stickers.ts). A screen's `decor` puts stickers and a drawn pattern behind the blocks, and can make them float, fall or rise.

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy | Kopees</title>
+    <meta name="description" content="What data Kopees stores, why, where and for how long." />
+    <link rel="canonical" href="https://kopees.com/privacy" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#090909" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Kopees home"><img src="/logo.svg" alt="" width="130" height="30" /></a>
+    </header>
+    <!-- DRAFT. Text inside <mark> is a fact only the maintainer can give. A lawyer must check this page
+         before it goes live. `npm run deploy:site` refuses to run while a <mark> is left. -->
+    <main id="main" class="legal">
+      <h1>Privacy policy</h1>
+      <p>Last updated: <mark>[date it goes live]</mark></p>
+      <p>Kopees is run by <mark>[legal name of the person or company]</mark>, <mark>[postal address]</mark> (“we”). Write to <mark>[privacy contact email]</mark> about anything on this page.</p>
+      <p>This page is about kopees.com, Kopees Studio at app.kopees.com and the API at api.kopees.com. If you run Kopees on your own server, we don’t receive your data and this page doesn’t apply.</p>
+
+      <h2>In short</h2>
+      <ul>
+        <li>We store what’s needed to sign you in, keep your flows and count your results.</li>
+        <li>We don’t sell data, show ads or use tracking cookies.</li>
+        <li>If an app you use shows onboarding made with Kopees, that app’s company decides what is asked and why. We handle the data for them.</li>
+      </ul>
+
+      <h2>If you use Kopees Studio</h2>
+      <h3>What we store</h3>
+      <ul>
+        <li><b>Your account:</b> name, email address, profile picture address, and your account number at GitHub or Google. We get these when you sign in. We never see your password there.</li>
+        <li><b>Your workspace:</b> its name, members, roles, setup answers, flows and earlier versions, campaigns, and a log of important changes and who made them.</li>
+        <li><b>Invites:</b> the email address of anyone you invite.</li>
+        <li><b>API keys:</b> only a hash, the first characters, and when a key was last used.</li>
+        <li><b>The AI agent, if you use it:</b> the notes it keeps about your workspace and how much it was used. Your chat is kept in your browser, not on our servers.</li>
+        <li><b>Technical data:</b> your IP address is used to limit abuse, and requests can appear in short-lived server logs.</li>
+      </ul>
+      <h3>Why we may use it</h3>
+      <p>We use this data to provide the service you signed up for (our contract with you), and to keep it safe and working (our legitimate interest). We don’t use it for advertising.</p>
+      <h3>Data from Google</h3>
+      <p>When you sign in with Google, we receive your name, email address, profile picture and account number. We use them only to sign you in and show who you are in your workspace. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+      <h3>Cookies and browser storage</h3>
+      <p>Signing in sets one cookie that keeps you signed in for up to 30 days, and one that protects the sign-in itself for a few minutes. Both are necessary, so there is no cookie banner. Studio also saves preferences and your AI chat in your browser. The kopees.com pages set no cookies.</p>
+
+      <h2>If you use an app that shows a Kopees flow</h2>
+      <p>The company behind the app is responsible for your data, and its privacy policy applies. We process this data only on its behalf:</p>
+      <ul>
+        <li>an id for you, chosen by the app;</li>
+        <li>which screens you saw and when, and whether you finished;</li>
+        <li><b>the answers you give, including text you type</b>, and whether you allowed a permission;</li>
+        <li>the versions of the app, the SDK and your phone’s system.</li>
+      </ul>
+      <p>Pictures in a flow can come from other servers the app’s company chose, such as Unsplash. Those servers see your phone’s IP address when a picture loads.</p>
+      <p>To see or delete this data, please ask the app’s company. If you write to us, we’ll pass your request on.</p>
+
+      <h2>Who else handles data</h2>
+      <table>
+        <thead><tr><th>Company</th><th>What for</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td>Cloudflare</td><td>Hosting, storage, delivery and protection against attacks</td><td>Always</td></tr>
+          <tr><td>GitHub, Google</td><td>Signing in</td><td>When you choose one of them</td></tr>
+          <tr><td>Anthropic</td><td>The AI agent. It receives your messages, attached files, the flow you’re editing and the agent’s notes</td><td>Only when you use the agent</td></tr>
+        </tbody>
+      </table>
+      <p>Anthropic says it <a href="https://privacy.claude.com/en/articles/7996866-is-my-data-used-for-model-training">doesn’t train its models on this data</a> without permission. We also share data if the law requires it.</p>
+
+      <h2>Where data is stored</h2>
+      <p>The person who creates a workspace chooses a region: the European Union, the United States or, where possible, Asia-Pacific. In the EU and US regions, drafts, results and raw analytics are stored there. They can also leave the choice to Cloudflare.</p>
+      <p>Some data isn’t tied to the region: accounts, workspace names, invites, key hashes, usage counts, server logs, copies of live flows (kept worldwide so they load fast), and what the AI agent sends. This can mean data is handled outside your country. For transfers out of the EU and UK we rely on <mark>[transfer basis, such as standard contractual clauses in the providers’ agreements]</mark>.</p>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li><b>Raw analytics,</b> including answers: 365 days, then deleted. A workspace owner can delete them at any time in Studio.</li>
+        <li><b>The list that makes sure each person is counted once:</b> until we haven’t seen that person for 90 days.</li>
+        <li><b>Totals</b> without anyone’s id: as long as the workspace exists.</li>
+        <li><b>Accounts and workspaces:</b> until you ask us to delete them. We do that within <mark>[number of days, 30 at most]</mark>.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>Depending on where you live, you can ask for a copy of your data, have it corrected or deleted, take it elsewhere, or object to how we use it. Email <mark>[privacy contact email]</mark> and we’ll answer within one month. You can also complain to your data protection authority. Ours is <mark>[authority in your country, if there is one]</mark>.</p>
+
+      <h2>Security</h2>
+      <p>Connections are encrypted, keys and sign-in tokens are stored only as hashes, and workspaces are kept apart. If something goes wrong with your data, we’ll tell you as the law requires. Found a problem? See our <a href="https://github.com/kopees-org/kopees/blob/main/SECURITY.md">security policy</a>.</p>
+
+      <h2>Children</h2>
+      <p>Kopees Studio is for people aged <mark>[minimum age, such as 16 or 18]</mark> and over.</p>
+
+      <h2>Changes</h2>
+      <p>We’ll post changes here with a new date. If a change matters to you, we’ll tell you in Studio or by email before it starts.</p>
+    </main>
+    <footer>
+      <nav aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="mailto:team@kopees.com">team@kopees.com</a>
+      </nav>
+    </footer>
+  </body>
+</html>

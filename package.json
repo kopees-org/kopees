@@ -28,7 +28,7 @@
     "dev:worker": "npm run build && cd apps/api && wrangler dev",
     "deploy:api": "npm run build && cd apps/api && wrangler deploy -c wrangler.kopees.toml",
     "deploy:studio": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && VITE_API_URL=https://api.kopees.com npm run build --workspace=@kopees/studio && cd apps/studio && wrangler deploy -c wrangler.kopees.toml",
-    "deploy:site": "npm run build --workspace=@kopees/site && cd apps/site && wrangler deploy -c wrangler.kopees.toml",
+    "deploy:site": "node apps/site/scripts/check-legal.mjs && npm run build --workspace=@kopees/site && cd apps/site && wrangler deploy -c wrangler.kopees.toml",
     "deploy": "npm run deploy:api && npm run deploy:studio",
     "dev:expo": "npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/react-native && cd examples/expo-demo && npx expo start",
     "changeset": "changeset",

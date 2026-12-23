@@ -8,7 +8,7 @@
 **Open-source, server-driven onboarding for React Native and Expo.**
 Design native onboarding flows visually, A/B test them, and ship changes over the air, with no App Store release.
 
-[Website](https://kopees.com) · [Studio](https://app.kopees.com) · [Docs](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/kopees-org/kopees/discussions)
+[Website](https://kopees.com) · [Studio](https://app.kopees.com) · [Docs](docs/QUICK_START.md) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/kopees-org/kopees/discussions)
 
 [![CI](https://github.com/kopees-org/kopees/actions/workflows/ci.yml/badge.svg)](https://github.com/kopees-org/kopees/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@kopees/react-native?label=%40kopees%2Freact-native)](https://www.npmjs.com/package/@kopees/react-native)
@@ -50,6 +50,8 @@ Open **http://localhost:5173** for Studio, which comes with a demo flow. The API
 To see it on your phone, run `npm run dev:expo` and scan the QR code with Expo Go. See [examples/expo-demo](examples/expo-demo/README.md).
 
 ### Add the SDK to your app
+
+The [quick start](docs/QUICK_START.md) goes through every step, and the [block reference](docs/BLOCKS.md) lists what a screen can contain.
 
 ```bash
 npm install @kopees/react-native @kopees/core

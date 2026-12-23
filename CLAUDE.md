@@ -68,4 +68,4 @@ Kopees is open source in the Supabase model: free self-hostable code, with kopee
 
 ## Docs
 
-`docs/LAUNCH_PLAN.md` (the working plan: phases, steps, status, open items; read it to know what's next), `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `docs/SELF_HOSTING.md`, `ROADMAP.md`, `docs/GOALS_AND_OBJECTIVES.md`, `docs/DELIVERABLES_AND_ACCEPTANCE.md`, `docs/STUDIO_SKILLS.md`, `docs/DEPLOY_CLOUDFLARE.md`, `progress.md`, `examples/expo-demo/README.md` and `TESTING.md`.
+`docs/LAUNCH_PLAN.md` (the working plan: phases, steps, status, open items; read it to know what's next), `CONTRIBUTING.md`, `docs/QUICK_START.md`, `docs/BLOCKS.md` (a test compares it with the schema), `docs/ARCHITECTURE.md`, `docs/SELF_HOSTING.md`, `ROADMAP.md`, `docs/GOALS_AND_OBJECTIVES.md`, `docs/DELIVERABLES_AND_ACCEPTANCE.md`, `docs/STUDIO_SKILLS.md`, `docs/DEPLOY_CLOUDFLARE.md`, `progress.md`, `examples/expo-demo/README.md` and `TESTING.md`.
