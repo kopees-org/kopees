@@ -42,6 +42,32 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 # migrations_dir = "migrations"
 
+# Optional: queue analytics events and archive the raw ones to R2 (uses Queues and R2).
+# Without it each workspace's Durable Object counts events directly and keeps the latest 50,000.
+#   npx wrangler queues create kopees-events
+#   npx wrangler queues create kopees-events-failed
+#   npx wrangler r2 bucket create kopees-events
+# [[queues.producers]]
+# binding = "EVENTS"
+# queue = "kopees-events"
+#
+# [[queues.consumers]]
+# queue = "kopees-events"
+# max_batch_size = 100
+# max_batch_timeout = 10
+# max_retries = 10
+# dead_letter_queue = "kopees-events-failed"
+#
+# [[queues.consumers]]
+# queue = "kopees-events-failed"   # the name must end in "-failed"
+# max_batch_size = 100
+# max_batch_timeout = 30
+# max_retries = 100
+#
+# [[r2_buckets]]
+# binding = "ARCHIVE"
+# bucket_name = "kopees-events"
+
 # Optional: email workspace invites through Cloudflare Email Service (needs D1 and sign-in).
 # Without it, Studio shows an invite link to copy. See docs/SELF_HOSTING.md.
 # [[send_email]]

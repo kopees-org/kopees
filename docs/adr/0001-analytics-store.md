@@ -1,6 +1,6 @@
 # ADR 0001: Where analytics events live
 
-- **Status:** proposed, waiting for the maintainer's choice (launch plan, step A.1)
+- **Status:** accepted by the maintainer on 2026-12-23: option A
 - **Date:** 2026-12-23. Prices are from the vendors' own pages on that day, in US dollars, before tax.
 
 ## The problem
@@ -52,7 +52,10 @@ Keep counts in each workspace's Durable Object, send events through Cloudflare Q
 1. `POST /v1/events` checks the batch, puts it on the queue and answers.
 2. A consumer writes the raw events to R2, by workspace and day, and passes the batch to the workspace's Durable Object.
 3. The object keeps one small row per person and step for 90 days, to count people once, and updates the daily counts. It no longer stores raw events or loads them into memory.
-4. A batch that arrives twice changes nothing. A batch that keeps failing goes to a dead-letter queue.
+4. A batch that arrives twice changes no counts. Its archived lines repeat, with the same `batchId`.
+5. A batch that keeps failing for about two and a half hours goes to a dead-letter queue, and from there to `failed-events/` in R2, because queues delete old messages.
+
+The queue and the bucket are optional. Without them the object counts events itself and keeps the latest 50,000 raw ones.
 
 **What we give up**
 

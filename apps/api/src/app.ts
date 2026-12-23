@@ -12,6 +12,7 @@ import {
   FlowSchema,
   chooseVariant,
   validateFlowGraph,
+  type AnalyticsEvent,
 } from '@kopees/core';
 import {
   MCP_SERVER_VERSION,
@@ -45,7 +46,7 @@ import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
-import { toFunnelPlatform } from './funnel.js';
+import { toFunnelPlatform, type FunnelPlatform } from './funnel.js';
 import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
@@ -109,7 +110,7 @@ type AppEnv = { Variables: { caller: ResolvedCaller; ws: WorkspaceServices; draf
 /** Write requests larger than this are rejected (flows are typically 10–200 kB). */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 /** An analytics batch is at most 100 small events. */
-const MAX_EVENTS_BODY_BYTES = 256 * 1024;
+export const MAX_EVENTS_BODY_BYTES = 256 * 1024;
 
 function isPublicRoute(method: string, path: string): boolean {
   if (method === 'OPTIONS') return true;
@@ -188,6 +189,37 @@ export function flowFetchHeartbeat(c: Context, response: Response, keyPrefix: st
     flowVersion: version ? Number(version) : null,
     variantId: response.headers.get('X-Flow-Variant'),
   };
+}
+
+/** The events in a `POST /v1/events` request, or the error to answer with. */
+export async function readEvents(c: Context): Promise<{ events: AnalyticsEvent[]; platform: FunnelPlatform } | Response> {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON body' }, 400);
+  }
+  const parsed = AnalyticsBatchSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', issues: parsed.error.flatten() }, 400);
+  }
+  return { events: parsed.data.events, platform: toFunnelPlatform(platformOf((name) => c.req.header(name))) };
+}
+
+/** SDK heartbeats a batch of events stands for: one per placement. */
+export function eventHeartbeats(c: Context, events: AnalyticsEvent[], keyPrefix: string | null): SdkHeartbeat[] {
+  const client = identifySdkClient({ header: (n) => c.req.header(n) }, 'events');
+  if (!client) return [];
+  const placements = [...new Set(events.map((e) => e.placement))].slice(0, 5);
+  return placements.map((placement) => ({
+    ...client,
+    placement,
+    keyPrefix,
+    kind: 'events',
+    status: null,
+    flowVersion: null,
+    variantId: null,
+  }));
 }
 
 /** Runs bookkeeping after the response without delaying it or failing the request. */
@@ -806,42 +838,15 @@ export function createApiApp(options: ApiOptions = {}) {
    * Batched analytics ingestion endpoint (fire-and-forget from SDK).
    */
   app.post('/v1/events', async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: 'Invalid JSON body' }, 400);
-    }
-
-    const parsed = AnalyticsBatchSchema.safeParse(body);
-    if (!parsed.success) {
-      return c.json({ error: 'Validation failed', issues: parsed.error.flatten() }, 400);
-    }
+    const batch = await readEvents(c);
+    if (batch instanceof Response) return batch;
 
     const ws = c.get('ws');
-    await ws.repo.recordEvents(parsed.data.events, toFunnelPlatform(platformOf((name) => c.req.header(name))));
+    await ws.repo.recordEvents(batch.events, batch.platform);
 
-    const client = identifySdkClient({ header: (n) => c.req.header(n) }, 'events');
-    if (client) {
-      const placements = [...new Set(parsed.data.events.map((e) => e.placement))].slice(0, 5);
-      runInBackground(
-        c,
-        Promise.all(
-          placements.map((placement) =>
-            ws.health.record({
-              ...client,
-              placement,
-              keyPrefix: c.get('caller').keyPrefix,
-              kind: 'events',
-              status: null,
-              flowVersion: null,
-              variantId: null,
-            }),
-          ),
-        ),
-      );
-    }
-    return c.json({ accepted: parsed.data.events.length }, 202);
+    const heartbeats = eventHeartbeats(c, batch.events, c.get('caller').keyPrefix);
+    if (heartbeats.length > 0) runInBackground(c, Promise.all(heartbeats.map((h) => ws.health.record(h))));
+    return c.json({ accepted: batch.events.length }, 202);
   });
 
   /**

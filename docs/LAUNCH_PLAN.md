@@ -24,15 +24,15 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #59 (the 0.5.0 release of all three npm packages), CI is green, and production runs API `6b88c148` and Studio `35a30374` (everything up to #106, with D1 migrations up to `0013_campaign_names.sql`). In progress: Phase 5.
+State on 2026-12-23: `main` is at #110; 0.5.0 of all three packages is on npm, CI is green, and production runs API `1181a58e` and Studio `9786c96f` (everything up to #109, with D1 migrations up to `0013_campaign_names.sql`). In progress: Phase 5b.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **Phase 5:** ten original templates are built. Left: the maintainer's design review.
-3. **Phase 5b, then Phase 6.**
+2. **Phase 5b:** turn on the analytics queue and archive in production, then A.4 and A.5.
+3. **Phase 6.**
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
@@ -53,7 +53,7 @@ Working notes for a new session:
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
 | 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
-| 5b | Analytics storage at scale | ▶ A.1 written up, waiting for the maintainer's choice ([ADR 0001](adr/0001-analytics-store.md)) |
+| 5b | Analytics storage at scale | ▶ A.1 done ([ADR 0001](adr/0001-analytics-store.md)); A.2 and A.3 built, queue and archive not turned on yet |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
 | — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
@@ -88,6 +88,7 @@ Working notes for a new session:
 | 2026-12-21 | Studio UX v2 (Phase 2b) is adopted from reference patterns (no third-party branding). Publish is the one blue fill. Invites go out by email. Modes: Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5. |
 | 2026-12-22 | Agent **memory** uses Claude's memory tool (`memory_20250818`, the SDK's `betaMemoryTool` with our own handlers), stored per workspace in D1, visible and clearable in Studio. **No RAG for now:** the agent reads the flow through tools, and the block and template reference is small enough for the cached system prompt (step 3.3). Revisit RAG if a large knowledge base appears (docs, many flows per workspace). |
 | 2026-12-21 | Agent model: **`claude-opus-5-5` at `medium` effort**, overridable with `AGENT_MODEL` and `AGENT_EFFORT`. The loop runs on the Messages API inside the workspace's Durable Object (the tools act on the live draft there), with server-side refusal fallbacks on. The daily limit counts **replies (turns)**, not model calls. |
+| 2026-12-23 | **Analytics store:** people are counted in each workspace's Durable Object; events go through Cloudflare Queues and are archived to R2. Chosen over Workers Analytics Engine, ClickHouse and Postgres ([ADR 0001](adr/0001-analytics-store.md)). |
 | 2026-12-22 | **Storage split.** D1 stays the store for the control plane (accounts, sessions, workspaces, keys, agent usage): small, edge-close and serverless. Analytics events get their own store built for large append-heavy data (Phase 5b), instead of the 50,000-event cap per workspace in Durable Object storage. Which store is decided in step A.1. |
 | 2026-12-22 | **Email invites use Cloudflare Email Service** (the Worker's `send_email` binding), not a third-party provider such as Resend: no extra vendor or API key for an open-source project already on Cloudflare. Email sending sits behind a small `Mailer` interface. Self-hosters on Node with no mailer get a copyable invite link in Studio, so zero config still works. |
 | 2026-12-22 | **One brand is one workspace,** with many flows (10 to 12 or more). One flow is live, or users are split by percentage, with separate splits for iOS and Android. |
@@ -308,10 +309,10 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 | Step | What | Acceptance |
 |---|---|---|
-| A.1 | **Choose the store:** compare Cloudflare Workers Analytics Engine, ClickHouse, and Postgres through Hyperdrive (partitioned by day) on cost per million events, retention, the queries we need (funnel by placement, variant and day; A/B comparison), latency from the edge, data residency (R.5), and what self-hosters run. Write it up as `docs/adr/0001-analytics-store.md`. | The maintainer picks one |
-| A.2 | **Ingestion:** `POST /v1/events` validates and enqueues to Cloudflare Queues, and answers right away. A consumer writes batches to the chosen store and archives raw events to R2 (NDJSON per workspace and day), so nothing is lost if the store changes. Retries and a dead-letter queue. | A failing consumer loses no events; `/v1/events` p95 doesn't regress |
-| A.3 | **`AnalyticsStore` interface** (record, funnel and A/B queries by date range) with two adapters: SQLite for self-hosting (zero config stays) and the chosen cloud store. Shared contract tests, like `store.contract.test.ts`. | Both adapters pass the same tests |
-| A.4 | **Daily rollups** for funnels and A/B results, read by the Analytics page and the `get_funnel_analytics` MCP tool. Backfill existing Durable Object events, then remove the 50,000 cap. | Analytics page reads rollups; no event cap |
+| A.1 | **Choose the store:** compare Cloudflare Workers Analytics Engine, ClickHouse, and Postgres through Hyperdrive (partitioned by day) on cost per million events, retention, the queries we need (funnel by placement, variant and day; A/B comparison), latency from the edge, data residency (R.5), and what self-hosters run. Write it up as `docs/adr/0001-analytics-store.md`. | ✅ The maintainer picked per-workspace counts in the Durable Object, with Queues and an R2 archive (2026-12-23) |
+| A.2 | **Ingestion:** `POST /v1/events` validates and enqueues to Cloudflare Queues, and answers right away. A consumer writes batches to the chosen store and archives raw events to R2 (NDJSON per workspace and day), so nothing is lost if the store changes. Retries and a dead-letter queue. | 🟡 Built and checked on the local Cloudflare runtime. Left: create the queues and bucket in production, then compare p95 |
+| A.3 | **`AnalyticsStore` interface** (record, funnel and A/B queries by date range) with two adapters: SQLite for self-hosting (zero config stays) and the chosen cloud store. Shared contract tests, like `store.contract.test.ts`. | ✅ The existing `FlowRepository` interface covers this, so there's no second one. All three versions pass `store.contract.test.ts` |
+| A.4 | **Daily rollups** for funnels and A/B results, read by the Analytics page and the `get_funnel_analytics` MCP tool. Backfill existing Durable Object events, then remove the 50,000 cap. | 🟡 Daily counts were already there, and counting no longer depends on the 50,000 cap. Left: move old raw events to the archive, and count `failed-events/` again |
 | A.5 | **Scale and privacy:** a load test (about 1 million events a day for one workspace), retention settings, deleting a workspace's events on request, and docs (SELF_HOSTING, ARCHITECTURE). | Funnel query for 90 days under 500 ms p95; deletion verified |
 
 ## Phase 6: Launch hardening

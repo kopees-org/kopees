@@ -11,7 +11,7 @@
 ## How the API runs on Workers
 
 - The Hono API runs inside **one Durable Object per workspace** (`KopeesHub`; the `default` workspace's object is named `default`). Each owns its workspace's live draft, SSE subscribers, published placements and analytics. MCP edits therefore stream to every open Studio exactly as on the Node dev server. The edge Worker picks the object from the caller's key, through D1, once the `DB` binding exists. Until then everything is `default`.
-- State is saved in the Durable Object's SQLite storage and restored when it wakes. That covers the draft flow, revision, Studio view state, activity log, the last 20 undo steps, published placements, campaigns, up to 50,000 analytics events, and the lasting counts behind Analytics and campaign results. Each flow has its own draft.
+- State is saved in the Durable Object's SQLite storage and restored when it wakes. That covers the draft flow, revision, Studio view state, activity log, the last 20 undo steps, published placements, campaigns, who reached each step in the last 90 days, the lasting counts behind Analytics and campaign results, and up to 50,000 raw analytics events while the archive is off. Each flow has its own draft.
 - Publishing writes the placement to **KV**. `GET /v1/flows/:placement`, the request every app install makes, is answered from KV at the edge without touching the Durable Object. KV is eventually consistent, so a new publish can take up to about 60 seconds to reach every region. That is in line with the flow's own `Cache-Control: max-age=30`.
 - **Auth:** everything except `/health`, `GET /v1/flows/:placement` and `POST /v1/events` requires the workspace key (`STUDIO_API_KEY`). Send it as `X-API-Key`, as `Authorization: Bearer`, or as `?key=` (the SSE stream only). If the secret is missing, the Worker returns 500 rather than falling back to a dev key.
 
@@ -60,6 +60,17 @@ npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 1. Put the account on Workers Paid. The Free plan only sends to verified addresses.
 2. In the dashboard, open **Compute → Email Service → Email Sending** and onboard kopees.com.
 3. Uncomment the `EMAIL` binding and `EMAIL_FROM` in `wrangler.kopees.toml`, then deploy the API.
+
+**The analytics queue and archive** are off, so each workspace's object counts events directly. To turn them on (R2 needs a payment card on the account; the Queues free plan covers about 3,300 requests with events a day):
+
+```bash
+cd apps/api
+npx wrangler queues create kopees-events
+npx wrangler queues create kopees-events-failed
+npx wrangler r2 bucket create kopees-events
+```
+
+Then uncomment the queue and bucket blocks in `wrangler.kopees.toml` and deploy the API. Raw events are saved as `events/<workspace>/<day>/*.ndjson`. Batches that failed every retry are in `failed-events/`: check there after an outage. Nothing counts them again automatically yet.
 
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 

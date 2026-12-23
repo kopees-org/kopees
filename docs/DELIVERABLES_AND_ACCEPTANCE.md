@@ -194,4 +194,13 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Ten different looks: stickers and patterns behind screens (`screen.decor`), poster headings, picture tiles and chips, sliding cards and reviews, and pickers for numbers. All of it works in the SDK, Studio, MCP and the agent.
 - [x] A flow with sample reviews can't be published until they are replaced or removed.
 - [x] `packages/mcp/src/templates.test.ts` checks validity, contrast, every path and every repeated answer.
-- [ ] Design review (owner: maintainer).
+- [x] Design review by the maintainer (2026-12-23, #109).
+
+## Deliverable 15: Analytics at scale (launch plan, Phase 5b)
+
+- [x] Store chosen and written up (`docs/adr/0001-analytics-store.md`).
+- [x] People are counted once without a limit of 50,000 events (`peopleLedger.ts`).
+- [x] Event queue with retries, a raw event archive and a place for failed batches (`eventPipeline.ts`), optional for self-hosters.
+- [ ] Queue and archive turned on in production, and `/v1/events` p95 compared.
+- [ ] Old raw events moved to the archive; failed batches can be counted again.
+- [ ] Load test at 1 million events a day, retention settings, and deleting a workspace's events.

@@ -172,8 +172,8 @@ export class SqlFlowRepository implements FlowRepository {
     return withCampaigns(existing, campaigns);
   }
 
-  async recordEvents(received: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
-    if (received.length === 0) return;
+  async recordEvents(received: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now()): Promise<AnalyticsEvent[]> {
+    if (received.length === 0) return [];
     const names = [...new Set(received.map((e) => e.placement))];
     const configs = (await Promise.all(names.map((name) => this.getPlacement(name)))).flatMap((c) => c ?? []);
     const batch = await attributeEvents(received, configs, platform, async (placement) => {
@@ -198,7 +198,7 @@ export class SqlFlowRepository implements FlowRepository {
       `INSERT INTO campaign_counts (workspace_id, placement, variant_id, event, screen_id, platform, campaign_id, users)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew.replace('user_id = ?7', 'user_id = ?7 AND campaign_id = ?8')}`,
     );
-    const today = dayOf(Date.now());
+    const today = dayOf(receivedAt);
     const insert = this.db.prepare(
       'INSERT INTO events (workspace_id, placement, variant_id, event, screen_id, user_id, occurred_at, campaign_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     );
@@ -220,6 +220,7 @@ export class SqlFlowRepository implements FlowRepository {
       ),
       this.db.prepare('DELETE FROM events WHERE occurred_at < ?').bind(Date.now() - retentionMs),
     ]);
+    return batch;
   }
 
   async getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]> {
