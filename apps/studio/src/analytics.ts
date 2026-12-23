@@ -5,8 +5,8 @@ export interface DailyRow {
   day: string;
   /** Empty for bundled flows that were never published. */
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | 'opened_latest' | 'opened_saved' | 'opened_bundled';
-  /** For `skipped` and `went_back`, the screen people left. For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | 'opened_latest' | 'opened_saved' | 'opened_bundled' | 'answered' | 'chose';
+  /** For `skipped` and `went_back`, the screen people left. For `answered`, a quiz's answer key, and for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
   screenId: string;
   platform: 'ios' | 'android' | 'other';
   users: number;
@@ -27,10 +27,11 @@ export const CHARTS = {
   time: { label: 'Time to complete', about: 'How long a flow typically takes, from its first screen to the end. Half of the people were faster.' },
   notifications: { label: 'Notifications allowed', about: 'People who allowed notifications, out of the people who were asked and answered.' },
   fallback: { label: 'Fallback rate', about: 'People who saw a saved or bundled flow because the latest one didn’t arrive in time, out of everyone who opened a flow.' },
+  answers: { label: 'Quiz answers', about: 'What people picked in a flow’s quizzes, out of everyone who answered.' },
   funnel: { label: 'Screen funnel', about: 'How many people reached each screen of a flow.' },
 } as const;
 export type ChartId = keyof typeof CHARTS;
-export type Metric = Exclude<ChartId, 'funnel'>;
+export type Metric = Exclude<ChartId, 'funnel' | 'answers'>;
 
 export const PLATFORMS = { all: 'Everyone', ios: 'iOS', android: 'Android' } as const;
 export type PlatformFilter = keyof typeof PLATFORMS;
@@ -204,6 +205,38 @@ export function toFunnel(rows: DailyRow[], flow: Flow): { starts: number; comple
       };
     }),
   };
+}
+
+export interface QuizAnswers {
+  id: string;
+  question: string;
+  multiple: boolean;
+  answered: number;
+  options: Array<{ id: string; label: string; users: number; share: number }>;
+}
+
+/** Each quiz of a flow, in order, with how many people picked each option. */
+export function toAnswers(rows: DailyRow[], flow: Flow): QuizAnswers[] {
+  const own = rows.filter((r) => r.variantId === flow.variantId);
+  const count = (event: DailyRow['event'], screenId: string) => sum(own.filter((r) => r.screenId === screenId), event);
+  return flow.screens.flatMap((screen) =>
+    screen.blocks.flatMap((block): QuizAnswers[] => {
+      if (block.type !== 'quiz_single' && block.type !== 'quiz_multi') return [];
+      const answered = count('answered', block.answerKey);
+      return [
+        {
+          id: block.id,
+          question: block.question || screen.name,
+          multiple: block.type === 'quiz_multi',
+          answered,
+          options: block.options.map(({ id, label }) => {
+            const users = count('chose', `${block.answerKey}:${id}`);
+            return { id, label, users, share: answered > 0 ? Math.min(100, Math.round((users / answered) * 100)) : 0 };
+          }),
+        },
+      ];
+    }),
+  );
 }
 
 /** The top of the axis and its three or four gridlines, on round numbers. */

@@ -10,6 +10,7 @@ import {
   measure,
   onPlatform,
   sum,
+  toAnswers,
   toFunnel,
   toMarks,
   toSeries,
@@ -129,7 +130,7 @@ export function AnalyticsPage({
                   <Select label="Placement" value={current.placement} onChange={setPicked} options={placements!.map((p) => [p.placement, p.placement])} />
                 )}
                 <Select label="Platform" value={platform} onChange={(v) => setPlatform(v as PlatformFilter)} options={Object.entries(PLATFORMS)} />
-                {chart !== 'funnel' && (
+                {chart !== 'funnel' && chart !== 'answers' && (
                   <Select
                     label="Break down by"
                     value={breakdown}
@@ -211,6 +212,7 @@ export function ChartView({
     );
   }
   if (chart === 'funnel') return <Funnel rows={now} flows={flows} />;
+  if (chart === 'answers') return <Answers rows={now} flows={flows} />;
 
   const unit = unitOf(chart);
   const none = chart === 'notifications' ? 'Not asked' : chart === 'time' ? 'No times' : chart === 'fallback' ? 'No data' : undefined;
@@ -305,19 +307,64 @@ export function ChartView({
   );
 }
 
-function Funnel({ rows, flows }: { rows: DailyRow[]; flows: Flow[] }) {
+/** One flow at a time, the one with the most starts first, and the select to pick another. */
+function useOneFlow(rows: DailyRow[], flows: Flow[]) {
   const [picked, setPicked] = useState<string | null>(null);
   const startsOf = (f: Flow) => toFunnel(rows, f).starts;
   const flow = flows.find((f) => f.variantId === picked) ?? [...flows].sort((a, b) => startsOf(b) - startsOf(a))[0]!;
+  const select = flows.length > 1 && (
+    <div className="analytics-filters">
+      <Select label="Flow" value={flow.variantId} onChange={setPicked} options={flows.map((f) => [f.variantId, `${f.name} (${f.variantId})`])} />
+    </div>
+  );
+  return { flow, select };
+}
+
+function Answers({ rows, flows }: { rows: DailyRow[]; flows: Flow[] }) {
+  const { flow, select } = useOneFlow(rows, flows);
+  const quizzes = toAnswers(rows, flow);
+  return (
+    <>
+      {select}
+      {quizzes.length === 0 && (
+        <div className="analytics-empty">
+          <p>This flow has no quizzes. Add a single choice or multiple choice quiz to ask people something.</p>
+        </div>
+      )}
+      {quizzes.map((quiz) => (
+        <section key={quiz.id} className="quiz-answers" aria-labelledby={`quiz-${quiz.id}`}>
+          <h2 id={`quiz-${quiz.id}`}>{quiz.question}</h2>
+          <p className="modal-sub">
+            {quiz.answered === 0 ? 'No answers in this period' : `${formatCount(quiz.answered)} answered`}
+            {quiz.multiple && ', and could pick more than one'}
+          </p>
+          <ul className="funnel">
+            {quiz.options.map((option) => (
+              <li key={option.id}>
+                <span className="funnel-name">{option.label}</span>
+                <span className="funnel-track" aria-hidden="true">
+                  <span style={{ width: `${option.share}%` }} />
+                </span>
+                <span className="funnel-value">
+                  <strong>{option.share}%</strong> {formatCount(option.users)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {quizzes.length > 0 && <p className="modal-sub">Someone who changes their answer counts for both.</p>}
+    </>
+  );
+}
+
+function Funnel({ rows, flows }: { rows: DailyRow[]; flows: Flow[] }) {
+  const { flow, select } = useOneFlow(rows, flows);
   const { starts, completed, steps } = toFunnel(rows, flow);
   const drop = isLinear(flow) ? biggestDrop(steps) : null;
   return (
     <>
-      {flows.length > 1 && (
-        <div className="analytics-filters">
-          <Select label="Flow" value={flow.variantId} onChange={setPicked} options={flows.map((f) => [f.variantId, `${f.name} (${f.variantId})`])} />
-        </div>
-      )}
+      {select}
       <p className="analytics-total">
         <strong>{formatCount(starts)}</strong>
         <span>started, {formatCount(completed)} finished</span>

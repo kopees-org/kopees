@@ -129,6 +129,36 @@ describe.each<[string, () => Promise<FlowRepository>]>([
   });
 });
 
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('quiz answers (%s)', (_name, create) => {
+  const answer = (userId: string, properties: Record<string, unknown>) => event(userId, 'answer_selected', { screenId: 'any', properties });
+  const quiz = (type: 'quiz_single' | 'quiz_multi') => DEMO_FLOW.screens.flatMap((s) => s.blocks).find((b) => b.type === type) as { answerKey: string; options: Array<{ id: string }> };
+
+  it('count each person once per option, and only options the flow has', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    const { answerKey: one, options: [a, b] } = quiz('quiz_single');
+    const { answerKey: many, options: [x, y] } = quiz('quiz_multi');
+    // `p` changes their mind. Multiple choice sends every picked option again on each tap.
+    await repo.recordEvents([answer('p', { key: one, value: a!.id }), answer('p', { key: one, value: a!.id }), answer('q', { key: one, value: a!.id })], 'ios');
+    await repo.recordEvents([answer('p', { key: one, value: b!.id }), answer('p', { key: many, value: [x!.id] }), answer('p', { key: many, value: [x!.id, y!.id, y!.id] }), answer('q', { key: many, value: [] })], 'ios');
+    await repo.recordEvents([
+      answer('r', { key: one, value: 'made_up' }), answer('r', { key: 'made_up', value: a!.id }), answer('r', { key: 'name', typed: true }),
+      answer('r', { key: 'constructor', value: 'name' }), answer('r', { key: one, value: { id: a!.id } }), answer('r', {}),
+    ], 'ios');
+    expect(await rows(repo)).toEqual([
+      `2026-03-01 answered ${one} ios 2`,
+      `2026-03-01 answered ${many} ios 1`,
+      `2026-03-01 chose ${one}:${a!.id} ios 2`,
+      `2026-03-01 chose ${one}:${b!.id} ios 1`,
+      `2026-03-01 chose ${many}:${x!.id} ios 1`,
+      `2026-03-01 chose ${many}:${y!.id} ios 1`,
+    ].sort());
+  });
+});
+
 describe('daily counts from before they existed', () => {
   const old = [
     event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),

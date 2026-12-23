@@ -123,6 +123,18 @@ describe('Analytics page', () => {
     expect(view('fallback', [row(today, 5)])).toContain('Nothing to show for this period');
   });
 
+  it('shows what people picked in each quiz', () => {
+    const quiz = DEMO_FLOW.screens.flatMap((s) => s.blocks).find((b) => b.type === 'quiz_single')!;
+    const [first] = quiz.options;
+    const html = view('answers', [
+      row(today, 40, { event: 'answered', screenId: quiz.answerKey }),
+      row(today, 30, { event: 'chose', screenId: `${quiz.answerKey}:${first!.id}` }),
+    ]);
+    expect(html).toContain('40 answered');
+    expect(html).toContain('<strong>75%</strong> 30');
+    expect(html).toContain('No answers in this period, and could pick more than one');
+  });
+
   it('draws the funnel of a flow', () => {
     const [first, second] = DEMO_FLOW.screens;
     const html = view('funnel', [
