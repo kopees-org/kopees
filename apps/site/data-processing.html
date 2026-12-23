@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data processing agreement | Kopees</title>
+    <meta name="description" content="How Kopees handles your app users’ data on your behalf." />
+    <link rel="canonical" href="https://kopees.com/data-processing" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#090909" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Kopees home"><img src="/logo.svg" alt="" width="130" height="30" /></a>
+    </header>
+    <!-- DRAFT. Text inside <mark> is a fact only the maintainer can give. A lawyer must check this page
+         before it goes live. `npm run deploy:site` refuses to run while a <mark> is left. -->
+    <main id="main" class="legal">
+      <h1>Data processing agreement</h1>
+      <p>Last updated: <mark>[date it goes live]</mark></p>
+      <p>This agreement is part of our <a href="/terms">terms of service</a>. It’s between you, the customer, and Kopees Inc., <mark>[street and city]</mark>, CA 92376, United States (“we”). It applies when the hosted version of Kopees handles personal data of the people who use your app. If you accept the terms, you accept this too, so there’s nothing to sign. Need a signed copy? Write to <a href="mailto:team@kopees.com">team@kopees.com</a>.</p>
+      <p>Words like “personal data”, “controller” and “processor” mean what they mean in the EU’s General Data Protection Regulation (GDPR). The same rules apply where the UK’s or another country’s data protection law does.</p>
+
+      <h2>Who does what</h2>
+      <p>You’re the controller: you decide what your flows ask and why. We’re your processor. If you use Kopees for a client of yours, you’re their processor and we’re your sub-processor. For your own Studio account we’re the controller, as our <a href="/privacy">privacy policy</a> explains.</p>
+
+      <h2>What we process</h2>
+      <table>
+        <tbody>
+          <tr><th scope="row">Purpose</th><td>Delivering your flows and showing you how they perform</td></tr>
+          <tr><th scope="row">People</th><td>The people who use your app</td></tr>
+          <tr><th scope="row">Data</th><td>An id your app chooses, screens seen and when, options and numbers picked, whether a text field was filled in, whether a permission was allowed, and versions of the app, the SDK and the phone’s system. SDK versions up to 0.6 also send typed text. IP addresses are used to deliver flows and limit abuse</td></tr>
+          <tr><th scope="row">Sensitive data</th><td>Not intended. A flow can ask about health, such as weight, so that is your choice and you need a legal reason for it. The terms rule out medical records, passwords, card numbers and government id numbers</td></tr>
+          <tr><th scope="row">How long</th><td>While you use Kopees, and for the times under “Deleting data”</td></tr>
+        </tbody>
+      </table>
+
+      <h2>What we promise</h2>
+      <ul>
+        <li>We process this data only on your instructions: these agreements, and what you do in Studio, the API and the SDK. If the law makes us do something else, we’ll tell you first, unless the law forbids it.</li>
+        <li>We’ll tell you if we think an instruction breaks data protection law.</li>
+        <li>We don’t sell this data, combine it with data from other customers, or use it for our own purposes.</li>
+        <li>Everyone who can access it must keep it confidential.</li>
+        <li>We help you answer requests from your users, and with impact assessments and questions from authorities, as far as our part of the processing goes. If one of your users writes to us, we pass it on to you.</li>
+      </ul>
+
+      <h2>Security</h2>
+      <ul>
+        <li>Data is encrypted on its way to us and where our hosting provider stores it.</li>
+        <li>Each workspace’s results are kept in their own storage, apart from other workspaces.</li>
+        <li>API keys and sign-in tokens are stored only as hashes. Keys inside apps can read flows and send events, but not read results.</li>
+        <li>Owners decide who is in a workspace and what they may do.</li>
+        <li>Every change to the code is tested and scanned for secrets and known problems before it’s released. The code is public, so you can check it.</li>
+      </ul>
+      <p>We may improve these measures, but not make them weaker.</p>
+
+      <h2>If something goes wrong</h2>
+      <p>If personal data we process for you is lost, changed or seen by someone who shouldn’t see it, we’ll email your workspace’s owners without undue delay, and within <mark>[48 hours: to confirm]</mark> of finding out. We’ll say what we know about what happened, whose data it concerns and what we’re doing about it, and tell you more as we learn it.</p>
+
+      <h2>Companies we use</h2>
+      <p>You allow us to use these sub-processors:</p>
+      <table>
+        <thead><tr><th>Company</th><th>What for</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td>Cloudflare, Inc. (United States)</td><td>Hosting, storage, delivery and protection against attacks</td><td>Always</td></tr>
+          <tr><td>Anthropic, PBC (United States)</td><td>The AI agent in Studio. It receives your messages, attached files, your flow, the agent’s notes and, when it looks them up, totals of your results without anyone’s id. Don’t put your users’ personal data in them</td><td>Only when you use the agent</td></tr>
+        </tbody>
+      </table>
+      <p>They have to protect the data as this agreement does, and we’re responsible for what they do with it. We’ll tell you at least 30 days before we add or replace one. If you have a good reason to object and we can’t solve it, you can stop using Kopees before the change.</p>
+
+      <h2>Where the data is</h2>
+      <p>You choose a region when you create a workspace. In the EU and US regions, your results and raw analytics are stored there. Asia-Pacific is a preference, not a guarantee. Requests are handled at the location nearest to your user, wherever you store the data, and our staff in other countries may access it to run the service.</p>
+      <p>When personal data from the EU, the EEA, the UK or Switzerland goes to a country without a decision that its protection is adequate, <mark>[the EU’s standard contractual clauses (2021/914), module 2 or 3, and the UK addendum apply and are part of this agreement: a lawyer has to confirm this and fill in their annexes]</mark>.</p>
+
+      <h2>Deleting data</h2>
+      <ul>
+        <li>Raw analytics are deleted after 365 days. A workspace owner can delete them earlier in Studio.</li>
+        <li>When an owner deletes a workspace, it can be restored for 7 days. Then everything in it is erased.</li>
+        <li>Deleted data can stay in our hosting provider’s backups for up to 30 more days.</li>
+        <li>Studio can’t delete the data of one of your users yet. Send us their id and we’ll do it within 30 days.</li>
+        <li>Before you leave, you can ask us for a copy of your data.</li>
+      </ul>
+
+      <h2>Checking that we do this</h2>
+      <p>Ask us, and we’ll give you the information you need to see that we follow this agreement. If that isn’t enough, or an authority requires it, you can have it audited, at most once a year unless there was an incident. Tell us at least 30 days before. You pay for the audit, and it has to keep other customers’ data confidential.</p>
+
+      <h2>If documents disagree</h2>
+      <p>Standard contractual clauses come first, then this agreement, then the terms. The terms’ limit on liability also applies here, as far as the law allows. This agreement lasts as long as we have personal data we process for you.</p>
+    </main>
+    <footer>
+      <nav aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/data-processing">Data processing</a>
+        <a href="mailto:team@kopees.com">team@kopees.com</a>
+      </nav>
+    </footer>
+  </body>
+</html>

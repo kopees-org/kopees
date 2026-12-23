@@ -1374,3 +1374,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Accounts:** anyone can delete theirs. Workspaces only they are in go too; shared ones need another owner first.
 - **Studio:** both dialogs, restoring in Settings → Account, and a screen for someone who is in no workspace (before, that was a sign-in loop).
 - **Checked:** both account stores, every database table after erasing, the real Worker with local storage (nothing left in D1, KV, R2 or the Durable Object, a second workspace untouched, a late event dropped), and a click-through in Chrome.
+
+### Iteration 99: data processing agreement draft (Phase 6)
+
+- **Released:** deleting workspaces and accounts (#127), with migration `0015`.
+- **Data processing agreement** for kopees.com, linked from the terms, the privacy policy and every footer. `deploy:site` also checks it for facts to fill in.
+- **Corrected:** the privacy policy now says the AI agent can read result totals.
+- **Found:** there is no tool to delete one app user's data, which the agreement promises on request.

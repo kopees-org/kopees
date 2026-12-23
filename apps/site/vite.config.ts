@@ -14,7 +14,7 @@ export default defineConfig({
   },
   build: {
     // `play` is the playable phone that the landing page opens in a frame.
-    rollupOptions: { input: ['index', 'play', 'privacy', 'terms'].map((page) => path.resolve(here, `${page}.html`)) },
+    rollupOptions: { input: ['index', 'play', 'privacy', 'terms', 'data-processing'].map((page) => path.resolve(here, `${page}.html`)) },
   },
   server: { port: 5174 },
 });
