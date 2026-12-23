@@ -52,6 +52,19 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(await repo.getPlacement('missing')).toBeUndefined();
   });
 
+  it('deletes raw events but keeps the totals, and counts returning people again', async () => {
+    const repo = await create();
+    const start = event({ event: 'flow_started', userId: 'a' });
+    const starts = async () => (await repo.getFunnel(DEMO_FLOW.placement))[0]?.starts;
+    await repo.recordEvents([start]);
+    await repo.recordEvents([start]);
+    expect(await starts()).toBe(1);
+    await repo.deleteRawEvents();
+    expect(await starts()).toBe(1);
+    await repo.recordEvents([start]);
+    expect(await starts()).toBe(2);
+  });
+
   it('bumps the version on every publish and returns the saved flow', async () => {
     const repo = await create();
     const before = (await repo.getPlacement(DEMO_FLOW.placement))!.variants[0]!.flow.version;

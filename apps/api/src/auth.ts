@@ -408,7 +408,7 @@ export class InMemoryAuthStore implements AuthStore {
 // ── Session resolution (shared by the API and the Worker edge) ─────────────────
 
 export type SessionCaller =
-  | { status: 'ok'; userId: string; workspaceId: string }
+  | { status: 'ok'; userId: string; workspaceId: string; role: MembershipRecord['role'] }
   | { status: 'forbidden' }
   | { status: 'none' };
 
@@ -483,7 +483,7 @@ function callerOf(session: SessionRecord | null, requestedWorkspace: string | un
     ? session.memberships.find((m) => m.workspaceId === requestedWorkspace)
     : session.memberships[0];
   if (!membership) return { status: requestedWorkspace ? 'forbidden' : 'none' };
-  return { status: 'ok', userId: session.user.id, workspaceId: membership.workspaceId };
+  return { status: 'ok', userId: session.user.id, workspaceId: membership.workspaceId, role: membership.role };
 }
 
 // ── Cookies ──────────────────────────────────────────────────────────────────

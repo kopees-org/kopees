@@ -326,3 +326,16 @@ export function changeMemberRole(workspaceId: string, userId: string, role: Work
 export function removeMember(workspaceId: string, userId: string) {
   return sessionRequest<object>('DELETE', memberPath(workspaceId, userId), "Couldn't remove this person");
 }
+
+/** Deletes the workspace's raw events. Owners only; the totals stay. */
+export async function deleteRawEvents(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const failed = "Couldn't delete the events. Try again.";
+  try {
+    const res = await apiFetch('/v1/studio/raw-events', { method: 'DELETE' });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    return { ok: false, error: body?.error ?? failed };
+  } catch {
+    return { ok: false, error: failed };
+  }
+}

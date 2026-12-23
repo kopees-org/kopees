@@ -6,6 +6,7 @@ import {
   changeMemberRole,
   fetchMembers,
   promptForWorkspaceKey,
+  deleteRawEvents,
   removeMember,
   updateWorkspace,
   type WorkspaceMember,
@@ -74,9 +75,15 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
           {section === 'usage' && <Usage installs={installs} />}
           {section === 'danger' &&
             (session && workspace ? (
-              <LeaveWorkspace session={session} name={workspace.name} />
+              <>
+                <DeleteRawEvents allowed={workspace.role === 'owner'} name={workspace.name} />
+                <LeaveWorkspace session={session} name={workspace.name} />
+              </>
             ) : (
-              <NoSignIn what="there is nothing to leave" />
+              <>
+                <NoSignIn what="there is nothing to leave" />
+                <DeleteRawEvents allowed name={null} />
+              </>
             ))}
         </div>
       </section>
@@ -357,6 +364,51 @@ export function AgentUsage({ status }: { status: AgentStatus | null | 'loading' 
         {usedToday} of {dailyLimit}
       </span>
     </Row>
+  );
+}
+
+function DeleteRawEvents({ allowed, name }: { allowed: boolean; name: string | null }) {
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <Row
+        label="Delete raw events"
+        hint={
+          allowed
+            ? 'What each person did in your flows. The totals in Analytics stay.'
+            : 'Only an owner can delete the events apps sent.'
+        }
+      >
+        {allowed && (
+          <button type="button" className="danger-btn" onClick={() => setConfirming(true)}>
+            Delete events
+          </button>
+        )}
+      </Row>
+      <p role="status" className="settings-status">
+        {done && 'Raw events deleted.'}
+      </p>
+      {confirming && (
+        <HomeDialog
+          title={name ? `Delete the raw events of “${name}”?` : 'Delete all raw events?'}
+          submitLabel="Delete events"
+          busyLabel="Deleting…"
+          onSubmit={async () => {
+            const result = await deleteRawEvents();
+            if (!result.ok) return result.error;
+            setDone(true);
+            return null;
+          }}
+          onClose={() => setConfirming(false)}
+        >
+          <p className="modal-sub">
+            This can’t be undone. Your flows and the totals in Analytics stay. People who come back count once more, and events sent in the last few
+            minutes may still arrive.
+          </p>
+        </HomeDialog>
+      )}
+    </>
   );
 }
 

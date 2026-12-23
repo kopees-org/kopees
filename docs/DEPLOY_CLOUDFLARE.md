@@ -74,6 +74,8 @@ To turn them off, first wait until the queue is empty, then comment out the queu
 
 Batches that failed every retry wait in `failed-events/`, and an hourly job counts them again. After a week it moves a batch that still fails to `uncounted-events/`. Look there if the logs say "Counting a failed batch again failed": those events are in no report.
 
+Raw events are kept for 365 days (`EVENT_RETENTION_DAYS` under `[vars]`), or until an owner deletes them. The hourly job deletes older days for every workspace, which can't be undone, so take care when lowering it.
+
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
 ## Later deploys

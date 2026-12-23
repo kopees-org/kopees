@@ -47,6 +47,12 @@ describe('Settings', () => {
     expect(page('danger', session('member', 1))).not.toContain('>Leave</button>');
   });
 
+  it('lets only an owner delete raw events, or anyone with the key of a server without sign-in', () => {
+    expect(page('danger', session('owner'))).toContain('>Delete events</button>');
+    expect(page('danger', session('admin'))).not.toContain('>Delete events</button>');
+    expect(page('danger')).toContain('>Delete events</button>');
+  });
+
   it('shows the agent’s daily quota', () => {
     const html = renderToStaticMarkup(<AgentUsage status={{ enabled: true, usedToday: 12, dailyLimit: 50 }} />);
     expect(html).toContain('12 of 50');

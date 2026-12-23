@@ -24,14 +24,14 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #108 (the 0.6.0 release of all three npm packages), CI is green, and production runs API `c5d90b47` and Studio `9786c96f` (everything up to #112, with D1 migrations up to `0013_campaign_names.sql`). In progress: Phase 5b.
+State on 2026-12-23: `main` is at #113; 0.6.0 of all three packages is on npm, CI is green, and production runs API `bdbe0480` and Studio `9786c96f` (everything up to #113, with D1 migrations up to `0013_campaign_names.sql`). In progress: Phase 5b.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **Phase 5b:** deploy A.4, then A.5.
+2. **Phase 5b:** deploy A.5.
 3. **Phase 6.**
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
@@ -53,7 +53,7 @@ Working notes for a new session:
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
 | 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
-| 5b | Analytics storage at scale | ▶ A.1 done ([ADR 0001](adr/0001-analytics-store.md)); A.2 and A.3 deployed (#111, #112); A.4 built |
+| 5b | Analytics storage at scale | ▶ A.1 done ([ADR 0001](adr/0001-analytics-store.md)); A.2 to A.4 deployed (#111 to #113); A.5 built |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
 | — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
@@ -312,8 +312,8 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 | A.1 | **Choose the store:** compare Cloudflare Workers Analytics Engine, ClickHouse, and Postgres through Hyperdrive (partitioned by day) on cost per million events, retention, the queries we need (funnel by placement, variant and day; A/B comparison), latency from the edge, data residency (R.5), and what self-hosters run. Write it up as `docs/adr/0001-analytics-store.md`. | ✅ The maintainer picked per-workspace counts in the Durable Object, with Queues and an R2 archive (2026-12-23) |
 | A.2 | **Ingestion:** `POST /v1/events` validates and enqueues to Cloudflare Queues, and answers right away. A consumer writes batches to the chosen store and archives raw events to R2 (NDJSON per workspace and day), so nothing is lost if the store changes. Retries and a dead-letter queue. | ✅ Deployed and turned on 2026-12-23 (#111, #112): 301 of 301 queued test events reached the archive. p95 did rise, from 162 to 289 ms measured from Dhaka, because the queue is slower to accept a batch than the nearby object. The SDK doesn't wait for this call |
 | A.3 | **`AnalyticsStore` interface** (record, funnel and A/B queries by date range) with two adapters: SQLite for self-hosting (zero config stays) and the chosen cloud store. Shared contract tests, like `store.contract.test.ts`. | ✅ The existing `FlowRepository` interface covers this, so there's no second one. All three versions pass `store.contract.test.ts` |
-| A.4 | **Daily rollups** for funnels and A/B results, read by the Analytics page and the `get_funnel_analytics` MCP tool. Backfill existing Durable Object events, then remove the 50,000 cap. | 🟡 Built: older raw events move to the archive by themselves, and an hourly job counts failed batches again. With the archive on there's no cap. Left: deploy |
-| A.5 | **Scale and privacy:** a load test (about 1 million events a day for one workspace), retention settings, deleting a workspace's events on request, and docs (SELF_HOSTING, ARCHITECTURE). | Funnel query for 90 days under 500 ms p95; deletion verified |
+| A.4 | **Daily rollups** for funnels and A/B results, read by the Analytics page and the `get_funnel_analytics` MCP tool. Backfill existing Durable Object events, then remove the 50,000 cap. | ✅ Older raw events move to the archive by themselves, and an hourly job counts failed batches again. With the archive on there's no cap. Deployed in #113 |
+| A.5 | **Scale and privacy:** a load test (about 1 million events a day for one workspace), retention settings, deleting a workspace's events on request, and docs (SELF_HOSTING, ARCHITECTURE). | 🟡 Built: `EVENT_RETENTION_DAYS`, and **Delete raw events** for owners. Load-tested locally (ADR 0001): a 90-day report takes under 1 ms. kopees.com keeps raw events for 365 days (maintainer, 2026-12-23). Left: deploy |
 
 ## Phase 6: Launch hardening
 

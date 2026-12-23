@@ -98,6 +98,8 @@ export type Caller =
       kind: ApiKeyKind | 'none' | 'session';
       keyPrefix: string | null;
       userId?: string;
+      /** Of a signed-in user. */
+      role?: 'owner' | 'admin' | 'member';
     }
   | { ok: false; reason: 'invalid_key' };
 

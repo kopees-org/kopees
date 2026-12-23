@@ -292,7 +292,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
   });
 
   it('lists a workspace\'s members to its members only (Share popover)', async () => {
-    const { app, auth } = await makeApp({
+    const { app, auth, keys } = await makeApp({
       github: { id: '11', email: 'owner@example.com', name: 'Olu' },
       google: { id: 'g-12', email: 'mate@example.com', name: 'Mia' },
     });
@@ -329,6 +329,22 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
       ]);
       expect(Object.keys(body.members[0]!).sort()).toEqual(['avatarUrl', 'email', 'joinedAt', 'name', 'role', 'userId']);
     }
+
+    // Only the owner can delete raw events. A key made in Studio can't; the server's own key can.
+    const wipe = async (headers: Record<string, string>) => {
+      const res = await app.request(`${API}/v1/studio/raw-events`, { method: 'DELETE', headers: { Origin: STUDIO, ...headers } });
+      return [res.status, res.status === 204 ? null : ((await res.json()) as { error: string }).error];
+    };
+    const onlyOwner = [403, 'Only an owner signed in to Studio can delete raw events'];
+    const { key } = await keys.createKey(wsId, 'secret', null, 'test');
+    expect(await wipe({ Cookie: owner, 'X-Kopees-Workspace': wsId })).toEqual([204, null]);
+    // Signed in again: sessions are cached for a moment, from before they joined.
+    const joined = (await signIn(app, 'google')).jar.header();
+    expect(await wipe({ Cookie: joined, 'X-Kopees-Workspace': wsId })).toEqual(onlyOwner);
+    expect(await wipe({ 'X-API-Key': key })).toEqual(onlyOwner);
+    expect(await wipe({ 'X-API-Key': 'legacy' })).toEqual([204, null]);
+    expect((await wipe({}))[0]).toBe(401);
+
     // The owner still can't read the second person's own workspace.
     expect((await members(owner, m.workspaces[0]!.id)).status).toBe(404);
   });
