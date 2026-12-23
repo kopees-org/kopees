@@ -44,6 +44,7 @@ import {
 } from './agent/index.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
+import { registerStudioSpeed } from './studioSpeed.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { toFunnelPlatform, type FunnelPlatform } from './funnel.js';
@@ -83,7 +84,8 @@ export interface ApiOptions {
   agent?: AgentServices;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
-   * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events.
+   * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events,
+   * POST /v1/studio-speed.
    * Always enabled in production (Cloudflare Worker). Defaults to REQUIRE_AUTH=1 env in Node.
    */
   requireAuth?: boolean;
@@ -388,6 +390,10 @@ export function createApiApp(options: ApiOptions = {}) {
   });
   app.use('*', (c, next) => (c.req.path === '/v1/agent/chat' ? next() : generalBodyLimit(c, next)));
 
+  const limiter = options.rateLimiter ?? new MemoryRateLimiter();
+  const clientIp = options.clientIp ?? defaultClientIp;
+  registerStudioSpeed(app, limiter, clientIp);
+
   /**
    * Resolves the caller's key to a workspace. Public routes accept no key (the `default`
    * workspace), a publishable key or a secret key. Every other route needs a secret key,
@@ -451,8 +457,6 @@ export function createApiApp(options: ApiOptions = {}) {
   });
 
   // Rate limits. Per IP where there's no identity yet (sign-in, SDK analytics), per caller elsewhere.
-  const limiter = options.rateLimiter ?? new MemoryRateLimiter();
-  const clientIp = options.clientIp ?? defaultClientIp;
   const callerKey = (c: Context<AppEnv>) => {
     const caller = c.get('caller');
     return `${caller.workspaceId}:${caller.keyPrefix ?? caller.userId ?? caller.kind}:${caller.kind === 'none' ? clientIp(c) : ''}`;

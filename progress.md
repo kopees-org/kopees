@@ -1387,3 +1387,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** an owner deletes a person by the `userId` the app gave them, in Settings → Danger zone.
 - **API:** `DELETE /v1/studio/people`. Events and the counted-people entry go at once. On Cloudflare the archive is rewritten in the background, and again after 8 days for batches that were still being retried.
 - **Checked:** both flow stores, more files than fit in one step, a failure halfway, a restart, and the real Worker with local storage (one person gone; other people and another workspace untouched; a batch on its way dropped).
+
+### Iteration 102: how fast Studio is for real users (Phase 6)
+
+- **Studio** measures loading, reactions and layout jumps itself, without a library, and sends one report when a visit ends. Off unless built with `VITE_SPEED_REPORTS=1`, which `deploy:studio` sets.
+- **API:** `POST /v1/studio-speed` logs it. No ids, cookies or workspace, only known words and numbers, and a limit per address. The privacy policy says so.

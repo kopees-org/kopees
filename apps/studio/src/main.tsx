@@ -13,6 +13,8 @@ import './shell/shell.css';
 // The editor is its own chunk, so the sign-in screen paints without it. A browser that has
 // opened the editor before starts the download now, alongside the session check.
 if (editorSeenBefore()) preloadEditor();
+// Off unless a build asks for it, so self-hosted Studios send nothing.
+if (import.meta.env.VITE_SPEED_REPORTS === '1') void import('./speed');
 const App = lazy(() => loadEditor().then((m) => ({ default: m.App })));
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

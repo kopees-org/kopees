@@ -223,3 +223,9 @@ npm run dev:worker      # http://localhost:8787 inside workerd, with local DO + 
 - **Sign-in needs OAuth secrets.** Until a provider's secret is set, Studio stays in key mode and everyone with `STUDIO_API_KEY` edits the `default` workspace.
 - **Analytics live in each workspace's Durable Object.** That is fine at launch scale. A larger store is planned as Phase 5b in [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 - **The key is stored in the browser's localStorage,** so anyone with access to that browser profile can read it. Rotate it with `wrangler secret put STUDIO_API_KEY`.
+
+## How fast Studio is for real users
+
+`npm run deploy:studio` builds Studio with `VITE_SPEED_REPORTS=1`. Each visit then sends one report to `POST /v1/studio-speed`: time to first byte, largest paint, slowest reaction and layout shift, with the page and `phone` or `computer`. It has no ids, no cookie and no workspace. Other builds send nothing.
+
+The API only writes it to its log. In the Cloudflare dashboard, open the `kopees-api` Worker's observability page, filter on the message `Studio speed`, and look at the 75th percentile of `lcp` (good below 2,500), `inp` (below 200) and `cls` (below 0.1). Logs are kept for a few days, so note the numbers down to compare them over time.
