@@ -75,6 +75,10 @@
 .art-card.is-wide { flex-direction: row; align-items: center; }
 .art-card.is-carousel { justify-content: space-between; min-height: 330px; padding: 24px; }
 .art-card.is-carousel .art-card-pic { align-self: center; padding-top: 8px; }
+.art-card.has-photo { overflow: hidden; }
+.art-card-photo { display: block; align-self: stretch; width: calc(100% + 32px); height: 116px; margin: -16px -16px 0; object-fit: cover; }
+.art-card.is-carousel .art-card-photo { width: calc(100% + 48px); height: 236px; margin: -24px -24px 0; }
+.art-card.is-wide .art-card-photo { flex-shrink: 0; align-self: center; width: 92px; height: 92px; margin: 0; border-radius: 14px; }
 .art-card-title { font-size: 16px; font-weight: 800; line-height: 1.25; }
 .art-card.is-wide .art-card-title { font-size: 19px; }
 .art-card.is-carousel .art-card-title { font-size: 26px; line-height: 1.2; }
@@ -138,6 +142,7 @@
 .sticker-field input { flex: 1; min-width: 0; }
 .sticker-field input,
 .option-card-editor .fig-grid-2 input,
+.option-card-editor > input,
 .option-card-editor > textarea { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); color: var(--text); font: inherit; font-size: 12px; }
 .sticker-now { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 8px; background: none; cursor: pointer; }
 .sticker-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; max-height: 190px; padding: 6px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }

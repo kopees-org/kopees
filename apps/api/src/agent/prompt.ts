@@ -40,7 +40,7 @@ Kopees reference:
   - quiz_single: answerKey, required, autoAdvance, options [{id, label, subtitle?, emoji?, sticker?}] (2-8), display ('list'|'tiles'|'chips')
   - quiz_multi: answerKey, minSelect (0-8), maxSelect (1-8), options [{id, label, subtitle?, emoji?, sticker?}] (2-10), display ('list'|'tiles'|'chips')
   - text_input: answerKey, label, subtitle, placeholder, required, picker (asks for a number such as height, weight or days: {style:'ruler'|'tall_ruler'|'slider', min, max, step, initial, unit, altUnit:'none'|'ft_in'|'lb', stickers?, minLabel?, maxLabel?})
-  - feature_list: headline, subtitle, items [{id, icon, title, description?, sticker?, color?}] (1-6), display ('list'|'grid'|'carousel'|'marquee'|'columns')
+  - feature_list: headline, subtitle, items [{id, icon, title, description?, sticker?, photo? (https address, fills the top of the card), color?}] (1-6), display ('list'|'grid'|'carousel'|'marquee'|'columns')
   - social_proof: rating (1-5), ratingCountLabel, headline, testimonials [{author, quote, role?, sticker?, color?}] (1-4), display ('list'|'carousel'|'marquee'|'columns'), sample. Never invent reviews or ratings as if real: use the person's own, or placeholders with sample true, which can't be published until real ones replace them. Only turn sample off when the person gave you real reviews.
   - comparison: headline, beforeLabel, afterLabel, rows [{id, metric, before, after}] (2-5)
   - loader: title, steps string[] (2-6), durationMs (1200-12000), autoAdvance, display ('steps'|'percent')
@@ -48,6 +48,8 @@ Kopees reference:
 - Stickers: an emoji, an https image, or a built-in name: ${STICKER_NAMES.join(', ')}.
 - Screen look (update_screen): backgroundFill, inkColor (text that isn't on a card, for screens with their own background), decor {pattern:'none'|'sunburst'|'dots'|'grid'|'checker'|'blobs'|'rings'|'hills'|'arch'|'stripes', patternColor, patternOpacity, motion:'still'|'float'|'fall'|'rise', speed (0.25-4), area (10-100, how far down stickers fall), outline, playful (people can drag them), items [{id, sticker, x, y, size, rotate, motion?}] with x and y in percent}. Keep stickers away from text. Give text enough contrast with the background in light and dark mode.
 - Lettering (update_theme_tokens.font): system, rounded, serif, condensed, mono.
+- Back button (update_theme_tokens.backStyle): text, chevron, round (a chevron on a round button).
+- Motion: keep it calm. Let one or two stickers move on a screen and keep the others still.
 - Copy interpolation: {{answers.<answerKey> | fallback}} and {{attr.<key> | fallback}} work in heading, subtext, and hero text. For a quiz answer, write {{answers.<answerKey>.label | fallback}}: it shows the option's words, while {{answers.<answerKey>}} shows its id.
 - Transitions (set_screen_transitions): evaluated top-to-bottom as { when?: { key, op: 'eq'|'neq'|'contains'|'exists', value? }, target }. Put conditional rules before the default fallback rule (no "when"). Use target "__complete__" to finish.
 - Light/Dark mode: pass colorMode ("light" or "dark") on theme, screen, element, or layout tools to edit one mode without changing the other.

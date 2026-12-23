@@ -6,6 +6,7 @@ import {
   getFlowProgress,
   getScreenById,
   goBackSession,
+  mediaShadeCss,
   inferThemeMode,
   interpolateCopy,
   optionLabelsOf,
@@ -751,7 +752,7 @@ export function PhonePreview({
               <div
                 className="phone-bg-scrim"
                 style={{
-                  background: `linear-gradient(180deg, rgba(0,0,0,${Math.max(0.12, (screen.backgroundMedia.overlayOpacity / 100) * 0.55)}) 0%, rgba(0,0,0,${screen.backgroundMedia.overlayOpacity / 100}) 100%)`,
+                  background: mediaShadeCss(screen.backgroundMedia.overlayOpacity),
                 }}
               />
             </div>
@@ -835,7 +836,14 @@ export function PhonePreview({
                         handleBack();
                       }}
                     >
-                      {device.platform === 'ios' ? '‹ Back' : '←'}
+                      {theme.backStyle === 'chevron' || theme.backStyle === 'round' ? (
+                        <span
+                          className={`back-mark ${theme.backStyle === 'round' ? 'is-round' : ''}`}
+                          style={{ color: ink ?? theme.textPrimary, backgroundColor: theme.backStyle === 'round' ? (ink ? seeThrough(ink, 20) : theme.surface) : undefined }}
+                        />
+                      ) : (
+                        'Back'
+                      )}
                     </button>
                   )}
                   {headerLeftBlocks.map((block) => (

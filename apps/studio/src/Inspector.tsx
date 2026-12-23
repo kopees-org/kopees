@@ -15,6 +15,7 @@ import {
   resolveFlowTheme,
   resolveScreenForMode,
   type BackgroundFill,
+  type BackStyle,
   type Block,
   type BlockSlot,
   type ColorMode,
@@ -5243,6 +5244,19 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   <option value="serif">Serif</option>
                   <option value="condensed">Condensed</option>
                   <option value="mono">Typewriter</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="tok-back">Back button</label>
+                <select
+                  id="tok-back"
+                  value={themeTabTheme.backStyle ?? 'text'}
+                  onChange={(e) => onUpdateTheme((t) => ({ ...t, backStyle: e.target.value === 'text' ? undefined : (e.target.value as BackStyle) }))}
+                >
+                  <option value="text">The word “Back”</option>
+                  <option value="chevron">Chevron</option>
+                  <option value="round">Chevron on a round button</option>
                 </select>
               </div>
 

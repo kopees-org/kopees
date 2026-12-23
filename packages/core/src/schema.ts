@@ -51,6 +51,10 @@ export const StickerSchema = z.string().min(1).max(600);
 export const FontStyleSchema = z.enum(['system', 'rounded', 'serif', 'condensed', 'mono']);
 export type FontStyle = z.infer<typeof FontStyleSchema>;
 
+/** How the button to the previous screen looks: the word, a chevron, or a chevron on a round button. */
+export const BackStyleSchema = z.enum(['text', 'chevron', 'round']);
+export type BackStyle = z.infer<typeof BackStyleSchema>;
+
 export const EffectKindSchema = z.enum([
   'none',
   'drop_shadow',
@@ -78,6 +82,7 @@ export const ThemeSchema = z.object({
   radius: z.number().min(0).max(32).default(14),
   cardEffect: EffectKindSchema.default('none'),
   font: FontStyleSchema.optional(),
+  backStyle: BackStyleSchema.optional(),
 });
 
 export type Theme = z.infer<typeof ThemeSchema>;
@@ -810,6 +815,8 @@ const FeatureItemSchema = z.object({
   description: z.string().max(160).optional(),
   /** Shown instead of the icon. */
   sticker: StickerSchema.optional(),
+  /** A photo's https address. It fills the top of the card, instead of the sticker or icon. A plain list doesn't show it. */
+  photo: z.string().url().max(600).optional(),
   /** The card's own color. Its text turns dark or light to stay readable. */
   color: HexColorSchema.optional(),
 });

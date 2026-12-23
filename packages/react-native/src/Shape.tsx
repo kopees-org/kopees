@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { darkerAccent, type IllustrationShape, type Theme } from '@kopees/core';
 
 /**
@@ -7,6 +7,12 @@ import { darkerAccent, type IllustrationShape, type Theme } from '@kopees/core';
  * always set a `backgroundColor` too.
  */
 export const gradientStyle = (css: string): ViewStyle => ({ experimental_backgroundImage: css }) as ViewStyle;
+
+/** Whether this phone draws `gradientStyle`: React Native 0.76 or later with the New Architecture. */
+export const canDrawGradients = ((): boolean => {
+  const version = (Platform.constants as { reactNativeVersion?: { major: number; minor: number } } | undefined)?.reactNativeVersion;
+  return Boolean(version && (version.major > 0 || version.minor >= 76)) && 'nativeFabricUIManager' in globalThis;
+})();
 
 /** One shape of a drawing, with plain views, so the SDK needs no SVG library. */
 export const Shape = memo(function Shape({ shape, scale: s, theme }: { shape: IllustrationShape; scale: number; theme: Theme }) {

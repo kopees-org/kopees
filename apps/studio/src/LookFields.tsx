@@ -282,6 +282,19 @@ export function BlockLookFields({ block, onEdit, tag }: { block: Block; onEdit: 
             return (
               <div key={item.id} className="option-card-editor">
                 <StickerField label={`Sticker for ${item.title || `item ${i + 1}`}`} value={item.sticker} onChange={(sticker) => set({ sticker })} />
+                <input
+                  key={item.photo ?? ''}
+                  type="url"
+                  aria-label={`Photo address for ${item.title || `item ${i + 1}`}`}
+                  autoComplete="off"
+                  maxLength={600}
+                  placeholder="Photo: https://…"
+                  defaultValue={item.photo ?? ''}
+                  onBlur={(e) => {
+                    const photo = e.target.value.trim() || undefined;
+                    if (photo !== item.photo && (!photo || /^https:\/\/[^\s/]+\.\S+$/.test(photo))) set({ photo });
+                  }}
+                />
                 <ColorField label={`Card color ${i + 1}`} value={item.color} fallback="#FFFFFF" onChange={(color) => set({ color })} />
               </div>
             );

@@ -44,6 +44,15 @@ describe('flow templates', () => {
     }
   });
 
+  it('has photos in some, a chevron in some, and keeps most stickers still', () => {
+    const withPhotos = FLOW_TEMPLATES.filter((t) => JSON.stringify(t.flow).includes('images.unsplash.com'));
+    expect(withPhotos.length).toBeGreaterThanOrEqual(5);
+    expect(withPhotos.length).toBeLessThan(10);
+    expect(new Set(FLOW_TEMPLATES.map((t) => t.flow.theme.backStyle))).toEqual(new Set(['round', 'chevron', undefined]));
+    const motions = FLOW_TEMPLATES.flatMap((t) => t.flow.screens.flatMap((s) => (s.decor?.items ?? []).map((item) => item.motion ?? s.decor!.motion)));
+    expect(motions.filter((m) => m === 'still').length).toBeGreaterThan(motions.filter((m) => m === 'float').length * 2);
+  });
+
   describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { flow }) => {
     it('is valid and connected, in light and dark', () => {
       expect(FlowSchema.safeParse(flow).success).toBe(true);
@@ -70,6 +79,14 @@ describe('flow templates', () => {
         for (const screen of resolveFlowForMode(flow, mode).screens) {
           const at = `${screen.id} in ${mode}`;
           const fill = screen.backgroundFill;
+          if (screen.backgroundMedia) {
+            // White words, a dark color until the photo is there, and enough shade behind them.
+            expect(screen.inkColor, at).toBe('#FFFFFF');
+            expect(screen.backgroundMedia.overlayOpacity, at).toBeGreaterThanOrEqual(45);
+            // A dark button would get lost on the dark photo.
+            const button = screen.ctaStyle?.backgroundColor;
+            expect(contrast(button!, '#1A1A1A'), `${at}: button`).toBeGreaterThanOrEqual(4.5);
+          }
           if (fill?.kind === 'solid') {
             const unders = [fill.color, ...(screen.decor?.pattern && screen.decor.pattern !== 'none' ? [screen.decor.patternColor ?? fill.color] : [])];
             for (const under of unders) expect(contrast(screen.inkColor!, under), `${at}: ${screen.inkColor} on ${under}`).toBeGreaterThanOrEqual(4.5);
@@ -96,9 +113,9 @@ describe('flow templates', () => {
       }
     });
 
-    it('needs no hosted files, and has no paywall or invented proof', () => {
-      const json = JSON.stringify(flow);
-      expect(json).not.toMatch(/https?:|image_url|lottie|paywall|free trial|subscri/i);
+    it('hosts nothing but free photos, and has no paywall or invented proof', () => {
+      const json = JSON.stringify(flow).replace(/https:\/\/images\.unsplash\.com\/photo-[\w-]+\?[\w=&]+/g, 'PHOTO');
+      expect(json).not.toMatch(/https?:|lottie|paywall|free trial|subscri/i);
       expect(json).not.toMatch(/\d+(\.\d+)?\s?[%x×]|\d[\d,]*\+|\d+(,\d{3})+/i);
       for (const block of flow.screens.flatMap((s) => s.blocks)) {
         if (block.type !== 'social_proof') continue;

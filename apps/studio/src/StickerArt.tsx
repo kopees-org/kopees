@@ -222,7 +222,7 @@ interface Look {
 }
 
 /** Points per second, like the SDK. */
-const DRIFT_SPEED = 26;
+const DRIFT_SPEED = 13;
 
 /** One endless row or column. The second copy follows the first, then it starts over unseen. */
 function Drift({ axis, back, children }: { axis: 'x' | 'y'; back: boolean; children: React.ReactNode }) {
@@ -299,10 +299,10 @@ export function FeatureCards({ items, layout, look, dots }: { items: Feature[]; 
       card={(item, key, shown) => {
         const wide = shown === 'grid' && items.length % 2 === 1 && key === 0;
         return (
-          <div key={key} className={`art-card is-${shown} ${wide ? 'is-wide' : ''}`} style={cardLook(look, item.color)}>
-            <span className="art-card-pic">
+          <div key={key} className={`art-card is-${shown} ${item.photo ? 'has-photo' : ''} ${wide ? 'is-wide' : ''}`} style={cardLook(look, item.color)}>
+            {item.photo ? <img className="art-card-photo" src={item.photo} alt="" style={{ backgroundColor: look.border }} /> : <span className="art-card-pic">
               <Sticker sticker={item.sticker ?? item.icon} size={shown === 'carousel' ? 190 : shown === 'marquee' ? 72 : wide ? 92 : 78} outline={Boolean(item.color)} />
-            </span>
+            </span>}
             <div>
               <div className="art-card-title">{look.t(item.title)}</div>
               {item.description && <div className="art-card-text" style={{ color: item.color ? undefined : look.theme.textSecondary }}>{look.t(item.description)}</div>}

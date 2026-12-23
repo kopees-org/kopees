@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { driftOrder, readableOn, type Block, type Theme } from '@kopees/core';
 import { fontOf } from './fonts.js';
 import { ReduceMotionContext } from './motion.js';
@@ -10,7 +10,7 @@ const SIDE = 22;
 const GAP = 12;
 const COLUMNS_HEIGHT = 380;
 /** Points per second: slow enough to read. */
-const DRIFT_SPEED = 26;
+const DRIFT_SPEED = 13;
 
 type Feature = Extract<Block, { type: 'feature_list' }>['items'][number];
 type Review = Extract<Block, { type: 'social_proof' }>['testimonials'][number];
@@ -132,7 +132,14 @@ export function FeatureCards({ items, layout, look, dots }: { items: Feature[]; 
               big && { minHeight: 330, justifyContent: 'space-between', padding: 24 },
             ]}
           >
-            <View style={big ? styles.centered : null}><Sticker sticker={item.sticker ?? item.icon} size={art} theme={look.theme} outline={Boolean(item.color)} /></View>
+            {item.photo ? (
+              <Image
+                accessibilityIgnoresInvertColors
+                source={{ uri: item.photo }}
+                resizeMode="cover"
+                style={wide ? styles.photoWide : { height: big ? 236 : 116, margin: big ? -24 : -16, marginBottom: 0, borderTopLeftRadius: look.radius + 6, borderTopRightRadius: look.radius + 6, backgroundColor: look.border }}
+              />
+            ) : <View style={big ? styles.centered : null}><Sticker sticker={item.sticker ?? item.icon} size={art} theme={look.theme} outline={Boolean(item.color)} /></View>}
             <View style={[{ gap: 4 }, wide && { flex: 1 }]}>
               <Text style={[{ fontSize: big ? 26 : wide ? 19 : 16, lineHeight: big ? 31 : wide ? 24 : 20, fontWeight: '800', color }, fontOf(look.theme.font)]}>{look.t(item.title)}</Text>
               {item.description ? <Text style={{ fontSize: big ? 16 : 13, lineHeight: big ? 22 : 18, color: item.color ? color : look.theme.textSecondary }}>{look.t(item.description)}</Text> : null}
@@ -186,6 +193,7 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', gap: GAP, height: COLUMNS_HEIGHT, overflow: 'hidden' },
   card: { padding: 16, gap: 12 },
   wide: { flexDirection: 'row', alignItems: 'center' },
+  photoWide: { width: 92, height: 92, borderRadius: 14 },
   centered: { alignItems: 'center', paddingTop: 8 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { alignItems: 'center', justifyContent: 'center' },

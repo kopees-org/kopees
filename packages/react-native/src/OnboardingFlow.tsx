@@ -28,6 +28,7 @@ import {
   getFlowProgress,
   getScreenById,
   goBackSession,
+  mediaShadeCss,
   inferThemeMode,
   readableOn,
   interpolateCopy,
@@ -56,7 +57,7 @@ import { FeatureCards, ReviewCards } from './Cards.js';
 import { fontOf } from './fonts.js';
 import { Illustration } from './Illustration.js';
 import { NumberPicker } from './NumberPicker.js';
-import { gradientStyle } from './Shape.js';
+import { canDrawGradients, gradientStyle } from './Shape.js';
 import { DecorLayer, Sticker } from './Stickers.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
@@ -521,8 +522,10 @@ export function OnboardingFlow({
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: `rgba(0, 0, 0, ${resolvedScreen.backgroundMedia.overlayOpacity / 100})`,
+                // Phones that can't draw gradients get an even shade.
+                backgroundColor: canDrawGradients ? undefined : `rgba(0, 0, 0, ${resolvedScreen.backgroundMedia.overlayOpacity / 100})`,
               },
+              canDrawGradients && gradientStyle(mediaShadeCss(resolvedScreen.backgroundMedia.overlayOpacity)),
             ]}
           />
         </View>
@@ -532,8 +535,14 @@ export function OnboardingFlow({
       <View style={styles.topBar}>
         <View style={styles.topZone}>
           {resolvedScreen.showBack && session.history.length > 1 ? (
-            <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={handleBack} style={styles.topBtn}>
-              <Text style={[styles.topBtnText, { color: quietInk }]}>Back</Text>
+            <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={handleBack} style={styles.topBtn} accessibilityLabel="Back">
+              {theme.backStyle === 'chevron' || theme.backStyle === 'round' ? (
+                <View style={[styles.backMark, theme.backStyle === 'round' && [styles.backRound, { backgroundColor: ink ? faint(ink) : theme.surface }]]}>
+                  <View style={[styles.chevron, { borderColor: ink ?? theme.textPrimary }]} />
+                </View>
+              ) : (
+                <Text style={[styles.topBtnText, { color: quietInk }]}>Back</Text>
+              )}
             </Pressable>
           ) : headerLeftBlocks.length === 0 ? (
             <View style={styles.topBtn} />
@@ -2095,6 +2104,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   topBtn: { width: 52 },
+  backMark: { width: 24, height: 34, justifyContent: 'center' },
+  backRound: { width: 34, borderRadius: 17, alignItems: 'center' },
+  // Two sides of a small square, turned. A bit to the right, so it looks centered.
+  chevron: { width: 11, height: 11, marginLeft: 4, borderLeftWidth: 2.4, borderBottomWidth: 2.4, transform: [{ rotate: '45deg' }] },
   topBtnText: { fontSize: 15, fontWeight: '500' },
   progressTrack: { flex: 1, height: 6, borderRadius: 999, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 999 },

@@ -1255,3 +1255,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Limits:** a sticker is up to about 20 views, so keep a screen to a dozen. Not checked on Android or a low-end phone.
 - **Verified:** every template played from start to finish on the iPhone simulator, with the pickers dragged, and the other color mode in Studio's preview.
 - **Found, not fixed here:** a template loaded in Studio within the first second after the page opens can be replaced by the saved draft that arrives after it.
+
+### Iteration 85: photos, a back chevron and calmer motion (Phase 5)
+
+- **Why:** the maintainer liked the new templates and asked for four changes: a chevron as a choice for the back button, stickers that don't all float, real photos in some templates, and a slower, subtler slide.
+- **Back button:** `theme.backStyle` is `text` (the default), `chevron` or `round`. Studio's preview now shows what the phone shows; before, it drew its own arrow.
+- **Photos:** a card in a feature list can have a `photo`, loaded one screen early. Seven templates use photos from Unsplash (free for commercial use, https://unsplash.com/license) on cards, behind a screen or as stickers. They load from Unsplash's servers, so replace them with your own before going live. A color shows until a photo has loaded.
+- **Shade over background photos:** phones now draw the same light-to-dark shade as Studio (`mediaShadeCss`), where the phone can draw gradients.
+- **Motion:** screens slide half as far, drifting cards move at half the speed, and the templates' screens take 420 ms instead of 280. Most template stickers stand still.

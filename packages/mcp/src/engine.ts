@@ -1,5 +1,6 @@
 import {
   BackgroundFillSchema,
+  BackStyleSchema,
   BlockSchema,
   COMPLETE_TARGET,
   ColorModeSchema,
@@ -1521,7 +1522,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), font (lettering of headings and buttons: system, rounded, serif, condensed, mono), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
+      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), font (lettering of headings and buttons: system, rounded, serif, condensed, mono), backStyle (the back button: text, chevron, round), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
     inputSchema: z.object({
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" theme slot to update'),
       background: HexColorInput.optional(),
@@ -1536,6 +1537,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       radius: z.number().min(0).max(32).optional(),
       cardEffect: EffectKindSchema.optional(),
       font: FontStyleSchema.optional(),
+      backStyle: BackStyleSchema.optional().describe('The back button: the word "Back", a chevron, or a chevron on a round button.'),
     }),
     exampleArgs: {
       primary: '#FFFFFF',
