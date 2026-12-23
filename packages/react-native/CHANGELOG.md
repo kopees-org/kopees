@@ -1,5 +1,11 @@
 # @kopees/react-native
 
+## 0.8.0
+
+### Minor Changes
+
+- 647a8c5: The `flow_completed` analytics event now says how long the flow took, from its first screen to the last tap (`{ durationMs }`). Studio shows it under Analytics → Time to complete.
+
 ## 0.7.0
 
 ### Minor Changes
