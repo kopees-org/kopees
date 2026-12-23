@@ -91,7 +91,7 @@ const app = createApiApp({
   openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio', eventRetentionDays }) : inMemoryWorkspaceRepo,
   keys,
   clientIp,
-  auth: authOptions(db ? new SqlAuthStore(db) : new InMemoryAuthStore((name) => keys.createWorkspace(name, 'signup'))),
+  auth: authOptions(db ? new SqlAuthStore(db) : new InMemoryAuthStore((name, region) => keys.createWorkspace(name, 'signup', region))),
 });
 
 serve({ fetch: app.fetch, port }, (info) => {

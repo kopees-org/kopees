@@ -47,6 +47,13 @@ describe('Settings', () => {
     expect(page('danger', session('member', 1))).not.toContain('>Leave</button>');
   });
 
+  it('says where the data is stored when the workspace has a region', () => {
+    const value = session('member') as Extract<AuthContextValue, { mode: 'session' }>;
+    expect(page('general', value)).not.toContain('Data location');
+    const inEu = { ...value, workspaces: value.workspaces.map((w) => ({ ...w, region: 'eu' as const })) };
+    expect(page('general', inEu)).toContain('Always stored in the EU');
+  });
+
   it('lets only an owner delete raw events, or anyone with the key of a server without sign-in', () => {
     expect(page('danger', session('owner'))).toContain('>Delete events</button>');
     expect(page('danger', session('admin'))).not.toContain('>Delete events</button>');

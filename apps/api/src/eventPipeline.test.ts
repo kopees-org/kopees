@@ -9,6 +9,8 @@ import {
   recountFailedBatches,
   retentionDays,
   retryDelaySeconds,
+  workspaceOfKey,
+  archiveKey,
   toQueuedBatches, type QueuedBatch } from './eventPipeline.js';
 import { InMemoryFlowRepository } from './store.js';
 
@@ -190,6 +192,12 @@ describe('olderEventFiles', () => {
     expect([...files.keys()]).toEqual(['2026-12-22', '2026-12-23', '2026-12-24'].map((d) => `events/default/${d}/older-7.ndjson`));
     expect(JSON.parse([...files.values()][0]!)).toMatchObject({ userId: 'a', platform: null, batchId: 'older-7' });
     expect(olderEventFiles('default', rows, now)).toEqual(files);
+  });
+});
+
+describe('archive keys', () => {
+  it('lead back to their workspace', () => {
+    for (const id of ['default', 'ws_eu_a1', 'odd/id %']) expect(workspaceOfKey(archiveKey('events', id, '2026-12-23', 'x'))).toBe(id);
   });
 });
 

@@ -111,8 +111,9 @@ Goal: every request is fast wherever the app's users and the Studio's editors ar
   - [x] `read_replication` is `auto` on the prod `kopees` database (2026-12-20). The latency script shows no regression.
 - [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.
   - Folded into R.5 (decided 2026-12-20). Cloudflare already creates a new workspace's object near its first request, which is the creator's own Studio session: sign-in never contacts the new object. So the hint would rarely change placement. The region column lands with R.5 residency, where it is needed. Existing objects, including Kopees Demo in APAC, can't move without a data copy.
-- [ ] R.5 Data residency: region choice (Asia-Pacific, EU, US) at setup; per-jurisdiction D1 and Durable Objects; a global workspace → region directory. A Proposal issue first, covering the edge flow cache (KV is global).
-- [ ] R.6 Docs: regions in SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
+- [x] R.5 Code: EU, US or Asia-Pacific (preferred, not guaranteed) for new workspaces, with the region in the workspace id ([issue 115](https://github.com/kopees-org/kopees/issues/115)).
+- [ ] R.5 In production: EU and US stores created, `REGIONS` set, and one workspace checked in each region.
+- [x] R.6 Docs: regions in DEPLOY_CLOUDFLARE, SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
 
 ## Deliverable 11: Studio UX v2, modelled on pro design tools (launch plan, Phase 2b)
 
@@ -206,4 +207,4 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Both deployed to production (#113).
 - [x] Load test (local; results in ADR 0001), a retention setting, and deleting a workspace's raw events from Studio.
 - [x] kopees.com keeps raw events for 365 days (maintainer's choice, 2026-12-23).
-- [ ] A.5 deployed.
+- [x] A.5 deployed (#114).

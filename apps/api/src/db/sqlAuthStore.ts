@@ -4,6 +4,7 @@ import {
   checkMemberChange,
   sortMembers,
   type AuthStore,
+  type ChooseRegionResult,
   type MemberRecord,
   type MemberChangeResult,
   type MembershipRecord,
@@ -25,6 +26,7 @@ import {
   type NewInvite,
 } from '../invites.js';
 import { newId, slugify } from '../keys.js';
+import { newWorkspaceId, type Region } from '../regions.js';
 import type { SqlDatabase } from './sql.js';
 
 interface UserRow {
@@ -69,7 +71,7 @@ export class SqlAuthStore implements AuthStore {
 
     const user: UserRecord = { id: newId('usr'), email: profile.email, name: profile.name, avatarUrl: profile.avatarUrl };
     const name = personalWorkspaceName(profile);
-    const workspaceId = newId('ws');
+    const workspaceId = newWorkspaceId();
     // One transaction: the user never exists without their workspace.
     try {
       await this.db.batch([
@@ -140,8 +142,8 @@ export class SqlAuthStore implements AuthStore {
     await this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
   }
 
-  async createWorkspace(userId: string, name: string): Promise<MembershipRecord | 'limit'> {
-    const id = newId('ws');
+  async createWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord | 'limit'> {
+    const id = newWorkspaceId(region);
     // One transaction, with the limit checked in the write, so requests at once can't pass it.
     // The later statements add nothing when the workspace wasn't created.
     await this.db.batch([
@@ -160,6 +162,37 @@ export class SqlAuthStore implements AuthStore {
     ]);
     const created = await this.db.prepare('SELECT id FROM workspaces WHERE id = ?').bind(id).first();
     return created ? { workspaceId: id, workspaceName: name, role: 'owner', onboarded: false } : 'limit';
+  }
+
+  async chooseRegion(userId: string, workspaceId: string, region: Region): Promise<ChooseRegionResult> {
+    const current = await this.db
+      .prepare('SELECT w.name, m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ? AND w.id = ?')
+      .bind(userId, workspaceId)
+      .first<{ name: string; role: MembershipRecord['role'] }>();
+    if (!current) return 'not_found';
+    if (current.role !== 'owner') return 'forbidden';
+    const id = newWorkspaceId(region);
+    // One transaction, with the checks in the first write. The others do nothing if it didn't happen.
+    const moved = 'EXISTS (SELECT 1 FROM workspaces WHERE id = ?)';
+    await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO workspaces (id, name, slug) SELECT ?, ?, ?
+            WHERE EXISTS (SELECT 1 FROM workspaces WHERE id = ? AND onboarded_at IS NULL)
+              AND (SELECT COUNT(*) FROM memberships WHERE workspace_id = ?) = 1
+              AND NOT EXISTS (SELECT 1 FROM api_keys WHERE workspace_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM invites WHERE workspace_id = ?)`,
+        )
+        .bind(id, current.name, slugify(current.name), workspaceId, workspaceId, workspaceId, workspaceId),
+      this.db.prepare(`UPDATE memberships SET workspace_id = ? WHERE workspace_id = ? AND ${moved}`).bind(id, workspaceId, id),
+      this.db.prepare(`UPDATE audit_log SET workspace_id = ? WHERE workspace_id = ? AND ${moved}`).bind(id, workspaceId, id),
+      this.db.prepare(`DELETE FROM workspaces WHERE id = ? AND ${moved}`).bind(workspaceId, id),
+      this.db
+        .prepare("INSERT INTO audit_log (workspace_id, actor, action, target) SELECT id, ?, 'workspace.region', ? FROM workspaces WHERE id = ?")
+        .bind(`user:${userId}`, region, id),
+    ]);
+    const created = await this.db.prepare('SELECT id FROM workspaces WHERE id = ?').bind(id).first();
+    return created ? { workspaceId: id } : 'in_use';
   }
 
   async updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult> {

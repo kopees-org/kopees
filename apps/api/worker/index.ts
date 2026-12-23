@@ -51,6 +51,7 @@ import {
   recountFailedBatches,
   retentionDays,
   toQueuedBatches,
+  workspaceOfKey,
   type ArchiveFolders,
   type PipelineSteps,
   type QueuedBatch,
@@ -64,6 +65,7 @@ import {
   type OAuthClient,
 } from '../src/auth.js';
 import { SqlitePeopleLedger } from '../src/peopleLedger.js';
+import { isRegion, regionOf, type Region } from '../src/regions.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit } from '../src/rateLimit.js';
 import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
 import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
@@ -81,6 +83,17 @@ import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.
 export interface Env extends AgentEnv {
   HUB: DurableObjectNamespace<KopeesHub>;
   FLOWS: KVNamespace;
+  /**
+   * Regions a new workspace can choose, such as "eu,us,apac". Empty: no choice. `eu` and `us`
+   * need the bindings below, created with that jurisdiction. See docs/DEPLOY_CLOUDFLARE.md.
+   */
+  REGIONS?: string;
+  FLOWS_EU?: KVNamespace;
+  FLOWS_US?: KVNamespace;
+  EVENTS_EU?: Queue<QueuedBatch>;
+  EVENTS_US?: Queue<QueuedBatch>;
+  ARCHIVE_EU?: R2Bucket;
+  ARCHIVE_US?: R2Bucket;
   /** Analytics queue and raw event archive. Optional, but only together. */
   EVENTS?: Queue<QueuedBatch>;
   ARCHIVE?: R2Bucket;
@@ -108,6 +121,40 @@ function oauthClient(id: string | undefined, secret: string | undefined): OAuthC
   return id && secret ? { clientId: id, clientSecret: secret } : undefined;
 }
 
+/** The stores that hold a workspace's data, next to its Durable Object. */
+interface Stores {
+  flows: KVNamespace;
+  events?: Queue<QueuedBatch>;
+  archive?: R2Bucket;
+}
+
+/** A region's stores, or null when one is missing: its data must never end up somewhere else. */
+function regionalStores(env: Env, region: Region | null): Stores | null {
+  const shared: Stores = { flows: env.FLOWS, events: env.EVENTS, archive: env.ARCHIVE };
+  if (region !== 'eu' && region !== 'us') return shared;
+  const [flows, events, archive] =
+    region === 'eu' ? [env.FLOWS_EU, env.EVENTS_EU, env.ARCHIVE_EU] : [env.FLOWS_US, env.EVENTS_US, env.ARCHIVE_US];
+  if (!flows || (shared.events && shared.archive && !(events && archive))) return null;
+  return { flows, events, archive };
+}
+
+function storesFor(env: Env, workspaceId: string): Stores {
+  const region = regionOf(workspaceId);
+  const stores = regionalStores(env, region);
+  if (!stores) throw new Error(`The bindings for region "${region}" are missing`);
+  return stores;
+}
+
+/** The regions in REGIONS that have all their bindings. */
+function regionsOf(env: Env): Region[] {
+  const wanted = (env.REGIONS ?? '').split(',').map((r) => r.trim()).filter(Boolean);
+  return wanted.filter((region): region is Region => {
+    const ready = isRegion(region) && regionalStores(env, region) !== null;
+    if (!ready) console.error(`REGIONS lists "${region}", but it isn't set up`);
+    return ready;
+  });
+}
+
 /** Sign-in settings, or undefined when there's no D1 or no provider configured. */
 function authOptionsFor(env: Env): AuthOptions | undefined {
   if (!env.DB) return undefined;
@@ -121,6 +168,7 @@ function authOptionsFor(env: Env): AuthOptions | undefined {
     providers,
     baseUrl: env.AUTH_BASE_URL,
     studioUrl: env.STUDIO_URL,
+    regions: regionsOf(env),
     mailer: mailerFromEnv(env),
   };
 }
@@ -152,6 +200,26 @@ function hubName(workspaceId: string): string {
 function asSqlDatabase(db: D1Database): SqlDatabase {
   // D1Database has the API shape SqlDatabase describes (src/db/sql.ts).
   return db as unknown as SqlDatabase;
+}
+
+/** This object's own storage as a SqlDatabase, holding the `agent_memory` table of migrations/0005. */
+function objectDatabase(sql: SqlStorage): SqlDatabase {
+  sql.exec(
+    `CREATE TABLE IF NOT EXISTS agent_memory (
+       workspace_id TEXT NOT NULL, path TEXT NOT NULL, content TEXT NOT NULL, updated_at TEXT NOT NULL,
+       PRIMARY KEY (workspace_id, path)
+     )`,
+  );
+  const prepare = (query: string, params: SqlStorageValue[] = []) => {
+    const run = () => ({ results: sql.exec(query, ...params).toArray() });
+    return {
+      bind: (...values: SqlStorageValue[]) => prepare(query, values),
+      all: async () => run(),
+      run: async () => run(),
+      first: async () => run().results[0] ?? null,
+    };
+  };
+  return { prepare } as unknown as SqlDatabase;
 }
 
 /**
@@ -311,6 +379,8 @@ export class KopeesHub extends DurableObject<Env> {
     writeJson('workspace_id', workspaceId);
 
     const isDefault = workspaceId === DEFAULT_WORKSPACE_ID;
+    const stores = storesFor(this.env, workspaceId);
+    const queued = Boolean(stores.events && stores.archive);
     const placements = readJson<PlacementConfig[]>('placements');
     const people = new SqlitePeopleLedger(sql);
     // Read once, to fill the list of people when an object first starts with one.
@@ -370,14 +440,14 @@ export class KopeesHub extends DurableObject<Env> {
         writeJson('placements', repo.exportState().placements);
         // Refresh the edge cache; KV is eventually consistent (typically < 60s globally).
         this.ctx.waitUntil(
-          this.env.FLOWS.put(kvKeyFor(workspaceId, config.placement), JSON.stringify(config)).catch((err) =>
+          stores.flows.put(kvKeyFor(workspaceId, config.placement), JSON.stringify(config)).catch((err) =>
             console.error('KV mirror failed', err),
           ),
         );
       },
       onDeleteRawEvents: async () => {
         sql.exec('DELETE FROM events');
-        if (this.env.ARCHIVE) await deleteArchivedEvents(archiveFolders(this.env.ARCHIVE), workspaceId);
+        if (stores.archive) await deleteArchivedEvents(archiveFolders(stores.archive), workspaceId);
       },
       save: (write) => {
         try {
@@ -390,7 +460,7 @@ export class KopeesHub extends DurableObject<Env> {
       },
       onEvents: (batch) => {
         people.pruneNext(new Date().toISOString().slice(0, 10));
-        if (this.env.EVENTS && this.env.ARCHIVE) return; // The queue consumer archives them.
+        if (queued) return; // The queue consumer archives them.
         for (const event of batch) {
           sql.exec('INSERT INTO events (body) VALUES (?)', JSON.stringify(event));
         }
@@ -415,7 +485,7 @@ export class KopeesHub extends DurableObject<Env> {
       onLinks: (links) => writeJson('flow_links', links),
     }, people);
     this.repo = repo;
-    if (this.env.EVENTS && this.env.ARCHIVE && this.hasStoredEvents()) {
+    if (queued && this.hasStoredEvents()) {
       this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + 1_000));
     }
     // First start with counts: keep what the stored events add up to.
@@ -451,7 +521,11 @@ export class KopeesHub extends DurableObject<Env> {
       agent: agentFromEnv(
         this.env,
         this.env.DB
-          ? { usage: new SqlAgentUsageStore(asSqlDatabase(this.env.DB)), memory: new SqlAgentMemoryStore(asSqlDatabase(this.env.DB)) }
+          ? {
+              usage: new SqlAgentUsageStore(asSqlDatabase(this.env.DB)),
+              // Notes can quote a team's content, so with a region they stay in this object.
+              memory: new SqlAgentMemoryStore(regionOf(workspaceId) ? objectDatabase(sql) : asSqlDatabase(this.env.DB)),
+            }
           : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
       ),
       requireAuth: true,
@@ -477,12 +551,13 @@ export class KopeesHub extends DurableObject<Env> {
    * deleted here only after R2 has them. Cloudflare runs a failed alarm again by itself.
    */
   override async alarm(): Promise<void> {
-    const { ARCHIVE, EVENTS } = this.env;
-    if (!ARCHIVE || !EVENTS || !this.workspaceId) return;
+    if (!this.workspaceId) return;
+    const stores = storesFor(this.env, this.workspaceId);
+    if (!stores.archive || !stores.events) return;
     const { sql } = this.ctx.storage;
     const rows = sql.exec<{ id: number; body: string }>('SELECT id, body FROM events ORDER BY id LIMIT ?', MOVE_EVENTS_AT_ONCE).toArray();
     if (rows.length === 0) return;
-    const { archive } = pipelineSteps(this.env, ARCHIVE);
+    const { archive } = pipelineSteps(this.env);
     await Promise.all([...olderEventFiles(this.workspaceId, rows)].map(([key, body]) => archive(key, body)));
     sql.exec('DELETE FROM events WHERE id <= ?', rows.at(-1)!.id);
     if (this.hasStoredEvents()) await this.ctx.storage.setAlarm(Date.now() + 1_000);
@@ -574,7 +649,11 @@ async function workspaceOf(c: Context<EdgeEnv>): Promise<{ id: string; keyPrefix
 }
 
 function hubFor(env: Env, workspaceId: string): DurableObjectStub<KopeesHub> {
-  return env.HUB.get(env.HUB.idFromName(hubName(workspaceId)));
+  const region = regionOf(workspaceId);
+  // The same name is a different object in each jurisdiction, so this must never vary.
+  const hubs = region === 'eu' || region === 'us' ? env.HUB.jurisdiction(region) : env.HUB;
+  // Cloudflare only looks at the hint when the object is first created.
+  return hubs.get(hubs.idFromName(hubName(workspaceId)), region === 'apac' ? { locationHint: 'apac' } : undefined);
 }
 
 const forwardedHeartbeats = new Map<string, { at: number; signature: string }>();
@@ -643,7 +722,7 @@ edge.get('/v1/flows/:placement', async (c, next) => {
   if (workspace instanceof Response) return workspace;
 
   const cached = await timing.measure('kv', () =>
-    c.env.FLOWS.get<PlacementConfig>(kvKeyFor(workspace.id, c.req.param('placement')), {
+    storesFor(c.env, workspace.id).flows.get<PlacementConfig>(kvKeyFor(workspace.id, c.req.param('placement')), {
       type: 'json',
       cacheTtl: 30,
     }),
@@ -663,10 +742,12 @@ edge.get('/v1/flows/:placement', async (c, next) => {
 });
 
 /** What the queue consumer does with a batch. */
-function pipelineSteps(env: Env, bucket: R2Bucket): PipelineSteps {
+function pipelineSteps(env: Env): PipelineSteps {
   return {
     count: (batch) => hubFor(env, batch.workspaceId).countEvents(batch),
     archive: async (key, body) => {
+      const bucket = storesFor(env, workspaceOfKey(key)).archive;
+      if (!bucket) throw new Error('The ARCHIVE bucket binding is missing');
       await bucket.put(key, body, { httpMetadata: { contentType: 'application/x-ndjson' } });
     },
   };
@@ -710,9 +791,9 @@ edge.post(
   rateLimit(edgeLimiter, RATE_RULES.events, defaultClientIp),
   bodyLimit({ maxSize: MAX_EVENTS_BODY_BYTES, onError: (c) => c.json({ error: 'Analytics batch is too large' }, 413) }),
   async (c) => {
-    const queue = c.env.EVENTS!;
     const workspace = await resolveWorkspace(c);
     if (workspace instanceof Response) return workspace;
+    const queue = storesFor(c.env, workspace.id).events!;
     const request = await readEvents(c);
     if (request instanceof Response) return request;
 
@@ -722,7 +803,7 @@ edge.post(
     } catch (err) {
       // The queue is down or a batch doesn't fit: do the consumer's work here instead.
       console.error('Queueing events failed, counting them directly', err);
-      const steps = pipelineSteps(c.env, c.env.ARCHIVE!);
+      const steps = pipelineSteps(c.env);
       let failed = false;
       await consumeBatches(
         batches.map((body) => ({ body, attempts: 1, ack: () => {}, retry: () => { failed = true; } })),
@@ -763,35 +844,42 @@ async function forwardToHub(c: Context<EdgeEnv>): Promise<Response> {
 /** The queue that gets batches after their last retry must have a name ending in this. */
 const FAILED_QUEUE_SUFFIX = '-failed';
 
+async function tidyArchive(env: Env, bucket: R2Bucket): Promise<void> {
+  const { count, archive } = pipelineSteps(env);
+  const result = await recountFailedBatches(
+    {
+      list: async (prefix, limit) => (await bucket.list({ prefix, limit })).objects.map((o) => o.key),
+      read: async (key) => (await (await bucket.get(key))?.text()) ?? null,
+      write: archive,
+      remove: (key) => bucket.delete(key),
+    },
+    count,
+  );
+  if (result.counted + result.failed > 0) console.log('Counted failed event batches again', result);
+  const days = retentionDays(env.EVENT_RETENTION_DAYS);
+  if (days) {
+    const expired = await expireArchive(archiveFolders(bucket), days);
+    if (expired > 0) console.log('Deleted old raw events', { days: expired });
+  }
+}
+
 export default {
   fetch: edge.fetch,
   async queue(delivery, env) {
     // Without a bucket nothing can be archived; throwing makes the queue keep the messages.
     if (!env.ARCHIVE) throw new Error('The ARCHIVE bucket binding is missing');
-    const steps = pipelineSteps(env, env.ARCHIVE);
+    const steps = pipelineSteps(env);
     if (delivery.queue.endsWith(FAILED_QUEUE_SUFFIX)) await keepFailedBatches(delivery.messages, steps.archive);
     else await consumeBatches(delivery.messages, steps);
   },
   // Every hour (see [triggers] in the Wrangler config): count batches that failed again, and
   // delete raw events that are past their time.
   async scheduled(_event, env) {
-    const bucket = env.ARCHIVE;
-    if (!bucket) return;
-    const { count, archive } = pipelineSteps(env, bucket);
-    const result = await recountFailedBatches(
-      {
-        list: async (prefix, limit) => (await bucket.list({ prefix, limit })).objects.map((o) => o.key),
-        read: async (key) => (await (await bucket.get(key))?.text()) ?? null,
-        write: archive,
-        remove: (key) => bucket.delete(key),
-      },
-      count,
-    );
-    if (result.counted + result.failed > 0) console.log('Counted failed event batches again', result);
-    const days = retentionDays(env.EVENT_RETENTION_DAYS);
-    if (days) {
-      const expired = await expireArchive(archiveFolders(bucket), days);
-      if (expired > 0) console.log('Deleted old raw events', { days: expired });
-    }
+    const buckets = [env.ARCHIVE, env.ARCHIVE_EU, env.ARCHIVE_US].filter((b) => b !== undefined);
+    // Each region on its own: trouble in one doesn't stop the others.
+    const results = await Promise.allSettled(buckets.map((bucket) => tidyArchive(env, bucket)));
+    const failed = results.filter((r) => r.status === 'rejected');
+    for (const { reason } of failed) console.error('The hourly job failed', reason);
+    if (failed.length > 0) throw new Error('The hourly job failed for part of the archive');
   },
 } satisfies ExportedHandler<Env, QueuedBatch>;

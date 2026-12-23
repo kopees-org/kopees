@@ -29,6 +29,7 @@ import {
   type NewInvite,
 } from './invites.js';
 import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
+import { isRegion, regionOf, type Region } from './regions.js';
 import type { Mailer } from './mailer.js';
 
 export type OAuthProvider = 'github' | 'google';
@@ -80,13 +81,20 @@ export interface WorkspaceSetup {
 export interface WorkspaceUpdate {
   name?: string;
   setup?: WorkspaceSetup;
+  /** Where to store its data. Only until setup is done. */
+  region?: Region;
   /** Marks first-run setup as done (finished or skipped). */
   onboarded?: boolean;
 }
 
 export type WorkspaceUpdateResult = 'ok' | 'forbidden' | 'not_found';
 
+/** The workspace's new id, or why it can't move. `in_use`: setup is done, or it has keys, invites or other members. */
+export type ChooseRegionResult = { workspaceId: string } | 'in_use' | 'forbidden' | 'not_found';
+
 const MAX_NAME = 80;
+
+const UNKNOWN_REGION = "This server doesn't offer that region";
 
 /** How many workspaces one person can own. Each has its own data and AI agent allowance. */
 export const OWNED_WORKSPACES_LIMIT = 20;
@@ -113,6 +121,10 @@ export function parseWorkspaceUpdate(body: unknown): WorkspaceUpdate | string {
       return `useCase must be one of: ${USE_CASES.join(', ')}`;
     }
     update.setup = { appName, platforms: [...new Set(platforms)], useCase: useCase as UseCase | null };
+  }
+  if (input.region !== undefined) {
+    if (!isRegion(input.region)) return UNKNOWN_REGION;
+    update.region = input.region;
   }
   if (input.onboarded !== undefined) {
     if (input.onboarded !== true) return 'onboarded can only be set to true';
@@ -188,7 +200,12 @@ export interface AuthStore {
   getSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
   /** Creates a workspace owned by the user; `limit` when they already own `OWNED_WORKSPACES_LIMIT`. */
-  createWorkspace(userId: string, name: string): Promise<MembershipRecord | 'limit'>;
+  createWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord | 'limit'>;
+  /**
+   * Gives a workspace that isn't set up yet a region. The first workspace is created at sign-in,
+   * before anyone can choose. The region is in the id, so this replaces the empty workspace.
+   */
+  chooseRegion(userId: string, workspaceId: string, region: Region): Promise<ChooseRegionResult>;
   /** Renames a workspace or records its setup. Owners and admins only. */
   updateWorkspace(userId: string, workspaceId: string, update: WorkspaceUpdate): Promise<WorkspaceUpdateResult>;
   /** The workspace's members, for someone who belongs to it; `not_found` otherwise. */
@@ -227,7 +244,7 @@ export class InMemoryAuthStore implements AuthStore {
   private invites: Array<InviteRecord & { workspaceId: string; tokenHash: string; acceptedBy: string | null; revoked: boolean }> = [];
 
   /** Called for every new workspace (wire it to the key store's workspaces). */
-  constructor(private readonly newWorkspace: (name: string) => Promise<{ id: string; name: string }>) {}
+  constructor(private readonly newWorkspace: (name: string, region?: Region | null) => Promise<{ id: string; name: string }>) {}
 
   async signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }> {
     const accountKey = `${profile.provider}:${profile.providerUserId}`;
@@ -245,16 +262,30 @@ export class InMemoryAuthStore implements AuthStore {
     return { user, created: true };
   }
 
-  private async addWorkspace(userId: string, name: string): Promise<MembershipRecord> {
-    const ws = await this.newWorkspace(name);
+  private async addWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord> {
+    const ws = await this.newWorkspace(name, region);
     this.workspaces.set(ws.id, { name: ws.name, onboarded: false, setup: null });
     this.memberships.push({ userId, workspaceId: ws.id, role: 'owner', joinedAt: new Date().toISOString() });
     return { workspaceId: ws.id, workspaceName: ws.name, role: 'owner', onboarded: false };
   }
 
-  async createWorkspace(userId: string, name: string): Promise<MembershipRecord | 'limit'> {
+  async chooseRegion(userId: string, workspaceId: string, region: Region): Promise<ChooseRegionResult> {
+    const membership = this.memberships.find((m) => m.userId === userId && m.workspaceId === workspaceId);
+    const current = this.workspaces.get(workspaceId);
+    if (!membership || !current) return 'not_found';
+    if (membership.role !== 'owner') return 'forbidden';
+    const shared = this.memberships.some((m) => m.workspaceId === workspaceId && m.userId !== userId);
+    if (current.onboarded || shared || this.invites.some((i) => i.workspaceId === workspaceId)) return 'in_use';
+    const ws = await this.newWorkspace(current.name, region);
+    this.workspaces.set(ws.id, current);
+    this.workspaces.delete(workspaceId);
+    membership.workspaceId = ws.id;
+    return { workspaceId: ws.id };
+  }
+
+  async createWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord | 'limit'> {
     const owned = this.memberships.filter((m) => m.userId === userId && m.role === 'owner').length;
-    return owned >= OWNED_WORKSPACES_LIMIT ? 'limit' : this.addWorkspace(userId, name);
+    return owned >= OWNED_WORKSPACES_LIMIT ? 'limit' : this.addWorkspace(userId, name, region);
   }
 
   async createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
@@ -633,6 +664,8 @@ export interface AuthOptions {
   baseUrl?: string;
   /** Studio's origin: where users land after signing in. Defaults to the request's origin. */
   studioUrl?: string;
+  /** Regions a new workspace can be stored in. None unless the server is set up for them. */
+  regions?: readonly Region[];
   /** Sends invite emails. Without one, creating an invite returns a link to share instead. */
   mailer?: Mailer;
   /** For tests. */
@@ -702,7 +735,9 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       ? c.json({ error: 'Workspace not found' }, 404)
       : c.json({ error: 'Only owners and admins can manage invites' }, 403);
 
-  app.get('/v1/auth/providers', (c) => c.json({ providers: enabled }));
+  const regions = options.regions ?? [];
+  const offered = (region: unknown): region is Region => (regions as readonly unknown[]).includes(region);
+  app.get('/v1/auth/providers', (c) => c.json({ providers: enabled, regions }));
 
   app.get('/v1/auth/:provider/start', async (c) => {
     const provider = c.req.param('provider') as OAuthProvider;
@@ -778,6 +813,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
         name: m.workspaceName,
         role: m.role,
         onboarded: m.onboarded,
+        region: regionOf(m.workspaceId),
       })),
       expiresAt: session.expiresAt,
     });
@@ -788,16 +824,18 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     const session = await sessions.session(token);
     if (!session) return c.json({ error: 'Not signed in' }, 401);
     if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
-    const body = (await c.req.json().catch(() => null)) as { name?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { name?: unknown; region?: unknown } | null;
     const name = typeof body?.name === 'string' ? body.name.trim().slice(0, MAX_NAME) : '';
     if (!name) return c.json({ error: 'name must be a non-empty string' }, 400);
-    const created = await options.store.createWorkspace(session.user.id, name);
+    const region = body?.region ?? null;
+    if (region !== null && !offered(region)) return c.json({ error: UNKNOWN_REGION }, 400);
+    const created = await options.store.createWorkspace(session.user.id, name, region);
     if (created === 'limit') {
       return c.json({ code: 'workspace_limit', error: `You can own up to ${OWNED_WORKSPACES_LIMIT} workspaces.` }, 403);
     }
     // The cached session doesn't list the new workspace yet.
     await sessions.forget(token);
-    return c.json({ workspace: { id: created.workspaceId, name: created.workspaceName, role: created.role, onboarded: created.onboarded } }, 201);
+    return c.json({ workspace: { id: created.workspaceId, name: created.workspaceName, role: created.role, onboarded: created.onboarded, region } }, 201);
   });
 
   app.patch('/v1/auth/workspaces/:id', async (c) => {
@@ -807,11 +845,22 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
     const update = parseWorkspaceUpdate(await c.req.json().catch(() => null));
     if (typeof update === 'string') return c.json({ error: update }, 400);
-    const result = await options.store.updateWorkspace(session.user.id, c.req.param('id'), update);
+    let id = c.req.param('id');
+    if (update.region) {
+      if (!offered(update.region)) return c.json({ error: UNKNOWN_REGION }, 400);
+      const moved = await options.store.chooseRegion(session.user.id, id, update.region);
+      if (moved === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
+      if (moved === 'forbidden') return c.json({ error: 'Only an owner can choose where data is stored' }, 403);
+      if (moved === 'in_use') return c.json({ code: 'region_fixed', error: "Where this workspace's data is stored can't be changed anymore" }, 409);
+      id = moved.workspaceId;
+      await sessions.forget(token);
+    }
+    const result = await options.store.updateWorkspace(session.user.id, id, update);
     if (result === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
     if (result === 'forbidden') return c.json({ error: 'Only owners and admins can change this workspace' }, 403);
     await sessions.forget(token);
-    return c.json({ updated: true });
+    // Choosing a region gives the workspace a new id.
+    return c.json({ updated: true, workspaceId: id });
   });
 
   // Who is in a workspace (Studio's Share popover). Any member can see the list.

@@ -1291,3 +1291,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Load test:** 4.45 million events locally; results in ADR 0001. Not run on Cloudflare.
 - **Limits:** it's the whole workspace, not one person. Events still in the queue arrive afterwards.
 - **Verified** on Cloudflare's local runtime: with 30 days, only the 31 and 40 day old events were deleted; deleting everything emptied the archive with the total unchanged. The Studio button was pressed on a local server.
+
+### Iteration 89: data regions (Phase 1b, R.5 and R.6)
+
+- **Production:** #114 is deployed. kopees.com keeps raw events for 365 days.
+- **Choice:** the owner of a new workspace picks Automatic, the EU, the US or Asia-Pacific, in first-run setup or the New workspace dialog. Settings → General shows it. Nothing appears unless the server sets `REGIONS`.
+- **How:** the region is part of the workspace id (`ws_eu_…`), not a database column as first proposed. A column would have to be looked up and cached in several places, and a stale copy would write data to the wrong region. No migration was needed.
+- **First workspace:** it's created at sign-in, before anyone can choose. Choosing replaces it with an empty one in the region. That's refused once setup is done, or if it has keys, invites or other members.
+- **Asia-Pacific** is only a location hint, because Cloudflare has no guarantee there. Studio says so.
+- **Agent notes** of a workspace with a region are kept in its Durable Object instead of the shared D1.
+- **Verified** on Cloudflare's local runtime with four workspaces: flows and raw events landed only in their own region's KV and bucket, counts were right, and no workspace could read another's flow. With the EU bucket's binding removed, EU requests failed and the others worked.
+- **Not verified:** real jurisdictions. The local runtime doesn't have them, so the test gave each region its own objects instead. Check one workspace per region in production before announcing it.

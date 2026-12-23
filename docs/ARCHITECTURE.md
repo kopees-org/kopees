@@ -103,6 +103,10 @@ The same Hono app (`createApiApp` in `apps/api/src/app.ts`) runs in two places:
   - Published placements are copied to **KV**, keyed per workspace, so the busiest route, `GET /v1/flows/:placement`, is answered at the edge without waking the object. Keys are `ws:<id>:placement:<name>`, while `default` keeps its original `placement:<name>` keys.
   - Heartbeats from that edge path reach the workspace's object over RPC (`KopeesHub.recordSdkHeartbeat`), after the response is sent. Each isolate forwards an unchanged heartbeat at most every 30 seconds.
 
+## Data regions
+
+On Cloudflare, a workspace can be tied to a region (`apps/api/src/regions.ts`). The region is part of its id, such as `ws_eu_…`, so the Worker, the queue consumer and the hourly job all find the right Durable Object, KV namespace, queue and bucket without a lookup (`storesFor` and `hubFor` in `worker/index.ts`). A missing binding is an error, never a fallback to the shared stores. Any new store that holds workspace data must go through `storesFor`.
+
 ## Storage changes
 
 The **SQL schema** lives in `apps/api/migrations/*.sql`, plain SQLite that runs on both Cloudflare D1 and `node:sqlite`. Migrations apply in file-name order and are recorded in `d1_migrations` (by `wrangler d1 migrations apply` on D1, and by `applyMigrations()` in `apps/api/src/db/sql.ts` on Node). To change the schema, add a new numbered file; never edit one that has shipped. `SqlFlowRepository` (`apps/api/src/db/sqlRepository.ts`) is scoped to one workspace, and every query filters by `workspace_id`. Both repositories must pass the shared suite in `apps/api/src/store.contract.test.ts`.

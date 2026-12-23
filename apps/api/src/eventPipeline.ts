@@ -67,6 +67,11 @@ export function archiveKey(folder: string, workspaceId: string, day: string, id:
   return `${folder}/${encodeURIComponent(workspaceId)}/${day}/${id}.ndjson`;
 }
 
+/** The workspace an `archiveKey` belongs to. */
+export function workspaceOfKey(key: string): string {
+  return decodeURIComponent(key.split('/')[1] ?? '');
+}
+
 function toLines(batch: QueuedBatch, campaigns?: Array<string | null>): string {
   const { batchId, platform, receivedAt } = batch;
   return batch.events
