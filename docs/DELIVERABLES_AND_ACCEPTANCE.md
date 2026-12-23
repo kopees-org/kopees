@@ -112,7 +112,7 @@ Goal: every request is fast wherever the app's users and the Studio's editors ar
 - [ ] R.4 Durable Object placement: `workspaces.region` and `locationHint`, defaulting to the creator's continent.
   - Folded into R.5 (decided 2026-12-20). Cloudflare already creates a new workspace's object near its first request, which is the creator's own Studio session: sign-in never contacts the new object. So the hint would rarely change placement. The region column lands with R.5 residency, where it is needed. Existing objects, including Kopees Demo in APAC, can't move without a data copy.
 - [x] R.5 Code: EU, US or Asia-Pacific (preferred, not guaranteed) for new workspaces, with the region in the workspace id ([issue 115](https://github.com/kopees-org/kopees/issues/115)).
-- [ ] R.5 In production: EU and US stores created, `REGIONS` set, and one workspace checked in each region.
+- [x] R.5 In production (#117): EU and US stores created, `REGIONS` set, and one test workspace checked in each region.
 - [x] R.6 Docs: regions in DEPLOY_CLOUDFLARE, SELF_HOSTING and ARCHITECTURE; self-hosting stays single-region with zero config.
 
 ## Deliverable 11: Studio UX v2, modelled on pro design tools (launch plan, Phase 2b)

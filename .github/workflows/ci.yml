@@ -34,6 +34,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  speed:
+    name: Speed (Lighthouse and load test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Fails when a Studio page loads slower than its budget (scripts/lighthouse.mjs).
+      - run: npm run lighthouse
+      # Fails on wrong answers or miscounted people. The speeds are only printed.
+      - run: npm run load-test -- --seconds 5
+
   expo-demo:
     name: Expo demo typecheck
     runs-on: ubuntu-latest
