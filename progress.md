@@ -1253,3 +1253,5 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Sample reviews:** eight templates have a review screen. Its quotes are marked `sample`, and `validateFlowGraph` refuses to publish such a flow. Studio explains it next to the quotes.
 - **Reduced motion:** stickers stand still, and drifting cards become a row to swipe or a grid.
 - **Limits:** a sticker is up to about 20 views, so keep a screen to a dozen. Not checked on Android or a low-end phone.
+- **Verified:** every template played from start to finish on the iPhone simulator, with the pickers dragged, and the other color mode in Studio's preview.
+- **Found, not fixed here:** a template loaded in Studio within the first second after the page opens can be replaced by the saved draft that arrives after it.
