@@ -1433,3 +1433,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** counts each person once per kind. Bundled flows that were never published count together, without a flow. No migration.
 - **Studio:** Analytics → Fallback rate.
 - **Released:** skips and back taps (#137), API and Studio. SDK 0.9.0 isn't published yet.
+
+### Iteration 108: quiz answers (Phase 2b, U.11)
+
+- **API:** counts each person once per quiz and once per option they picked. Only options in the published flow count. Typed text and numbers aren't counted. No migration, and no SDK change: apps already send this.
+- **Privacy:** the list that keeps people from being counted twice now says which options they picked. Deleting a person or the raw events clears it, as before. The privacy page draft says so.
+- **Studio:** Analytics → Quiz answers, one block per quiz of a flow.
+- **Released:** fallback rate (#139) and `@kopees/react-native` 0.9.0 (#138).

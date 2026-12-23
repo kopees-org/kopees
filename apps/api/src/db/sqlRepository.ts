@@ -67,6 +67,9 @@ export interface SqlFlowRepositoryOptions {
   actor?: string;
 }
 
+/** Steps whose own event is stored under the step's name. */
+const STORED_AS_THEMSELVES: ReadonlySet<string> = new Set(['flow_started', 'screen_viewed', 'flow_completed', 'notifications_allowed', 'notifications_denied']);
+
 /**
  * FlowRepository on SQL (Cloudflare D1 in production, SQLite on Node), scoped to one
  * workspace. Every query filters by workspace_id, so workspaces can't see each other's data.
@@ -236,9 +239,9 @@ export class SqlFlowRepository implements FlowRepository {
       ...batch.map((e) =>
         insert.bind(this.workspaceId, e.placement, e.variantId, countedAs(e) ?? e.event, e.screenId ?? null, e.userId, e.timestamp, e.campaignId ?? null),
       ),
-      // Taps, and what was shown, arrive inside other events, so they're stored on their own for `isNew` too.
+      // Steps that arrive inside other events are stored on their own, for `isNew` too.
       ...reached
-        .filter((h) => h.event === 'skipped' || h.event === 'went_back' || h.event.startsWith('opened_'))
+        .filter((h) => !STORED_AS_THEMSELVES.has(h.event))
         .map((h) => insert.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, h.userId, h.timestamp, h.campaignId ?? null)),
       this.db.prepare('DELETE FROM events WHERE occurred_at < ?').bind(Date.now() - retentionMs),
     ]);

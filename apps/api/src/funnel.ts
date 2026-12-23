@@ -1,4 +1,4 @@
-import { chooseVariant, type AnalyticsEvent, type PlacementConfig, type SplitPlatform } from '@kopees/core';
+import { chooseVariant, type AnalyticsEvent, type Flow, type PlacementConfig, type SplitPlatform } from '@kopees/core';
 import type { FunnelStepMetric, VariantFunnel } from './store.js';
 
 /** Where a person was first counted. Anything that isn't iOS or Android is `other`. */
@@ -16,8 +16,8 @@ const toShown = (value: unknown): Shown | null => (value === 'latest' || value =
 export interface FunnelStep {
   placement: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | `opened_${Shown}`;
-  /** For `skipped` and `went_back`, the screen the person left. For `completed_in`, a range of seconds (`30-45`) instead. */
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | 'answered' | 'chose' | `opened_${Shown}`;
+  /** For `skipped` and `went_back`, the screen the person left. For `answered`, the quiz's answer key; for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds (`30-45`) instead. */
   screenId: string;
 }
 
@@ -104,6 +104,18 @@ export function timeRange(durationMs: unknown): string | null {
   return to === undefined ? `${TIME_STEPS.at(-1)}-` : `${TIME_STEPS[TIME_STEPS.indexOf(to) - 1]}-${to}`;
 }
 
+/** The options of a flow's quizzes, by answer key. Light and dark mode can have their own. */
+function quizOptions(flow: Flow): Map<string, Set<string>> {
+  const byKey = new Map<string, Set<string>>();
+  for (const block of flow.screens.flatMap((s) => s.blocks)) {
+    if (block.type !== 'quiz_single' && block.type !== 'quiz_multi') continue;
+    const known = byKey.get(block.answerKey) ?? new Set();
+    byKey.set(block.answerKey, known);
+    for (const { id } of [...block.options, ...(block.modes?.light?.options ?? []), ...(block.modes?.dark?.options ?? [])]) known.add(id);
+  }
+  return byKey;
+}
+
 /** `took` is on completions from SDKs that say how long the flow took. */
 type FunnelHit = FunnelStep & { took?: string | null; userId: string; timestamp: number; campaignId?: string | null };
 
@@ -118,13 +130,33 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
     ),
   );
   const placements = new Set(configs.map((c) => c.placement));
+  // Only worked out for batches with an answer in them.
+  const quizzes = new Map<string, Map<string, Set<string>>>();
+  const quizzesOf = (key: string, placement: string, variantId: string) => {
+    const known = quizzes.get(key);
+    if (known) return known;
+    const flow = configs.find((c) => c.placement === placement)?.variants.find((v) => v.id === variantId)?.flow;
+    const found = flow ? quizOptions(flow) : new Map<string, Set<string>>();
+    quizzes.set(key, found);
+    return found;
+  };
   return batch.flatMap((received): FunnelHit[] => {
     const { placement, variantId, screenId = '', userId, timestamp, campaignId, properties } = received;
     const event = countedAs(received);
-    const screens = flows.get(JSON.stringify([placement, variantId]));
+    const flowKey = JSON.stringify([placement, variantId]);
+    const screens = flows.get(flowKey);
     const shown = event === 'flow_started' ? toShown(properties?.shown) : null;
     // Apps can bundle a flow that was never published. Those count together, without a flow.
     if (!screens && shown === 'bundled' && placements.has(placement)) return [{ placement, variantId: '', event: 'opened_bundled', screenId: '', userId, timestamp }];
+    if (screens && received.event === 'answer_selected') {
+      const { key, value } = properties ?? {};
+      const options = typeof key === 'string' ? quizzesOf(flowKey, placement, variantId).get(key) : undefined;
+      if (!options) return [];
+      const chosen = [...new Set<unknown>(Array.isArray(value) ? value : [value])].filter((v): v is string => typeof v === 'string' && options.has(v));
+      if (chosen.length === 0) return [];
+      const answer = { placement, variantId, userId, timestamp };
+      return [{ ...answer, event: 'answered', screenId: String(key) }, ...chosen.map((v): FunnelHit => ({ ...answer, event: 'chose', screenId: `${String(key)}:${v}` }))];
+    }
     if (!screens || !event) return [];
     const hit = { placement, variantId, userId, timestamp, campaignId };
     if (shown) return [{ ...hit, event, screenId: '' }, { ...hit, event: `opened_${shown}`, screenId: '' }];
