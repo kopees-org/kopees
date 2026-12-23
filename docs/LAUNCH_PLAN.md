@@ -24,7 +24,7 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #116; 0.6.0 of all three packages is on npm, CI is green, and production runs everything up to #116 (Studio `3e10e235`, with D1 migrations up to `0013_campaign_names.sql`). Data regions are on.
+State on 2026-12-23: `main` is at #116; 0.6.0 of all three packages is on npm, CI is green, and production runs everything up to #116 (Studio `3e10e235`, with D1 migrations up to `0013_campaign_names.sql`). Data regions are on (#117). In progress: Phase 6, performance.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
@@ -316,7 +316,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 ## Phase 6: Launch hardening
 
-- **Performance:** Lighthouse and Web Vitals budgets in CI, real-user Web Vitals, Workers Observability traces, a load test of `GET /v1/flows` and `POST /v1/events`, and Smart Placement.
+- **Performance:**
+  - 🟡 Lighthouse budgets in CI (`npm run lighthouse`), and a local load test of `GET /v1/flows` and `POST /v1/events` (`npm run load-test`). Built; left: merge, and the maintainer's OK for a load test on Cloudflare, which adds usage to the live account.
+  - ⬜ Real-user Web Vitals, Workers Observability traces, and Smart Placement.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** `knip` for unused code, `npm audit` gating, and the secret scan (already in CI).
 - **Product:** a landing page, docs (quick start and block reference), privacy policy and terms, a status page, and `security.txt`.

@@ -1302,3 +1302,18 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Agent notes** of a workspace with a region are kept in its Durable Object instead of the shared D1.
 - **Verified** on Cloudflare's local runtime with four workspaces: flows and raw events landed only in their own region's KV and bucket, counts were right, and no workspace could read another's flow. With the EU bucket's binding removed, EU requests failed and the others worked.
 - **Not verified:** real jurisdictions. The local runtime doesn't have them, so the test gave each region its own objects instead. Check one workspace per region in production before announcing it.
+
+### Iteration 90: speed checks and a load test (Phase 6)
+
+- **Data regions** are live on kopees.com (#116, #117). Three test workspaces, one per region, were checked in production and removed.
+- **`npm run lighthouse`** loads Studio's Overview and Editor with Lighthouse's desktop settings and fails over a budget. On a Mac both score 99, with the main content shown in under 1 second.
+- **`npm run load-test`** starts a temporary API and has 50 clients fetch flows and send events. It fails on a wrong answer or a miscounted person, not on speed.
+- **Found and fixed:** self-hosted servers got slower with every stored event. To see if a person was already counted, SQLite read every earlier event of that step. Migration `0014` replaces the index. kopees.com doesn't use this table, so it wasn't affected.
+
+| 50 clients, 10 s, Mac, SQLite | Before | After |
+|---|---|---|
+| Fetch a flow | 10,032/s, p95 5.8 ms | 9,996/s, p95 5.9 ms |
+| Fetch an unchanged flow | 13,189/s, p95 4.4 ms | 12,927/s, p95 4.4 ms |
+| Send 10 events | 135/s, p95 663 ms | 2,102/s, p95 29 ms |
+
+- **Not done:** a load test on Cloudflare. It would add usage to the live account, so it's the maintainer's decision.

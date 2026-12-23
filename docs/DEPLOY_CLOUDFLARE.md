@@ -111,7 +111,7 @@ npx wrangler r2 bucket create kopees-events-eu --jurisdiction eu
 
 ## Later deploys
 
-If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0013_campaign_names.sql`.
+If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0013_campaign_names.sql`; `0014_events_person_index.sql` is next.
 
 ```bash
 npm run deploy          # API, then Studio
@@ -130,6 +130,16 @@ curl -H "X-API-Key: $KOPEES_API_KEY" https://api.kopees.com/v1/agent/status   # 
 ```
 
 Then open https://app.kopees.com. The Studio asks for the workspace key once and keeps it in the browser's localStorage. If a key is rejected, it asks again.
+
+## Measure speed on your computer
+
+```bash
+npm run build
+npm run lighthouse   # how fast Studio loads, against a budget
+npm run load-test    # how many flow requests and events a local API handles
+```
+
+Both start their own servers and also run on every pull request. The load test refuses any address that isn't on your machine.
 
 ## Measure latency
 

@@ -270,3 +270,18 @@ describe('SqlFlowRepository', () => {
     expect(((await after.json()) as { flow: { name: string } }).flow.name).toBe('From SQL');
   });
 });
+
+describe('SQL event storage', () => {
+  it('looks up whether a person was counted without reading other people’s events', async () => {
+    const db = await freshDb();
+    const { results } = await db
+      .prepare(
+        `EXPLAIN QUERY PLAN SELECT 1 FROM events
+          WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = ?4
+            AND (?5 = '' OR screen_id = ?5) AND user_id = ?6`,
+      )
+      .bind('default', 'p', 'control', 'flow_started', '', 'u1')
+      .all<{ detail: string }>();
+    expect(results.map((r) => r.detail).join()).toContain('user_id=?');
+  });
+});
