@@ -1,0 +1,6 @@
+Contact: https://github.com/kopees-org/kopees/security/advisories/new
+Contact: mailto:security@kopees.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://kopees.com/.well-known/security.txt
+Policy: https://github.com/kopees-org/kopees/blob/main/SECURITY.md

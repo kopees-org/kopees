@@ -58,11 +58,11 @@ export function PublishErrorModal({
             <IconAlert size={20} />
           </div>
           <div className="publish-err-heading">
-            <h2 id="pub-err-title">Cannot Publish — Flow Is Broken</h2>
+            <h2 id="pub-err-title">This flow can’t be published yet</h2>
             <p id="pub-err-desc" className="modal-sub">
               {totalCount === 1
-                ? '1 issue must be resolved before publishing OTA.'
-                : `${totalCount} issues must be resolved before publishing OTA.`}
+                ? 'Fix 1 issue first.'
+                : `Fix ${totalCount} issues first.`}
             </p>
           </div>
           <button
@@ -118,7 +118,7 @@ export function PublishErrorModal({
           <button type="button" className="secondary-btn" onClick={onClose}>
             Close
           </button>
-          {!isFlowMapOpen && graphIssues.length > 0 && (
+          {!isFlowMapOpen && graphIssues.some((issue) => issue.code !== 'sample_reviews') && (
             <button
               type="button"
               className="primary-btn"

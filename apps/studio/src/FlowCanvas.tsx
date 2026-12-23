@@ -932,11 +932,11 @@ export function FlowCanvas({
               type="button"
               className="flowmap-issue-pill"
               onClick={() => onShowIssues?.()}
-              title="View broken flow connections blocking publish"
+              title="Show the issues that block publishing"
             >
               <IconAlert size={13} />
               <span className="tabular">
-                {graphIssues.length} broken link{graphIssues.length === 1 ? '' : 's'}
+                {graphIssues.length} {graphIssues.length === 1 ? 'issue' : 'issues'}
               </span>
             </button>
           )}
@@ -1167,6 +1167,7 @@ export function FlowCanvas({
           const isUnreachable = screenIssues.some((i) => i.code === 'unreachable_screen');
           const isDeadEnd = screenIssues.some((i) => i.code === 'dead_end_screen');
           const hasError = screenIssues.length > 0;
+          const hasOnlySampleReviews = screenIssues.every((i) => i.code === 'sample_reviews');
           const isWireTarget = wireDrag?.hoverTargetId === node.screen.id;
 
           return (
@@ -1294,7 +1295,9 @@ export function FlowCanvas({
                         ? 'Unreachable · Connect into flow'
                         : isDeadEnd
                           ? 'Dead end · Connect to Finish'
-                          : 'Broken link'}
+                          : hasOnlySampleReviews
+                            ? 'Example reviews · Replace them'
+                            : 'Broken link'}
                   </span>
                 </button>
               )}

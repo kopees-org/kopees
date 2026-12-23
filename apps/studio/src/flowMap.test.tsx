@@ -53,7 +53,8 @@ describe('@kopees/studio Flow Map editing & Publish Error Dialog', () => {
     // Broken flow warnings visible directly on nodes & HUD
     expect(html).toContain('Disconnected · Drag port');
     expect(html).toContain('Unreachable · Connect into flow');
-    expect(html).toContain('broken link');
+    expect(html).toContain(`${issues.length} issues`);
+    expect(html).not.toContain('roken link');
   });
 
   it('renders the platform-themed PublishErrorModal with actionable issue list when flow is broken', () => {
@@ -76,11 +77,61 @@ describe('@kopees/studio Flow Map editing & Publish Error Dialog', () => {
     );
 
     expect(html).toContain('role="alertdialog"');
-    expect(html).toContain('Cannot Publish — Flow Is Broken');
+    expect(html).toContain('This flow can’t be published yet');
     expect(html).toContain('Disconnected');
     expect(html).toContain('Unreachable');
     expect(html).toContain('Welcome Hero');
     expect(html).toContain('Locate →');
     expect(html).toContain('Fix in Flow Map');
+  });
+
+  it('says that example reviews are the problem, not a connection', () => {
+    const flow = structuredClone(DEMO_FLOW);
+    flow.screens[0]!.blocks.push({
+      id: 'reviews',
+      type: 'social_proof',
+      rating: 5,
+      ratingCountLabel: 'Example',
+      testimonials: [{ author: 'A', quote: 'B' }],
+      sample: true,
+    });
+    const issues = validateFlowGraph(flow);
+    expect(issues.map((i) => i.code)).toEqual(['sample_reviews']);
+
+    const noop = () => {};
+    const map = renderToStaticMarkup(
+      <FlowCanvas
+        flow={flow}
+        device={getDevicePreset('iphone-16')}
+        colorMode="dark"
+        selectedScreenId={flow.entryScreenId}
+        graphIssues={issues}
+        onSelectScreen={noop}
+        onOpenSingleView={noop}
+        onMoveNodesStart={noop}
+        onMoveScreenNodes={noop}
+        onResetLayout={noop}
+        onDuplicateScreen={noop}
+        onInsertScreenOnEdge={noop}
+        onBreakEdge={noop}
+        onConnectEdge={noop}
+        onShowIssues={noop}
+        onAddNote={noop}
+        onUpdateNote={noop}
+        onMoveNoteStart={noop}
+        onMoveNote={noop}
+        onResizeNote={noop}
+        onDeleteNote={noop}
+      />,
+    );
+    expect(map).toContain('1 issue<');
+    expect(map).toContain('Example reviews · Replace them');
+    expect(map).not.toContain('roken link');
+
+    const dialog = renderToStaticMarkup(
+      <PublishErrorModal open graphIssues={issues} schemaErrors={[]} isFlowMapOpen={false} onClose={noop} onOpenFlowMap={noop} onFocusScreen={noop} />,
+    );
+    expect(dialog).toContain('Fix 1 issue first.');
+    expect(dialog).not.toContain('Fix in Flow Map');
   });
 });
