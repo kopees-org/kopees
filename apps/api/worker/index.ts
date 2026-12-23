@@ -22,7 +22,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import type { CampaignName, FlowLink } from '../src/campaigns.js';
 import type { FlowTest } from '../src/flowTests.js';
-import type { CampaignCount, DailyCount, FunnelCount, FunnelPlatform } from '../src/funnel.js';
+import type { CampaignCount, DailyCount, FunnelCount, FunnelPlatform, PlacementChange } from '../src/funnel.js';
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
@@ -446,6 +446,7 @@ export class KopeesHub extends DurableObject<Env> {
     // `default` is seeded with the demo flow; new workspaces start empty.
     const saved = {
       tests: readJson<FlowTest[]>('tests'),
+      changes: readJson<PlacementChange[]>('changes'),
       campaignNames: readJson<CampaignName[]>('campaign_names'),
       links: readJson<FlowLink[]>('flow_links'),
     };
@@ -457,7 +458,10 @@ export class KopeesHub extends DurableObject<Env> {
 
     const repo = new PersistentFlowRepository(initialState, {
       onSave: (config) => {
-        writeJson('placements', repo.exportState().placements);
+        // Every change is noted with the placement it changed, so they're saved together.
+        const { placements: live, changes } = repo.exportState();
+        writeJson('placements', live);
+        writeJson('changes', changes);
         // Refresh the edge cache; KV is eventually consistent (typically < 60s globally).
         this.ctx.waitUntil(
           stores.flows.put(kvKeyFor(workspaceId, config.placement), JSON.stringify(config)).catch((err) =>

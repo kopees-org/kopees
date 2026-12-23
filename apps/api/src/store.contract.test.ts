@@ -89,6 +89,28 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(flow.updatedAt).toBeTruthy();
   });
 
+  it('notes what changed on a placement, once per day and kind', async () => {
+    const repo = await create();
+    const { placement } = DEMO_FLOW;
+    const today = new Date().toISOString().slice(0, 10);
+    const changes = (from = today, to = today) => repo.listChanges(placement, from, to);
+    expect(await changes()).toEqual([]);
+    await repo.saveFlow(placement, DEMO_FLOW);
+    await repo.saveFlow(placement, DEMO_FLOW);
+    await repo.saveFlow(placement, DEMO_FLOW, 'b');
+    await repo.setTraffic(placement, { shares: { [DEMO_FLOW.variantId]: 50, b: 50 } });
+    await repo.setCampaigns(placement, []);
+    await repo.saveFlow(`${placement}_2`, DEMO_FLOW);
+    const day = { placement, day: today };
+    expect(await changes()).toEqual([
+      { ...day, kind: 'published', variantId: DEMO_FLOW.variantId, version: 3 },
+      { ...day, kind: 'published', variantId: 'b', version: 1 },
+      { ...day, kind: 'split' },
+      { ...day, kind: 'audiences' },
+    ]);
+    expect(await changes('2020-01-01', '2020-12-31')).toEqual([]);
+  });
+
   it('keeps variant order when a variant is republished, so A/B buckets stay stable', async () => {
     const repo = await create();
     await repo.saveFlow('ab', { ...DEMO_FLOW, variantId: 'a' }, 'a', 50);

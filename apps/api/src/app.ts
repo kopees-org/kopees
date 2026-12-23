@@ -902,13 +902,21 @@ export function createApiApp(options: ApiOptions = {}) {
     return c.json({ placement, variants: await c.get('ws').repo.getFunnel(placement, platform.data) });
   });
 
-  /** People per day who first reached each step. The Analytics page adds them up. */
+  /** People per day who first reached each step, and what changed on those days. The Analytics page adds them up. */
   app.get('/v1/studio/analytics/:placement/daily', async (c) => {
     const query = DailyQuery.safeParse({ from: c.req.query('from'), to: c.req.query('to') });
     if (!query.success) return c.json({ error: `Send "from" and "to" as YYYY-MM-DD, at most ${MAX_DAILY_DAYS} days apart` }, 400);
     const placement = c.req.param('placement');
-    const daily = await c.get('ws').repo.getDaily(placement, query.data.from, query.data.to);
-    return c.json({ placement, daily: daily.map(({ placement: _same, ...count }) => count) });
+    const { repo } = c.get('ws');
+    const [daily, changes] = await Promise.all([
+      repo.getDaily(placement, query.data.from, query.data.to),
+      repo.listChanges(placement, query.data.from, query.data.to),
+    ]);
+    return c.json({
+      placement,
+      daily: daily.map(({ placement: _same, ...count }) => count),
+      changes: changes.map(({ placement: _same, ...change }) => change),
+    });
   });
 
   /**

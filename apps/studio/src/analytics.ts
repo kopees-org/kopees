@@ -10,6 +10,14 @@ export interface DailyRow {
   users: number;
 }
 
+/** What changed on a placement that day, from the same request. */
+export interface ChangeRow {
+  day: string;
+  kind: 'published' | 'split' | 'audiences';
+  variantId?: string;
+  version?: number;
+}
+
 export const CHARTS = {
   starts: { label: 'Flow starts', about: 'People who started a flow for the first time.' },
   completed: { label: 'Completed flows', about: 'People who finished a flow for the first time.' },
@@ -123,6 +131,22 @@ export function changeLabel(now: number | null, before: number | null, metric: M
   if (diff === 0) return 'Same as before';
   const sign = diff > 0 ? '+' : '−';
   return isPercent(metric) ? `${sign}${Math.abs(diff)} points` : `${sign}${Math.abs(diff)}%`;
+}
+
+/** What changed in each bucket, in words. A flow published more than once shows its last version. */
+export function toMarks(changes: ChangeRow[], buckets: Bucket[], flows: Array<{ id: string; name: string }>): string[][] {
+  return buckets.map(({ from, to }) => {
+    const own = changes.filter((c) => c.day >= from && c.day <= to);
+    const published = new Map<string, number>();
+    for (const { kind, variantId = '', version = 0 } of own) {
+      if (kind === 'published') published.set(variantId, Math.max(version, published.get(variantId) ?? 0));
+    }
+    return [
+      ...[...published].map(([id, version]) => `Published “${flows.find((f) => f.id === id)?.name ?? id}”${version ? ` (v${version})` : ''}`),
+      ...(own.some((c) => c.kind === 'split') ? ['Changed the split for everyone else'] : []),
+      ...(own.some((c) => c.kind === 'audiences') ? ['Changed audiences'] : []),
+    ];
+  });
 }
 
 export interface FunnelScreen {

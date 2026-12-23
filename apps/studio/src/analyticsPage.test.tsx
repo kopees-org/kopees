@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
-import { axisTicks, bucketsFor, changeLabel, toChart, toSeries, type Breakdown, type ChartId, type DailyRow } from './analytics';
+import { axisTicks, bucketsFor, changeLabel, toChart, toMarks, toSeries, type Breakdown, type ChartId, type DailyRow } from './analytics';
 import { ChartView, toPlacements } from './AnalyticsPage';
 
 const today = '2026-12-22';
@@ -45,6 +45,22 @@ describe('analytics numbers', () => {
     expect(changeLabel(5, 0, 'starts')).toBeNull();
     expect(changeLabel(53.1, 50, 'rate')).toBe('+3.1 points');
     expect(changeLabel(50, null, 'rate')).toBeNull();
+  });
+
+  it('says what changed in each week or day', () => {
+    const changes = [
+      { day: '2026-12-21', kind: 'published', variantId: 'a', version: 3 },
+      { day: today, kind: 'published', variantId: 'a', version: 4 },
+      { day: today, kind: 'published', variantId: 'gone', version: 1 },
+      { day: today, kind: 'split' },
+      { day: today, kind: 'audiences' },
+    ] as const;
+    expect(toMarks([...changes], bucketsFor(7, today), flows).slice(-3)).toEqual([
+      [],
+      ['Published “A” (v3)'],
+      ['Published “A” (v4)', 'Published “gone” (v1)', 'Changed the split for everyone else', 'Changed audiences'],
+    ]);
+    expect(toMarks([...changes], bucketsFor(91, today), flows).at(-1)![0]).toBe('Published “A” (v4)');
   });
 
   it('puts gridlines on round numbers that cover the data', () => {
