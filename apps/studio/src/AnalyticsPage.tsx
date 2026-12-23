@@ -230,7 +230,7 @@ export function ChartView({
   if (chart === 'fallback' && total === null) {
     return (
       <div className="analytics-empty">
-        <p>Nothing to show for this period. Apps send this from version 0.10 of the Kopees SDK, when someone opens a flow.</p>
+        <p>Nothing to show for this period. Apps send this from version 0.9 of the Kopees SDK, when someone opens a flow.</p>
       </div>
     );
   }

@@ -156,7 +156,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.11 follow-up: the charts mark when flows were published, and when splits or audiences changed.
 - [x] U.11 follow-up: time to complete, the median of how long people take (`flow_completed` sends `durationMs`). From SDK 0.8.0.
 - [x] U.11 follow-up: how many people skip or go back on each screen, in the screen funnel. From SDK 0.9.0.
-- [x] U.11 follow-up: fallback rate, the share of people who saw a saved or bundled flow. Needs the SDK release after 0.9.0.
+- [x] U.11 follow-up: fallback rate, the share of people who saw a saved or bundled flow. From SDK 0.9.0.
 - [ ] U.11 follow-ups: quiz answers, fetches, fetch latency p95, filter by app version, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
