@@ -9,8 +9,10 @@ export const formatBucket = ({ from, to }: Bucket) =>
   from === to ? shortDate.format(Date.parse(from)) : `${shortDate.format(Date.parse(from))} to ${shortDate.format(Date.parse(to))}`;
 const formatTime = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : seconds % 60 === 0 ? `${seconds / 60}m` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+const formatMs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${Math.round(ms / 100) / 10} s`);
+
 export const formatValue = (v: number | null, unit: Unit, none = 'No starts') =>
-  v === null ? none : unit === 'percent' ? `${v}%` : unit === 'seconds' ? formatTime(v) : formatCount(v);
+  v === null ? none : unit === 'percent' ? `${v}%` : unit === 'seconds' ? formatTime(v) : unit === 'ms' ? formatMs(v) : formatCount(v);
 
 /** Splits a line where a value is missing, so a gap doesn't read as a drop to zero. */
 function segments(points: Array<{ x: number; y: number } | null>): Array<Array<{ x: number; y: number }>> {

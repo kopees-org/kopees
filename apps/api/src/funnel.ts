@@ -16,8 +16,8 @@ const toShown = (value: unknown): Shown | null => (value === 'latest' || value =
 export interface FunnelStep {
   placement: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | 'answered' | 'chose' | `opened_${Shown}`;
-  /** For `skipped` and `went_back`, the screen the person left. For `answered`, the quiz's answer key; for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds (`30-45`) instead. */
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'loaded_in' | 'skipped' | 'went_back' | 'answered' | 'chose' | `opened_${Shown}`;
+  /** For `skipped` and `went_back`, the screen the person left. For `answered`, the quiz's answer key; for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds (`30-45`), and for `loaded_in`, of milliseconds. */
   screenId: string;
 }
 
@@ -92,16 +92,19 @@ export async function attributeEvents(
 
 export const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
 
+/** In seconds. */
 const TIME_STEPS = [0, 10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 600, 1200, 1800];
+/** In milliseconds. Finest around the SDK's own time limit of 700 ms. */
+const LOAD_STEPS = [0, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 1000, 1500, 2000, 3000, 5000];
 
 /**
- * The range of seconds a completion falls in, such as `30-45`, or `1800-` for half an hour and
- * more. Counting ranges gives a typical time without keeping anyone's own.
+ * The range a time falls in, such as `30-45`, or `1800-` for the last step and more. Counting
+ * ranges gives a typical time without keeping anyone's own.
  */
-export function timeRange(durationMs: unknown): string | null {
-  if (typeof durationMs !== 'number' || !(durationMs >= 0)) return null;
-  const to = TIME_STEPS.find((step) => durationMs < step * 1000);
-  return to === undefined ? `${TIME_STEPS.at(-1)}-` : `${TIME_STEPS[TIME_STEPS.indexOf(to) - 1]}-${to}`;
+function rangeOf(time: unknown, steps: number[], unitMs: number): string | null {
+  if (typeof time !== 'number' || !(time >= 0)) return null;
+  const to = steps.find((step) => time < step * unitMs);
+  return to === undefined ? `${steps.at(-1)}-` : `${steps[steps.indexOf(to) - 1]}-${to}`;
 }
 
 /** The options of a flow's quizzes, by answer key. Light and dark mode can have their own. */
@@ -116,8 +119,13 @@ function quizOptions(flow: Flow): Map<string, Set<string>> {
   return byKey;
 }
 
-/** `took` is on completions from SDKs that say how long the flow took. */
-type FunnelHit = FunnelStep & { took?: string | null; userId: string; timestamp: number; campaignId?: string | null };
+/** How long a step took, counted when the person first reaches that step. */
+export interface TimedStep {
+  event: 'completed_in' | 'loaded_in';
+  range: string;
+}
+
+type FunnelHit = FunnelStep & { timed?: TimedStep; userId: string; timestamp: number; campaignId?: string | null };
 
 /**
  * The steps a batch reached. Only published flows and their screens count: anyone holding an
@@ -164,10 +172,15 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
     const { from, via } = properties ?? {};
     const left = via === 'skip' ? 'skipped' : via === 'back' ? 'went_back' : null;
     const taps: FunnelHit[] = left && typeof from === 'string' && screens.has(from) ? [{ ...hit, event: left, screenId: from }] : [];
-    if (event === 'screen_viewed') return screens.has(screenId) ? [{ ...hit, event, screenId }, ...taps] : taps;
+    if (event === 'screen_viewed') {
+      if (!screens.has(screenId)) return taps;
+      // Only the first screen waits for the flow to load.
+      const range = properties?.first === true ? rangeOf(properties.readyMs, LOAD_STEPS, 1) : null;
+      return [{ ...hit, event, screenId, ...(range ? { timed: { event: 'loaded_in', range } } : {}) }, ...taps];
+    }
     if (event !== 'flow_completed') return [{ ...hit, event, screenId: '' }];
-    const took = timeRange(properties?.durationMs);
-    return [{ ...hit, event, screenId: '', ...(took ? { took } : {}) }, ...taps];
+    const range = rangeOf(properties?.durationMs, TIME_STEPS, 1000);
+    return [{ ...hit, event, screenId: '', ...(range ? { timed: { event: 'completed_in', range } } : {}) }, ...taps];
   });
 }
 

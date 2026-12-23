@@ -5,8 +5,8 @@ export interface DailyRow {
   day: string;
   /** Empty for bundled flows that were never published. */
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | 'opened_latest' | 'opened_saved' | 'opened_bundled' | 'answered' | 'chose';
-  /** For `skipped` and `went_back`, the screen people left. For `answered`, a quiz's answer key, and for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'loaded_in' | 'skipped' | 'went_back' | 'opened_latest' | 'opened_saved' | 'opened_bundled' | 'answered' | 'chose';
+  /** For `skipped` and `went_back`, the screen people left. For `answered`, a quiz's answer key, and for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds such as `30-45`, or `1800-`, and for `loaded_in`, of milliseconds. */
   screenId: string;
   platform: 'ios' | 'android' | 'other';
   users: number;
@@ -26,6 +26,7 @@ export const CHARTS = {
   rate: { label: 'Completion rate', about: 'People who finished, out of the people who started in the same days.' },
   time: { label: 'Time to complete', about: 'How long a flow typically takes, from its first screen to the end. Half of the people were faster.' },
   notifications: { label: 'Notifications allowed', about: 'People who allowed notifications, out of the people who were asked and answered.' },
+  load: { label: 'Loading time', about: 'How long people typically wait for a flow’s first screen. Half of them waited less.' },
   fallback: { label: 'Fallback rate', about: 'People who saw a saved or bundled flow because the latest one didn’t arrive in time, out of everyone who opened a flow.' },
   answers: { label: 'Quiz answers', about: 'What people picked in a flow’s quizzes, out of everyone who answered.' },
   funnel: { label: 'Screen funnel', about: 'How many people reached each screen of a flow.' },
@@ -36,9 +37,9 @@ export type Metric = Exclude<ChartId, 'funnel' | 'answers'>;
 export const PLATFORMS = { all: 'Everyone', ios: 'iOS', android: 'Android' } as const;
 export type PlatformFilter = keyof typeof PLATFORMS;
 
-export type Unit = 'people' | 'percent' | 'seconds';
+export type Unit = 'people' | 'percent' | 'seconds' | 'ms';
 export const unitOf = (metric: ChartId): Unit =>
-  metric === 'time' ? 'seconds' : metric === 'rate' || metric === 'notifications' || metric === 'fallback' ? 'percent' : 'people';
+  metric === 'time' ? 'seconds' : metric === 'load' ? 'ms' : metric === 'rate' || metric === 'notifications' || metric === 'fallback' ? 'percent' : 'people';
 
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
@@ -75,18 +76,18 @@ export const sum = (rows: DailyRow[], event: DailyRow['event']) => rows.reduce((
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.round((part / whole) * 1000) / 10) : null);
 
-/** The middle of the counted times, in seconds, assuming people are spread evenly inside a range. */
-function medianTime(rows: DailyRow[]): number | null {
+/** The time that a share of the people stayed under (0.5 is the median), assuming they are spread evenly inside a range. */
+export function timeUnder(part: number, rows: DailyRow[], counted: 'completed_in' | 'loaded_in'): number | null {
   const ranges = new Map<number, { width: number; users: number }>();
   for (const { event, screenId, users } of rows) {
-    if (event !== 'completed_in') continue;
+    if (event !== counted) continue;
     const [from = 0, to = 0] = screenId.split('-').map(Number);
     ranges.set(from, { width: Math.max(0, to - from), users: users + (ranges.get(from)?.users ?? 0) });
   }
-  const half = [...ranges.values()].reduce((n, r) => n + r.users, 0) / 2;
+  const wanted = [...ranges.values()].reduce((n, r) => n + r.users, 0) * part;
   let before = 0;
   for (const [from, { width, users }] of [...ranges].sort(([a], [b]) => a - b)) {
-    if (before + users >= half) return Math.round(from + (width * (half - before)) / users);
+    if (before + users >= wanted) return Math.round(from + (width * (wanted - before)) / users);
     before += users;
   }
   return null;
@@ -94,7 +95,8 @@ function medianTime(rows: DailyRow[]): number | null {
 
 /** The metric over some rows. Null when there's nothing to measure. */
 export function measure(rows: DailyRow[], metric: Metric): number | null {
-  if (metric === 'time') return medianTime(rows);
+  if (metric === 'time') return timeUnder(0.5, rows, 'completed_in');
+  if (metric === 'load') return timeUnder(0.5, rows, 'loaded_in');
   if (metric === 'notifications') {
     const allowed = sum(rows, 'notifications_allowed');
     return share(allowed, allowed + sum(rows, 'notifications_denied'));

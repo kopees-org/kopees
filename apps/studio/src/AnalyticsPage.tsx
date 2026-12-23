@@ -12,6 +12,7 @@ import {
   sum,
   toAnswers,
   toFunnel,
+  timeUnder,
   toMarks,
   toSeries,
   unitOf,
@@ -215,7 +216,7 @@ export function ChartView({
   if (chart === 'answers') return <Answers rows={now} flows={flows} />;
 
   const unit = unitOf(chart);
-  const none = chart === 'notifications' ? 'Not asked' : chart === 'time' ? 'No times' : chart === 'fallback' ? 'No data' : undefined;
+  const none = chart === 'notifications' ? 'Not asked' : chart === 'time' || chart === 'load' ? 'No times' : chart === 'fallback' ? 'No data' : undefined;
   const buckets = bucketsFor(range, today);
   const names = flows.map((f) => ({ id: f.variantId, name: f.name }));
   const series = toSeries(now, chart, breakdown, buckets, names);
@@ -226,6 +227,13 @@ export function ChartView({
     return (
       <div className="analytics-empty">
         <p>No times in this period. Apps send them from version 0.8 of the Kopees SDK, when someone finishes a flow.</p>
+      </div>
+    );
+  }
+  if (chart === 'load' && total === null) {
+    return (
+      <div className="analytics-empty">
+        <p>No times in this period. Apps send them from version 0.5 of the Kopees SDK, when someone opens a flow.</p>
       </div>
     );
   }
@@ -262,6 +270,11 @@ export function ChartView({
       )}
       <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} unit={unit} none={none} marks={marks} />
       {marked && <p className="modal-sub">A dotted line marks a {range > 28 ? 'week' : 'day'} when someone published a flow or changed who sees it.</p>}
+      {chart === 'load' && (
+        <p className="modal-sub">
+          One in 20 waited {formatValue(timeUnder(0.95, now, 'loaded_in'), unit)} or longer. After 700 ms, unless your app sets another limit, a saved or bundled flow is shown instead.
+        </p>
+      )}
       {chart === 'fallback' && (
         <p className="modal-sub">
           {formatCount(sum(now, 'opened_saved'))} saw a saved flow, and {formatCount(sum(now, 'opened_bundled'))} saw the one bundled with the app. Phones that stay offline until the app closes can’t report it.
