@@ -1342,3 +1342,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Files and rules** are in `docs/brand`. The name is Mona Sans, turned into outlines.
 - **Where it's used:** Studio (it also had no tab icon until now), the landing page and its social image, the README, and the Expo demo's icons and splash screen.
 - **Not checked:** a trademark search. One web search found no other product called Kopees, but that isn't a legal check.
+
+### Iteration 94: quick start, block reference, and privacy and terms drafts (Phase 6)
+
+- **`docs/QUICK_START.md`** goes from no account to a flow in your app. **`docs/BLOCKS.md`** lists every block and field. `packages/core/src/docs.test.ts` fails when the page and the schema differ, and checks its JSON examples.
+- **Privacy policy and terms** are drafts in `apps/site`, written from what the code stores. Facts only the maintainer knows are marked, and `npm run deploy:site` refuses to run while any are left. A lawyer hasn't checked them.
+- **Found:** the SDK sends an `answer_selected` event with the text so far after every keystroke in a text field. That's more personal data than we need, and more events. Not changed yet: it's the maintainer's decision.
+- **Missing for the promises in the drafts:** a data processing agreement, and a way to delete an account or workspace in Studio (by email for now).
