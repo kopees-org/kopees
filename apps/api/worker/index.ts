@@ -42,7 +42,15 @@ import {
   requestedWorkspace,
   respondWithFlow,
 } from '../src/app.js';
-import { consumeBatches, keepFailedBatches, toQueuedBatches, type PipelineSteps, type QueuedBatch } from '../src/eventPipeline.js';
+import {
+  consumeBatches,
+  keepFailedBatches,
+  olderEventFiles,
+  recountFailedBatches,
+  toQueuedBatches,
+  type PipelineSteps,
+  type QueuedBatch,
+} from '../src/eventPipeline.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
   SessionResolver,
@@ -117,6 +125,8 @@ const WORKSPACE_HEADER = 'X-Kopees-Workspace-Id';
 const PERSISTED_HISTORY = 20;
 /** Raw events kept in Durable Object storage when there's no archive. */
 const MAX_STORED_EVENTS = 50_000;
+/** Older raw events moved to the archive at a time. */
+const MOVE_EVENTS_AT_ONCE = 5_000;
 /** Each isolate forwards a given install's unchanged heartbeat at most this often. */
 const EDGE_HEARTBEAT_INTERVAL_MS = 30_000;
 
@@ -388,6 +398,9 @@ export class KopeesHub extends DurableObject<Env> {
       onLinks: (links) => writeJson('flow_links', links),
     }, people);
     this.repo = repo;
+    if (this.env.EVENTS && this.env.ARCHIVE && this.hasStoredEvents()) {
+      this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + 1_000));
+    }
     // First start with counts: keep what the stored events add up to.
     if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);
     if (!dailyCounts) saveDaily(repo.exportState().dailyCounts ?? []);
@@ -436,6 +449,26 @@ export class KopeesHub extends DurableObject<Env> {
     const response = await this.app!.fetch(request);
     if (this.keys) this.ctx.waitUntil(this.keys.drain());
     return response;
+  }
+
+  private hasStoredEvents(): boolean {
+    return this.ctx.storage.sql.exec('SELECT 1 FROM events LIMIT 1').toArray().length > 0;
+  }
+
+  /**
+   * Moves raw events stored before there was an archive to R2, a part at a time. They are
+   * deleted here only after R2 has them. Cloudflare runs a failed alarm again by itself.
+   */
+  override async alarm(): Promise<void> {
+    const { ARCHIVE, EVENTS } = this.env;
+    if (!ARCHIVE || !EVENTS || !this.workspaceId) return;
+    const { sql } = this.ctx.storage;
+    const rows = sql.exec<{ id: number; body: string }>('SELECT id, body FROM events ORDER BY id LIMIT ?', MOVE_EVENTS_AT_ONCE).toArray();
+    if (rows.length === 0) return;
+    const { archive } = pipelineSteps(this.env, ARCHIVE);
+    await Promise.all([...olderEventFiles(this.workspaceId, rows)].map(([key, body]) => archive(key, body)));
+    sql.exec('DELETE FROM events WHERE id <= ?', rows.at(-1)!.id);
+    if (this.hasStoredEvents()) await this.ctx.storage.setAlarm(Date.now() + 1_000);
   }
 
   /** RPC from the edge fast path: records an SDK heartbeat and notifies connected Studios. */
@@ -698,5 +731,21 @@ export default {
     const steps = pipelineSteps(env, env.ARCHIVE);
     if (delivery.queue.endsWith(FAILED_QUEUE_SUFFIX)) await keepFailedBatches(delivery.messages, steps.archive);
     else await consumeBatches(delivery.messages, steps);
+  },
+  // Every hour (see [triggers] in the Wrangler config): count batches that failed again.
+  async scheduled(_event, env) {
+    const bucket = env.ARCHIVE;
+    if (!bucket) return;
+    const { count, archive } = pipelineSteps(env, bucket);
+    const result = await recountFailedBatches(
+      {
+        list: async (prefix, limit) => (await bucket.list({ prefix, limit })).objects.map((o) => o.key),
+        read: async (key) => (await (await bucket.get(key))?.text()) ?? null,
+        write: archive,
+        remove: (key) => bucket.delete(key),
+      },
+      count,
+    );
+    if (result.counted + result.failed > 0) console.log('Counted failed event batches again', result);
   },
 } satisfies ExportedHandler<Env, QueuedBatch>;

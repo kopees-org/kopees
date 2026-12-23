@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
-import { consumeBatches, keepFailedBatches, retryDelaySeconds, toQueuedBatches, type QueuedBatch } from './eventPipeline.js';
+import { consumeBatches, keepFailedBatches, olderEventFiles, recountFailedBatches, retryDelaySeconds, toQueuedBatches, type QueuedBatch } from './eventPipeline.js';
 import { InMemoryFlowRepository } from './store.js';
 
 const RECEIVED = Date.parse('2026-12-22T23:59:00Z');
@@ -115,5 +115,71 @@ describe('keepFailedBatches', () => {
     expect(m.ack).toHaveBeenCalledOnce();
     expect([...files.keys()]).toEqual(['failed-events/default/2026-12-22/1.ndjson']);
     expect(lines()[0]).toMatchObject({ userId: 'a', batchId: '1' });
+  });
+});
+
+describe('recountFailedBatches', () => {
+  const NOW = RECEIVED + 3_600_000;
+  const filesOf = (files: Map<string, string>) => ({
+    list: async (prefix: string, limit: number) => [...files.keys()].filter((k) => k.startsWith(prefix)).sort().slice(0, limit),
+    read: async (key: string) => files.get(key) ?? null,
+    write: async (key: string, body: string) => void files.set(key, body),
+    remove: async (key: string) => void files.delete(key),
+  });
+
+  it('counts a kept batch once it works, on the day it arrived, and archives it', async () => {
+    const { repo, steps, files, lines, starts } = setup();
+    const batch = batchOf('1', ['a', 'b']);
+    await keepFailedBatches([message(batch)], steps.archive);
+    const seen: QueuedBatch[] = [];
+    const count = async (b: QueuedBatch) => {
+      seen.push(b);
+      return steps.count(b);
+    };
+    expect(await recountFailedBatches(filesOf(files), count, NOW)).toEqual({ counted: 1, failed: 0 });
+    expect(seen).toEqual([batch]);
+    expect(await starts()).toBe(2);
+    expect((await repo.getDaily(DEMO_FLOW.placement, '2026-12-22', '2026-12-22'))[0]?.users).toBe(2);
+    expect([...files.keys()]).toEqual([`events/default/2026-12-22/${RECEIVED}-1.ndjson`]);
+    expect(lines()[0]).toMatchObject({ userId: 'a', campaignId: null });
+  });
+
+  it('keeps a batch that still fails for a week, then sets it aside, and counts the others', async () => {
+    const { steps, files, starts } = setup();
+    await keepFailedBatches([message(batchOf('bad', ['a'])), message(batchOf('good', ['b'], 'ws/other'))], steps.archive);
+    const count = async (b: QueuedBatch) => {
+      if (b.batchId === 'bad') throw new Error('no');
+      return steps.count(b);
+    };
+    expect(await recountFailedBatches(filesOf(files), count, NOW)).toEqual({ counted: 1, failed: 1 });
+    expect(await starts()).toBe(1);
+    expect(files.has('failed-events/default/2026-12-22/bad.ndjson')).toBe(true);
+    await recountFailedBatches(filesOf(files), count, NOW + 9 * 86_400_000);
+    expect([...files.keys()].filter((k) => k.includes('bad'))).toEqual(['uncounted-events/default/2026-12-22/bad.ndjson']);
+  });
+
+  it('keeps the file when the archive is down', async () => {
+    const { steps, files, starts } = setup();
+    await keepFailedBatches([message(batchOf('1', ['a']))], steps.archive);
+    const down = { ...filesOf(files), write: async () => Promise.reject(new Error('down')) };
+    await recountFailedBatches(down, steps.count, NOW);
+    expect([...files.keys()]).toEqual(['failed-events/default/2026-12-22/1.ndjson']);
+    await recountFailedBatches(filesOf(files), steps.count, NOW);
+    expect(await starts()).toBe(1);
+  });
+});
+
+describe('olderEventFiles', () => {
+  it('makes one file per day, and the same files when repeated', () => {
+    const rows = [
+      { id: 7, body: JSON.stringify(event('a')) },
+      { id: 8, body: JSON.stringify({ ...event('b'), timestamp: RECEIVED + 86_400_000 }) },
+      { id: 9, body: JSON.stringify({ ...event('c'), timestamp: 8.7e15 }) },
+    ];
+    const now = RECEIVED + 2 * 86_400_000;
+    const files = olderEventFiles('default', rows, now);
+    expect([...files.keys()]).toEqual(['2026-12-22', '2026-12-23', '2026-12-24'].map((d) => `events/default/${d}/older-7.ndjson`));
+    expect(JSON.parse([...files.values()][0]!)).toMatchObject({ userId: 'a', platform: null, batchId: 'older-7' });
+    expect(olderEventFiles('default', rows, now)).toEqual(files);
   });
 });

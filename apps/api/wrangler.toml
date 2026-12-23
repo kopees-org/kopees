@@ -67,6 +67,9 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # [[r2_buckets]]
 # binding = "ARCHIVE"
 # bucket_name = "kopees-events"
+#
+# [triggers]
+# crons = ["17 * * * *"]   # every hour, count batches that failed again
 
 # Optional: email workspace invites through Cloudflare Email Service (needs D1 and sign-in).
 # Without it, Studio shows an invite link to copy. See docs/SELF_HOSTING.md.
