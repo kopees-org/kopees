@@ -77,6 +77,7 @@ import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
 import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
+import { eraseDueWorkspaces } from '../src/erase.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
 
 /** AgentEnv adds the Studio AI agent's settings: ANTHROPIC_API_KEY (secret), AGENT_MODEL, AGENT_EFFORT, AGENT_DAILY_LIMIT. */
@@ -331,12 +332,16 @@ export class KopeesHub extends DurableObject<Env> {
   private router: WorkspaceRouter | null = null;
   private keys: KvCachedKeyStore | undefined;
   private workspaceId: string | null = null;
+  /** The workspace was erased. Only this marker is left, so a late event can't start it again. */
+  private erased = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       const sql = this.ctx.storage.sql;
       sql.exec('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      this.erased = sql.exec("SELECT 1 FROM kv WHERE key = 'erased_at'").toArray().length > 0;
+      if (this.erased) return;
       const stored = sql.exec<{ value: string }>("SELECT value FROM kv WHERE key = 'workspace_id'").toArray()[0];
       // Objects created before workspaces existed hold `default`'s data.
       const hasData = sql.exec("SELECT 1 FROM kv WHERE key = 'placements'").toArray().length > 0;
@@ -347,6 +352,7 @@ export class KopeesHub extends DurableObject<Env> {
 
   /** Binds this object to its workspace on first use; it can never serve another one. */
   private ensureWorkspace(workspaceId: string): boolean {
+    if (this.erased) return false;
     if (this.workspaceId) return this.workspaceId === workspaceId;
     this.init(workspaceId);
     return true;
@@ -551,7 +557,7 @@ export class KopeesHub extends DurableObject<Env> {
    * deleted here only after R2 has them. Cloudflare runs a failed alarm again by itself.
    */
   override async alarm(): Promise<void> {
-    if (!this.workspaceId) return;
+    if (this.erased || !this.workspaceId) return;
     const stores = storesFor(this.env, this.workspaceId);
     if (!stores.archive || !stores.events) return;
     const { sql } = this.ctx.storage;
@@ -570,8 +576,39 @@ export class KopeesHub extends DurableObject<Env> {
     await services.health.record(heartbeat);
   }
 
-  /** RPC from the queue consumer: counts a batch. Returns the campaign of each event, in order. */
-  async countEvents({ workspaceId, events, platform, receivedAt }: QueuedBatch): Promise<Array<string | null>> {
+  /**
+   * RPC from the hourly job: deletes everything the workspace has outside the account
+   * database. Safe to repeat, so a run that failed halfway is finished by the next one.
+   */
+  async erase(workspaceId: string): Promise<void> {
+    if (workspaceId === DEFAULT_WORKSPACE_ID) throw new Error("The server's own workspace can't be erased");
+    if (this.workspaceId && this.workspaceId !== workspaceId) throw new Error('This object belongs to another workspace');
+    const { storage } = this.ctx;
+    const mark = () => {
+      storage.sql.exec('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      storage.sql.exec("INSERT OR IGNORE INTO kv (key, value) VALUES ('erased_at', ?)", JSON.stringify(new Date().toISOString()));
+    };
+    // Marked first, so nothing new is written while the rest goes.
+    this.erased = true;
+    mark();
+    this.app = this.repo = this.router = null;
+
+    const { flows, archive } = storesFor(this.env, workspaceId);
+    let cursor: string | undefined;
+    do {
+      const page = await flows.list({ prefix: kvKeyFor(workspaceId, ''), cursor });
+      await Promise.all(page.keys.map((k) => flows.delete(k.name)));
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    if (archive) await deleteArchivedEvents(archiveFolders(archive), workspaceId);
+    await storage.deleteAlarm();
+    await storage.deleteAll();
+    mark();
+  }
+
+  /** RPC from the queue consumer: counts a batch. Returns the campaign of each event, in order, or null once erased. */
+  async countEvents({ workspaceId, events, platform, receivedAt }: QueuedBatch): Promise<Array<string | null> | null> {
+    if (this.erased) return null;
     if (!this.ensureWorkspace(workspaceId)) throw new Error('This object belongs to another workspace');
     const recorded = await this.repo!.recordEvents(events, platform, receivedAt);
     return recorded.map((e) => e.campaignId ?? null);
@@ -873,13 +910,29 @@ export default {
     else await consumeBatches(delivery.messages, steps);
   },
   // Every hour (see [triggers] in the Wrangler config): count batches that failed again, and
-  // delete raw events that are past their time.
+  // delete raw events that are past their time, then erase workspaces deleted a week ago.
   async scheduled(_event, env) {
     const buckets = [env.ARCHIVE, env.ARCHIVE_EU, env.ARCHIVE_US].filter((b) => b !== undefined);
     // Each region on its own: trouble in one doesn't stop the others.
     const results = await Promise.allSettled(buckets.map((bucket) => tidyArchive(env, bucket)));
+    // After the archive, so a batch that was just counted again is erased too.
+    if (env.DB) {
+      const db = asSqlDatabase(env.DB);
+      const keys = new KvCachedKeyStore(new SqlKeyStore(db), env.FLOWS);
+      results.push(
+        ...(await Promise.allSettled([
+          eraseDueWorkspaces(new SqlAuthStore(db), async (id) => {
+            await keys.forgetWorkspace(id);
+            await hubFor(env, id).erase(id);
+          }).then(({ erased, failed }) => {
+            if (erased > 0) console.log('Erased deleted workspaces', { erased });
+            if (failed > 0) throw new Error(`${failed} deleted workspaces couldn't be erased`);
+          }),
+        ])),
+      );
+    }
     const failed = results.filter((r) => r.status === 'rejected');
     for (const { reason } of failed) console.error('The hourly job failed', reason);
-    if (failed.length > 0) throw new Error('The hourly job failed for part of the archive');
+    if (failed.length > 0) throw new Error('Part of the hourly job failed');
   },
 } satisfies ExportedHandler<Env, QueuedBatch>;

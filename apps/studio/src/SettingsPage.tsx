@@ -5,15 +5,19 @@ import { fetchAgentMemory, fetchAgentStatus, forgetAgentMemory, type AgentStatus
 import {
   API_REQUIRES_KEY,
   changeMemberRole,
+  fetchDeletionPlan,
   fetchMembers,
   promptForWorkspaceKey,
   deleteRawEvents,
   removeMember,
+  restoreWorkspace,
   updateWorkspace,
+  type AccountDeletionPlan,
   type WorkspaceMember,
 } from './apiConfig';
 import { KeysPanel } from './ApiKeys';
 import type { SdkInstallReport } from './ConnectPage';
+import { DeleteAccountDialog, DeleteWorkspaceDialog, untilLabel } from './DeleteDialogs';
 import { HomeDialog } from './HomeDialogs';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { PageTitle } from './shell/PageTitle';
@@ -84,6 +88,7 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
               <>
                 <DeleteRawEvents allowed={workspace.role === 'owner'} name={workspace.name} />
                 <LeaveWorkspace session={session} name={workspace.name} />
+                <DeleteWorkspace session={session} name={workspace.name} allowed={workspace.role === 'owner'} />
               </>
             ) : (
               <>
@@ -121,6 +126,60 @@ function Account({ session }: { session: Session | null }) {
           Sign out
         </button>
       </Row>
+      <DeletedWorkspaces session={session} />
+      <DeleteAccount email={session.user.email} />
+    </>
+  );
+}
+
+function DeletedWorkspaces({ session }: { session: Session }) {
+  const [deleted, setDeleted] = useState<AccountDeletionPlan['restorable']>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void fetchDeletionPlan().then((plan) => plan.ok && setDeleted(plan.restorable));
+  }, []);
+  return (
+    <>
+      {deleted.map((w) => (
+        <Row key={w.id} label={`“${w.name}” was deleted`} hint={`You can restore it with everything in it until ${untilLabel(w.eraseAt)}. Then it’s erased.`}>
+          <button
+            type="button"
+            className="ghost-btn"
+            aria-label={`Restore ${w.name}`}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setProblem(null);
+              const result = await restoreWorkspace(w.id);
+              if (result.ok) return session.switchWorkspace(w.id);
+              setProblem(result.error);
+              setBusy(false);
+            }}
+          >
+            Restore
+          </button>
+        </Row>
+      ))}
+      {problem && (
+        <p className="home-dialog-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
+function DeleteAccount({ email }: { email: string }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <Row label="Delete your account" hint="Also deletes the workspaces that only you are in.">
+        <button type="button" className="danger-btn" onClick={() => setConfirming(true)}>
+          Delete account
+        </button>
+      </Row>
+      {confirming && <DeleteAccountDialog email={email} onClose={() => setConfirming(false)} />}
     </>
   );
 }
@@ -437,7 +496,6 @@ function LeaveWorkspace({ session, name }: { session: Session; name: string }) {
           </button>
         )}
       </Row>
-      <Row label="Delete this workspace" hint="Not available in Studio yet. Deleting would also stop its flows in live apps." />
       {confirming && other && (
         <HomeDialog
           title={`Leave “${name}”?`}
@@ -453,6 +511,35 @@ function LeaveWorkspace({ session, name }: { session: Session; name: string }) {
         >
           <p className="modal-sub">Studio opens “{other.name}” next.</p>
         </HomeDialog>
+      )}
+    </>
+  );
+}
+
+function DeleteWorkspace({ session, name, allowed }: { session: Session; name: string; allowed: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const other = session.workspaces.find((w) => w.id !== session.workspaceId);
+  const hint = !allowed
+    ? 'Only an owner can delete it.'
+    : other
+      ? 'Stops its flows in live apps. You can restore it for 7 days.'
+      : 'This is your only workspace. Create another one first, or delete your account.';
+  return (
+    <>
+      <Row label="Delete this workspace" hint={hint}>
+        {allowed && other && (
+          <button type="button" className="danger-btn" onClick={() => setConfirming(true)}>
+            Delete workspace
+          </button>
+        )}
+      </Row>
+      {confirming && other && (
+        <DeleteWorkspaceDialog
+          id={session.workspaceId}
+          name={name}
+          onDeleted={() => session.switchWorkspace(other.id)}
+          onClose={() => setConfirming(false)}
+        />
       )}
     </>
   );

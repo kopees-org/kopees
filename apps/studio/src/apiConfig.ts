@@ -197,6 +197,38 @@ export function createWorkspace(name: string, region: Region | null) {
   });
 }
 
+interface NamedWorkspace {
+  id: string;
+  name: string;
+}
+
+/** What deleting the account would do, and which deleted workspaces can still be restored. */
+export interface AccountDeletionPlan {
+  /** Only this person is in them, so they go with the account. */
+  deletes: NamedWorkspace[];
+  /** Other people are in them, but no other owner. */
+  needsOwner: NamedWorkspace[];
+  restorable: Array<NamedWorkspace & { eraseAt: string }>;
+}
+
+export function fetchDeletionPlan() {
+  return sessionRequest<AccountDeletionPlan>('GET', '/v1/auth/account', "Couldn't load your account");
+}
+
+/** Closes a workspace. Owners only; `confirm` is its name. It can be restored until `eraseAt`. */
+export function deleteWorkspace(id: string, confirm: string) {
+  return sessionRequest<{ eraseAt: string }>('DELETE', `/v1/auth/workspaces/${encodeURIComponent(id)}`, "Couldn't delete the workspace", { confirm });
+}
+
+export function restoreWorkspace(id: string) {
+  return sessionRequest<object>('POST', `/v1/auth/workspaces/${encodeURIComponent(id)}/restore`, "Couldn't restore the workspace", {});
+}
+
+/** Deletes the signed-in person's account; `confirm` is their email. */
+export function deleteAccount(confirm: string) {
+  return sessionRequest<object>('DELETE', '/v1/auth/account', "Couldn't delete your account", { confirm });
+}
+
 /** Joins the invite's workspace as the signed-in user. */
 export function acceptInvite(token: string) {
   return sessionRequest<{ workspaceId: string; workspaceName: string }>(

@@ -69,6 +69,8 @@ export interface KeyStore {
   revokeKey(workspaceId: string, keyId: string, actor: string): Promise<boolean>;
   /** Resolves a full key to its workspace, or null if it is unknown or revoked. */
   verify(key: string): Promise<VerifiedKey | null>;
+  /** Drops a closed workspace's keys from a cache in front of the store, if there is one. */
+  forgetWorkspace?(workspaceId: string): Promise<void>;
 }
 
 /** True for strings shaped like a Kopees key (`kp_sec_…` or `kp_pub_…`). */
@@ -143,6 +145,13 @@ export class InMemoryKeyStore implements KeyStore {
     ['default', { id: 'default', name: 'Default workspace', slug: 'default' }],
   ]);
   private keys = new Map<string, StoredKey>();
+  private closed = new Set<string>();
+
+  /** Keys of a closed workspace don't work. */
+  setOpen(workspaceId: string, open: boolean): void {
+    if (open) this.closed.delete(workspaceId);
+    else this.closed.add(workspaceId);
+  }
 
   async createWorkspace(name: string, _actor?: string, region?: Region | null): Promise<WorkspaceRecord> {
     const record = { id: newWorkspaceId(region), name, slug: slugify(name) };
@@ -185,7 +194,7 @@ export class InMemoryKeyStore implements KeyStore {
     if (!looksLikeKopeesKey(key)) return null;
     const prefix = lookupPrefix(key);
     const stored = [...this.keys.values()].find((k) => k.prefix === prefix);
-    if (!stored || stored.revokedAt) return null;
+    if (!stored || stored.revokedAt || this.closed.has(stored.workspaceId)) return null;
     if (!timingSafeEqual(stored.hash, await hashKey(key))) return null;
     stored.lastUsedAt = new Date().toISOString();
     return { keyId: stored.id, workspaceId: stored.workspaceId, kind: stored.kind, prefix: stored.prefix };

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react';
 import {
   SIGNED_OUT_EVENT,
   acceptInvite,
@@ -18,6 +18,9 @@ import { InviteProblem } from './InviteProblem';
 import { SignInScreen } from './SignInScreen';
 import { WorkspaceSetup, type SetupDestination } from './WorkspaceSetup';
 import './auth.css';
+
+/** Rarely needed, so it's not part of the first download. */
+const NoWorkspace = lazy(() => import('./NoWorkspace').then((m) => ({ default: m.NoWorkspace })));
 
 export type AuthContextValue =
   | { mode: 'key' }
@@ -47,6 +50,7 @@ type GateState =
   | { status: 'loading' }
   | { status: 'signed_out'; providers: string[]; invited: boolean }
   | { status: 'invite_problem'; message: string; wrongAccount: boolean; email: string; providers: string[] }
+  | { status: 'no_workspace'; email: string; providers: string[] }
   | { status: 'setup'; workspace: SessionInfo['workspaces'][number]; userName: string | null }
   | { status: 'ready'; value: AuthContextValue };
 
@@ -73,6 +77,7 @@ function clearInviteFromUrl(): void {
  * - the server offers no sign-in (self-hosting, local dev): workspace key, as before;
  * - signed in: session mode in the chosen workspace;
  * - opened from an invite link: sign in first, then join that workspace and open it;
+ * - signed in, but in no workspace: create or restore one;
  * - otherwise: the sign-in screen, with a "use a workspace key" escape hatch.
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -107,6 +112,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
     // A page that is already open stays in its workspace, whatever another tab opened since.
     const workspaceId = session ? pickWorkspace(session, getOpenWorkspace() ?? getStoredWorkspace()) : null;
+    if (session && !workspaceId) {
+      setState({ status: 'no_workspace', email: session.user.email, providers });
+      return;
+    }
     if (!session || !workspaceId) {
       setState({ status: 'signed_out', providers, invited: invite !== null });
       return;
@@ -150,12 +159,19 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, [load]);
 
-  if (state.status === 'loading') {
+  const splash = (
+    <div className="auth-splash" role="status" aria-live="polite">
+      <span className="brand-mark" aria-hidden="true" />
+      <span className="sr-only">Loading Kopees Studio…</span>
+    </div>
+  );
+  if (state.status === 'loading') return splash;
+  if (state.status === 'no_workspace') {
+    const { providers, email } = state;
     return (
-      <div className="auth-splash" role="status" aria-live="polite">
-        <span className="brand-mark" aria-hidden="true" />
-        <span className="sr-only">Loading Kopees Studio…</span>
-      </div>
+      <Suspense fallback={splash}>
+        <NoWorkspace email={email} onSignOut={() => void signOut().finally(() => setState({ status: 'signed_out', providers, invited: false }))} />
+      </Suspense>
     );
   }
   if (state.status === 'signed_out') {

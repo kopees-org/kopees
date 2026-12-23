@@ -136,4 +136,5 @@ Data belongs to a **workspace**. A self-hosted server is one workspace, `default
   - CORS allows cookies only from `STUDIO_URL`.
   - On Cloudflare, the edge resolves the session to a workspace through D1, and that workspace's object re-checks it.
 - Keyless requests keep going to `default`, so existing apps and the zero-config dev setup work unchanged.
+- **Deleting a workspace** (`apps/api/src/erase.ts`): its rows move from `memberships` to `closed_memberships`, so every access check fails by itself, and its keys stop verifying. Restoring moves them back. When `erase_at` has passed, the hourly job deletes its KV entries, archived events and Durable Object storage, and its D1 rows last, so a run that stops halfway is repeated. The object keeps only an `erased_at` marker, so an event that arrives late is dropped instead of starting it again.
 - On Cloudflare, workspaces and keys live in D1, and each workspace has its own Durable Object (see Runtimes). Without a D1 binding, `/v1/keys` answers `501` there.

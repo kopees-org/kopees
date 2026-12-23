@@ -51,8 +51,8 @@ export interface QueueMessage {
 }
 
 export interface PipelineSteps {
-  /** Counts a batch. Returns the campaign each event was credited to, in order. */
-  count(batch: QueuedBatch): Promise<Array<string | null>>;
+  /** Counts a batch. Returns the campaign each event was credited to, in order, or null when the workspace was erased. */
+  count(batch: QueuedBatch): Promise<Array<string | null> | null>;
   /** Saves one NDJSON file to the archive. */
   archive(key: string, body: string): Promise<void>;
 }
@@ -90,7 +90,12 @@ export async function consumeBatches(messages: readonly QueueMessage[], steps: P
   const counted = await Promise.all(
     messages.map(async (message) => {
       try {
-        return { message, lines: toLines(message.body, await steps.count(message.body)) };
+        const campaigns = await steps.count(message.body);
+        if (!campaigns) {
+          message.ack(); // Its workspace was erased, so nothing of this may be kept.
+          return null;
+        }
+        return { message, lines: toLines(message.body, campaigns) };
       } catch (err) {
         console.error('Counting an event batch failed', message.body?.batchId, err);
         message.retry({ delaySeconds: retryDelaySeconds(message.attempts) });
@@ -178,7 +183,12 @@ export async function recountFailedBatches(
     if (body === null) continue;
     try {
       const batch = parseFailedBatch(key, body);
-      const lines = toLines(batch, await count(batch));
+      const campaigns = await count(batch);
+      if (!campaigns) {
+        await files.remove(key);
+        continue;
+      }
+      const lines = toLines(batch, campaigns);
       await files.write(archiveKey('events', batch.workspaceId, dayOf(batch.receivedAt), `${batch.receivedAt}-${batch.batchId}`), lines);
       await files.remove(key);
       result.counted += 1;

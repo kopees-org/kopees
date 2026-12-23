@@ -41,6 +41,11 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # database_name = "kopees"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 # migrations_dir = "migrations"
+#
+# Needed with D1: every hour, erase workspaces deleted a week ago, and count event batches
+# that failed again (if you use the queue below).
+# [triggers]
+# crons = ["17 * * * *"]
 
 # Optional: queue analytics events and archive the raw ones to R2 (uses Queues and R2).
 # Without it each workspace's Durable Object counts events directly and keeps the latest 50,000.
@@ -67,9 +72,6 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # [[r2_buckets]]
 # binding = "ARCHIVE"
 # bucket_name = "kopees-events"
-#
-# [triggers]
-# crons = ["17 * * * *"]   # every hour, count batches that failed again
 
 # Optional, needs D1, sign-in, and the queue and bucket above if you use them.
 # Regions a new workspace can choose for its data (docs/DEPLOY_CLOUDFLARE.md, "Data regions").

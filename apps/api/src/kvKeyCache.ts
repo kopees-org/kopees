@@ -77,6 +77,11 @@ export class KvCachedKeyStore implements KeyStore {
     return revoked;
   }
 
+  async forgetWorkspace(workspaceId: string): Promise<void> {
+    const keys = await this.inner.listKeys(workspaceId);
+    await Promise.all(keys.map((k) => this.kv.delete(KEY_CACHE_PREFIX + k.prefix)));
+  }
+
   async verify(key: string): Promise<VerifiedKey | null> {
     if (!looksLikeKopeesKey(key)) return null;
     const cacheKey = KEY_CACHE_PREFIX + lookupPrefix(key);

@@ -28,6 +28,15 @@ import {
   type InviteRecord,
   type NewInvite,
 } from './invites.js';
+import {
+  ACCOUNT_ERASE_DELAY_MS,
+  RESTORE_WINDOW_MS,
+  type AccountDeletionPlan,
+  type CloseWorkspaceResult,
+  type DeleteAccountResult,
+  type ErasableWorkspaces,
+  type RestoreWorkspaceResult,
+} from './erase.js';
 import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
 import { isRegion, regionOf, type Region } from './regions.js';
 import type { Mailer } from './mailer.js';
@@ -173,6 +182,22 @@ export function checkMemberChange(change: {
   return 'ok';
 }
 
+/** Why someone may not delete a workspace, or null when they may. `workspaces`: how many they're in. */
+export function checkCloseWorkspace(input: {
+  workspaceId: string;
+  role: MembershipRecord['role'];
+  name: string;
+  confirm: string;
+  workspaces: number;
+}): Exclude<CloseWorkspaceResult, object | 'not_found'> | null {
+  if (input.role !== 'owner') return 'forbidden';
+  // The server's own workspace: keyless requests and STUDIO_API_KEY use it.
+  if (input.workspaceId === 'default') return 'protected';
+  if (input.confirm.trim() !== input.name.trim()) return 'wrong_name';
+  if (input.workspaces <= 1) return 'only_workspace';
+  return null;
+}
+
 const ROLE_ORDER: Record<MembershipRecord['role'], number> = { owner: 0, admin: 1, member: 2 };
 
 /** Owners first, then admins, then members; earliest joiners first within a role. */
@@ -192,7 +217,7 @@ export interface SessionRecord {
  * Users, sign-in accounts, sessions and memberships. Implementations: InMemoryAuthStore
  * (dev and tests) and SqlAuthStore (SQLite on Node, Cloudflare D1 in production).
  */
-export interface AuthStore {
+export interface AuthStore extends ErasableWorkspaces {
   /** Finds or creates the user for a provider account; new users get their own workspace. */
   signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }>;
   createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void>;
@@ -223,6 +248,13 @@ export interface AuthStore {
    * is fine for the person who accepted, while they're still a member.
    */
   acceptInvite(userId: string, tokenHash: string): Promise<AcceptInviteResult>;
+  /** Closes a workspace, to be erased after `RESTORE_WINDOW_MS`. Owners only; `confirm` is its name. */
+  closeWorkspace(userId: string, workspaceId: string, confirm: string): Promise<CloseWorkspaceResult>;
+  /** Reopens a closed workspace with everyone in it. For someone who owned it, until it's erased. */
+  restoreWorkspace(userId: string, workspaceId: string): Promise<RestoreWorkspaceResult>;
+  accountDeletionPlan(userId: string): Promise<AccountDeletionPlan>;
+  /** Deletes a person, and closes the workspaces only they were in. `confirm` is their email. */
+  deleteAccount(userId: string, confirm: string): Promise<DeleteAccountResult>;
 }
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
@@ -239,12 +271,22 @@ export class InMemoryAuthStore implements AuthStore {
   private users = new Map<string, UserRecord>();
   private accounts = new Map<string, string>(); // provider:id -> userId
   private sessions = new Map<string, { userId: string; expiresAt: string }>();
-  private workspaces = new Map<string, { name: string; onboarded: boolean; setup: WorkspaceSetup | null }>();
+  private workspaces = new Map<
+    string,
+    { name: string; onboarded: boolean; setup: WorkspaceSetup | null; eraseAt?: string }
+  >();
   private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role']; joinedAt: string }> = [];
   private invites: Array<InviteRecord & { workspaceId: string; tokenHash: string; acceptedBy: string | null; revoked: boolean }> = [];
 
-  /** Called for every new workspace (wire it to the key store's workspaces). */
-  constructor(private readonly newWorkspace: (name: string, region?: Region | null) => Promise<{ id: string; name: string }>) {}
+  /** Members of closed workspaces, as `closed_memberships` in SQL. */
+  private closed: typeof this.memberships = [];
+
+  constructor(
+    /** Called for every new workspace (wire it to the key store's workspaces). */
+    private readonly newWorkspace: (name: string, region?: Region | null) => Promise<{ id: string; name: string }>,
+    /** Called when a workspace closes or reopens, so its keys stop or start working. */
+    private readonly setOpen: (workspaceId: string, open: boolean) => void = () => {},
+  ) {}
 
   async signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }> {
     const accountKey = `${profile.provider}:${profile.providerUserId}`;
@@ -413,7 +455,7 @@ export class InMemoryAuthStore implements AuthStore {
   async acceptInvite(userId: string, tokenHash: string): Promise<AcceptInviteResult> {
     const invite = this.invites.find((i) => i.tokenHash === tokenHash);
     const user = this.users.get(userId);
-    if (!invite || !user || invite.revoked) return 'invalid';
+    if (!invite || !user || invite.revoked || this.workspaces.get(invite.workspaceId)?.eraseAt) return 'invalid';
     if (invite.email !== user.email) return 'wrong_email';
     const { workspaceId } = invite;
     const isMember = this.memberships.some((m) => m.userId === userId && m.workspaceId === workspaceId);
@@ -423,6 +465,84 @@ export class InMemoryAuthStore implements AuthStore {
     invite.acceptedBy = userId;
     if (!isMember) this.memberships.push({ userId, workspaceId, role: invite.role, joinedAt: new Date().toISOString() });
     return accepted;
+  }
+
+  private close(workspaceId: string, eraseAt: string): void {
+    this.workspaces.get(workspaceId)!.eraseAt = eraseAt;
+    this.closed.push(...this.memberships.filter((m) => m.workspaceId === workspaceId));
+    this.memberships = this.memberships.filter((m) => m.workspaceId !== workspaceId);
+    this.setOpen(workspaceId, false);
+  }
+
+  async closeWorkspace(userId: string, workspaceId: string, confirm: string): Promise<CloseWorkspaceResult> {
+    const mine = this.memberships.filter((m) => m.userId === userId);
+    const membership = mine.find((m) => m.workspaceId === workspaceId);
+    const ws = this.workspaces.get(workspaceId);
+    if (!membership || !ws) return 'not_found';
+    const denied = checkCloseWorkspace({ workspaceId, role: membership.role, name: ws.name, confirm, workspaces: mine.length });
+    if (denied) return denied;
+    const eraseAt = new Date(Date.now() + RESTORE_WINDOW_MS).toISOString();
+    this.close(workspaceId, eraseAt);
+    return { eraseAt };
+  }
+
+  async restoreWorkspace(userId: string, workspaceId: string): Promise<RestoreWorkspaceResult> {
+    const ws = this.workspaces.get(workspaceId);
+    const owned = this.closed.some((m) => m.workspaceId === workspaceId && m.userId === userId && m.role === 'owner');
+    if (!ws?.eraseAt || !owned || ws.eraseAt <= new Date().toISOString()) return 'not_found';
+    if (this.memberships.filter((m) => m.userId === userId && m.role === 'owner').length >= OWNED_WORKSPACES_LIMIT) return 'limit';
+    delete ws.eraseAt;
+    this.memberships.push(...this.closed.filter((m) => m.workspaceId === workspaceId));
+    this.closed = this.closed.filter((m) => m.workspaceId !== workspaceId);
+    this.setOpen(workspaceId, true);
+    return 'ok';
+  }
+
+  async accountDeletionPlan(userId: string): Promise<AccountDeletionPlan> {
+    const named = (id: string) => ({ id, name: this.workspaces.get(id)?.name ?? id });
+    const plan: AccountDeletionPlan = { deletes: [], needsOwner: [], restorable: [] };
+    for (const { workspaceId, role } of this.memberships.filter((m) => m.userId === userId)) {
+      const others = this.memberships.filter((m) => m.workspaceId === workspaceId && m.userId !== userId);
+      if (others.length === 0 && workspaceId !== 'default') plan.deletes.push(named(workspaceId));
+      else if (role === 'owner' && !others.some((m) => m.role === 'owner')) plan.needsOwner.push(named(workspaceId));
+    }
+    for (const { workspaceId } of this.closed.filter((m) => m.userId === userId && m.role === 'owner')) {
+      const eraseAt = this.workspaces.get(workspaceId)?.eraseAt;
+      if (eraseAt && eraseAt > new Date().toISOString()) plan.restorable.push({ ...named(workspaceId), eraseAt });
+    }
+    return plan;
+  }
+
+  async deleteAccount(userId: string, confirm: string): Promise<DeleteAccountResult> {
+    const user = this.users.get(userId);
+    if (!user) return 'not_found';
+    if (confirm.trim().toLowerCase() !== user.email.toLowerCase()) return 'wrong_email';
+    const { deletes, needsOwner } = await this.accountDeletionPlan(userId);
+    if (needsOwner.length > 0) return { needsOwner };
+    const eraseAt = new Date(Date.now() + ACCOUNT_ERASE_DELAY_MS).toISOString();
+    for (const { id } of deletes) this.close(id, eraseAt);
+    this.memberships = this.memberships.filter((m) => m.userId !== userId);
+    this.closed = this.closed.filter((m) => m.userId !== userId);
+    this.invites = this.invites.filter((i) => i.email !== user.email);
+    for (const [key, id] of this.accounts) if (id === userId) this.accounts.delete(key);
+    for (const [hash, session] of this.sessions) if (session.userId === userId) this.sessions.delete(hash);
+    this.users.delete(userId);
+    return { closed: deletes.map((w) => w.id) };
+  }
+
+  async dueWorkspaces(now: string, limit: number): Promise<string[]> {
+    return [...this.workspaces]
+      .filter(([, ws]) => ws.eraseAt && ws.eraseAt <= now)
+      .sort(([, a], [, b]) => a.eraseAt!.localeCompare(b.eraseAt!))
+      .slice(0, limit)
+      .map(([id]) => id);
+  }
+
+  async eraseWorkspace(workspaceId: string): Promise<void> {
+    if (!this.workspaces.get(workspaceId)?.eraseAt) return;
+    this.workspaces.delete(workspaceId);
+    this.closed = this.closed.filter((m) => m.workspaceId !== workspaceId);
+    this.invites = this.invites.filter((i) => i.workspaceId !== workspaceId);
   }
 
   /** Test helper: adds someone who already signed in to another workspace. */
@@ -666,6 +786,8 @@ export interface AuthOptions {
   studioUrl?: string;
   /** Regions a new workspace can be stored in. None unless the server is set up for them. */
   regions?: readonly Region[];
+  /** Called when workspaces close, to drop their keys from caches. */
+  onWorkspacesClosed?: (workspaceIds: string[]) => Promise<void>;
   /** Sends invite emails. Without one, creating an invite returns a link to share instead. */
   mailer?: Mailer;
   /** For tests. */
@@ -718,6 +840,10 @@ export function isAuthRoute(path: string): boolean {
  * - `GET, POST /v1/auth/workspaces/:id/invites`       list pending invites, or invite someone
  * - `DELETE /v1/auth/workspaces/:id/invites/:invite`  revoke a pending invite
  * - `POST /v1/auth/invites/accept`      join a workspace with an invite token
+ * - `DELETE /v1/auth/workspaces/:id`    delete a workspace (`{ confirm: <its name> }`)
+ * - `POST /v1/auth/workspaces/:id/restore`  restore one before it's erased
+ * - `GET  /v1/auth/account`             what deleting the account would do, and restorable workspaces
+ * - `DELETE /v1/auth/account`           delete the account (`{ confirm: <its email> }`)
  */
 export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, sessions: SessionResolver): void {
   const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
@@ -975,6 +1101,73 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     // The cached session doesn't list the new workspace yet.
     await sessions.forget(cookie);
     return c.json(result);
+  });
+
+  /** Cached keys and sessions run out by themselves in a minute or two, so a failure here isn't fatal. */
+  const closed = async (workspaceIds: string[]) => {
+    await options.onWorkspacesClosed?.(workspaceIds).catch((err: unknown) => console.error('[kopees] clearing cached keys failed', err));
+  };
+  const confirmation = async (c: Context): Promise<string> => {
+    const body = (await c.req.json().catch(() => null)) as { confirm?: unknown } | null;
+    return typeof body?.confirm === 'string' ? body.confirm : '';
+  };
+
+  app.delete('/v1/auth/workspaces/:id', async (c) => {
+    const token = readSessionCookie(c);
+    const session = await sessions.session(token);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const id = c.req.param('id');
+    const result = await options.store.closeWorkspace(session.user.id, id, await confirmation(c));
+    if (result === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
+    if (result === 'forbidden') return c.json({ error: 'Only an owner can delete this workspace' }, 403);
+    if (result === 'protected') return c.json({ code: result, error: "This is the server's own workspace, so it can't be deleted." }, 409);
+    if (result === 'wrong_name') return c.json({ code: result, error: "That isn't the workspace's name." }, 400);
+    if (result === 'only_workspace') {
+      return c.json({ code: result, error: 'This is your only workspace. Create another one first, or delete your account.' }, 409);
+    }
+    await closed([id]);
+    await sessions.forget(token);
+    return c.json({ deleted: true, eraseAt: result.eraseAt });
+  });
+
+  app.post('/v1/auth/workspaces/:id/restore', async (c) => {
+    const token = readSessionCookie(c);
+    const session = await sessions.session(token);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const result = await options.store.restoreWorkspace(session.user.id, c.req.param('id'));
+    if (result === 'not_found') return c.json({ error: "This workspace can't be restored. It may be erased already." }, 404);
+    if (result === 'limit') {
+      return c.json({ code: 'workspace_limit', error: `You can own up to ${OWNED_WORKSPACES_LIMIT} workspaces.` }, 403);
+    }
+    await sessions.forget(token);
+    return c.json({ restored: true });
+  });
+
+  app.get('/v1/auth/account', async (c) => {
+    const session = await sessions.session(readSessionCookie(c));
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await options.store.accountDeletionPlan(session.user.id));
+  });
+
+  app.delete('/v1/auth/account', async (c) => {
+    const token = readSessionCookie(c);
+    const session = await sessions.session(token);
+    if (!session) return c.json({ error: 'Not signed in' }, 401);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const result = await options.store.deleteAccount(session.user.id, await confirmation(c));
+    if (result === 'not_found') return c.json({ error: 'Not signed in' }, 401);
+    if (result === 'wrong_email') return c.json({ code: result, error: "That isn't your account's email." }, 400);
+    if ('needsOwner' in result) {
+      return c.json({ code: 'last_owner', error: 'Some workspaces need another owner first.', workspaces: result.needsOwner }, 409);
+    }
+    await closed(result.closed);
+    await sessions.forget(token);
+    const secure = isSecure(c, base(c));
+    deleteCookie(c, sessionCookieName(secure), { path: '/', secure });
+    return c.json({ deleted: true });
   });
 
   app.post('/v1/auth/logout', async (c) => {

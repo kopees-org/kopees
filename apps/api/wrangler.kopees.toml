@@ -59,7 +59,7 @@ max_retries = 100
 binding = "ARCHIVE"
 bucket_name = "kopees-events"
 
-# Counts batches in failed-events/ again.
+# Counts batches in failed-events/ again, deletes old raw events and erases deleted workspaces.
 [triggers]
 crons = ["17 * * * *"]
 
