@@ -52,8 +52,8 @@ Working notes for a new session:
 | **2b** | **Studio UX v2** | **🟡 Built and deployed: U.1–U.11, F.1–F.4 (many flows), C.1–C.4 (campaigns) and N.1–N.6 (navigation, audiences, Overview). Open: turning on invite emails, and the follow-ups in Deliverable 11** |
 | 3 | AI chat agent in Studio | 🟡 3.1–3.4 built and deployed; 3.5 waits on the maintainer's real-chat check and sign-off (later). Not blocking other work |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
-| 5 | Original, launch-quality templates | 🟡 Built; the maintainer's design review is next |
-| 5b | Analytics storage at scale | Planned (before Phase 6) |
+| 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
+| 5b | Analytics storage at scale | ▶ A.1 written up, waiting for the maintainer's choice ([ADR 0001](adr/0001-analytics-store.md)) |
 | 6 | Launch hardening and checklist | Planned |
 | — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
 | — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
