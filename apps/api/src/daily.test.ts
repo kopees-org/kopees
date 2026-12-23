@@ -78,6 +78,31 @@ describe.each<[string, () => Promise<FlowRepository>]>([
   });
 });
 
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('skips and back taps (%s)', (_name, create) => {
+  const [first, second] = DEMO_FLOW.screens.map((s) => s.id) as [string, string];
+  const tap = (userId: string, from: unknown, via: unknown, screenId = second) => event(userId, 'screen_viewed', { screenId, properties: { from, via } });
+
+  it('count each person once per screen they left', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    await repo.recordEvents([tap('a', first, 'skip'), tap('a', first, 'skip'), tap('b', second, 'back', first)], 'ios');
+    await repo.recordEvents([tap('a', first, 'skip'), event('b', 'flow_completed', { properties: { from: second, via: 'skip' } })], 'ios');
+    // Made-up screens and taps count only as the view they came with.
+    await repo.recordEvents([tap('c', 'made_up', 'skip'), tap('d', first, 'constructor'), tap('e', 7, 'back')], 'ios');
+    expect((await rows(repo)).filter((r) => !r.includes('viewed'))).toEqual([
+      '2026-03-01 flow_completed ios 1',
+      `2026-03-01 skipped ${first} ios 1`,
+      `2026-03-01 skipped ${second} ios 1`,
+      `2026-03-01 went_back ${second} ios 1`,
+    ].sort());
+    const [flow] = await repo.getFunnel(placement);
+    expect(flow!.steps.slice(0, 2).map((s) => s.views)).toEqual([1, 4]);
+  });
+});
+
 describe('daily counts from before they existed', () => {
   const old = [
     event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),

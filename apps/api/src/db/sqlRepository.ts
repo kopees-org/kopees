@@ -214,10 +214,11 @@ export class SqlFlowRepository implements FlowRepository {
     );
     const retentionMs = (this.options.eventRetentionDays ?? DEFAULT_EVENT_RETENTION_DAYS) * 86_400_000;
     // Repeats inside this batch aren't stored yet when they're checked, so drop them here.
-    const steps = funnelHits(batch, configs).map(({ timestamp: _at, took: _took, ...h }) => h);
+    const reached = funnelHits(batch, configs);
+    const steps = reached.map(({ timestamp: _at, took: _took, ...h }) => h);
     const hits = new Map(steps.map(({ campaignId: _c, ...h }) => [JSON.stringify(h), h]));
     const times = new Map<string, { placement: string; variantId: string; userId: string; took: string }>();
-    for (const { placement, variantId, userId, event, took } of funnelHits(batch, configs)) {
+    for (const { placement, variantId, userId, event, took } of reached) {
       const key = JSON.stringify([placement, variantId, userId]);
       if (event === 'flow_completed' && took && !times.has(key)) times.set(key, { placement, variantId, userId, took });
     }
@@ -235,6 +236,10 @@ export class SqlFlowRepository implements FlowRepository {
       ...batch.map((e) =>
         insert.bind(this.workspaceId, e.placement, e.variantId, countedAs(e) ?? e.event, e.screenId ?? null, e.userId, e.timestamp, e.campaignId ?? null),
       ),
+      // Taps arrive inside other events, so they're stored on their own for `isNew` too.
+      ...reached
+        .filter((h) => h.event === 'skipped' || h.event === 'went_back')
+        .map((h) => insert.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, h.userId, h.timestamp, h.campaignId ?? null)),
       this.db.prepare('DELETE FROM events WHERE occurred_at < ?').bind(Date.now() - retentionMs),
     ]);
     return batch;

@@ -271,7 +271,8 @@
   color: var(--text);
 }
 
-.funnel-note {
+.funnel-note,
+.funnel-taps {
   grid-column: 2 / -1;
   color: var(--text-secondary);
 }

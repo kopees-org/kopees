@@ -319,11 +319,17 @@ function Funnel({ rows, flows }: { rows: DailyRow[]; flows: Flow[] }) {
             <span className="funnel-value">
               <strong>{step.conversionFromStart}%</strong> {formatCount(step.views)}
             </span>
+            {(step.skipped > 0 || step.wentBack > 0) && (
+              <span className="funnel-taps">
+                {[step.skipped > 0 && `${formatCount(step.skipped)} skipped`, step.wentBack > 0 && `${formatCount(step.wentBack)} went back`].filter(Boolean).join(', ')}
+              </span>
+            )}
             {drop?.screenId === step.screenId && <span className="funnel-note">Most people leave here ({formatCount(drop.lost)})</span>}
           </li>
         ))}
       </ol>
       {!isLinear(flow) && <p className="modal-sub">This flow has branches, so not everyone sees every screen.</p>}
+      <p className="modal-sub">Skips and back taps are counted in apps with version 0.9 or newer of the Kopees SDK.</p>
     </>
   );
 }

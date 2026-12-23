@@ -211,6 +211,8 @@ export function OnboardingFlow({
   const typedKeys = useRef(new Set<string>());
   /** When the wait for the next screen began, until that screen is ready. */
   const waitingSince = useRef<{ at: number; first: boolean } | null>(null);
+  /** The skip or back tap that leads to the next screen, for analytics. */
+  const leftBy = useRef<{ from: string; via: 'skip' | 'back' } | null>(null);
   const flowSource = useRef<LoadFlowResult['source']>('fallback');
   const startedAt = useRef(0);
 
@@ -266,6 +268,8 @@ export function OnboardingFlow({
     if (!flow || !currentScreen) return;
     const since = waitingSince.current;
     waitingSince.current = null;
+    const left = leftBy.current;
+    leftBy.current = null;
     const timing = since && { first: since.first, readyMs: Math.max(0, Date.now() - since.at), source: flowSource.current };
     client.track({
       event: 'screen_viewed',
@@ -273,7 +277,7 @@ export function OnboardingFlow({
       variantId: flow.variantId,
       placement: flow.placement,
       screenId: currentScreen.id,
-      ...(timing ? { properties: timing } : {}),
+      ...(timing ? { properties: { ...timing, ...left } } : {}),
     });
     if (!timing) return;
     if (debug) console.log(`[Kopees] Screen "${currentScreen.id}" was ready in ${timing.readyMs} ms${timing.first ? ` (flow from ${timing.source})` : ''}.`);
@@ -368,6 +372,8 @@ export function OnboardingFlow({
         if (opts?.url) attempt(() => Linking.openURL(opts.url!));
         return;
       case 'skip':
+        handleNext(undefined, 'skip');
+        return;
       case 'next':
       default:
         handleNext();
@@ -422,7 +428,7 @@ export function OnboardingFlow({
       flowId: flow.id,
       variantId: flow.variantId,
       placement: flow.placement,
-      properties: { durationMs: Math.max(0, Date.now() - startedAt.current) },
+      properties: { durationMs: Math.max(0, Date.now() - startedAt.current), ...leftBy.current },
     });
     onComplete({
       answers,
@@ -431,11 +437,12 @@ export function OnboardingFlow({
     });
   };
 
-  const handleNext = (newAnswers?: AnswerMap) => {
+  const handleNext = (newAnswers?: AnswerMap, via?: 'skip') => {
     const latest = latestSession.current ?? session;
     // A second tap before the next screen is drawn must not skip that screen, or finish twice.
     if (latest.currentScreenId !== session.currentScreenId || latest.completed !== session.completed) return;
     waitingSince.current = { at: Date.now(), first: false };
+    leftBy.current = via ? { from: latest.currentScreenId, via } : null;
     haptic('impact');
     const nextState = advanceSession(flow, newAnswers ? { ...latest, answers: { ...latest.answers, ...newAnswers } } : latest);
     updateSession(nextState);
@@ -449,6 +456,7 @@ export function OnboardingFlow({
     const latest = latestSession.current ?? session;
     if (latest.currentScreenId !== session.currentScreenId) return;
     waitingSince.current = { at: Date.now(), first: false };
+    leftBy.current = { from: latest.currentScreenId, via: 'back' };
     haptic('selection');
     updateSession(goBackSession(latest));
   };
@@ -590,7 +598,7 @@ export function OnboardingFlow({
             <Pressable
               accessibilityRole="button"
               hitSlop={HIT_SLOP}
-              onPress={() => handleNext()}
+              onPress={() => handleNext(undefined, 'skip')}
               style={[styles.topBtn, { alignItems: 'flex-end' }]}
             >
               <Text style={[styles.topBtnText, { color: quietInk }]}>Skip</Text>
@@ -1668,7 +1676,7 @@ function BlockRenderer({
                 {t(block.allowLabel)}
               </Text>
             </Pressable>
-            <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={() => onNext()} style={{ paddingVertical: 8 }}>
+            <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={() => onAction('skip')} style={{ paddingVertical: 8 }}>
               <Text style={{ color: openMuted, fontSize: 15 }}>{t(block.skipLabel)}</Text>
             </Pressable>
           </View>

@@ -12,8 +12,8 @@ export function toFunnelPlatform(platform: string | undefined): FunnelPlatform {
 export interface FunnelStep {
   placement: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in';
-  /** For `completed_in`, a range of seconds (`30-45`) instead. */
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back';
+  /** For `skipped` and `went_back`, the screen the person left. For `completed_in`, a range of seconds (`30-45`) instead. */
   screenId: string;
 }
 
@@ -114,13 +114,19 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
     ),
   );
   return batch.flatMap((received): FunnelHit[] => {
-    const { placement, variantId, screenId = '', userId, timestamp, campaignId } = received;
+    const { placement, variantId, screenId = '', userId, timestamp, campaignId, properties } = received;
     const event = countedAs(received);
     const screens = flows.get(JSON.stringify([placement, variantId]));
     if (!screens || !event) return [];
-    if (event === 'screen_viewed') return screens.has(screenId) ? [{ placement, variantId, event, screenId, userId, timestamp, campaignId }] : [];
-    const took = event === 'flow_completed' ? timeRange(received.properties?.durationMs) : null;
-    return [{ placement, variantId, event, screenId: '', userId, timestamp, campaignId, ...(took ? { took } : {}) }];
+    const hit = { placement, variantId, userId, timestamp, campaignId };
+    // The event a skip or back tap led to says which screen it was on.
+    const { from, via } = properties ?? {};
+    const left = via === 'skip' ? 'skipped' : via === 'back' ? 'went_back' : null;
+    const taps: FunnelHit[] = left && typeof from === 'string' && screens.has(from) ? [{ ...hit, event: left, screenId: from }] : [];
+    if (event === 'screen_viewed') return screens.has(screenId) ? [{ ...hit, event, screenId }, ...taps] : taps;
+    if (event !== 'flow_completed') return [{ ...hit, event, screenId: '' }];
+    const took = timeRange(properties?.durationMs);
+    return [{ ...hit, event, screenId: '', ...(took ? { took } : {}) }, ...taps];
   });
 }
 

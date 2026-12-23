@@ -124,5 +124,18 @@ describe('Analytics page', () => {
     ]);
     expect(html).toContain('width:100%');
     expect(html).toContain('width:40%');
+    expect(html).not.toContain('funnel-taps');
+  });
+
+  it('shows how many people skipped or went back on a screen', () => {
+    const [first, second] = DEMO_FLOW.screens;
+    const html = view('funnel', [
+      row(today, 10),
+      row(today, 1200, { event: 'skipped', screenId: first!.id }),
+      row(today, 2, { event: 'skipped', screenId: second!.id }),
+      row(today, 3, { event: 'went_back', screenId: second!.id }),
+    ]);
+    expect(html).toContain('>1,200 skipped<');
+    expect(html).toContain('>2 skipped, 3 went back<');
   });
 });
