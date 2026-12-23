@@ -134,3 +134,77 @@ export async function keepFailedBatches(messages: readonly QueueMessage[], archi
     }),
   );
 }
+
+/** The parts of an R2 bucket `recountFailedBatches` uses. */
+export interface ArchiveFiles {
+  /** Keys that start with `prefix`, at most `limit`, in alphabetical order. */
+  list(prefix: string, limit: number): Promise<string[]>;
+  read(key: string): Promise<string | null>;
+  write: PipelineSteps['archive'];
+  remove(key: string): Promise<void>;
+}
+
+/** Failed batches tried in one run. */
+const RECOUNT_LIMIT = 100;
+/** After this a batch is set aside, so batches that can never be counted don't block newer ones. */
+const RECOUNT_DAYS = 7;
+
+/** Reads back a file `keepFailedBatches` wrote. Each file is one batch. */
+function parseFailedBatch(key: string, body: string): QueuedBatch {
+  const workspaceId = decodeURIComponent(key.split('/')[1]!);
+  const lines = body.trim().split('\n').map((line) => JSON.parse(line) as AnalyticsEvent & Omit<QueuedBatch, 'events' | 'workspaceId'>);
+  const { batchId, platform, receivedAt } = lines[0]!;
+  return { batchId, workspaceId, platform, receivedAt, events: lines.map(({ batchId: _b, platform: _p, receivedAt: _r, ...event }) => event) };
+}
+
+/**
+ * Counts the batches in `failed-events/` again and moves the ones that work to the archive.
+ * Runs on a schedule. A batch that still fails after a week goes to `uncounted-events/`, for a
+ * person to look at. The old file is removed last, so stopping halfway loses nothing.
+ */
+export async function recountFailedBatches(
+  files: ArchiveFiles,
+  count: PipelineSteps['count'],
+  now = Date.now(),
+): Promise<{ counted: number; failed: number }> {
+  const result = { counted: 0, failed: 0 };
+  for (const key of await files.list('failed-events/', RECOUNT_LIMIT)) {
+    const body = await files.read(key);
+    if (body === null) continue;
+    try {
+      const batch = parseFailedBatch(key, body);
+      const lines = toLines(batch, await count(batch));
+      await files.write(archiveKey('events', batch.workspaceId, dayOf(batch.receivedAt), `${batch.receivedAt}-${batch.batchId}`), lines);
+      await files.remove(key);
+      result.counted += 1;
+    } catch (err) {
+      result.failed += 1;
+      console.error('Counting a failed batch again failed', key, err);
+      if (key.split('/')[2]! >= dayOf(now - RECOUNT_DAYS * 86_400_000)) continue;
+      await files.write(key.replace(/^failed-events/, 'uncounted-events'), body);
+      await files.remove(key);
+    }
+  }
+  return result;
+}
+
+/**
+ * Archive files for raw events a Durable Object stored before it had an archive. They were
+ * already counted. Their platform and arrival time weren't kept, so files go by the phone's
+ * clock. The same rows always give the same names, so repeating a move overwrites the files.
+ */
+export function olderEventFiles(
+  workspaceId: string,
+  rows: Array<{ id: number; body: string }>,
+  now = Date.now(),
+): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const { id, body } of rows) {
+    const event = JSON.parse(body) as AnalyticsEvent;
+    const at = Number.isFinite(event.timestamp) ? Math.min(Math.max(event.timestamp, 0), now) : now;
+    const key = archiveKey('events', workspaceId, dayOf(at), `older-${rows[0]!.id}`);
+    const line = { ...event, campaignId: event.campaignId ?? null, platform: null, receivedAt: null, batchId: `older-${id}` };
+    files.set(key, `${files.get(key) ?? ''}${JSON.stringify(line)}\n`);
+  }
+  return files;
+}

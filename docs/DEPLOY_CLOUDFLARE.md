@@ -70,7 +70,9 @@ npx wrangler queues create kopees-events-failed
 npx wrangler r2 bucket create kopees-events
 ```
 
-To turn them off, first wait until the queue is empty, then comment out the queue and bucket blocks in `wrangler.kopees.toml` and deploy the API. Each workspace's object then counts events directly. Raw events are saved as `events/<workspace>/<day>/*.ndjson`. Batches that failed every retry are in `failed-events/`: check there after an outage. Nothing counts them again automatically yet.
+To turn them off, first wait until the queue is empty, then comment out the queue and bucket blocks in `wrangler.kopees.toml` and deploy the API. Each workspace's object then counts events directly. Raw events are saved as `events/<workspace>/<day>/*.ndjson`. Files named `older-…` hold events from before the archive; each workspace's object moves them there by itself.
+
+Batches that failed every retry wait in `failed-events/`, and an hourly job counts them again. After a week it moves a batch that still fails to `uncounted-events/`. Look there if the logs say "Counting a failed batch again failed": those events are in no report.
 
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 

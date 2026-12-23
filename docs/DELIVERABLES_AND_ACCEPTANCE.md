@@ -201,6 +201,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Store chosen and written up (`docs/adr/0001-analytics-store.md`).
 - [x] People are counted once without a limit of 50,000 events (`peopleLedger.ts`).
 - [x] Event queue with retries, a raw event archive and a place for failed batches (`eventPipeline.ts`), optional for self-hosters.
-- [ ] Queue and archive turned on in production, and `/v1/events` p95 compared.
-- [ ] Old raw events moved to the archive; failed batches can be counted again.
+- [x] Queue and archive turned on in production (#112), and `/v1/events` p95 compared: 289 ms, up from 162. The SDK doesn't wait for it.
+- [x] Older raw events move to the archive, and failed batches are counted again every hour.
+- [ ] Both deployed to production.
 - [ ] Load test at 1 million events a day, retention settings, and deleting a workspace's events.

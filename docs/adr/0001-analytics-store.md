@@ -53,7 +53,7 @@ Keep counts in each workspace's Durable Object, send events through Cloudflare Q
 2. A consumer writes the raw events to R2, by workspace and day, and passes the batch to the workspace's Durable Object.
 3. The object keeps one small row per person and step for 90 days, to count people once, and updates the daily counts. It no longer stores raw events or loads them into memory.
 4. A batch that arrives twice changes no counts. Its archived lines repeat, with the same `batchId`.
-5. A batch that keeps failing for about two and a half hours goes to a dead-letter queue, and from there to `failed-events/` in R2, because queues delete old messages.
+5. A batch that keeps failing for about two and a half hours goes to a dead-letter queue, and from there to `failed-events/` in R2, because queues delete old messages. An hourly job counts those again. After a week it moves a batch that still fails to `uncounted-events/`, for a person to look at.
 
 The queue and the bucket are optional. Without them the object counts events itself and keeps the latest 50,000 raw ones.
 

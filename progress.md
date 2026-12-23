@@ -1273,3 +1273,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Repeats:** a batch delivered twice counts nobody twice. Its archived lines repeat and share a `batchId`.
 - **Limits:** the edge limits requests per server instance, so it's looser than the object's own limit. Nothing counts `failed-events/` again yet.
 - **Verified** on Cloudflare's local runtime: data from the previous version kept its counts, 5,000 people sent twice counted as 5,000, and a batch that always fails ended up in `failed-events/` while the others were counted. Not tried on Cloudflare itself.
+
+### Iteration 87: older events in the archive, failed batches counted again (Phase 5b, A.4)
+
+- **Production:** the queue and archive are on since #112. 301 of 301 queued test events reached the archive. One request failed with a 500 during the rollout, cause not found; the next 300 worked. Accepting a batch takes longer than before (p95 289 ms, was 162), which the SDK doesn't wait for.
+- **Older events:** an object with raw events from before the archive moves them to R2 with an alarm, 5,000 at a time, and deletes its copy only after R2 has them. File names depend only on the rows, so repeating a part overwrites the same files.
+- **Failed batches:** an hourly job counts `failed-events/` again, on the day the events arrived, and moves them to the archive. A batch that still fails after a week goes to `uncounted-events/`, so it can't block newer ones.
+- **Limits:** older events don't say which platform they came from, so their archive lines have `platform: null`. The job tries 100 batches an hour.
+- **Verified** on Cloudflare's local runtime: 12,000 events stored by the previous version all moved with the counts unchanged. A batch that failed during an outage was counted once by the job, and running the job again changed nothing.

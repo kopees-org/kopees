@@ -104,7 +104,7 @@ npx wrangler deploy
 
 Without D1 the API serves one workspace and needs no database. With it, `/v1/keys` works, and each workspace gets its own Durable Object.
 
-**Analytics queue and archive (optional):** by default each workspace's Durable Object counts events directly. For busy apps, create two queues and an R2 bucket, uncomment their blocks in `apps/api/wrangler.toml` and deploy again. Requests are then answered faster under load, failed batches are retried, and every raw event is kept in R2 as `events/<workspace>/<day>/*.ndjson`.
+**Analytics queue and archive (optional):** by default each workspace's Durable Object counts events directly. For busy apps, create two queues and an R2 bucket, uncomment their blocks in `apps/api/wrangler.toml` and deploy again. Requests are then answered faster under load, failed batches are retried and later counted by an hourly job, and every raw event is kept in R2 as `events/<workspace>/<day>/*.ndjson`. Events an object already stored are moved there too.
 
 ```bash
 cd apps/api
