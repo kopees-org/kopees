@@ -89,11 +89,13 @@ const baseProps: PublishPopoverProps = {
   installs: [{ placement: 'main_onboarding', lastSeenAt: ago(MIN) }],
   targets: { campaigns: [{ placement: 'main_onboarding', name: 'Main', live: true }, { placement: 'tour', name: 'Tour', live: false }], first: false },
   issueCount: 0,
+  unreadable: [],
   publishing: false,
   flowUrl: 'http://localhost:8787/v1/flows/main_onboarding',
   onOpen: () => {},
   onPublish: async () => true,
   onShowIssues: () => {},
+  onShowText: () => {},
   now: () => NOW,
 };
 
@@ -126,6 +128,15 @@ describe('Publish popover', () => {
     const html = renderToStaticMarkup(<PublishPopover {...baseProps} issueCount={3} initialOpen />);
     expect(html).toContain('3 issues block publishing');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Publish v8<\/button>/);
+  });
+
+  it('warns about text people can’t read, without blocking', () => {
+    const text = (blockId: string) => ({ mode: 'light' as const, screenId: 'goal', screenName: 'Goal', blockId, text: `Question ${blockId}` });
+    const html = renderToStaticMarkup(<PublishPopover {...baseProps} unreadable={['a', 'b', 'c', 'd', 'e'].map(text)} initialOpen />);
+    expect(html).toContain('Some text can’t be read');
+    expect(html).toContain('<span>Question a</span><span>Goal, light mode</span>');
+    expect(html).toContain('And 2 more.');
+    expect(html).not.toMatch(/disabled=""[^>]*>Publish v8/);
   });
 
   it('says so when nothing is live yet', () => {

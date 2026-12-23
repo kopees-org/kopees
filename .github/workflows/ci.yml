@@ -79,7 +79,7 @@ jobs:
             package-lock.json
             examples/expo-demo/package-lock.json
       - run: npm ci
-      - run: npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/react-native
+      - run: npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && npm run build --workspace=@kopees/react-native
       - run: npm ci
         working-directory: examples/expo-demo
       - run: npx tsc --noEmit

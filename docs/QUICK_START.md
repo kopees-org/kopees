@@ -22,7 +22,7 @@ Get an onboarding flow from Studio into your React Native or Expo app. You need 
 2. Click anything on the phone to change it. The play button lets you tap through the flow.
 3. Press **Publish**.
 
-The first flow you publish in a campaign goes to everyone. For later flows, choose in **Campaigns** how many people get each one. Publishing a flow that is already live changes what people see the next time they open it. Example reviews in a template must be replaced or removed first.
+The first flow you publish in a campaign goes to everyone. For later flows, choose in **Campaigns** how many people get each one. Publishing a flow that is already live changes what people see the next time they open it. Example reviews in a template must be replaced or removed first. Studio also warns about text that can't be read in light or dark mode, except on photos: look at those screens in both.
 
 ## 3. Add the SDK
 

@@ -3,7 +3,7 @@
 // The repo root hoists its own react / react-native (for Studio and SDK typings), and those
 // versions differ from this Expo SDK's. This app is deliberately NOT an npm workspace, and the
 // resolver below:
-//   1. maps @kopees/core and @kopees/react-native to their built dist/ entrypoints, and
+//   1. maps @kopees/core, @kopees/react-native and the MCP package's templates to their built dist/, and
 //   2. forces react, react-native and zod to this app's node_modules, so there is exactly one
 //      copy of each (no "invalid hook call" or duplicate-RN errors).
 //
@@ -15,15 +15,17 @@ const projectRoot = __dirname;
 const repoRoot = path.resolve(projectRoot, '../..');
 const coreDir = path.join(repoRoot, 'packages/core');
 const rnSdkDir = path.join(repoRoot, 'packages/react-native');
+const mcpDir = path.join(repoRoot, 'packages/mcp');
 
 const config = getDefaultConfig(projectRoot);
 
-config.watchFolders = [path.join(coreDir, 'dist'), path.join(rnSdkDir, 'dist')];
+config.watchFolders = [path.join(coreDir, 'dist'), path.join(rnSdkDir, 'dist'), path.join(mcpDir, 'dist')];
 config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')];
 
 const SDK_ENTRIES = {
   '@kopees/core': path.join(coreDir, 'dist/index.js'),
   '@kopees/react-native': path.join(rnSdkDir, 'dist/index.js'),
+  '@kopees/mcp/templates': path.join(mcpDir, 'dist/templates.js'),
 };
 
 const PINNED = ['react', 'react-native', 'zod'];

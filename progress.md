@@ -1447,7 +1447,17 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** Analytics → Loading time, with the median as the line and the slowest 5% below it. This is what people wait for, so it replaces the planned fetch count and latency charts.
 - **Released:** quiz answers (#140).
 
+### Iteration 110: try the templates on a phone
+
+- **Demo app:** the start page lists all 10 starter templates. A tapped template runs as the bundled flow, so nothing is published or counted. Checked two of them on the iPhone simulator. CI now builds the MCP package before the demo's typecheck.
+- **Released:** loading time (#141).
+
 ### Iteration 111: Android system bars
 
 - **Found by** the first run on a real Android phone: Back and Skip were under the status bar. React Native's `SafeAreaView` does nothing on Android, and newer versions draw apps behind the bars.
 - **SDK:** a flow that fills the screen now keeps clear of the status and navigation bars. New optional `androidInsets` prop for exact numbers. iPhones are unchanged.
+
+### Iteration 112: a warning for text people can't read
+
+- **Found by** the Android test: the live flow had white text on white in light mode, and nothing said so before publishing.
+- **Studio:** the Publish window lists text whose color is too close to what's behind it (contrast under 2), in light and dark mode. Picking one opens that element in that mode. It warns and doesn't block. Text on photos isn't checked.

@@ -59,6 +59,10 @@ The SDK has no native dependencies, so the host app injects these through props 
 | `customScreens` | `NativePromo` (`src/CustomWelcome.tsx`). In Studio, add a **Custom** element with componentName `NativePromo`. |
 | `fallback` | `DEMO_FLOW` from `@kopees/core` |
 
+## Trying the templates
+
+The start page lists every starter template from `packages/mcp/src/templates.ts`. Tap one to run it on the phone. It runs as a bundled flow with nothing to load, so it isn't published and doesn't show up in analytics. Photos in templates still need a connection.
+
 ## Working on the SDK
 
 ```bash
