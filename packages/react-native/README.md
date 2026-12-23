@@ -50,6 +50,10 @@ Set `debug` (for example `debug={__DEV__}`) to log each request and decision. In
 
 The SDK sends its version, the OS and your `appVersion` as headers with each request, so Studio can show which builds are live. These headers carry no user or device identifiers.
 
+## What analytics gets
+
+Each event has your `userId`, the screen and the time. For answers, choices and numbers are sent, but **text people type isn't**: analytics only learns that a field was filled in. Your app gets everything in `onComplete`. Values that your own `customScreens` set with `onSetAnswer` are sent, so don't pass anything private there.
+
 A complete, runnable app is in [`examples/expo-demo`](https://github.com/kopees-org/kopees/tree/main/examples/expo-demo).
 
 ## License

@@ -81,7 +81,7 @@ If the wrong flow shows, look for lines starting with `[Kopees]` in your console
 
 ## What gets sent to Kopees
 
-The SDK sends the `userId` you chose, which screens were seen, when, and the answers people give, **including text they type**. Tell people about this in your own privacy policy, and don't ask for passwords, card numbers or medical details in a flow. `userAttributes` stay on the phone.
+The SDK sends the `userId` you chose, which screens were seen, when, and the options and numbers people pick. **Text they type isn't sent**, only that they filled in the field; your app gets it in `onComplete`. SDK versions up to 0.6 do send typed text, so update if you use one. Tell people about this in your own privacy policy. `userAttributes` stay on the phone.
 
 ## Next
 

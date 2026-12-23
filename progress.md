@@ -1349,3 +1349,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Privacy policy and terms** are drafts in `apps/site`, written from what the code stores. Facts only the maintainer knows are marked, and `npm run deploy:site` refuses to run while any are left. A lawyer hasn't checked them.
 - **Found:** the SDK sends an `answer_selected` event with the text so far after every keystroke in a text field. That's more personal data than we need, and more events. Not changed yet: it's the maintainer's decision.
 - **Missing for the promises in the drafts:** a data processing agreement, and a way to delete an account or workspace in Studio (by email for now).
+
+### Iteration 95: typed text stays out of analytics (Phase 6)
+
+- **Merged and live:** #120 (logo, landing page; Studio deployed, the landing page not yet) and #121 (docs, legal drafts).
+- **The SDK** sent the text of a text field to analytics after every keystroke. Now it sends once that the field was filled in, without the text (`answerEvents.ts`). Apps still get the text in `onComplete`. Nothing in Studio used it.
+- **Not covered:** apps on SDK 0.6 or older until they update, text already in the raw event archive, and values that an app's own custom screens set.

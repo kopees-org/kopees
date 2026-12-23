@@ -59,6 +59,7 @@ import { Illustration } from './Illustration.js';
 import { NumberPicker } from './NumberPicker.js';
 import { canDrawGradients, gradientStyle } from './Shape.js';
 import { DecorLayer, Sticker } from './Stickers.js';
+import { answerEventProperties, type AnswerInput } from './answerEvents.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
 import { EASING_CURVES, ReduceMotionContext, screenStart } from './motion.js';
@@ -206,6 +207,8 @@ export function OnboardingFlow({
   const translateY = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const askingPermission = useRef(false);
+  /** Text fields already counted in analytics for this flow. */
+  const typedKeys = useRef(new Set<string>());
   /** When the wait for the next screen began, until that screen is ready. */
   const waitingSince = useRef<{ at: number; first: boolean } | null>(null);
   const flowSource = useRef<LoadFlowResult['source']>('fallback');
@@ -216,6 +219,7 @@ export function OnboardingFlow({
     void client.loadFlow(placement, fallback).then(({ flow: loaded, source }) => {
       if (!active) return;
       flowSource.current = source;
+      typedKeys.current.clear();
       setFlow(loaded);
       updateSession(createFlowSession(loaded, userAttributes));
       client.track({
@@ -300,7 +304,7 @@ export function OnboardingFlow({
   const latestHandlers = useRef<BlockHandlers | null>(null);
   const handlers = useMemo<BlockHandlers>(
     () => ({
-      onSetAnswer: (key, value, moving) => latestHandlers.current?.onSetAnswer(key, value, moving),
+      onSetAnswer: (key, value, input) => latestHandlers.current?.onSetAnswer(key, value, input),
       onNext: (answers) => latestHandlers.current?.onNext(answers),
       onBack: () => latestHandlers.current?.onBack(),
       onCompleteNow: () => latestHandlers.current?.onCompleteNow(),
@@ -394,18 +398,19 @@ export function OnboardingFlow({
         ? 'flex-end'
         : 'center';
 
-  const handleSetAnswer = (key: string, value: string | string[] | number | boolean, moving = false) => {
+  const handleSetAnswer = (key: string, value: string | string[] | number | boolean, input?: AnswerInput) => {
     haptic('selection');
     const latest = latestSession.current ?? session;
     updateSession({ ...latest, answers: { ...latest.answers, [key]: value } });
-    if (moving) return;
+    const properties = answerEventProperties(key, value, input, typedKeys.current);
+    if (!properties) return;
     client.track({
       event: 'answer_selected',
       flowId: flow.id,
       variantId: flow.variantId,
       placement: flow.placement,
       screenId: currentScreen.id,
-      properties: { key, value },
+      properties,
     });
   };
 
@@ -921,7 +926,7 @@ function getNativeIconGlyph(name: VectorIconName, colorMode: ColorMode): string 
 
 interface BlockHandlers {
   /** `moving` while a finger is still choosing: the answer counts, but isn't reported yet. */
-  onSetAnswer: (key: string, value: string | string[] | number | boolean, moving?: boolean) => void;
+  onSetAnswer: (key: string, value: string | string[] | number | boolean, input?: AnswerInput) => void;
   /** `newAnswers` are added to the ones the person already gave. */
   onNext: (newAnswers?: AnswerMap) => void;
   onBack: () => void;
@@ -1531,7 +1536,7 @@ function BlockRenderer({
                 theme={theme}
                 label={block.label ? t(block.label) : block.placeholder}
                 colors={{ text: openText, muted: openMuted, accent: markColor, track: ink ? faint(ink) : cardSurface }}
-                onMove={(value) => onSetAnswer(block.answerKey, value, true)}
+                onMove={(value) => onSetAnswer(block.answerKey, value, 'moving')}
                 onSettle={(value) => onSetAnswer(block.answerKey, value)}
               />
             ) : <TextInput
@@ -1541,7 +1546,7 @@ function BlockRenderer({
                   ? (answers[block.answerKey] as string)
                   : ''
               }
-              onChangeText={(val) => onSetAnswer(block.answerKey, val)}
+              onChangeText={(val) => onSetAnswer(block.answerKey, val, 'typed')}
               placeholder={block.placeholder}
               placeholderTextColor={theme.textSecondary}
               style={[
