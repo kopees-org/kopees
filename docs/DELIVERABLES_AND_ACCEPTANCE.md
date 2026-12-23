@@ -205,4 +205,5 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Older raw events move to the archive, and failed batches are counted again every hour.
 - [x] Both deployed to production (#113).
 - [x] Load test (local; results in ADR 0001), a retention setting, and deleting a workspace's raw events from Studio.
-- [ ] A.5 deployed, and a retention time chosen for kopees.com (owner: maintainer).
+- [x] kopees.com keeps raw events for 365 days (maintainer's choice, 2026-12-23).
+- [ ] A.5 deployed.
