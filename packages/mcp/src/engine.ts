@@ -8,8 +8,11 @@ import {
   EffectKindSchema,
   ElementLayoutSchema,
   FlowSchema,
+  FontStyleSchema,
   ScreenAnimationSchema,
   ScreenBackgroundMediaSchema,
+  ScreenDecorSchema,
+  STICKER_NAMES,
   TransitionRuleSchema,
   advanceSession,
   applyBlockDiffToMode,
@@ -846,7 +849,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill, full-screen backgroundMedia, or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
+      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill and inkColor, decor (a pattern plus stickers that float, fall or rise), full-screen backgroundMedia, or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('ID of the screen to edit'),
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" mode to edit mode-specific overrides'),
@@ -865,6 +868,12 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       backgroundMedia: ScreenBackgroundMediaSchema.nullable()
         .optional()
         .describe('Full-screen background photo/illustration/Lottie with scrim & blur, or null to clear'),
+      inkColor: HexColorInput.nullable()
+        .optional()
+        .describe('Color of text that is not on a card, for a screen with its own backgroundFill. null inherits the theme'),
+      decor: ScreenDecorSchema.nullable()
+        .optional()
+        .describe(`Pattern and stickers around the content; replaces the whole decor, null clears it. x and y are percents of the screen. A sticker is an emoji, an https image or one of: ${STICKER_NAMES.join(', ')}`),
       canvasPos: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
     }),
     exampleArgs: {
@@ -903,6 +912,14 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
             validateSafeMedia(args.backgroundMedia.media);
             next.backgroundMedia = args.backgroundMedia;
           }
+        }
+        if (args.inkColor !== undefined) {
+          if (args.inkColor === null) delete next.inkColor;
+          else next.inkColor = args.inkColor;
+        }
+        if (args.decor !== undefined) {
+          if (args.decor === null) delete next.decor;
+          else next.decor = args.decor;
         }
         if (args.canvasPos !== undefined) {
           if (args.canvasPos === null) delete next.canvasPos;
@@ -1504,7 +1521,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
+      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), font (lettering of headings and buttons: system, rounded, serif, condensed, mono), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
     inputSchema: z.object({
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" theme slot to update'),
       background: HexColorInput.optional(),
@@ -1518,6 +1535,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       accent: HexColorInput.optional(),
       radius: z.number().min(0).max(32).optional(),
       cardEffect: EffectKindSchema.optional(),
+      font: FontStyleSchema.optional(),
     }),
     exampleArgs: {
       primary: '#FFFFFF',

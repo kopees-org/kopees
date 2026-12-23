@@ -80,6 +80,7 @@ Working notes for a new session:
 | 2026-12-20 | kopees.com is **multi-tenant**: OAuth sign-in, a workspace per team, secret and publishable API keys, D1 as the system of record, and a Durable Object per workspace. Self-hosting stays single-workspace and zero-config. |
 | 2026-12-20 | AI agent: a **hosted Claude key with per-workspace daily limits**. Self-hosters bring their own `ANTHROPIC_API_KEY`, and the agent is hidden without one. |
 | 2026-12-20 | Studio: a new shell in the style of Figma and Framer, with existing features ported into it. |
+| 2026-12-23 | Templates have to look bold and different from each other: stickers, moving slides, reviews and pickers for height and weight. Made-up reviews are allowed in a template, but such a flow can't be published until they are replaced. |
 | 2026-12-20 | Templates must be original: remove brand-named templates (trademark risk). |
 | 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. |
 | 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
@@ -294,8 +295,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 
 - **What:** replace the templates named after real apps with about 10 original category templates: nutrition, fitness, meditation and sleep, finance, language learning, habits and productivity, recipes, dating, journaling, and SaaS activation. Each gets an original name, copy and color system.
 - **What they show off:** quizzes, personalization, a loader, permission prompts, a plan-ready finish, and tasteful motion. No paywalls.
-- **No social proof:** invented ratings or quotes are easy to publish by mistake, so templates leave them out.
-- **Assets:** the illustrations and icons built into Kopees, so a template needs no hosted files.
+- **Look:** each has its own colors, lettering, backgrounds and way of asking. Drawn stickers float, fall or rise, cards slide past, and numbers are picked on a ruler or slider.
+- **Reviews:** eight have a screen with sample reviews. They are marked `sample`, and a flow that has any can't be published from Studio, the API or MCP.
+- **Assets:** 64 stickers drawn from simple shapes in `packages/core/src/stickers.ts`, so a template needs no hosted files.
 - **Where they live:** in `packages/mcp/src/templates.ts`, so MCP and Studio share one source. The theme presets with third-party names are renamed; MCP still accepts the old ids.
 - **Verification:** `templates.test.ts` validates every template, each one renders in the Expo demo, and the maintainer reviews them for design.
 

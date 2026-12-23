@@ -18,6 +18,7 @@ const ISSUE_LABELS: Record<FlowGraphIssue['code'], string> = {
   no_completion_path: 'No Path to Finish',
   dead_end_screen: 'Dead End',
   missing_target: 'Missing Target',
+  sample_reviews: 'Example Reviews',
 };
 
 export function PublishErrorModal({

@@ -10,6 +10,7 @@ import {
   type Theme,
   type VisualMedia,
 } from '@kopees/core';
+import { SvgShape } from './StickerArt';
 
 export const ICON_3D_CATALOG: Array<{ name: Icon3DName; label: string }> = [
   { name: 'rocket', label: 'Rocket' },
@@ -197,42 +198,7 @@ export function IllustrationGraphic({
           <stop offset="100%" stopColor={darkerAccent(accent)} />
         </linearGradient>
       </defs>
-      {ILLUSTRATION_SHAPES[name].map((shape, i) => {
-        if (shape.kind === 'line') {
-          return (
-            <polyline
-              key={i}
-              points={shape.points.join(' ')}
-              fill="none"
-              stroke={color(shape.color)}
-              strokeWidth={shape.width}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={shape.opacity}
-            />
-          );
-        }
-        const look = {
-          fill: color(shape.fill),
-          stroke: color(shape.stroke),
-          strokeWidth: shape.strokeWidth,
-          opacity: shape.opacity,
-        };
-        return shape.kind === 'oval' ? (
-          <ellipse key={i} cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...look} />
-        ) : (
-          <rect
-            key={i}
-            x={shape.x}
-            y={shape.y}
-            width={shape.width}
-            height={shape.height}
-            rx={shape.radius}
-            transform={`rotate(${shape.rotate ?? 0} ${shape.x + shape.width / 2} ${shape.y + shape.height / 2})`}
-            {...look}
-          />
-        );
-      })}
+      {ILLUSTRATION_SHAPES[name].map((shape, i) => <SvgShape key={i} shape={shape} color={color} />)}
     </svg>
   );
 }

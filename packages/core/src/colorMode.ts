@@ -336,6 +336,16 @@ export function resolveScreenForMode(screen: Screen, mode: ColorMode): Screen {
     else next.backgroundMedia = override.backgroundMedia;
   }
 
+  if (override.decor !== undefined) {
+    if (override.decor === null) delete next.decor;
+    else next.decor = override.decor;
+  }
+
+  if (override.inkColor !== undefined) {
+    if (override.inkColor === null) delete next.inkColor;
+    else next.inkColor = override.inkColor;
+  }
+
   if (override.ctaStyle !== undefined) {
     const mergedCta: Record<string, unknown> = {
       ...DEFAULT_CTA,
@@ -394,6 +404,8 @@ export function applyBlockDiffToMode<T extends Block>(
 
   let changed = false;
   const slotChanged = !deepEqual(prevRec.slot, nextRec.slot);
+  // Reviews are made up or real in both modes.
+  const sampleChanged = !deepEqual(prevRec.sample, nextRec.sample);
 
   const allKeys = new Set<string>([
     ...Object.keys(prevRec),
@@ -403,6 +415,7 @@ export function applyBlockDiffToMode<T extends Block>(
   allKeys.delete('type');
   allKeys.delete('modes');
   allKeys.delete('slot');
+  allKeys.delete('sample');
 
   for (const key of allKeys) {
     if (key === 'layout') {
@@ -458,12 +471,17 @@ export function applyBlockDiffToMode<T extends Block>(
     }
   }
 
-  if (!changed && !slotChanged) return rawBlock;
+  if (!changed && !slotChanged && !sampleChanged) return rawBlock;
 
   const out = { ...rawBlock } as T & { modes?: unknown };
   if (slotChanged) {
     if (nextResolved.slot === undefined) delete out.slot;
     else out.slot = nextResolved.slot;
+  }
+  if (sampleChanged) {
+    const shared = out as Record<string, unknown>;
+    if (nextRec.sample === undefined) delete shared.sample;
+    else shared.sample = nextRec.sample;
   }
 
   if (changed) {
@@ -541,32 +559,13 @@ export function applyScreenDiffToMode(
     }
   }
 
-  // backgroundFill (nullable override)
-  if (!deepEqual(prevResolved.backgroundFill, nextResolved.backgroundFill)) {
+  // These can be cleared for one mode, which is saved as null.
+  for (const key of ['backgroundFill', 'backgroundMedia', 'decor', 'inkColor'] as const) {
+    if (deepEqual(prevResolved[key], nextResolved[key])) continue;
     overrideChanged = true;
-    if (nextResolved.backgroundFill === undefined) {
-      if (rawScreen.backgroundFill !== undefined) {
-        existingOverride.backgroundFill = null;
-      } else {
-        delete existingOverride.backgroundFill;
-      }
-    } else {
-      existingOverride.backgroundFill = structuredClone(nextResolved.backgroundFill);
-    }
-  }
-
-  // backgroundMedia (nullable override)
-  if (!deepEqual(prevResolved.backgroundMedia, nextResolved.backgroundMedia)) {
-    overrideChanged = true;
-    if (nextResolved.backgroundMedia === undefined) {
-      if (rawScreen.backgroundMedia !== undefined) {
-        existingOverride.backgroundMedia = null;
-      } else {
-        delete existingOverride.backgroundMedia;
-      }
-    } else {
-      existingOverride.backgroundMedia = structuredClone(nextResolved.backgroundMedia);
-    }
+    if (nextResolved[key] !== undefined) existingOverride[key] = structuredClone(nextResolved[key]);
+    else if (rawScreen[key] !== undefined) existingOverride[key] = null;
+    else delete existingOverride[key];
   }
 
   // ctaStyle (granular per-property diff)
@@ -657,6 +656,8 @@ export function getScreenOverrideFields(
     'contentGap',
     'backgroundFill',
     'backgroundMedia',
+    'decor',
+    'inkColor',
     'showProgress',
     'showBack',
     'skipAllowed',
@@ -765,6 +766,8 @@ export function clearScreenModeOverride(
       'contentGap',
       'backgroundFill',
       'backgroundMedia',
+      'decor',
+      'inkColor',
       'showProgress',
       'showBack',
       'skipAllowed',
@@ -840,6 +843,8 @@ export function copyScreenModeOverrides(
               'contentGap',
               'backgroundFill',
               'backgroundMedia',
+              'decor',
+              'inkColor',
               'showProgress',
               'showBack',
               'skipAllowed',
@@ -853,6 +858,8 @@ export function copyScreenModeOverrides(
               'contentGap',
               'backgroundFill',
               'backgroundMedia',
+              'decor',
+              'inkColor',
               'ctaLabel',
               'ctaStyle',
               'hideCta',

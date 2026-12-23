@@ -1,4 +1,4 @@
-import React, { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import {
   ICON_3D_COLORS,
+  STICKERS,
   advanceSession,
   backgroundFillCss,
   createFlowSession,
@@ -28,11 +29,13 @@ import {
   getScreenById,
   goBackSession,
   inferThemeMode,
+  readableOn,
   interpolateCopy,
   optionLabelsOf,
   isScreenValid,
   resolveFlowTheme,
   resolveScreenForMode,
+  stickerKind,
   type AnswerMap,
   type Block,
   type ColorMode,
@@ -44,13 +47,20 @@ import {
   type VectorIconName,
   type VisualMedia,
   type OptionLabels,
+  type QuizDisplay,
+  type QuizOption,
 } from '@kopees/core';
 import { DEFAULT_API_URL, KopeesClient, type LoadFlowResult, type StorageAdapter } from './client.js';
 import { sameAnswersFor } from './blockAnswers.js';
-import { Illustration, gradientStyle } from './Illustration.js';
+import { FeatureCards, ReviewCards } from './Cards.js';
+import { fontOf } from './fonts.js';
+import { Illustration } from './Illustration.js';
+import { NumberPicker } from './NumberPicker.js';
+import { gradientStyle } from './Shape.js';
+import { DecorLayer, Sticker } from './Stickers.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
-import { EASING_CURVES, screenStart } from './motion.js';
+import { EASING_CURVES, ReduceMotionContext, screenStart } from './motion.js';
 
 export type PermissionResult = 'granted' | 'denied';
 
@@ -117,8 +127,6 @@ export interface OnboardingFlowProps {
 const NO_ASSETS: Record<string, ImageSourcePropType | unknown> = {};
 const NO_ATTRIBUTES: Record<string, string | number | boolean> = {};
 const NO_SCREENS: Record<string, React.ComponentType<CustomScreenProps>> = {};
-
-const ReduceMotionContext = createContext(false);
 
 /** The phone's "reduce motion" setting. */
 function useReduceMotion(): boolean {
@@ -291,7 +299,7 @@ export function OnboardingFlow({
   const latestHandlers = useRef<BlockHandlers | null>(null);
   const handlers = useMemo<BlockHandlers>(
     () => ({
-      onSetAnswer: (key, value) => latestHandlers.current?.onSetAnswer(key, value),
+      onSetAnswer: (key, value, moving) => latestHandlers.current?.onSetAnswer(key, value, moving),
       onNext: (answers) => latestHandlers.current?.onNext(answers),
       onBack: () => latestHandlers.current?.onBack(),
       onCompleteNow: () => latestHandlers.current?.onCompleteNow(),
@@ -361,6 +369,10 @@ export function OnboardingFlow({
   const progress = getFlowProgress(flow, session);
   const canContinue = isScreenValid(resolvedScreen, session.answers);
   const ctaStyle = resolvedScreen.ctaStyle;
+  const ink = resolvedScreen.inkColor;
+  const quietInk = ink ? softer(ink) : theme.textSecondary;
+  const decor = resolvedScreen.decor;
+  const decorTouched = () => haptic('selection');
   const fill = resolvedScreen.backgroundFill ?? theme.backgroundFill;
   const gradient = fill && fill.kind !== 'solid' ? fill : null;
   // What shows under see-through stops, and instead of the gradient in an older React Native.
@@ -381,10 +393,11 @@ export function OnboardingFlow({
         ? 'flex-end'
         : 'center';
 
-  const handleSetAnswer = (key: string, value: string | string[] | number | boolean) => {
+  const handleSetAnswer = (key: string, value: string | string[] | number | boolean, moving = false) => {
     haptic('selection');
     const latest = latestSession.current ?? session;
     updateSession({ ...latest, answers: { ...latest.answers, [key]: value } });
+    if (moving) return;
     client.track({
       event: 'answer_selected',
       flowId: flow.id,
@@ -466,6 +479,7 @@ export function OnboardingFlow({
     assetResolver,
     renderLottie,
     customScreens,
+    ink,
     ...handlers,
   };
 
@@ -513,11 +527,13 @@ export function OnboardingFlow({
           />
         </View>
       )}
+      {decor && decor.pattern !== 'none' ? <DecorLayer key={`pattern-${resolvedScreen.id}`} part="pattern" decor={decor} theme={theme} onTouch={noTouch} /> : null}
+      {decor && !decor.playful ? <DecorLayer key={`decor-${resolvedScreen.id}`} part="stickers" decor={decor} theme={theme} onTouch={noTouch} /> : null}
       <View style={styles.topBar}>
         <View style={styles.topZone}>
           {resolvedScreen.showBack && session.history.length > 1 ? (
             <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={handleBack} style={styles.topBtn}>
-              <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>Back</Text>
+              <Text style={[styles.topBtnText, { color: quietInk }]}>Back</Text>
             </Pressable>
           ) : headerLeftBlocks.length === 0 ? (
             <View style={styles.topBtn} />
@@ -534,12 +550,12 @@ export function OnboardingFlow({
               accessibilityRole="progressbar"
               accessibilityLabel="Progress"
               accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-              style={[styles.progressTrack, { backgroundColor: theme.surface }]}
+              style={[styles.progressTrack, { backgroundColor: ink ? faint(ink) : theme.surface }]}
             >
               <View
                 style={[
                   styles.progressFill,
-                  { width: `${Math.round(progress * 100)}%`, backgroundColor: theme.primary },
+                  { width: `${Math.round(progress * 100)}%`, backgroundColor: ink ?? theme.primary },
                 ]}
               />
             </View>
@@ -560,7 +576,7 @@ export function OnboardingFlow({
               onPress={() => handleNext()}
               style={[styles.topBtn, { alignItems: 'flex-end' }]}
             >
-              <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>Skip</Text>
+              <Text style={[styles.topBtnText, { color: quietInk }]}>Skip</Text>
             </Pressable>
           ) : onDismiss ? (
             <Pressable
@@ -579,7 +595,7 @@ export function OnboardingFlow({
               }}
               style={[styles.topBtn, { alignItems: 'flex-end' }]}
             >
-              <Text style={[styles.topBtnText, { color: theme.textSecondary }]}>✕</Text>
+              <Text style={[styles.topBtnText, { color: quietInk }]}>✕</Text>
             </Pressable>
           ) : headerRightBlocks.length === 0 ? (
             <View style={styles.topBtn} />
@@ -649,7 +665,7 @@ export function OnboardingFlow({
                     },
                   ]}
                 >
-                  <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
+                  <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }, fontOf(theme.font)]}>
                     {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels)}
                   </Text>
                 </Pressable>
@@ -661,10 +677,18 @@ export function OnboardingFlow({
           </View>
         )}
       </KeyboardAvoidingView>
+      {decor?.playful ? <DecorLayer key={`decor-${resolvedScreen.id}`} part="stickers" decor={decor} theme={theme} onTouch={decorTouched} /> : null}
     </SafeAreaView>
     </ReduceMotionContext.Provider>
   );
 }
+
+const noTouch = () => {};
+
+/** A color with some of what's behind it showing through. Colors with their own see-through part stay as they are. */
+const see = (hex: string, alpha: string): string => (hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}${alpha}` : hex.length === 7 ? hex + alpha : hex);
+const softer = (hex: string) => see(hex, 'D6');
+const faint = (hex: string) => see(hex, '33');
 
 /** Small text buttons are easier to hit than they look. */
 const HIT_SLOP = 12;
@@ -796,6 +820,62 @@ function NativeMediaView({
   }
 }
 
+/** A drawn phone around a picture. */
+function PhoneFrame({ on, children }: { on: boolean; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <View style={styles.phone}>
+      <View style={styles.phoneScreen}>{children}</View>
+      <View pointerEvents="none" style={styles.phoneIsland} />
+    </View>
+  );
+}
+
+/** A quiz option as a tile with a big picture, or as a small pill. */
+function OptionTile({ option, display, selected, role, theme, look, onPress }: {
+  option: QuizOption;
+  display: Exclude<QuizDisplay, 'list'>;
+  selected: boolean;
+  role: 'radio' | 'checkbox';
+  theme: Theme;
+  look: { surface: string; border: string; text: string; radius: number; t: (s: string) => string };
+  onPress: () => void;
+}) {
+  const press = useRef(new Animated.Value(1)).current;
+  const to = (toValue: number) => Animated.spring(press, { toValue, damping: 12, stiffness: 260, useNativeDriver: true }).start();
+  const art = option.sticker ?? option.emoji;
+  const chip = display === 'chips';
+  return (
+    <Animated.View style={[chip ? null : styles.tileSlot, { transform: [{ scale: press }] }]}>
+      <Pressable
+        accessibilityRole={role}
+        accessibilityLabel={optionLabel(look.t(option.label), option.subtitle && look.t(option.subtitle))}
+        accessibilityState={{ checked: selected }}
+        onPressIn={() => to(0.95)}
+        onPressOut={() => to(1)}
+        onPress={onPress}
+        style={[
+          chip ? styles.chip : styles.tile,
+          {
+            backgroundColor: selected ? theme.surfaceActive : look.surface,
+            borderColor: selected ? theme.primary : look.border,
+            borderRadius: chip ? 999 : look.radius + 4,
+          },
+        ]}
+      >
+        {art ? <Sticker sticker={art} size={chip ? 24 : 92} theme={theme} outline={!chip && Boolean(option.sticker)} /> : null}
+        <Text style={[styles.optionLabel, { color: look.text }, chip ? null : { textAlign: 'center' }]}>{look.t(option.label)}</Text>
+        {option.subtitle && !chip ? <Text style={[styles.optionSub, { color: theme.textSecondary, textAlign: 'center', marginTop: -4 }]}>{look.t(option.subtitle)}</Text> : null}
+        {selected && !chip ? (
+          <View style={[styles.tileCheck, { backgroundColor: theme.primary }]}>
+            <Text style={{ color: theme.primaryText, fontSize: 13, fontWeight: '800' }}>✓</Text>
+          </View>
+        ) : null}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 const VECTOR_ICON_GLYPHS: Record<VectorIconName, string> = {
   theme_auto: '☀',
   sun: '☀',
@@ -831,7 +911,8 @@ function getNativeIconGlyph(name: VectorIconName, colorMode: ColorMode): string 
 }
 
 interface BlockHandlers {
-  onSetAnswer: (key: string, value: string | string[] | number | boolean) => void;
+  /** `moving` while a finger is still choosing: the answer counts, but isn't reported yet. */
+  onSetAnswer: (key: string, value: string | string[] | number | boolean, moving?: boolean) => void;
   /** `newAnswers` are added to the ones the person already gave. */
   onNext: (newAnswers?: AnswerMap) => void;
   onBack: () => void;
@@ -855,6 +936,8 @@ interface BlockRendererProps extends BlockHandlers {
   assetResolver: Record<string, ImageSourcePropType | unknown>;
   renderLottie?: (props: LottieRenderProps) => React.ReactNode;
   customScreens: Record<string, React.ComponentType<CustomScreenProps>>;
+  /** The screen's color for text that isn't on a card. */
+  ink?: string;
 }
 
 /** Draws a block again only when something it shows changed, so typing or tapping stays quick on long screens. */
@@ -876,6 +959,7 @@ function BlockRenderer({
   assetResolver,
   renderLottie,
   customScreens,
+  ink,
   onSetAnswer,
   onNext,
   onBack,
@@ -936,24 +1020,46 @@ function BlockRenderer({
   const cardBorder = layout?.borderColor ?? theme.border;
   const elText = layout?.textColor ?? theme.textPrimary;
   const elAccent = layout?.accentColor ?? theme.accent;
+  // Text that lies on the screen itself, not on a card.
+  const openText = layout?.textColor ?? ink ?? theme.textPrimary;
+  const openMuted = ink ? softer(ink) : theme.textSecondary;
+  // The theme's accent may not show on a screen with its own color.
+  const markColor = layout?.accentColor ?? ink ?? theme.accent;
+  const headingFont = fontOf(theme.font);
+  const look = { theme, surface: cardSurface, border: cardBorder, text: elText, radius: layout?.cornerRadius ?? theme.radius, t };
 
   const content = (() => {
     switch (block.type) {
-      case 'heading':
+      case 'heading': {
+        const size = block.displaySize ?? block.fontSize;
+        const text = t(block.text);
+        const from = block.highlight ? text.indexOf(block.highlight) : -1;
+        const marked = block.highlight && from >= 0 ? block.highlight : '';
+        const marker = block.highlightColor ?? theme.accent;
         return (
           <Text
             accessibilityRole="header"
-            style={{
-              fontSize: block.fontSize,
-              fontWeight: block.fontWeight,
-              textAlign: block.align,
-              color: block.textColor ?? elText,
-              lineHeight: Math.round(block.fontSize * block.lineHeight),
-            }}
+            style={[
+              {
+                fontSize: size,
+                fontWeight: block.fontWeight,
+                textAlign: block.align,
+                color: block.textColor ?? openText,
+                lineHeight: Math.round(size * block.lineHeight),
+              },
+              headingFont,
+            ]}
           >
-            {t(block.text)}
+            {marked ? (
+              <>
+                {text.slice(0, from)}
+                <Text style={{ backgroundColor: marker, color: readableOn(marker) }}>{marked}</Text>
+                {text.slice(from + marked.length)}
+              </>
+            ) : text}
           </Text>
         );
+      }
 
       case 'subtext':
         return (
@@ -962,7 +1068,7 @@ function BlockRenderer({
               fontSize: block.fontSize,
               fontWeight: block.fontWeight,
               textAlign: block.align,
-              color: block.textColor ?? layout?.textColor ?? theme.textSecondary,
+              color: block.textColor ?? layout?.textColor ?? openMuted,
               lineHeight: Math.round(block.fontSize * block.lineHeight),
             }}
           >
@@ -1009,13 +1115,19 @@ function BlockRenderer({
               marginHorizontal: block.fullBleed ? -22 : 0,
             }}
           >
-            <NativeMediaView
-              media={block.media}
-              theme={theme}
-              nextImageBaseUrl={nextImageBaseUrl}
-              assetResolver={assetResolver}
-              renderLottie={renderLottie}
-            />
+            <PhoneFrame on={block.frame === 'phone'}>
+              {block.sticker && stickerKind(block.sticker, STICKERS) !== 'none' ? (
+                <Sticker sticker={block.sticker} size={block.stickerSize ?? 200} theme={theme} />
+              ) : (
+                <NativeMediaView
+                  media={block.media}
+                  theme={theme}
+                  nextImageBaseUrl={nextImageBaseUrl}
+                  assetResolver={assetResolver}
+                  renderLottie={renderLottie}
+                />
+              )}
+            </PhoneFrame>
           </View>
         );
       }
@@ -1260,11 +1372,11 @@ function BlockRenderer({
             ) : (
               block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
             )}
-            <Text accessibilityRole="header" style={[styles.title, { color: elText, textAlign: block.align }]}>
+            <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: block.align }, headingFont]}>
               {t(block.title)}
             </Text>
             {block.subtitle && (
-              <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: block.align }]}>
+              <Text style={[styles.subtitle, { color: openMuted, textAlign: block.align }]}>
                 {t(block.subtitle)}
               </Text>
             )}
@@ -1274,31 +1386,32 @@ function BlockRenderer({
 
       case 'quiz_single': {
         const selected = answers[block.answerKey];
+        const display = block.display ?? 'list';
         return (
           <View style={{ gap: 10 }}>
             {block.question ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.question)}</Text>
             ) : null}
             {block.subtitle ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              <Text style={[styles.subtitle, { color: openMuted }]}>
                 {t(block.subtitle)}
               </Text>
             ) : null}
-            <View style={{ gap: 10 }}>
+            <View style={display === 'list' ? { gap: 10 } : styles.tiles}>
               {block.options.map((opt) => {
                 const isSelected = selected === opt.id;
+                const pick = () => {
+                  onSetAnswer(block.answerKey, opt.id);
+                  if (block.autoAdvance) onNext({ [block.answerKey]: opt.id });
+                };
+                if (display !== 'list') return <OptionTile key={opt.id} option={opt} display={display} selected={isSelected} role="radio" theme={theme} look={look} onPress={pick} />;
                 return (
                   <Pressable
                     key={opt.id}
                     accessibilityRole="radio"
                     accessibilityLabel={optionLabel(t(opt.label), opt.subtitle && t(opt.subtitle))}
                     accessibilityState={{ checked: isSelected }}
-                    onPress={() => {
-                      onSetAnswer(block.answerKey, opt.id);
-                      if (block.autoAdvance) {
-                        onNext({ [block.answerKey]: opt.id });
-                      }
-                    }}
+                    onPress={pick}
                     style={[
                       styles.optionCard,
                       {
@@ -1308,7 +1421,7 @@ function BlockRenderer({
                       },
                     ]}
                   >
-                    {opt.emoji && <Text style={styles.optionEmoji}>{opt.emoji}</Text>}
+                    {opt.sticker ? <Sticker sticker={opt.sticker} size={36} theme={theme} /> : opt.emoji && <Text style={styles.optionEmoji}>{opt.emoji}</Text>}
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.optionLabel, { color: elText }]}>
                         {t(opt.label)}
@@ -1338,19 +1451,21 @@ function BlockRenderer({
             : [...selectedList, id];
           onSetAnswer(block.answerKey, next);
         };
+        const display = block.display ?? 'list';
         return (
           <View style={{ gap: 10 }}>
             {block.question ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.question)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.question)}</Text>
             ) : null}
             {block.subtitle ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              <Text style={[styles.subtitle, { color: openMuted }]}>
                 {t(block.subtitle)}
               </Text>
             ) : null}
-            <View style={{ gap: 10 }}>
+            <View style={display === 'list' ? { gap: 10 } : styles.tiles}>
               {block.options.map((opt) => {
                 const isSelected = selectedList.includes(opt.id);
+                if (display !== 'list') return <OptionTile key={opt.id} option={opt} display={display} selected={isSelected} role="checkbox" theme={theme} look={look} onPress={() => toggle(opt.id)} />;
                 return (
                   <Pressable
                     key={opt.id}
@@ -1367,7 +1482,7 @@ function BlockRenderer({
                       },
                     ]}
                   >
-                    {opt.emoji && <Text style={styles.optionEmoji}>{opt.emoji}</Text>}
+                    {opt.sticker ? <Sticker sticker={opt.sticker} size={36} theme={theme} /> : opt.emoji && <Text style={styles.optionEmoji}>{opt.emoji}</Text>}
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.optionLabel, { color: elText }]}>
                         {t(opt.label)}
@@ -1393,14 +1508,24 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.label ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.label)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.label)}</Text>
             ) : null}
             {block.subtitle ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              <Text style={[styles.subtitle, { color: openMuted }]}>
                 {t(block.subtitle)}
               </Text>
             ) : null}
-            <TextInput
+            {block.picker ? (
+              <NumberPicker
+                picker={block.picker}
+                answer={answers[block.answerKey]}
+                theme={theme}
+                label={block.label ? t(block.label) : block.placeholder}
+                colors={{ text: openText, muted: openMuted, accent: markColor, track: ink ? faint(ink) : cardSurface }}
+                onMove={(value) => onSetAnswer(block.answerKey, value, true)}
+                onSettle={(value) => onSetAnswer(block.answerKey, value)}
+              />
+            ) : <TextInput
               accessibilityLabel={block.label ? t(block.label) : block.placeholder}
               value={
                 typeof answers[block.answerKey] === 'string'
@@ -1419,11 +1544,24 @@ function BlockRenderer({
                   borderRadius: layout?.cornerRadius ?? theme.radius,
                 },
               ]}
-            />
+            />}
           </View>
         );
 
       case 'social_proof':
+        if (block.display && block.display !== 'list') {
+          return (
+            <View style={{ gap: 18 }}>
+              <View accessible accessibilityLabel={`${block.rating.toFixed(1)} of 5 stars, ${block.ratingCountLabel}`} style={{ alignItems: 'center', gap: 2 }}>
+                <Text style={[styles.bigRating, { color: openText }, headingFont]}>{block.rating.toFixed(1)}</Text>
+                <Text style={{ color: markColor, fontSize: 22, letterSpacing: 3 }}>{'★'.repeat(Math.round(block.rating))}</Text>
+                <Text style={{ color: openMuted, fontSize: 14, fontWeight: '600', marginTop: 4 }}>{block.ratingCountLabel}</Text>
+              </View>
+              {block.headline ? <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, headingFont]}>{t(block.headline)}</Text> : null}
+              <ReviewCards items={block.testimonials} layout={block.display} look={look} dots={openText} stars={elAccent} />
+            </View>
+          );
+        }
         return (
           <View style={{ gap: 12 }}>
             <Text style={[styles.ratingText, { color: elAccent }]}>
@@ -1431,7 +1569,7 @@ function BlockRenderer({
               {block.ratingCountLabel}
             </Text>
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
             ) : null}
             {block.testimonials.map((item, idx) => (
               <View
@@ -1468,6 +1606,10 @@ function BlockRenderer({
               textPrimary: elText,
               accent: elAccent,
             }}
+            openText={openText}
+            openMuted={openMuted}
+            markColor={markColor}
+            trackColor={ink ? faint(ink) : cardSurface}
             t={t}
             onComplete={() => onNext()}
           />
@@ -1488,12 +1630,12 @@ function BlockRenderer({
               block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
             )}
             {block.title ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText, textAlign: 'center' }]}>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, headingFont]}>
                 {t(block.title)}
               </Text>
             ) : null}
             {block.description ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: 'center' }]}>
+              <Text style={[styles.subtitle, { color: openMuted, textAlign: 'center' }]}>
                 {t(block.description)}
               </Text>
             ) : null}
@@ -1510,7 +1652,7 @@ function BlockRenderer({
               </Text>
             </Pressable>
             <Pressable accessibilityRole="button" hitSlop={HIT_SLOP} onPress={() => onNext()} style={{ paddingVertical: 8 }}>
-              <Text style={{ color: theme.textSecondary, fontSize: 15 }}>{t(block.skipLabel)}</Text>
+              <Text style={{ color: openMuted, fontSize: 15 }}>{t(block.skipLabel)}</Text>
             </Pressable>
           </View>
         );
@@ -1519,14 +1661,16 @@ function BlockRenderer({
         return (
           <View style={{ gap: 12 }}>
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
             ) : null}
             {block.subtitle ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              <Text style={[styles.subtitle, { color: openMuted }]}>
                 {t(block.subtitle)}
               </Text>
             ) : null}
-            <View style={{ gap: 10 }}>
+            {block.display && block.display !== 'list' ? (
+              <FeatureCards items={block.items} layout={block.display} look={look} dots={openText} />
+            ) : <View style={{ gap: 10 }}>
               {block.items.map((item) => (
                 <View
                   key={item.id}
@@ -1539,7 +1683,7 @@ function BlockRenderer({
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: 20, color: elAccent }}>{item.icon}</Text>
+                  {item.sticker ? <Sticker sticker={item.sticker} size={44} theme={theme} /> : <Text style={{ fontSize: 20, color: elAccent }}>{item.icon}</Text>}
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.optionLabel, { color: elText }]}>
                       {t(item.title)}
@@ -1552,7 +1696,7 @@ function BlockRenderer({
                   </View>
                 </View>
               ))}
-            </View>
+            </View>}
           </View>
         );
 
@@ -1576,12 +1720,12 @@ function BlockRenderer({
               </View>
             )}
             {block.title ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText, textAlign: 'center' }]}>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, headingFont]}>
                 {t(block.title)}
               </Text>
             ) : null}
             {block.description ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: 'center' }]}>
+              <Text style={[styles.subtitle, { color: openMuted, textAlign: 'center' }]}>
                 {t(block.description)}
               </Text>
             ) : null}
@@ -1592,7 +1736,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 12 }}>
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
             ) : null}
             <View style={{ gap: 8 }}>
               {block.rows.map((row) => (
@@ -1648,7 +1792,7 @@ function BlockRenderer({
               </View>
             )}
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: elText }]}>{t(block.headline)}</Text>
+              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
             ) : null}
             <View style={{ gap: 10 }}>
               {block.timeline.map((step) => (
@@ -1824,11 +1968,19 @@ function AnimatedElementWrapper({
 function LoaderBlockView({
   block,
   theme,
+  openText,
+  openMuted,
+  markColor,
+  trackColor,
   t,
   onComplete,
 }: {
   block: Extract<Block, { type: 'loader' }>;
   theme: Theme;
+  openText: string;
+  openMuted: string;
+  markColor: string;
+  trackColor: string;
   t: (s: string) => string;
   onComplete: () => void;
 }) {
@@ -1850,10 +2002,12 @@ function LoaderBlockView({
     };
   }, [block.id]);
 
+  if (block.display === 'percent') return <PercentLoader block={block} theme={theme} openText={openText} openMuted={openMuted} markColor={markColor} trackColor={trackColor} t={t} step={stepIndex} />;
+
   return (
     <View style={{ gap: 14 }}>
       {block.title ? (
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary, textAlign: 'center' }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, fontOf(theme.font)]}>
           {t(block.title)}
         </Text>
       ) : null}
@@ -1880,6 +2034,40 @@ function LoaderBlockView({
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/** Counts up to 100 in big numbers. Slows down near the end, like something that's really being worked out. */
+function PercentLoader({ block, theme, openText, openMuted, markColor, trackColor, t, step }: {
+  block: Extract<Block, { type: 'loader' }>;
+  theme: Theme;
+  openText: string;
+  openMuted: string;
+  markColor: string;
+  trackColor: string;
+  t: (s: string) => string;
+  step: number;
+}) {
+  const [percent, setPercent] = useState(0);
+  useEffect(() => {
+    const from = Date.now();
+    const timer = setInterval(() => {
+      const done = Math.min(1, (Date.now() - from) / (block.durationMs * 0.94));
+      setPercent(Math.round((1 - (1 - done) ** 1.7) * 100));
+      if (done === 1) clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [block.id]);
+  const current = block.steps[Math.min(step, block.steps.length - 1)]!;
+  return (
+    <View style={{ gap: 18, alignItems: 'center' }}>
+      <Text accessibilityLabel={`${percent}%`} allowFontScaling={false} style={[styles.percent, { color: openText }, fontOf(theme.font)]}>{percent}%</Text>
+      <View style={[styles.percentTrack, { backgroundColor: trackColor }]}>
+        <View style={{ width: `${percent}%`, height: '100%', borderRadius: 7, backgroundColor: markColor }} />
+      </View>
+      {block.title ? <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, fontOf(theme.font)]}>{t(block.title)}</Text> : null}
+      <Text style={[styles.subtitle, { color: openMuted, textAlign: 'center' }]}>{t(current)}</Text>
     </View>
   );
 }
@@ -1944,6 +2132,17 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
   },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tileSlot: { flexBasis: '47%', flexGrow: 1 },
+  tile: { minHeight: 176, padding: 14, gap: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tileCheck: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 16, borderWidth: 2 },
+  phone: { padding: 8, borderRadius: 38, backgroundColor: '#15161A', borderWidth: 1.5, borderColor: '#3A3C44' },
+  phoneScreen: { borderRadius: 30, overflow: 'hidden', minWidth: 200, minHeight: 390, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  phoneIsland: { position: 'absolute', top: 18, alignSelf: 'center', width: 62, height: 18, borderRadius: 9, backgroundColor: '#15161A' },
+  percent: { fontSize: 104, lineHeight: 116, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  percentTrack: { width: '100%', height: 14, borderRadius: 7, overflow: 'hidden' },
+  bigRating: { fontSize: 68, lineHeight: 76, fontWeight: '800' },
   ratingText: { fontSize: 14, fontWeight: '700' },
   testimonialCard: { padding: 16, borderWidth: 1, gap: 8 },
   quoteText: { fontSize: 15, lineHeight: 22 },

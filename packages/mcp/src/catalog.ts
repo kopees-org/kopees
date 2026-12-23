@@ -259,21 +259,21 @@ export const ELEMENT_CATALOG_LIST: Array<{
   category: string;
   description: string;
 }> = [
-  { kind: 'heading', title: 'Heading / Title', category: 'Typography & Layout', description: 'Movable title with fontSize, fontWeight, align, textColor, lineHeight.' },
+  { kind: 'heading', title: 'Heading / Title', category: 'Typography & Layout', description: 'Movable title with fontSize, fontWeight, align, textColor, lineHeight. displaySize (16-96) makes poster-sized words; highlight marks some of the words with highlightColor.' },
   { kind: 'subtext', title: 'Subtext / Body Copy', category: 'Typography & Layout', description: 'Supporting paragraph with {{answers.key}} interpolation. For a quiz answer, {{answers.key.label}} shows the words of the option instead of its id.' },
   { kind: 'badge', title: 'Eyebrow Badge', category: 'Typography & Layout', description: 'Compact pill tag with custom textColor & bgColor.' },
   { kind: 'spacer', title: 'Spacer / Divider', category: 'Typography & Layout', description: 'Vertical spacing gap or optional hairline divider.' },
-  { kind: 'media', title: 'Visual Media', category: 'Visual Media & Actions', description: '3D icon, vector illustration, emoji, cached URL, device asset, or Lottie.' },
+  { kind: 'media', title: 'Visual Media', category: 'Visual Media & Actions', description: '3D icon, vector illustration, emoji, cached URL, device asset, or Lottie. sticker (with stickerSize) shows a drawn sticker instead; frame "phone" puts it on a drawn phone.' },
   { kind: 'icon', title: 'Icon / Icon Button', category: 'Visual Media & Actions', description: 'Crisp vector icon button for Header, Page, or Footer with theme toggle, skip, next, back, permission, or URL action.' },
   { kind: 'switch', title: 'Toggle Switch', category: 'Visual Media & Actions', description: 'Native iOS/Android toggle switch for Dark/Light Mode switching, preference capture, or permission opt-in.' },
   { kind: 'button', title: 'Button', category: 'Visual Media & Actions', description: 'Primary, secondary, or ghost button with next, back, skip, complete, toggle_theme, permission, or URL action.' },
-  { kind: 'quiz_single', title: 'Single-Choice Options', category: 'Interactive & Conversion', description: 'Radio option cards saved to answers for conditional branching.' },
-  { kind: 'quiz_multi', title: 'Multi-Select Options', category: 'Interactive & Conversion', description: 'Checkbox option cards with minSelect and maxSelect.' },
-  { kind: 'text_input', title: 'Text Input Field', category: 'Interactive & Conversion', description: 'Text capture stored under answerKey.' },
-  { kind: 'feature_list', title: 'Feature Checklist', category: 'Interactive & Conversion', description: 'Structured benefit rows with icon, title, description.' },
-  { kind: 'social_proof', title: 'Ratings & Testimonials', category: 'Interactive & Conversion', description: 'App rating summary and member quotes.' },
+  { kind: 'quiz_single', title: 'Single-Choice Options', category: 'Interactive & Conversion', description: 'Radio option cards saved to answers for conditional branching. display: list, tiles (big stickers) or chips.' },
+  { kind: 'quiz_multi', title: 'Multi-Select Options', category: 'Interactive & Conversion', description: 'Checkbox option cards with minSelect and maxSelect. display: list, tiles or chips.' },
+  { kind: 'text_input', title: 'Text Input Field', category: 'Interactive & Conversion', description: 'Text capture stored under answerKey. picker asks for a number instead, such as height or weight: {style: ruler|tall_ruler|slider, min, max, step, initial, unit, altUnit: none|ft_in|lb, stickers, minLabel, maxLabel}.' },
+  { kind: 'feature_list', title: 'Feature Checklist', category: 'Interactive & Conversion', description: 'Benefits with icon or sticker, title, description, color. display: list, grid, carousel, marquee (drifts sideways) or columns (drifts up).' },
+  { kind: 'social_proof', title: 'Ratings & Testimonials', category: 'Interactive & Conversion', description: 'App rating summary and member quotes. display: list, carousel, marquee or columns. Never invent quotes or ratings: set sample true for placeholders, which blocks publishing until real ones replace them.' },
   { kind: 'comparison', title: 'Before / After Card', category: 'Interactive & Conversion', description: 'Side-by-side comparison table rows.' },
-  { kind: 'loader', title: 'Progress Checklist Loader', category: 'Interactive & Conversion', description: 'Timed animated step checklist with autoAdvance.' },
+  { kind: 'loader', title: 'Progress Checklist Loader', category: 'Interactive & Conversion', description: 'Timed animated step checklist with autoAdvance. display: steps, or percent to count up to 100.' },
   { kind: 'permission', title: 'Native OS Permission', category: 'Interactive & Conversion', description: 'Allow / Skip prompt for push, att, or location.' },
 ];
 

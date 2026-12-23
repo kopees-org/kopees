@@ -1240,3 +1240,16 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found while testing:** the iPhone keyboard covered Continue on text questions. `<OnboardingFlow>` now keeps the button above it.
 - **Tests:** every template is valid, readable (contrast of 4.5 or more in both looks), ends for every answer, reaches every screen, and only repeats answers it asked for, with a fallback.
 
+### Iteration 84: templates that don't look alike (Phase 5)
+
+- **Why:** the maintainer's review of the first ten was a no. They felt like one template in different colors, all on the same kind of gradient.
+- **New pieces, all optional fields, so older SDKs ignore them:**
+  - `screen.decor`: nine background patterns, and stickers that float, fall, rise or can be dragged. `screen.inkColor` is the text color for a painted screen.
+  - 64 stickers drawn from simple shapes in core. Studio draws them as SVG and phones as plain views, so there's still no native module.
+  - Headings at poster size with marked words, and `theme.font` (rounded, serif, condensed, mono).
+  - `display` on quizzes (tiles, chips), features and reviews (grid, carousel, drifting sideways or up) and the loader (a percentage).
+  - `text_input.picker`: a ruler, a tall ruler or a slider, with feet and pounds. The answer is a number.
+- **Templates:** all ten are redesigned, each with its own colors, lettering, patterns and questions.
+- **Sample reviews:** eight templates have a review screen. Its quotes are marked `sample`, and `validateFlowGraph` refuses to publish such a flow. Studio explains it next to the quotes.
+- **Reduced motion:** stickers stand still, and drifting cards become a row to swipe or a grid.
+- **Limits:** a sticker is up to about 20 views, so keep a screen to a dozen. Not checked on Android or a low-end phone.

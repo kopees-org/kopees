@@ -47,7 +47,11 @@ describe('flow templates', () => {
   describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { flow }) => {
     it('is valid and connected, in light and dark', () => {
       expect(FlowSchema.safeParse(flow).success).toBe(true);
-      expect(validateFlowGraph(flow)).toEqual([]);
+      // Sample reviews are the one thing to replace before a template can go live.
+      const problems = validateFlowGraph(flow);
+      expect(problems.filter((p) => p.code !== 'sample_reviews')).toEqual([]);
+      const reviews = flow.screens.flatMap((s) => s.blocks).filter((b) => b.type === 'social_proof');
+      expect(problems.length).toBe(reviews.length);
       for (const mode of ['light', 'dark'] as const) expect(inferThemeMode(resolveFlowForMode(flow, mode).theme)).toBe(mode);
     });
 
@@ -61,6 +65,16 @@ describe('flow templates', () => {
           }
         }
         expect(contrast(theme.primaryText, theme.primary), 'button').toBeGreaterThanOrEqual(4.5);
+      }
+      for (const mode of ['light', 'dark'] as const) {
+        for (const screen of resolveFlowForMode(flow, mode).screens) {
+          const at = `${screen.id} in ${mode}`;
+          const fill = screen.backgroundFill;
+          if (fill?.kind === 'solid') {
+            const unders = [fill.color, ...(screen.decor?.pattern && screen.decor.pattern !== 'none' ? [screen.decor.patternColor ?? fill.color] : [])];
+            for (const under of unders) expect(contrast(screen.inkColor!, under), `${at}: ${screen.inkColor} on ${under}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
       }
     });
 
@@ -84,8 +98,19 @@ describe('flow templates', () => {
 
     it('needs no hosted files, and has no paywall or invented proof', () => {
       const json = JSON.stringify(flow);
-      expect(json).not.toMatch(/https?:|image_url|lottie|social_proof|paywall|free trial|subscri/i);
-      expect(json).not.toMatch(/\d+(\.\d+)?\s?[%x×]|\d[\d,]*\+|\d+(,\d{3})+|rated|reviews/i);
+      expect(json).not.toMatch(/https?:|image_url|lottie|paywall|free trial|subscri/i);
+      expect(json).not.toMatch(/\d+(\.\d+)?\s?[%x×]|\d[\d,]*\+|\d+(,\d{3})+/i);
+      for (const block of flow.screens.flatMap((s) => s.blocks)) {
+        if (block.type !== 'social_proof') continue;
+        expect(block.sample).toBe(true);
+        for (const t of block.testimonials) expect(t.author).toMatch(/^Sample: /);
+      }
+    });
+
+    it('has moving stickers or slides, and more than one background', () => {
+      expect(flow.screens.some((s) => s.decor && s.decor.items.length > 2)).toBe(true);
+      expect(flow.screens.flatMap((s) => s.blocks).some((b) => (b.type === 'feature_list' || b.type === 'social_proof') && ['carousel', 'marquee', 'columns'].includes(b.display ?? 'list'))).toBe(true);
+      expect(new Set(flow.screens.map((s) => (s.backgroundFill?.kind === 'solid' ? s.backgroundFill.color : 'theme'))).size).toBeGreaterThanOrEqual(3);
     });
   });
 });

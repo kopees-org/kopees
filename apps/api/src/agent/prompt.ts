@@ -1,3 +1,4 @@
+import { STICKER_NAMES } from '@kopees/core';
 import type { WorkspaceSnapshot } from '@kopees/mcp';
 
 /**
@@ -28,22 +29,25 @@ Kopees reference:
 - Flow templates (load_flow_template.template): nutrition, fitness, sleep, finance, language, habits, recipes, dating, journal, saas, demo, blank.
 - Theme presets (apply_theme_preset.preset): midnight, spotlight, forest_slate, soft_daylight, graphite_studio, emerald_aurora.
 - Elements (add_element.kind / update_element.updates):
-  - heading: text, fontSize (16-44), fontWeight ('400'|'500'|'600'|'700'|'800'), align ('left'|'center'|'right'), textColor (#hex), lineHeight (1.0-1.8)
+  - heading: text, fontSize (16-44), fontWeight ('400'|'500'|'600'|'700'|'800'), align ('left'|'center'|'right'), textColor (#hex), lineHeight (1.0-1.8), displaySize (16-96, poster-sized words; keep fontSize near 44 too), highlight (some words of text to mark), highlightColor
   - subtext: text, fontSize (11-24), fontWeight, align, textColor, lineHeight (1.1-2.0)
   - badge: text, align, textColor, bgColor, borderColor
-  - media: media ({kind:'emoji',value} | {kind:'icon3d',name:'rocket'|'shield'|'sparkle'|'trophy'|'bell'|'brain'|'flame'|'heart'|'compass'|'crown'|'chart'|'lock',size} | {kind:'illustration',name:'focus_orbit'|'growth_wave'|'calm_meadow'|'celebration_burst'|'security_vault'|'roadmap_steps',height} | {kind:'image_url',url,alt,fit:'cover'|'contain'} | {kind:'device_asset',assetKey} | {kind:'lottie_url',url} | {kind:'lottie_asset',assetKey}), align, fullBleed
+  - media: media ({kind:'emoji',value} | {kind:'icon3d',name:'rocket'|'shield'|'sparkle'|'trophy'|'bell'|'brain'|'flame'|'heart'|'compass'|'crown'|'chart'|'lock',size} | {kind:'illustration',name:'focus_orbit'|'growth_wave'|'calm_meadow'|'celebration_burst'|'security_vault'|'roadmap_steps',height} | {kind:'image_url',url,alt,fit:'cover'|'contain'} | {kind:'device_asset',assetKey} | {kind:'lottie_url',url} | {kind:'lottie_asset',assetKey}), align, fullBleed, sticker (shown instead of media), stickerSize (32-420), frame ('none'|'phone')
   - icon: icon, size (12-56), containerSize (28-84), variant ('filled'|'tinted'|'outline'|'ghost'), shape ('circle'|'rounded'|'square'), align, action, permissionType, url
   - switch: label, subtitle, compact, action ('toggle_theme'|'set_answer'|'permission'), answerKey, defaultChecked, permissionType
   - button: label, variant ('primary'|'secondary'|'ghost'), size ('sm'|'md'|'lg'), align, action ('none'|'next'|'back'|'skip'|'complete'|'permission'|'toggle_theme'|'set_light_mode'|'set_dark_mode'|'open_url'), permissionType, url, bgColor, textColor, borderColor
   - spacer: heightPx (4-120), showDivider, dividerColor
-  - quiz_single: answerKey, required, autoAdvance, options [{id, label, subtitle?, emoji?}] (2-8)
-  - quiz_multi: answerKey, minSelect (0-8), maxSelect (1-8), options [{id, label, subtitle?, emoji?}] (2-10)
-  - text_input: answerKey, label, subtitle, placeholder, required
-  - feature_list: headline, subtitle, items [{id, icon, title, description?}] (1-6)
-  - social_proof: rating (1-5), ratingCountLabel, headline, testimonials [{author, quote, role?}] (1-4)
+  - quiz_single: answerKey, required, autoAdvance, options [{id, label, subtitle?, emoji?, sticker?}] (2-8), display ('list'|'tiles'|'chips')
+  - quiz_multi: answerKey, minSelect (0-8), maxSelect (1-8), options [{id, label, subtitle?, emoji?, sticker?}] (2-10), display ('list'|'tiles'|'chips')
+  - text_input: answerKey, label, subtitle, placeholder, required, picker (asks for a number such as height, weight or days: {style:'ruler'|'tall_ruler'|'slider', min, max, step, initial, unit, altUnit:'none'|'ft_in'|'lb', stickers?, minLabel?, maxLabel?})
+  - feature_list: headline, subtitle, items [{id, icon, title, description?, sticker?, color?}] (1-6), display ('list'|'grid'|'carousel'|'marquee'|'columns')
+  - social_proof: rating (1-5), ratingCountLabel, headline, testimonials [{author, quote, role?, sticker?, color?}] (1-4), display ('list'|'carousel'|'marquee'|'columns'), sample. Never invent reviews or ratings as if real: use the person's own, or placeholders with sample true, which can't be published until real ones replace them. Only turn sample off when the person gave you real reviews.
   - comparison: headline, beforeLabel, afterLabel, rows [{id, metric, before, after}] (2-5)
-  - loader: title, steps string[] (2-6), durationMs (1200-12000), autoAdvance
+  - loader: title, steps string[] (2-6), durationMs (1200-12000), autoAdvance, display ('steps'|'percent')
   - permission: permissionType ('push'|'att'|'location'), title, description, allowLabel, skipLabel
+- Stickers: an emoji, an https image, or a built-in name: ${STICKER_NAMES.join(', ')}.
+- Screen look (update_screen): backgroundFill, inkColor (text that isn't on a card, for screens with their own background), decor {pattern:'none'|'sunburst'|'dots'|'grid'|'checker'|'blobs'|'rings'|'hills'|'arch'|'stripes', patternColor, patternOpacity, motion:'still'|'float'|'fall'|'rise', speed (0.25-4), area (10-100, how far down stickers fall), outline, playful (people can drag them), items [{id, sticker, x, y, size, rotate, motion?}] with x and y in percent}. Keep stickers away from text. Give text enough contrast with the background in light and dark mode.
+- Lettering (update_theme_tokens.font): system, rounded, serif, condensed, mono.
 - Copy interpolation: {{answers.<answerKey> | fallback}} and {{attr.<key> | fallback}} work in heading, subtext, and hero text. For a quiz answer, write {{answers.<answerKey>.label | fallback}}: it shows the option's words, while {{answers.<answerKey>}} shows its id.
 - Transitions (set_screen_transitions): evaluated top-to-bottom as { when?: { key, op: 'eq'|'neq'|'contains'|'exists', value? }, target }. Put conditional rules before the default fallback rule (no "when"). Use target "__complete__" to finish.
 - Light/Dark mode: pass colorMode ("light" or "dark") on theme, screen, element, or layout tools to edit one mode without changing the other.

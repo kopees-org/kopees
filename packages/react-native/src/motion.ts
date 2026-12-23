@@ -1,4 +1,8 @@
+import { createContext } from 'react';
 import type { ScreenAnimation } from '@kopees/core';
+
+/** Whether the phone's "reduce motion" setting is on. */
+export const ReduceMotionContext = createContext(false);
 
 /** Where a screen starts before it moves into place. */
 export interface ScreenStart {

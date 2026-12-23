@@ -51,8 +51,10 @@ export function darkerAccent(accent: string): string {
 
 /** Only shapes that plain React Native views can draw, so the SDK needs no SVG library. */
 export type IllustrationShape = { opacity?: number } & (
-  | { kind: 'oval'; cx: number; cy: number; rx: number; ry: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
-  | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number; rotate?: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
+  | { kind: 'oval'; cx: number; cy: number; rx: number; ry: number; rotate?: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
+  | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number | [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number]; rotate?: number; fill?: ShapeColor; stroke?: ShapeColor; strokeWidth?: number }
+  /** Its tip is at `x`, `y`. It points up, before it's turned around its tip. */
+  | { kind: 'triangle'; x: number; y: number; length: number; base: number; rotate?: number; fill: ShapeColor }
   | { kind: 'line'; points: Array<[number, number]>; color: ShapeColor; width: number }
 );
 

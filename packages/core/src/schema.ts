@@ -41,6 +41,16 @@ export const BackgroundFillSchema = z.discriminatedUnion('kind', [
 
 export type BackgroundFill = z.infer<typeof BackgroundFillSchema>;
 
+/**
+ * A sticker: the name of a built-in one (see `STICKERS`), an emoji, or a picture's https address.
+ * A plain string, so an SDK that doesn't know a newer name yet skips it instead of refusing the flow.
+ */
+export const StickerSchema = z.string().min(1).max(600);
+
+/** The letters used for headings, buttons and big numbers. All of them come with the phone. */
+export const FontStyleSchema = z.enum(['system', 'rounded', 'serif', 'condensed', 'mono']);
+export type FontStyle = z.infer<typeof FontStyleSchema>;
+
 export const EffectKindSchema = z.enum([
   'none',
   'drop_shadow',
@@ -67,6 +77,7 @@ export const ThemeSchema = z.object({
   accent: HexColorSchema.default('#4CAF73'),
   radius: z.number().min(0).max(32).default(14),
   cardEffect: EffectKindSchema.default('none'),
+  font: FontStyleSchema.optional(),
 });
 
 export type Theme = z.infer<typeof ThemeSchema>;
@@ -366,6 +377,11 @@ export const HeadingBlockSchema = z.object({
   slot: BlockSlotSchema.optional(),
   text: z.string().min(1).max(180),
   fontSize: z.number().min(16).max(44).default(26),
+  /** Used instead of `fontSize` when set. Older SDKs only know `fontSize`, so keep both close. */
+  displaySize: z.number().min(16).max(96).optional(),
+  /** Words of `text` to mark, with `highlightColor` behind them. */
+  highlight: z.string().max(80).optional(),
+  highlightColor: HexColorSchema.optional(),
   fontWeight: FontWeightSchema.default('700'),
   align: z.enum(['left', 'center', 'right']).default('left'),
   textColor: HexColorSchema.optional(),
@@ -374,6 +390,9 @@ export const HeadingBlockSchema = z.object({
   modes: modePair({
     text: z.string().min(1).max(180).optional(),
     fontSize: z.number().min(16).max(44).optional(),
+    displaySize: z.number().min(16).max(96).nullable().optional(),
+    highlight: z.string().max(80).nullable().optional(),
+    highlightColor: HexColorSchema.nullable().optional(),
     fontWeight: FontWeightSchema.optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
     textColor: HexColorSchema.nullable().optional(),
@@ -431,11 +450,19 @@ export const MediaBlockSchema = z.object({
   media: VisualMediaSchema,
   align: z.enum(['left', 'center', 'right']).default('center'),
   fullBleed: z.boolean().optional(),
+  /** Shown instead of `media`, which older SDKs show. */
+  sticker: StickerSchema.optional(),
+  stickerSize: z.number().min(32).max(420).optional(),
+  /** Puts the picture on the screen of a drawn phone. */
+  frame: z.enum(['none', 'phone']).optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     media: VisualMediaSchema.optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
     fullBleed: z.boolean().nullable().optional(),
+    sticker: StickerSchema.nullable().optional(),
+    stickerSize: z.number().min(32).max(420).optional(),
+    frame: z.enum(['none', 'phone']).optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -572,7 +599,13 @@ export const QuizOptionSchema = z.object({
   subtitle: z.string().max(180).optional(),
   emoji: z.string().max(8).optional(),
   media: VisualMediaSchema.optional(),
+  /** Shown instead of the emoji. */
+  sticker: StickerSchema.optional(),
 });
+
+/** `tiles` is a grid of big pictures, `chips` are small pills that wrap. */
+export const QuizDisplaySchema = z.enum(['list', 'tiles', 'chips']);
+export type QuizDisplay = z.infer<typeof QuizDisplaySchema>;
 
 export const HeroBlockSchema = z.object({
   id: z.string().min(1),
@@ -608,6 +641,7 @@ export const QuizSingleBlockSchema = z.object({
   required: z.boolean().default(true),
   autoAdvance: z.boolean().default(false),
   options: z.array(QuizOptionSchema).min(2).max(8),
+  display: QuizDisplaySchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     question: z.string().max(160).nullable().optional(),
@@ -615,6 +649,7 @@ export const QuizSingleBlockSchema = z.object({
     required: z.boolean().optional(),
     autoAdvance: z.boolean().optional(),
     options: z.array(QuizOptionSchema).min(2).max(8).optional(),
+    display: QuizDisplaySchema.optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -629,6 +664,7 @@ export const QuizMultiBlockSchema = z.object({
   minSelect: z.number().int().min(0).max(8).default(1),
   maxSelect: z.number().int().min(1).max(8).optional(),
   options: z.array(QuizOptionSchema).min(2).max(10),
+  display: QuizDisplaySchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     question: z.string().max(160).nullable().optional(),
@@ -636,9 +672,28 @@ export const QuizMultiBlockSchema = z.object({
     minSelect: z.number().int().min(0).max(8).optional(),
     maxSelect: z.number().int().min(1).max(8).nullable().optional(),
     options: z.array(QuizOptionSchema).min(2).max(10).optional(),
+    display: QuizDisplaySchema.optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
+
+/** Asks for a number with something to drag instead of a keyboard. The answer is a number, in `unit`. */
+export const NumberPickerSchema = z.object({
+  /** `ruler` slides sideways, `tall_ruler` up and down, `slider` is a knob on a line. */
+  style: z.enum(['ruler', 'tall_ruler', 'slider']).default('ruler'),
+  min: z.number().min(-10000).max(100000).default(0),
+  max: z.number().min(-10000).max(100000).default(100),
+  step: z.number().min(0.1).max(10000).default(1),
+  initial: z.number().min(-10000).max(100000).default(50),
+  unit: z.string().max(12).default(''),
+  /** A second unit people can switch to: feet and inches for cm, pounds for kg. The answer stays in `unit`. */
+  altUnit: z.enum(['none', 'ft_in', 'lb']).default('none'),
+  /** A slider shows one of these, from low to high. A tall ruler shows the first, growing with the number. */
+  stickers: z.array(StickerSchema).max(8).optional(),
+  minLabel: z.string().max(40).optional(),
+  maxLabel: z.string().max(40).optional(),
+});
+export type NumberPicker = z.infer<typeof NumberPickerSchema>;
 
 export const TextInputBlockSchema = z.object({
   id: z.string().min(1),
@@ -649,12 +704,15 @@ export const TextInputBlockSchema = z.object({
   subtitle: z.string().max(220).optional(),
   placeholder: z.string().max(120).default('Type here…'),
   required: z.boolean().default(false),
+  /** Asks for a number instead of text. Older SDKs show the text field. */
+  picker: NumberPickerSchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     label: z.string().max(120).nullable().optional(),
     subtitle: z.string().max(220).nullable().optional(),
     placeholder: z.string().max(120).optional(),
     required: z.boolean().optional(),
+    picker: NumberPickerSchema.nullable().optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -663,7 +721,18 @@ const TestimonialItemSchema = z.object({
   author: z.string().min(1).max(64),
   quote: z.string().min(1).max(240),
   role: z.string().max(64).optional(),
+  sticker: StickerSchema.optional(),
+  color: HexColorSchema.optional(),
 });
+
+/**
+ * How a set of cards is laid out. `marquee` drifts sideways and `columns` drifts up, both without
+ * end. `carousel` is swiped one card at a time.
+ */
+export const ReviewDisplaySchema = z.enum(['list', 'carousel', 'marquee', 'columns']);
+export type ReviewDisplay = z.infer<typeof ReviewDisplaySchema>;
+export const FeatureDisplaySchema = z.enum(['list', 'grid', 'carousel', 'marquee', 'columns']);
+export type FeatureDisplay = z.infer<typeof FeatureDisplaySchema>;
 
 export const SocialProofBlockSchema = z.object({
   id: z.string().min(1),
@@ -673,12 +742,16 @@ export const SocialProofBlockSchema = z.object({
   ratingCountLabel: z.string().max(64).default('12,400+ reviews'),
   headline: z.string().max(140).optional(),
   testimonials: z.array(TestimonialItemSchema).min(1).max(4),
+  display: ReviewDisplaySchema.optional(),
+  /** The rating and quotes are made-up examples. A flow with samples can't be published. */
+  sample: z.boolean().optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     rating: z.number().min(1).max(5).optional(),
     ratingCountLabel: z.string().max(64).optional(),
     headline: z.string().max(140).nullable().optional(),
     testimonials: z.array(TestimonialItemSchema).min(1).max(4).optional(),
+    display: ReviewDisplaySchema.optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -692,6 +765,8 @@ export const LoaderBlockSchema = z.object({
   steps: z.array(z.string().min(1).max(120)).min(2).max(6),
   durationMs: z.number().int().min(1200).max(12000).default(3200),
   autoAdvance: z.boolean().default(true),
+  /** `percent` counts up to 100 in big numbers above the steps. */
+  display: z.enum(['steps', 'percent']).optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     title: z.string().max(120).nullable().optional(),
@@ -699,6 +774,7 @@ export const LoaderBlockSchema = z.object({
     steps: z.array(z.string().min(1).max(120)).min(2).max(6).optional(),
     durationMs: z.number().int().min(1200).max(12000).optional(),
     autoAdvance: z.boolean().optional(),
+    display: z.enum(['steps', 'percent']).optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -732,6 +808,10 @@ const FeatureItemSchema = z.object({
   icon: z.string().max(8).default('✦'),
   title: z.string().min(1).max(80),
   description: z.string().max(160).optional(),
+  /** Shown instead of the icon. */
+  sticker: StickerSchema.optional(),
+  /** The card's own color. Its text turns dark or light to stay readable. */
+  color: HexColorSchema.optional(),
 });
 
 export const FeatureListBlockSchema = z.object({
@@ -741,11 +821,13 @@ export const FeatureListBlockSchema = z.object({
   headline: z.string().max(140).optional(),
   subtitle: z.string().max(240).optional(),
   items: z.array(FeatureItemSchema).min(1).max(6),
+  display: FeatureDisplaySchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     headline: z.string().max(140).nullable().optional(),
     subtitle: z.string().max(240).nullable().optional(),
     items: z.array(FeatureItemSchema).min(1).max(6).optional(),
+    display: FeatureDisplaySchema.optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -913,6 +995,43 @@ export const ScreenBackgroundMediaSchema = z.object({
 
 export type ScreenBackgroundMedia = z.infer<typeof ScreenBackgroundMediaSchema>;
 
+export const DecorItemSchema = z.object({
+  id: z.string().min(1).max(64),
+  sticker: StickerSchema,
+  /** Where its middle is, in percent of the screen's width and height. */
+  x: z.number().min(-20).max(120).default(50),
+  y: z.number().min(-20).max(120).default(50),
+  size: z.number().min(12).max(480).default(72),
+  rotate: z.number().min(-180).max(180).default(0),
+  opacity: z.number().min(0).max(100).default(100),
+  /** Its own way to move, such as a bowl that stays while the food falls. */
+  motion: z.enum(['still', 'float', 'fall', 'rise']).optional(),
+});
+export type DecorItem = z.infer<typeof DecorItemSchema>;
+
+export const DecorPatternSchema = z.enum(['none', 'sunburst', 'dots', 'grid', 'checker', 'blobs', 'rings', 'hills', 'arch', 'stripes']);
+export type DecorPattern = z.infer<typeof DecorPatternSchema>;
+export const DecorMotionSchema = z.enum(['still', 'float', 'fall', 'rise']);
+export type DecorMotion = z.infer<typeof DecorMotionSchema>;
+
+/** Stickers and a drawn pattern around a screen's content. Older SDKs leave them out. */
+export const ScreenDecorSchema = z.object({
+  pattern: DecorPatternSchema.default('none'),
+  patternColor: HexColorSchema.optional(),
+  patternOpacity: z.number().min(0).max(100).default(100),
+  motion: DecorMotionSchema.default('float'),
+  /** 1 is calm. 2 is twice as fast. */
+  speed: z.number().min(0.25).max(4).default(1),
+  /** How far down stickers fall or rise, in percent of the screen's height. Keeps them away from text below. */
+  area: z.number().min(10).max(100).default(100),
+  /** The white edge of a cut-out sticker. */
+  outline: z.boolean().default(true),
+  /** People can drag the stickers around. They spring back. Puts them in front of the content. */
+  playful: z.boolean().default(false),
+  items: z.array(DecorItemSchema).max(24).default([]),
+});
+export type ScreenDecor = z.infer<typeof ScreenDecorSchema>;
+
 export const ScreenModeOverrideSchema = z.object({
   showProgress: z.boolean().optional(),
   showBack: z.boolean().optional(),
@@ -921,6 +1040,8 @@ export const ScreenModeOverrideSchema = z.object({
   contentGap: z.number().min(0).max(40).optional(),
   backgroundFill: BackgroundFillSchema.nullable().optional(),
   backgroundMedia: ScreenBackgroundMediaSchema.nullable().optional(),
+  decor: ScreenDecorSchema.nullable().optional(),
+  inkColor: HexColorSchema.nullable().optional(),
   ctaLabel: z.string().max(48).optional(),
   ctaStyle: CtaStyleOverrideSchema.optional(),
   hideCta: z.boolean().optional(),
@@ -945,6 +1066,9 @@ const _ScreenSchema = z.object({
   contentGap: z.number().min(0).max(40).default(12),
   backgroundFill: BackgroundFillSchema.optional(),
   backgroundMedia: ScreenBackgroundMediaSchema.optional(),
+  decor: ScreenDecorSchema.optional(),
+  /** Color of the text that isn't on a card, for screens with their own background color. */
+  inkColor: HexColorSchema.optional(),
   canvasPos: z.object({ x: z.number(), y: z.number() }).optional(),
   animation: ScreenAnimationSchema.default({}),
   blocks: z.array(BlockSchema).min(1).max(20),

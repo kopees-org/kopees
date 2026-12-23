@@ -189,7 +189,9 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 ## Deliverable 14: Original templates (launch plan, Phase 5)
 
 - [x] Phones draw gradients, icon tiles and illustrations like Studio (#107).
-- [x] Ten original category templates, in light and dark, shared by Studio, MCP and the AI agent, with no real app names, photos, paywalls or invented proof.
+- [x] Ten original category templates, in light and dark, shared by Studio, MCP and the AI agent, with no real app names, photos, or paywalls.
 - [x] Theme presets without third-party names; MCP still accepts the old ids.
+- [x] Ten different looks: stickers and patterns behind screens (`screen.decor`), poster headings, picture tiles and chips, sliding cards and reviews, and pickers for numbers. All of it works in the SDK, Studio, MCP and the agent.
+- [x] A flow with sample reviews can't be published until they are replaced or removed.
 - [x] `packages/mcp/src/templates.test.ts` checks validity, contrast, every path and every repeated answer.
 - [ ] Design review (owner: maintainer).
