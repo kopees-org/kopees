@@ -1355,3 +1355,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Merged and live:** #120 (logo, landing page; Studio deployed, the landing page not yet) and #121 (docs, legal drafts).
 - **The SDK** sent the text of a text field to analytics after every keystroke. Now it sends once that the field was filled in, without the text (`answerEvents.ts`). Apps still get the text in `onComplete`. Nothing in Studio used it.
 - **Not covered:** apps on SDK 0.6 or older until they update, text already in the raw event archive, and values that an app's own custom screens set.
+
+### Iteration 96: small launch items (Phase 6)
+
+- **Merged:** #122. Typed text stays out of analytics from the next SDK release.
+- **Legal drafts:** filled in what the maintainer agreed to: age 18, free for now, team@kopees.com, accounts deleted within 30 days, 30 days' notice of prices and 90 days' notice of closing.
+- **`security.txt`** for kopees.com. A test fails a month before its date runs out.
+- **Studio:** a flow with example reviews no longer says "broken link". The flow map counts issues and names this one.
