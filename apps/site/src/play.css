@@ -1,0 +1,14 @@
+html,
+body,
+#root {
+  background: transparent;
+  overflow: hidden;
+}
+/* The page adds its own shadow. Studio's would be cut off at the frame's edge. */
+.phone-shell {
+  box-shadow: none !important;
+}
+#root {
+  display: grid;
+  place-items: center;
+}

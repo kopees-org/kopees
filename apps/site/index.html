@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kopees: change your app’s onboarding without an app update</title>
+    <meta name="description" content="Design onboarding for your React Native or Expo app, publish it over the air and test flows against each other. Open source, hosted or on your own server." />
+    <meta name="theme-color" content="#090909" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href="https://kopees.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kopees.com/" />
+    <meta property="og:title" content="Change your app’s onboarding without an app update" />
+    <meta property="og:description" content="Design it, publish it over the air and test flows against each other. Open source, for React Native and Expo." />
+    <meta property="og:image" content="https://kopees.com/social.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Kopees home"><img src="/favicon.svg" alt="" width="26" height="26" />Kopees</a>
+      <nav aria-label="Main">
+        <a href="#studio">Studio</a>
+        <a href="#testing">Testing</a>
+        <a href="#developers">Developers</a>
+        <a href="https://github.com/kopees-org/kopees">GitHub</a>
+      </nav>
+      <div class="nav-end">
+        <a class="quiet" href="https://app.kopees.com">Sign in</a>
+        <a class="pill" href="https://app.kopees.com">Sign up</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <h1>Change your app’s onboarding without an app update</h1>
+        <div class="intro">
+        <p class="lead">Design the screens in your browser and publish. People see the new version the next time they open your React Native or Expo app.</p>
+        <p class="actions">
+          <a class="pill big" href="https://app.kopees.com">Start building</a>
+          <a class="pill big dark" href="https://github.com/kopees-org/kopees">View the code</a>
+        </p>
+        </div>
+
+        <div class="stage" id="stage" style="--stage: #ffc83a; --on-stage: #1d1400">
+          <div class="phones">
+            <img class="far left" src="/screens/nutrition-height.webp" alt="" width="626" height="1314" />
+            <img class="near left" src="/screens/nutrition-snap.webp" alt="" width="626" height="1314" />
+            <div class="live" id="live">
+              <img src="/screens/nutrition-welcome.webp" alt="The first onboarding screen of Mealmoss, a food diary" width="626" height="1314" fetchpriority="high" />
+              <button type="button" id="play">Tap through it</button>
+            </div>
+            <img class="near right" src="/screens/nutrition-weight.webp" alt="" width="626" height="1314" />
+            <img class="far right" src="/screens/nutrition-ready.webp" alt="" width="626" height="1314" />
+          </div>
+          <div class="picker">
+            <p id="picker-label">Ten templates to start from. The apps are made up, and the onboarding works.</p>
+            <div class="apps" id="apps" role="group" aria-labelledby="picker-label"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="studio" id="studio">
+        <div class="split-head">
+          <h2>Edit it like a design file</h2>
+          <p>Click anything on the phone to change it. Reorder screens, ask different questions depending on the last answer, and check light, dark, iOS and Android before you publish.</p>
+        </div>
+        <img class="shot" src="/studio.webp" alt="Kopees Studio with a dating app’s welcome screen open: screens on the left, the phone in the middle and style settings on the right" width="2200" height="1375" loading="lazy" />
+      </section>
+
+      <section class="testing" id="testing">
+        <div class="test-copy">
+          <h2>Find out which onboarding works</h2>
+          <p>Run several flows at once and choose how many people see each one. iOS and Android can have their own split. Everyone keeps the flow they got.</p>
+          <p>You see starts, finishes and where people leave, for every flow. When there isn’t enough data to call a winner, Kopees says so.</p>
+        </div>
+        <div class="test-demo">
+          <div class="versions">
+            <figure><img src="/screens/fitness-welcome.webp" alt="Flow A opens with a bold promise" width="626" height="1314" loading="lazy" /><figcaption><b id="share-a">50%</b> see flow A</figcaption></figure>
+            <figure><img src="/screens/fitness-moves.webp" alt="Flow B opens with example workouts" width="626" height="1314" loading="lazy" /><figcaption><b id="share-b">50%</b> see flow B</figcaption></figure>
+          </div>
+          <label for="share">Drag to split new users</label>
+          <input id="share" type="range" min="0" max="100" step="5" value="50" />
+          <div class="people" id="people" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="offline">
+        <h2>Onboarding opens, even offline</h2>
+        <p class="lead">A slow network or a problem on our side doesn’t stop anyone from getting into your app.</p>
+        <ol class="steps">
+          <li><b>Latest flow</b><span>The SDK asks for the newest version and gives it 700 milliseconds.</span></li>
+          <li><b>Saved flow</b><span>No answer in time? It shows the last version this phone received.</span></li>
+          <li><b>Built-in flow</b><span>First launch with no network? It shows the flow you shipped inside the app.</span></li>
+        </ol>
+      </section>
+
+      <section class="developers" id="developers">
+        <div>
+          <h2>One component in your app</h2>
+          <p>Screens are drawn with real React Native views, not a web page. The SDK is plain TypeScript with no native code, and hands your app the answers at the end.</p>
+          <p>Prefer to work with an AI agent? Connect Claude Code, Cursor or any other MCP client and ask it to build or change a flow.</p>
+          <p class="links"><a href="https://github.com/kopees-org/kopees#quick-start">Quick start</a><a href="https://github.com/kopees-org/kopees#connect-an-ai-agent-mcp">Connect an agent</a></p>
+        </div>
+        <div class="code">
+          <pre tabindex="0" aria-label="Install command"><code>npm install @kopees/react-native @kopees/core</code></pre>
+          <pre tabindex="0" aria-label="Example code"><code>import { OnboardingFlow } from '@kopees/react-native';
+
+&lt;OnboardingFlow
+  apiUrl="https://api.kopees.com"
+  placement="main_onboarding"
+  userId={user.id}
+  fallback={builtInFlow}
+  onComplete={({ answers }) =&gt; save(answers)}
+/&gt;</code></pre>
+        </div>
+      </section>
+
+      <section class="own">
+        <h2>Use ours, or run your own</h2>
+        <div class="choices">
+          <article class="cloud">
+            <h3>Hosted by us</h3>
+            <p>Sign up, design a flow and connect your app. You choose whether your data is stored in the EU, the US or, where possible, Asia-Pacific.</p>
+            <a class="pill big" href="https://app.kopees.com">Start building</a>
+          </article>
+          <article class="self">
+            <h3>On your server</h3>
+            <p>All of Kopees is open source, Studio included. Run it with Node, Docker or your own Cloudflare account, without a kopees.com account.</p>
+            <a class="pill big dark" href="https://github.com/kopees-org/kopees/blob/main/docs/SELF_HOSTING.md">Read the guide</a>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <a class="brand" href="/" aria-label="Kopees home"><img src="/favicon.svg" alt="" width="26" height="26" />Kopees</a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/kopees-org/kopees">GitHub</a>
+        <a href="https://github.com/kopees-org/kopees/blob/main/ROADMAP.md">Roadmap</a>
+        <a href="https://github.com/kopees-org/kopees/blob/main/CONTRIBUTING.md">Contribute</a>
+        <a href="https://github.com/kopees-org/kopees/blob/main/SECURITY.md">Security</a>
+        <a href="mailto:team@kopees.com">team@kopees.com</a>
+      </nav>
+      <p>SDK under Apache-2.0. Studio and API under AGPL-3.0.</p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

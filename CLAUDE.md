@@ -11,13 +11,14 @@ Server-Driven UI (SDUI) platform for mobile onboarding flows. Teams design flows
 | `packages/mcp` | MCP server: 44 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
 | `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, campaigns and traffic shares), `POST /v1/events`, `/mcp`, Studio SSE bridge, flow library (`flowLibrary.ts`), campaigns (`flowTests.ts`), sign-in and workspaces (`auth.ts`), Studio AI agent (`agent/`) | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
 | `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`), plus Overview (`OverviewPage.tsx`), Flows (`FlowsPage.tsx`), Campaigns (`CampaignsPage.tsx`, `CampaignPage.tsx`), Analytics, Connect and Settings pages | |
+| `apps/site` | The kopees.com landing page (Vite). Its playable phone uses Studio's `PhonePreview.tsx`; its pictures come from the MCP templates | Not needed for self-hosting |
 | `examples/expo-demo` | Expo app that runs the SDK on real iOS and Android devices | **Not** an npm workspace. It has its own `node_modules`, and Metro maps the SDK to `packages/*/dist`. |
 
 ## Commands (run from the repo root)
 
 ```bash
 npm install
-npm run build        # core → mcp → react-native → api → studio (order matters: consumers import dist/)
+npm run build        # core → mcp → react-native → api → studio → site (order matters: consumers import dist/)
 npm test             # vitest: core, mcp, api, studio
 npm run typecheck
 npm run dev          # API + Studio together (what contributors run first)

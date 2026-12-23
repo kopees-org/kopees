@@ -1325,3 +1325,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **`npm run unused`** (knip) finds code and dependencies nothing uses. It found one unused constant (removed) and a dependency of the API that wasn't listed (added). It runs in CI.
 - **`npm run audit`** fails CI on known high or critical problems. One is accepted until 2027-03-31: zod's memory use on huge lists, which is only fixed in zod 4. Moving the flow schema to zod 4 affects shipped apps, so it needs a Proposal.
 - **Not covered:** `examples/expo-demo` has 14 warnings in Expo's build tools. They come with Expo's own versions and aren't part of what we publish.
+
+### Iteration 92: the kopees.com landing page, first draft (Phase 6)
+
+- **Production:** #119 is merged and the API is deployed.
+- **`apps/site`:** a single page in the dark look of `DESIGN.md`. A visitor picks one of the ten templates, the stage takes that app's color, and **Tap through it** plays the real flow in the page. Below it: Studio, a split slider for A/B tests, what happens offline, the SDK, and hosted or self-hosted.
+- **Everything shown is real:** phones and the Studio picture come from the product. There are no customer names, numbers or reviews, because we have none yet.
+- **Checked:** Lighthouse gives 100 in all categories on its simulated phone, with the production security headers on. The playable flow is about 150 kB and downloads only when asked for. A test makes sure every template is shown and has its pictures.
+- **Not decided:** prices (the page doesn't mention any), and sign-up or waitlist (drafted with sign-up).
+- **Found in Studio:** the flow map says "broken link" for a flow that only has example reviews left in it. The wording needs a fix.
