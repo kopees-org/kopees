@@ -1446,3 +1446,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** counts how long each person waited for their first screen, in ranges of milliseconds, with their first view of it. No migration, and no SDK change: apps send this since 0.5.
 - **Studio:** Analytics → Loading time, with the median as the line and the slowest 5% below it. This is what people wait for, so it replaces the planned fetch count and latency charts.
 - **Released:** quiz answers (#140).
+
+### Iteration 111: Android system bars
+
+- **Found by** the first run on a real Android phone: Back and Skip were under the status bar. React Native's `SafeAreaView` does nothing on Android, and newer versions draw apps behind the bars.
+- **SDK:** a flow that fills the screen now keeps clear of the status and navigation bars. New optional `androidInsets` prop for exact numbers. iPhones are unchanged.

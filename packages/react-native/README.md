@@ -31,7 +31,7 @@ export function Onboarding() {
 }
 ```
 
-Optional props include `publishableKey` (a `kp_pub_…` key from Studio → Connect app; it can only read flows and send analytics, so it's safe to ship), `appVersion` (shown in Studio's live status), `debug`, `storage` (for example AsyncStorage, to cache flows), `onHaptic`, `onRequestPermission`, `renderLottie`, `customScreens`, `userAttributes`, `colorScheme`, `timeoutMs`, `renderLoading` (shown while the flow loads, for `timeoutMs` at most) and `onScreenTiming` (how many milliseconds each screen took to be ready: the first one from opening onboarding, the others from the tap). For lower-level use there is `KopeesClient`, which fetches a flow with the same cache and fallback logic.
+Optional props include `publishableKey` (a `kp_pub_…` key from Studio → Connect app; it can only read flows and send analytics, so it's safe to ship), `appVersion` (shown in Studio's live status), `debug`, `storage` (for example AsyncStorage, to cache flows), `onHaptic`, `onRequestPermission`, `renderLottie`, `customScreens`, `userAttributes`, `colorScheme`, `timeoutMs`, `androidInsets` (the space to keep free at the top and bottom on Android, such as `useSafeAreaInsets()`; without it, a full-screen flow keeps clear of the system bars by itself), `renderLoading` (shown while the flow loads, for `timeoutMs` at most) and `onScreenTiming` (how many milliseconds each screen took to be ready: the first one from opening onboarding, the others from the tap). For lower-level use there is `KopeesClient`, which fetches a flow with the same cache and fallback logic.
 
 ## Check your setup
 
