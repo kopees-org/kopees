@@ -1418,3 +1418,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** each person's first completion is counted in a range of seconds (`30-45`), next to the daily counts. No one's own time is kept in them, and there's no migration.
 - **Studio:** Analytics → Time to complete. Charts can now show times, as well as people and percentages.
 - **Released:** changes marked on the charts (#134).
+
+### Iteration 106: skips and back taps (Phase 2b, U.11)
+
+- **SDK:** after a tap on Skip, Back or a permission screen's "Not now", the next `screen_viewed` or `flow_completed` says so, with the screen it was on (`{ from, via }`). These aren't new events, because an older self-hosted API refuses a batch with an event it doesn't know.
+- **API:** counts each person once per screen as `skipped` or `went_back`. Made-up screens are ignored. No migration.
+- **Studio:** the screen funnel shows both numbers under each screen.
+- **Released:** time to complete (#135) and `@kopees/react-native` 0.8.0 (#136).

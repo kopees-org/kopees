@@ -4,8 +4,8 @@ import type { Flow } from '@kopees/core';
 export interface DailyRow {
   day: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in';
-  /** For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back';
+  /** For `skipped` and `went_back`, the screen people left. For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
   screenId: string;
   platform: 'ios' | 'android' | 'other';
   users: number;
@@ -175,6 +175,9 @@ export interface FunnelScreen {
   screenId: string;
   views: number;
   conversionFromStart: number;
+  /** People who tapped Skip or Back on this screen. */
+  skipped: number;
+  wentBack: number;
 }
 
 export function toFunnel(rows: DailyRow[], flow: Flow): { starts: number; completed: number; steps: FunnelScreen[] } {
@@ -184,8 +187,15 @@ export function toFunnel(rows: DailyRow[], flow: Flow): { starts: number; comple
     starts,
     completed: sum(own, 'flow_completed'),
     steps: flow.screens.map(({ id: screenId }) => {
-      const views = sum(own.filter((r) => r.screenId === screenId), 'screen_viewed');
-      return { screenId, views, conversionFromStart: starts > 0 ? Math.min(100, Math.round((views / starts) * 100)) : 0 };
+      const here = own.filter((r) => r.screenId === screenId);
+      const views = sum(here, 'screen_viewed');
+      return {
+        screenId,
+        views,
+        conversionFromStart: starts > 0 ? Math.min(100, Math.round((views / starts) * 100)) : 0,
+        skipped: sum(here, 'skipped'),
+        wentBack: sum(here, 'went_back'),
+      };
     }),
   };
 }
