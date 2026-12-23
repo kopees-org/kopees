@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { DEMO_FLOW } from '@kopees/core';
 import { KopeesClient, type LoadFlowResult } from '@kopees/react-native';
+import { FLOW_TEMPLATES, type FlowTemplate } from '@kopees/mcp/templates';
 import { API_TARGETS, getDevHost, resolveApiUrl } from './config';
 import { asyncStorageAdapter, clearFlowCache, randomUserId } from './storage';
 import type { Logger } from './integrations';
@@ -14,6 +15,7 @@ interface Props {
   settings: DemoSettings;
   onChange: (patch: Partial<DemoSettings>) => void;
   onLaunch: () => void;
+  onTryTemplate: (template: FlowTemplate) => void;
   log: Logger;
   logs: LogEntry[];
   onClearLogs: () => void;
@@ -25,7 +27,7 @@ interface ProbeState {
   result: LoadFlowResult;
 }
 
-export function DebugPanel({ settings, onChange, onLaunch, log, logs, onClearLogs, lastResult }: Props) {
+export function DebugPanel({ settings, onChange, onLaunch, onTryTemplate, log, logs, onClearLogs, lastResult }: Props) {
   const insets = useSafeAreaInsets();
   const apiUrl = resolveApiUrl(settings.target, settings.customUrl);
   const [health, setHealth] = useState<{ ok: boolean; text: string } | null>(null);
@@ -89,6 +91,22 @@ export function DebugPanel({ settings, onChange, onLaunch, log, logs, onClearLog
       <Pressable accessibilityRole="button" style={styles.primary} onPress={onLaunch}>
         <Text style={styles.primaryText}>Launch onboarding</Text>
       </Pressable>
+
+      <Section title="Templates">
+        <Text style={styles.muted}>Try one on this phone. Nothing is published or counted.</Text>
+        {FLOW_TEMPLATES.map((t) => (
+          <Pressable
+            key={t.key}
+            accessibilityRole="button"
+            accessibilityLabel={`Try ${t.appName}, ${t.kind}`}
+            onPress={() => onTryTemplate(t)}
+            style={({ pressed }) => [styles.template, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.templateName}>{t.appName}</Text>
+            <Text style={styles.muted}>{t.kind}</Text>
+          </Pressable>
+        ))}
+      </Section>
 
       <Section title="API target">
         <View style={styles.segmentWrap}>
@@ -272,6 +290,8 @@ const styles = StyleSheet.create({
   primaryText: { color: '#000', fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
   secondary: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingVertical: 9, paddingHorizontal: 14 },
   secondaryText: { color: colors.ink, fontSize: 13, fontWeight: '500' },
+  template: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.surface2 },
+  templateName: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   chip: { borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: colors.canvas },
   chipActive: { backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.accent },
   chipText: { color: colors.inkMuted, fontSize: 13, fontWeight: '500', textTransform: 'capitalize' },
