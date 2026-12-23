@@ -18,6 +18,8 @@ compatibility_flags = ["nodejs_compat"]
 
 [observability]
 enabled = true
+# Flow requests have the app user's id in the address (?userId=…). Keep it out of the logs.
+redact_query_string = true
 
 [[durable_objects.bindings]]
 name = "HUB"

@@ -215,5 +215,6 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Anyone can delete their account, and no shared workspace loses its last owner that way.
 - [x] Both deployed to production (2026-12-23).
 - [x] An owner can delete one app user's data everywhere, including archive files shared with other people and batches still on their way.
-- [ ] That deployed to production.
+- [x] That deployed to production (#129, 2026-12-23).
+- [ ] App users' ids stay out of Cloudflare's request logs (built; deploy the API).
 - [ ] Privacy policy, terms and data processing agreement: drafted; left are the marked facts and a lawyer's check.
