@@ -1446,3 +1446,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** counts how long each person waited for their first screen, in ranges of milliseconds, with their first view of it. No migration, and no SDK change: apps send this since 0.5.
 - **Studio:** Analytics → Loading time, with the median as the line and the slowest 5% below it. This is what people wait for, so it replaces the planned fetch count and latency charts.
 - **Released:** quiz answers (#140).
+
+### Iteration 110: try the templates on a phone
+
+- **Demo app:** the start page lists all 10 starter templates. A tapped template runs as the bundled flow, so nothing is published or counted. Checked two of them on the iPhone simulator. CI now builds the MCP package before the demo's typecheck.
+- **Released:** loading time (#141).

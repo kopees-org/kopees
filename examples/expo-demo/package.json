@@ -30,7 +30,7 @@
     "start:tunnel": "expo start --tunnel",
     "start:clear": "expo start -c",
     "typecheck": "tsc --noEmit",
-    "sdk:build": "npm --prefix ../.. run build --workspace=@kopees/core && npm --prefix ../.. run build --workspace=@kopees/react-native",
+    "sdk:build": "npm --prefix ../.. run build --workspace=@kopees/core && npm --prefix ../.. run build --workspace=@kopees/mcp && npm --prefix ../.. run build --workspace=@kopees/react-native",
     "sdk:watch": "cd ../.. && (npx tsc -p packages/core/tsconfig.json --watch --preserveWatchOutput & npx tsc -p packages/react-native/tsconfig.json --watch --preserveWatchOutput & wait)",
     "bundle:check": "expo export --platform ios --platform android --output-dir .export-check && rm -rf .export-check"
   },

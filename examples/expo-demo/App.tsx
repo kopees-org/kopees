@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DEMO_FLOW } from '@kopees/core';
 import { OnboardingFlow } from '@kopees/react-native';
+import type { FlowTemplate } from '@kopees/mcp/templates';
 import { DebugPanel } from './src/DebugPanel';
 import { customScreens } from './src/CustomWelcome';
 import { createHapticHandler, createPermissionHandler, renderLottie, type Logger } from './src/integrations';
@@ -26,6 +27,8 @@ export default function App() {
   const [settings, setSettings] = useState<DemoSettings>(DEFAULT_SETTINGS);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<'panel' | 'flow'>('panel');
+  /** The template being tried, or null for the placement's own flow. */
+  const [template, setTemplate] = useState<FlowTemplate | null>(null);
   const [runId, setRunId] = useState(0);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [lastResult, setLastResult] = useState<CompletionResult | null>(null);
@@ -70,8 +73,9 @@ export default function App() {
     return () => sub.remove();
   }, [mode, exitFlow]);
 
-  const launch = () => {
-    log('info', `launch ${settings.placement} @ ${apiUrl} as ${settings.userId}`);
+  const launch = (picked: FlowTemplate | null) => {
+    log('info', picked ? `try template ${picked.appName}` : `launch ${settings.placement} @ ${apiUrl} as ${settings.userId}`);
+    setTemplate(picked);
     setRunId((n) => n + 1);
     setMode('flow');
   };
@@ -83,7 +87,8 @@ export default function App() {
         <DebugPanel
           settings={settings}
           onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
-          onLaunch={launch}
+          onLaunch={() => launch(null)}
+          onTryTemplate={launch}
           log={log}
           logs={logs}
           onClearLogs={() => setLogs([])}
@@ -93,11 +98,11 @@ export default function App() {
         <View style={styles.flow}>
           <OnboardingFlow
             key={runId}
-            apiUrl={apiUrl}
-            placement={settings.placement}
+            // A template runs as the bundled flow, with nothing to load, so it never shows up in analytics.
+            {...(template
+              ? { apiUrl: resolveApiUrl('offline', ''), placement: `template_${template.key}`, fallback: template.flow, timeoutMs: 1 }
+              : { apiUrl, placement: settings.placement, fallback: DEMO_FLOW, timeoutMs: settings.timeoutMs })}
             userId={settings.userId}
-            fallback={DEMO_FLOW}
-            timeoutMs={settings.timeoutMs}
             colorScheme={settings.colorScheme}
             storage={asyncStorageAdapter}
             renderLottie={renderLottie}
