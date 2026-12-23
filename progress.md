@@ -1425,3 +1425,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** counts each person once per screen as `skipped` or `went_back`. Made-up screens are ignored. No migration.
 - **Studio:** the screen funnel shows both numbers under each screen.
 - **Released:** time to complete (#135) and `@kopees/react-native` 0.8.0 (#136).
+
+### Iteration 107: fallback rate (Phase 2b, U.11)
+
+- **SDK:** `flow_started` says what the person saw: the latest flow, a saved one, or the bundled one (`{ shown }`). The `source` on screen timings couldn't tell, because a saved flow the server confirmed is also `cache`.
+- **SDK:** events that fail because the phone is offline, or the server has a problem (429 or 5xx), stay in memory and go out with the next ones, up to 200. They used to be dropped, which would have hidden most of the people this chart is about.
+- **API:** counts each person once per kind. Bundled flows that were never published count together, without a flow. No migration.
+- **Studio:** Analytics → Fallback rate.
+- **Released:** skips and back taps (#137), API and Studio. SDK 0.9.0 isn't published yet.

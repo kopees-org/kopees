@@ -236,9 +236,9 @@ export class SqlFlowRepository implements FlowRepository {
       ...batch.map((e) =>
         insert.bind(this.workspaceId, e.placement, e.variantId, countedAs(e) ?? e.event, e.screenId ?? null, e.userId, e.timestamp, e.campaignId ?? null),
       ),
-      // Taps arrive inside other events, so they're stored on their own for `isNew` too.
+      // Taps, and what was shown, arrive inside other events, so they're stored on their own for `isNew` too.
       ...reached
-        .filter((h) => h.event === 'skipped' || h.event === 'went_back')
+        .filter((h) => h.event === 'skipped' || h.event === 'went_back' || h.event.startsWith('opened_'))
         .map((h) => insert.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, h.userId, h.timestamp, h.campaignId ?? null)),
       this.db.prepare('DELETE FROM events WHERE occurred_at < ?').bind(Date.now() - retentionMs),
     ]);

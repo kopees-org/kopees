@@ -219,7 +219,7 @@ export function OnboardingFlow({
   useEffect(() => {
     let active = true;
     waitingSince.current = { at: Date.now(), first: true };
-    void client.loadFlow(placement, fallback).then(({ flow: loaded, source }) => {
+    void client.loadFlow(placement, fallback).then(({ flow: loaded, source, diagnostics }) => {
       if (!active) return;
       flowSource.current = source;
       startedAt.current = Date.now();
@@ -231,6 +231,8 @@ export function OnboardingFlow({
         flowId: loaded.id,
         variantId: loaded.variantId,
         placement: loaded.placement,
+        // A cached flow is the latest when the server said nothing changed.
+        properties: { shown: source === 'fallback' ? 'bundled' : diagnostics?.problem ? 'saved' : 'latest' },
       });
     });
     return () => {

@@ -8,11 +8,15 @@ export function toFunnelPlatform(platform: string | undefined): FunnelPlatform {
   return platform === 'ios' || platform === 'android' ? platform : 'other';
 }
 
+/** What an app showed: the latest flow, or a saved or bundled one because the latest didn't arrive in time. */
+type Shown = 'latest' | 'saved' | 'bundled';
+const toShown = (value: unknown): Shown | null => (value === 'latest' || value === 'saved' || value === 'bundled' ? value : null);
+
 /** One step of one flow. `screenId` is empty for steps that belong to the whole flow. */
 export interface FunnelStep {
   placement: string;
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back';
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | `opened_${Shown}`;
   /** For `skipped` and `went_back`, the screen the person left. For `completed_in`, a range of seconds (`30-45`) instead. */
   screenId: string;
 }
@@ -113,12 +117,17 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
       c.variants.map((v) => [JSON.stringify([c.placement, v.id]), new Set(v.flow.screens.map((s) => s.id))] as const),
     ),
   );
+  const placements = new Set(configs.map((c) => c.placement));
   return batch.flatMap((received): FunnelHit[] => {
     const { placement, variantId, screenId = '', userId, timestamp, campaignId, properties } = received;
     const event = countedAs(received);
     const screens = flows.get(JSON.stringify([placement, variantId]));
+    const shown = event === 'flow_started' ? toShown(properties?.shown) : null;
+    // Apps can bundle a flow that was never published. Those count together, without a flow.
+    if (!screens && shown === 'bundled' && placements.has(placement)) return [{ placement, variantId: '', event: 'opened_bundled', screenId: '', userId, timestamp }];
     if (!screens || !event) return [];
     const hit = { placement, variantId, userId, timestamp, campaignId };
+    if (shown) return [{ ...hit, event, screenId: '' }, { ...hit, event: `opened_${shown}`, screenId: '' }];
     // The event a skip or back tap led to says which screen it was on.
     const { from, via } = properties ?? {};
     const left = via === 'skip' ? 'skipped' : via === 'back' ? 'went_back' : null;

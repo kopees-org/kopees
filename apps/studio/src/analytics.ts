@@ -3,8 +3,9 @@ import type { Flow } from '@kopees/core';
 /** People who first reached a step on a day, from `GET /v1/studio/analytics/:placement/daily`. */
 export interface DailyRow {
   day: string;
+  /** Empty for bundled flows that were never published. */
   variantId: string;
-  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back';
+  event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'skipped' | 'went_back' | 'opened_latest' | 'opened_saved' | 'opened_bundled';
   /** For `skipped` and `went_back`, the screen people left. For `completed_in`, a range of seconds such as `30-45`, or `1800-`. */
   screenId: string;
   platform: 'ios' | 'android' | 'other';
@@ -25,6 +26,7 @@ export const CHARTS = {
   rate: { label: 'Completion rate', about: 'People who finished, out of the people who started in the same days.' },
   time: { label: 'Time to complete', about: 'How long a flow typically takes, from its first screen to the end. Half of the people were faster.' },
   notifications: { label: 'Notifications allowed', about: 'People who allowed notifications, out of the people who were asked and answered.' },
+  fallback: { label: 'Fallback rate', about: 'People who saw a saved or bundled flow because the latest one didn’t arrive in time, out of everyone who opened a flow.' },
   funnel: { label: 'Screen funnel', about: 'How many people reached each screen of a flow.' },
 } as const;
 export type ChartId = keyof typeof CHARTS;
@@ -35,7 +37,7 @@ export type PlatformFilter = keyof typeof PLATFORMS;
 
 export type Unit = 'people' | 'percent' | 'seconds';
 export const unitOf = (metric: ChartId): Unit =>
-  metric === 'time' ? 'seconds' : metric === 'rate' || metric === 'notifications' ? 'percent' : 'people';
+  metric === 'time' ? 'seconds' : metric === 'rate' || metric === 'notifications' || metric === 'fallback' ? 'percent' : 'people';
 
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
@@ -68,7 +70,7 @@ export function bucketsFor(range: Range, today: string): Bucket[] {
   });
 }
 
-const sum = (rows: DailyRow[], event: DailyRow['event']) => rows.reduce((n, r) => (r.event === event ? n + r.users : n), 0);
+export const sum = (rows: DailyRow[], event: DailyRow['event']) => rows.reduce((n, r) => (r.event === event ? n + r.users : n), 0);
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.round((part / whole) * 1000) / 10) : null);
 
@@ -89,12 +91,16 @@ function medianTime(rows: DailyRow[]): number | null {
   return null;
 }
 
-/** The metric over some rows. Null when nobody started, was asked, or sent a time. */
+/** The metric over some rows. Null when there's nothing to measure. */
 export function measure(rows: DailyRow[], metric: Metric): number | null {
   if (metric === 'time') return medianTime(rows);
   if (metric === 'notifications') {
     const allowed = sum(rows, 'notifications_allowed');
     return share(allowed, allowed + sum(rows, 'notifications_denied'));
+  }
+  if (metric === 'fallback') {
+    const older = sum(rows, 'opened_saved') + sum(rows, 'opened_bundled');
+    return share(older, older + sum(rows, 'opened_latest'));
   }
   const starts = sum(rows, 'flow_started');
   if (metric === 'starts') return starts;

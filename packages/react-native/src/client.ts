@@ -68,6 +68,7 @@ export interface KopeesSetupReport {
 }
 
 const LOG_PREFIX = '[Kopees]';
+const MAX_UNSENT_EVENTS = 200;
 
 /** React Native defines __DEV__; setup problems are surfaced as console warnings there. */
 function isDevBuild(): boolean {
@@ -381,11 +382,15 @@ export class KopeesClient {
         headers: { ...this.headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ events: batch }),
       });
+      if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
       if (res.ok) this.log(`Sent ${batch.length} analytics event(s).`);
       else this.warn(`Analytics were rejected with HTTP ${res.status}.`);
+      // A full batch can leave events behind that nothing else would send.
+      if (batch.length === 50) void this.flush();
     } catch {
-      // Drop silently on offline failure so UX is never interrupted
-      this.log(`Couldn't send ${batch.length} analytics event(s); dropped.`);
+      // Offline, or the server has a problem: keep the newest ones in memory, and send them with the next events.
+      this.eventQueue = [...batch, ...this.eventQueue].slice(-MAX_UNSENT_EVENTS);
+      this.log(`Couldn't send ${batch.length} analytics event(s); trying again later.`);
     }
   }
 }
