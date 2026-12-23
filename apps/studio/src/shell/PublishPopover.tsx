@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlatformWeights } from '@kopees/core';
 import type { PublishTargets } from '../campaigns';
+import type { UnreadableText } from '../unreadableText';
 import { IconAlert, IconCopy } from '../icons';
 
 /** One variant of a placement, as `GET /v1/studio/placements` returns it. */
@@ -54,6 +55,9 @@ export interface InstallSeen {
   placement: string;
   lastSeenAt: string;
 }
+
+/** Enough to see what's wrong. Fixing a theme color often fixes them all. */
+const MAX_UNREADABLE = 3;
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -114,12 +118,15 @@ export interface PublishPopoverProps {
   targets: PublishTargets | 'error' | null;
   /** Problems that block publishing (schema errors + broken connections). */
   issueCount: number;
+  /** Text people can't see. A warning: it doesn't block publishing. */
+  unreadable: UnreadableText[];
   publishing: boolean;
   /** The public URL apps fetch this placement from. */
   flowUrl: string;
   onOpen: () => void;
   onPublish: () => Promise<boolean>;
   onShowIssues: () => void;
+  onShowText: (text: UnreadableText) => void;
   now?: () => number;
   /** Start open (tests and previews). */
   initialOpen?: boolean;
@@ -137,11 +144,13 @@ export function PublishPopover({
   installs,
   targets,
   issueCount,
+  unreadable,
   publishing,
   flowUrl,
   onOpen,
   onPublish,
   onShowIssues,
+  onShowText,
   now = Date.now,
   initialOpen = false,
 }: PublishPopoverProps) {
@@ -272,6 +281,31 @@ export function PublishPopover({
                 {issueCount} {issueCount === 1 ? 'issue blocks' : 'issues block'} publishing. Show {issueCount === 1 ? 'it' : 'them'}
               </span>
             </button>
+          )}
+
+          {unreadable.length > 0 && (
+            <div className="publish-unreadable">
+              <p className="publish-note strong">Some text can’t be read. Its color is too close to what’s behind it.</p>
+              <ul>
+                {unreadable.slice(0, MAX_UNREADABLE).map((u) => (
+                  <li key={`${u.mode}-${u.screenId}-${u.blockId}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close(false);
+                        onShowText(u);
+                      }}
+                    >
+                      <span>{u.text}</span>
+                      <span>
+                        {u.screenName}, {u.mode} mode
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {unreadable.length > MAX_UNREADABLE && <p className="publish-note">And {unreadable.length - MAX_UNREADABLE} more.</p>}
+            </div>
           )}
 
           {known?.first && (

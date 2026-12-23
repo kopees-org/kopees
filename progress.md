@@ -1446,3 +1446,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** counts how long each person waited for their first screen, in ranges of milliseconds, with their first view of it. No migration, and no SDK change: apps send this since 0.5.
 - **Studio:** Analytics → Loading time, with the median as the line and the slowest 5% below it. This is what people wait for, so it replaces the planned fetch count and latency charts.
 - **Released:** quiz answers (#140).
+
+### Iteration 112: a warning for text people can't read
+
+- **Found by** the Android test: the live flow had white text on white in light mode, and nothing said so before publishing.
+- **Studio:** the Publish window lists text whose color is too close to what's behind it (contrast under 2), in light and dark mode. Picking one opens that element in that mode. It warns and doesn't block. Text on photos isn't checked.
