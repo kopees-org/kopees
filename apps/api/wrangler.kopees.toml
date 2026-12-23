@@ -36,6 +36,29 @@ database_name = "kopees"
 database_id = "bc3bac30-bd02-4420-9b3f-064dc3aa6028"
 migrations_dir = "migrations"
 
+# Analytics queue and raw event archive (docs/adr/0001-analytics-store.md). Off until the two
+# queues and the bucket exist; a deploy fails without them. Setup: docs/DEPLOY_CLOUDFLARE.md.
+# [[queues.producers]]
+# binding = "EVENTS"
+# queue = "kopees-events"
+#
+# [[queues.consumers]]
+# queue = "kopees-events"
+# max_batch_size = 100
+# max_batch_timeout = 10
+# max_retries = 10
+# dead_letter_queue = "kopees-events-failed"
+#
+# [[queues.consumers]]
+# queue = "kopees-events-failed"   # the name must end in "-failed"
+# max_batch_size = 100
+# max_batch_timeout = 30
+# max_retries = 100
+#
+# [[r2_buckets]]
+# binding = "ARCHIVE"
+# bucket_name = "kopees-events"
+
 # Invite emails (Cloudflare Email Service). Off until the account is on Workers Paid and
 # kopees.com is onboarded as a sending domain; until then Studio shows a link to copy.
 # To turn it on, uncomment this and EMAIL_FROM below, then deploy.

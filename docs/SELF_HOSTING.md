@@ -104,6 +104,15 @@ npx wrangler deploy
 
 Without D1 the API serves one workspace and needs no database. With it, `/v1/keys` works, and each workspace gets its own Durable Object.
 
+**Analytics queue and archive (optional):** by default each workspace's Durable Object counts events directly. For busy apps, create two queues and an R2 bucket, uncomment their blocks in `apps/api/wrangler.toml` and deploy again. Requests are then answered faster under load, failed batches are retried, and every raw event is kept in R2 as `events/<workspace>/<day>/*.ndjson`.
+
+```bash
+cd apps/api
+npx wrangler queues create kopees-events
+npx wrangler queues create kopees-events-failed
+npx wrangler r2 bucket create kopees-events
+```
+
 **Custom domains:** uncomment `routes` in `apps/api/wrangler.toml` and `apps/studio/wrangler.toml`. Use a domain that's on your Cloudflare account.
 
 > `wrangler.kopees.toml` files are the kopees.com production configs. Self-hosters can ignore them.
@@ -181,7 +190,7 @@ These work on every setup, with no configuration:
 
 - **Flows:** Studio's **Flows** page lists every flow in the workspace, each with its own draft.
 - **Campaigns** decide who sees which flow. A campaign is one placement with a name. Add flows to it and share its people between them by percentage, with separate splits for iOS and Android if you want them. Audiences give people on one platform their own flows, checked in order, and compare them fairly.
-- **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare. The counts are kept after that.
+- **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare (or all of them, with the archive in [C](#c-your-own-cloudflare-account)). The counts are kept after that.
 
 ## Studio AI agent (optional)
 

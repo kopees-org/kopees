@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
 import { createApiApp } from './app.js';
+import { SqlitePeopleLedger } from './peopleLedger.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
 import { applyMigrations, type SqlDatabase } from './db/sql.js';
 import { loadMigrations, openMigratedNodeSqlite } from './db/nodeSqlite.js';
@@ -22,9 +24,22 @@ const event = (e: Partial<AnalyticsEvent> & Pick<AnalyticsEvent, 'event' | 'user
   ...e,
 });
 
-/** Every FlowRepository must behave the same way. Both implementations run this suite. */
+/** Every FlowRepository must behave the same way. All of them run this suite. */
 const implementations: Array<[string, () => Promise<FlowRepository>]> = [
   ['InMemoryFlowRepository', async () => new InMemoryFlowRepository()],
+  [
+    'InMemoryFlowRepository with a SQLite people list (Durable Objects)',
+    async () => {
+      const db = new DatabaseSync(':memory:');
+      const people = new SqlitePeopleLedger({
+        exec: (query, ...values) => {
+          const rows = db.prepare(query).all(...values) as Array<Record<string, unknown>>;
+          return { toArray: () => rows };
+        },
+      });
+      return new InMemoryFlowRepository(undefined, { people, keepEvents: false });
+    },
+  ],
   ['SqlFlowRepository (node:sqlite)', async () => SqlFlowRepository.open(await freshDb(), 'default', { seedDemo: true })],
 ];
 

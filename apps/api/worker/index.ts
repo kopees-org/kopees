@@ -10,11 +10,15 @@
  *   serves a single workspace, `default`, exactly as before.
  * - Published placements are mirrored to KV, keyed per workspace, so `GET /v1/flows/:placement`
  *   (the hot SDK path) is answered at the edge without waking a Durable Object.
+ * - With the optional EVENTS queue and ARCHIVE bucket, `POST /v1/events` is answered at the edge
+ *   too: a queue consumer counts the events in the workspace's object and archives them to R2.
+ *   Without them the object counts the events itself (see docs/adr/0001-analytics-store.md).
  * - SDK heartbeats from that fast path reach the workspace's object over RPC (throttled per
  *   isolate), so Studio's live "Connect app" check works without slowing flow delivery.
  */
 import { DurableObject } from 'cloudflare:workers';
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import type { CampaignName, FlowLink } from '../src/campaigns.js';
 import type { FlowTest } from '../src/flowTests.js';
@@ -29,7 +33,16 @@ import {
   agentFromEnv,
   type AgentEnv,
 } from '../src/agent/index.js';
-import { createApiApp, flowFetchHeartbeat, requestedWorkspace, respondWithFlow } from '../src/app.js';
+import {
+  MAX_EVENTS_BODY_BYTES,
+  createApiApp,
+  eventHeartbeats,
+  flowFetchHeartbeat,
+  readEvents,
+  requestedWorkspace,
+  respondWithFlow,
+} from '../src/app.js';
+import { consumeBatches, keepFailedBatches, toQueuedBatches, type PipelineSteps, type QueuedBatch } from '../src/eventPipeline.js';
 import { ServerTiming } from '../src/serverTiming.js';
 import {
   SessionResolver,
@@ -38,6 +51,8 @@ import {
   type AuthOptions,
   type OAuthClient,
 } from '../src/auth.js';
+import { SqlitePeopleLedger } from '../src/peopleLedger.js';
+import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit } from '../src/rateLimit.js';
 import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
 import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
 import type { SqlDatabase } from '../src/db/sql.js';
@@ -54,6 +69,9 @@ import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.
 export interface Env extends AgentEnv {
   HUB: DurableObjectNamespace<KopeesHub>;
   FLOWS: KVNamespace;
+  /** Analytics queue and raw event archive. Optional, but only together. */
+  EVENTS?: Queue<QueuedBatch>;
+  ARCHIVE?: R2Bucket;
   /** Workspaces and API keys. Optional: without it the Worker serves only `default`. */
   DB?: D1Database;
   /** Set with `wrangler secret put STUDIO_API_KEY`. Required: the API refuses to start without it. */
@@ -97,7 +115,7 @@ function authOptionsFor(env: Env): AuthOptions | undefined {
 const WORKSPACE_HEADER = 'X-Kopees-Workspace-Id';
 /** Undo history persisted across Durable Object restarts (in-memory history keeps the usual 50). */
 const PERSISTED_HISTORY = 20;
-/** Analytics events kept in Durable Object storage (matches the in-memory cap). */
+/** Raw events kept in Durable Object storage when there's no archive. */
 const MAX_STORED_EVENTS = 50_000;
 /** Each isolate forwards a given install's unchanged heartbeat at most this often. */
 const EDGE_HEARTBEAT_INTERVAL_MS = 30_000;
@@ -146,14 +164,21 @@ interface RepoHooks {
   onTests(tests: FlowTest[]): void;
   onCampaignNames(names: CampaignName[]): void;
   onLinks(links: FlowLink[]): void;
+  /** Runs `write` in one transaction. */
+  save(write: () => void): void;
 }
 
 class PersistentFlowRepository extends InMemoryFlowRepository {
   constructor(
     initialState: FlowRepositoryState | undefined,
     private readonly hooks: RepoHooks,
+    people: SqlitePeopleLedger,
   ) {
-    super(initialState);
+    super(initialState, { people, keepEvents: false });
+  }
+
+  protected override save(write: () => void): void {
+    this.hooks.save(write);
   }
 
   override async saveFlow(
@@ -211,6 +236,7 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
 /** The API for one workspace. Each workspace gets its own instance and storage. */
 export class KopeesHub extends DurableObject<Env> {
   private app: ReturnType<typeof createApiApp> | null = null;
+  private repo: PersistentFlowRepository | null = null;
   private router: WorkspaceRouter | null = null;
   private keys: KvCachedKeyStore | undefined;
   private workspaceId: string | null = null;
@@ -263,7 +289,9 @@ export class KopeesHub extends DurableObject<Env> {
 
     const isDefault = workspaceId === DEFAULT_WORKSPACE_ID;
     const placements = readJson<PlacementConfig[]>('placements');
-    const events = sql
+    const people = new SqlitePeopleLedger(sql);
+    // Read once, to fill the list of people when an object first starts with one.
+    const events = !people.isEmpty() ? [] : sql
       .exec<{ body: string }>('SELECT body FROM events ORDER BY id DESC LIMIT ?', MAX_STORED_EVENTS)
       .toArray()
       .reverse()
@@ -324,7 +352,18 @@ export class KopeesHub extends DurableObject<Env> {
           ),
         );
       },
+      save: (write) => {
+        try {
+          this.ctx.storage.transactionSync(write);
+        } catch (err) {
+          // Storage was rolled back but the counts in memory weren't: start again from storage.
+          this.ctx.abort('Saving analytics failed');
+          throw err;
+        }
+      },
       onEvents: (batch) => {
+        people.pruneNext(new Date().toISOString().slice(0, 10));
+        if (this.env.EVENTS && this.env.ARCHIVE) return; // The queue consumer archives them.
         for (const event of batch) {
           sql.exec('INSERT INTO events (body) VALUES (?)', JSON.stringify(event));
         }
@@ -347,7 +386,8 @@ export class KopeesHub extends DurableObject<Env> {
       onTests: (tests) => writeJson('tests', tests),
       onCampaignNames: (names) => writeJson('campaign_names', names),
       onLinks: (links) => writeJson('flow_links', links),
-    });
+    }, people);
+    this.repo = repo;
     // First start with counts: keep what the stored events add up to.
     if (!funnelCounts) saveCounts(repo.exportState().funnelCounts ?? []);
     if (!dailyCounts) saveDaily(repo.exportState().dailyCounts ?? []);
@@ -403,6 +443,13 @@ export class KopeesHub extends DurableObject<Env> {
     if (!this.ensureWorkspace(workspaceId)) return;
     const services = await this.router!.get(workspaceId);
     await services.health.record(heartbeat);
+  }
+
+  /** RPC from the queue consumer: counts a batch. Returns the campaign of each event, in order. */
+  async countEvents({ workspaceId, events, platform, receivedAt }: QueuedBatch): Promise<Array<string | null>> {
+    if (!this.ensureWorkspace(workspaceId)) throw new Error('This object belongs to another workspace');
+    const recorded = await this.repo!.recordEvents(events, platform, receivedAt);
+    return recorded.map((e) => e.campaignId ?? null);
   }
 }
 
@@ -484,7 +531,7 @@ const forwardedHeartbeats = new Map<string, { at: number; signature: string }>()
 
 /** True when this isolate should forward the heartbeat (new, changed, or 30s since the last). */
 function shouldForward(workspaceId: string, h: SdkHeartbeat, now: number): boolean {
-  const key = `${workspaceId}|${installKeyOf(h)}`;
+  const key = `${workspaceId}|${h.kind}|${installKeyOf(h)}`;
   const signature = `${h.status}|${h.flowVersion}|${h.variantId}|${h.keyPrefix}`;
   const last = forwardedHeartbeats.get(key);
   if (last && last.signature === signature && now - last.at < EDGE_HEARTBEAT_INTERVAL_MS) return false;
@@ -565,8 +612,68 @@ edge.get('/v1/flows/:placement', async (c, next) => {
   return response;
 });
 
+/** What the queue consumer does with a batch. */
+function pipelineSteps(env: Env, bucket: R2Bucket): PipelineSteps {
+  return {
+    count: (batch) => hubFor(env, batch.workspaceId).countEvents(batch),
+    archive: async (key, body) => {
+      await bucket.put(key, body, { httpMetadata: { contentType: 'application/x-ndjson' } });
+    },
+  };
+}
+
+/** Counted per isolate, so it's looser than the object's own limit, but it needs no round trip. */
+const edgeLimiter = new MemoryRateLimiter();
+
+edge.use('/v1/events', async (c, next) => {
+  if (c.req.method !== 'POST' || !c.env.EVENTS || !c.env.ARCHIVE || !c.env.STUDIO_API_KEY) return next();
+  return cors({ origin: '*', exposeHeaders: ['Server-Timing', 'Retry-After'] })(c, next);
+});
+
+// Analytics: put the batch on the queue and answer. Falls through when there's no queue.
+edge.post(
+  '/v1/events',
+  async (c, next) => (c.env.EVENTS && c.env.ARCHIVE && c.env.STUDIO_API_KEY ? next() : forwardToHub(c)),
+  rateLimit(edgeLimiter, RATE_RULES.events, defaultClientIp),
+  bodyLimit({ maxSize: MAX_EVENTS_BODY_BYTES, onError: (c) => c.json({ error: 'Analytics batch is too large' }, 413) }),
+  async (c) => {
+    const queue = c.env.EVENTS!;
+    const workspace = await resolveWorkspace(c);
+    if (workspace instanceof Response) return workspace;
+    const request = await readEvents(c);
+    if (request instanceof Response) return request;
+
+    const batches = toQueuedBatches({ workspaceId: workspace.id, receivedAt: Date.now(), ...request });
+    try {
+      await c.get('timing').measure('queue', () => Promise.all(batches.map((batch) => queue.send(batch))));
+    } catch (err) {
+      // The queue is down or a batch doesn't fit: do the consumer's work here instead.
+      console.error('Queueing events failed, counting them directly', err);
+      const steps = pipelineSteps(c.env, c.env.ARCHIVE!);
+      let failed = false;
+      await consumeBatches(
+        batches.map((body) => ({ body, attempts: 1, ack: () => {}, retry: () => { failed = true; } })),
+        steps,
+      );
+      if (failed) return c.json({ error: 'Analytics are unavailable. Try again later.' }, 503);
+    }
+
+    for (const heartbeat of eventHeartbeats(c, request.events, workspace.keyPrefix)) {
+      if (!shouldForward(workspace.id, heartbeat, Date.now())) continue;
+      c.executionCtx.waitUntil(
+        hubFor(c.env, workspace.id)
+          .recordSdkHeartbeat(workspace.id, heartbeat)
+          .catch((err: unknown) => console.error('SDK heartbeat failed', err)),
+      );
+    }
+    return c.json({ accepted: request.events.length }, 202);
+  },
+);
+
 // Everything else (and KV misses) goes to the workspace's Durable Object.
-edge.all('*', async (c) => {
+edge.all('*', forwardToHub);
+
+async function forwardToHub(c: Context<EdgeEnv>): Promise<Response> {
   if (!c.env.STUDIO_API_KEY) {
     return c.json({ error: 'Server misconfigured: STUDIO_API_KEY secret is not set' }, 500);
   }
@@ -578,6 +685,18 @@ edge.all('*', async (c) => {
   const forwarded = new Request(c.req.raw);
   forwarded.headers.set(WORKSPACE_HEADER, workspace.id);
   return timing.measure('do', () => hubFor(c.env, workspace.id).fetch(forwarded));
-});
+}
 
-export default edge;
+/** The queue that gets batches after their last retry must have a name ending in this. */
+const FAILED_QUEUE_SUFFIX = '-failed';
+
+export default {
+  fetch: edge.fetch,
+  async queue(delivery, env) {
+    // Without a bucket nothing can be archived; throwing makes the queue keep the messages.
+    if (!env.ARCHIVE) throw new Error('The ARCHIVE bucket binding is missing');
+    const steps = pipelineSteps(env, env.ARCHIVE);
+    if (delivery.queue.endsWith(FAILED_QUEUE_SUFFIX)) await keepFailedBatches(delivery.messages, steps.archive);
+    else await consumeBatches(delivery.messages, steps);
+  },
+} satisfies ExportedHandler<Env, QueuedBatch>;

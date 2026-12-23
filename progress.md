@@ -1263,3 +1263,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Photos:** a card in a feature list can have a `photo`, loaded one screen early. Seven templates use photos from Unsplash (free for commercial use, https://unsplash.com/license) on cards, behind a screen or as stickers. They load from Unsplash's servers, so replace them with your own before going live. A color shows until a photo has loaded.
 - **Shade over background photos:** phones now draw the same light-to-dark shade as Studio (`mediaShadeCss`), where the phone can draw gradients.
 - **Motion:** screens slide half as far, drifting cards move at half the speed, and the templates' screens take 420 ms instead of 280. Most template stickers stand still.
+
+### Iteration 86: an event queue, an archive and exact counts (Phase 5b, A.2 and A.3)
+
+- **Why:** a Durable Object knew whom it had counted only from its latest 50,000 events, all held in memory. In a busy app, a returning person was counted again.
+- **People list:** `peopleLedger.ts` keeps one small row per person and step in the object's own SQLite, for 90 days after they were last seen. It's filled from the stored events the first time an object starts with this version. Raw events are no longer loaded into memory after that.
+- **Queue and archive (optional):** with the `EVENTS` queue and `ARCHIVE` bucket bound, `POST /v1/events` is checked and queued at the edge. The consumer counts each batch in the workspace's object, then saves the raw events to R2. Without them nothing changes for self-hosters.
+- **Failures:** each batch is retried on its own, for about two and a half hours, then kept in `failed-events/` in R2. If the queue itself is down, the edge does the consumer's work before answering. A failed save makes the object start again from storage, so memory and storage can't disagree.
+- **Repeats:** a batch delivered twice counts nobody twice. Its archived lines repeat and share a `batchId`.
+- **Limits:** the edge limits requests per server instance, so it's looser than the object's own limit. Nothing counts `failed-events/` again yet.
+- **Verified** on Cloudflare's local runtime: data from the previous version kept its counts, 5,000 people sent twice counted as 5,000, and a batch that always fails ended up in `failed-events/` while the others were counted. Not tried on Cloudflare itself.

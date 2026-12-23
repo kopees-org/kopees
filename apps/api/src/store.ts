@@ -10,6 +10,7 @@ import {
 import type { CampaignName, FlowLink } from './campaigns.js';
 import type { FlowTest } from './flowTests.js';
 import { attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from './funnel.js';
+import { MemoryPeopleLedger, type PeopleLedger } from './peopleLedger.js';
 import {
   applyHeartbeat,
   installKeyOf,
@@ -67,8 +68,12 @@ export interface FlowRepository extends SdkInstallStore {
   saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
   /** Replaces a placement's traffic split. Throws TrafficError when the shares don't fit it. */
   setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig>;
-  /** Stores events, and counts who reached each step on the platform they came from. */
-  recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform): Promise<void>;
+  /**
+   * Stores events, and counts who reached each step on the platform they came from. They count
+   * on the day of `receivedAt` (now, unless they waited in a queue). Returns the events with
+   * the campaign each one was credited to.
+   */
+  recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform, receivedAt?: number): Promise<AnalyticsEvent[]>;
   /** Results since a flow was first published, live or not. Without `platform`, for everyone. */
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
   /** Like getFunnel, for the people one campaign gave a flow. */
@@ -182,21 +187,24 @@ export class InMemoryFlowRepository implements FlowRepository {
   private counts = new Map<string, FunnelCount>();
   private daily = new Map<string, DailyCount>();
   private campaignCounts = new Map<string, CampaignCount>();
-  private counted = new Set<string>();
+  private readonly people: PeopleLedger;
+  private readonly keepEvents: boolean;
   protected sdkInstalls = new Map<string, SdkInstall>();
 
   /** Pass an empty state (`{ placements: [], events: [] }`) for a workspace without the demo flow. */
-  constructor(initialState?: FlowRepositoryState) {
+  constructor(initialState?: FlowRepositoryState, options: { people?: PeopleLedger; keepEvents?: boolean } = {}) {
+    this.people = options.people ?? new MemoryPeopleLedger(MAX_COUNTED);
+    this.keepEvents = options.keepEvents ?? true;
     if (initialState) {
       for (const config of initialState.placements) {
         this.placements.set(config.placement, config);
       }
-      this.events = [...initialState.events];
+      if (this.keepEvents) this.events = [...initialState.events];
       for (const test of initialState.tests ?? []) this.tests.set(test.id, test);
       for (const { placement, name } of initialState.campaignNames ?? []) this.campaignNames.set(placement, name);
       for (const link of initialState.links ?? []) this.links.set(JSON.stringify([link.placement, link.variantId]), link);
       // Older events don't say which platform they came from.
-      this.count(this.events, 'other', (e) => dayOf(Math.min(e.timestamp, Date.now())));
+      this.count(initialState.events, 'other', (e) => dayOf(Math.min(e.timestamp, Date.now())));
       if (initialState.funnelCounts) {
         this.counts = new Map(
           initialState.funnelCounts.map((c) => [JSON.stringify([c.placement, c.variantId, c.event, c.screenId, c.platform]), c]),
@@ -291,21 +299,30 @@ export class InMemoryFlowRepository implements FlowRepository {
     return config;
   }
 
-  async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other'): Promise<void> {
+  async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now()): Promise<AnalyticsEvent[]> {
     const events = await attributeEvents(
       batch,
       this.configsOf(batch),
       platform,
       async (placement) => new Set([...this.tests.values()].filter((t) => t.placement === placement && !t.endedAt).map((t) => t.id)),
     );
-    const today = dayOf(Date.now());
-    this.onCounts(this.count(events, platform, () => today));
+    const day = dayOf(receivedAt);
+    this.save(() => {
+      this.onCounts(this.count(events, platform, () => day));
+      this.onEvents(events);
+    });
+    if (!this.keepEvents) return events;
     this.events.push(...events);
-    this.onEvents(events);
     // Keep bounded in dev memory
     if (this.events.length > MAX_EVENTS) {
       this.events.splice(0, this.events.length - MAX_EVENTS);
     }
+    return events;
+  }
+
+  /** For subclasses that save to a database: everything in `write` is saved, or none of it. */
+  protected save(write: () => void): void {
+    write();
   }
 
   async listTests(): Promise<FlowTest[]> {
@@ -378,9 +395,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     for (const { userId, timestamp, campaignId, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
       if (campaignId) {
-        const mark = JSON.stringify([campaignId, variantId, event, screenId, userId]);
-        if (!this.counted.has(mark)) {
-          this.remember(mark);
+        if (this.people.add(JSON.stringify(['campaign', campaignId, variantId, event, screenId]), userId, dayFor({ timestamp }))) {
           const own = { ...step, campaignId, platform };
           const key = campaignKey(own);
           const next = { ...own, users: (this.campaignCounts.get(key)?.users ?? 0) + 1 };
@@ -388,9 +403,7 @@ export class InMemoryFlowRepository implements FlowRepository {
           changedCampaigns.set(key, next);
         }
       }
-      const mark = JSON.stringify([placement, variantId, event, screenId, userId]);
-      if (this.counted.has(mark)) continue;
-      this.remember(mark);
+      if (!this.people.add(JSON.stringify([placement, variantId, event, screenId]), userId, dayFor({ timestamp }))) continue;
       const key = JSON.stringify([placement, variantId, event, screenId, platform]);
       const next = { ...step, platform, users: (this.counts.get(key)?.users ?? 0) + 1 };
       this.counts.set(key, next);
@@ -402,12 +415,6 @@ export class InMemoryFlowRepository implements FlowRepository {
       changedDaily.set(dayKey, nextDaily);
     }
     return { counts: [...changed.values()], daily: [...changedDaily.values()], campaigns: [...changedCampaigns.values()] };
-  }
-
-  private remember(mark: string): void {
-    this.counted.add(mark);
-    // Sets keep insertion order, so the first entry is the oldest.
-    if (this.counted.size > MAX_COUNTED) this.counted.delete(this.counted.values().next().value!);
   }
 
   private configsOf(batch: AnalyticsEvent[]): PlacementConfig[] {
