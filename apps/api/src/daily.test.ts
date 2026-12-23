@@ -103,6 +103,32 @@ describe.each<[string, () => Promise<FlowRepository>]>([
   });
 });
 
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('what an app showed (%s)', (_name, create) => {
+  const open = (userId: string, shown: unknown, patch: Partial<AnalyticsEvent> = {}) => event(userId, 'flow_started', { properties: { shown }, ...patch });
+
+  it('counts each person once per kind, and a bundled flow that was never published', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    await repo.recordEvents([open('a', 'latest'), open('a', 'latest'), open('b', 'bundled'), open('old', undefined), open('odd', 'constructor')], 'ios');
+    await repo.recordEvents([open('a', 'latest'), open('a', 'saved')], 'ios');
+    const unpublished = { variantId: 'only_in_the_app' };
+    await repo.recordEvents([open('c', 'bundled', unpublished), open('c', 'bundled', { variantId: 'another' }), open('d', 'latest', unpublished)], 'ios');
+    await repo.recordEvents([open('c', 'bundled', unpublished), open('e', 'bundled', { placement: 'made_up' })], 'ios');
+    expect(await rows(repo)).toEqual([
+      '2026-03-01 flow_started ios 4',
+      '2026-03-01 opened_bundled ios 1',
+      '2026-03-01 opened_bundled ios 1',
+      '2026-03-01 opened_latest ios 1',
+      '2026-03-01 opened_saved ios 1',
+    ]);
+    const daily = await repo.getDaily(placement, '2026-03-01', '2026-03-01');
+    expect(daily.filter((d) => d.event === 'opened_bundled').map((d) => d.variantId).sort()).toEqual(['', variantId].sort());
+  });
+});
+
 describe('daily counts from before they existed', () => {
   const old = [
     event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),

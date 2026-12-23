@@ -115,6 +115,14 @@ describe('Analytics page', () => {
     expect(view('time', [row(today, 5)])).toContain('No times in this period');
   });
 
+  it('shows how often apps couldn’t get the latest flow', () => {
+    const opened = (event: DailyRow['event'], users: number, variantId?: string) => row(today, users, { event, ...(variantId === undefined ? {} : { variantId }) });
+    const html = view('fallback', [opened('opened_latest', 90), opened('opened_saved', 4), opened('opened_bundled', 3), opened('opened_bundled', 3, '')]);
+    expect(html).toContain('<strong>10%</strong>');
+    expect(html).toContain('4 saw a saved flow, and 6 saw the one bundled');
+    expect(view('fallback', [row(today, 5)])).toContain('Nothing to show for this period');
+  });
+
   it('draws the funnel of a flow', () => {
     const [first, second] = DEMO_FLOW.screens;
     const html = view('funnel', [

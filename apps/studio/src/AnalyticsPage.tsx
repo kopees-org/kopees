@@ -9,6 +9,7 @@ import {
   changeLabel,
   measure,
   onPlatform,
+  sum,
   toFunnel,
   toMarks,
   toSeries,
@@ -212,7 +213,7 @@ export function ChartView({
   if (chart === 'funnel') return <Funnel rows={now} flows={flows} />;
 
   const unit = unitOf(chart);
-  const none = chart === 'notifications' ? 'Not asked' : chart === 'time' ? 'No times' : undefined;
+  const none = chart === 'notifications' ? 'Not asked' : chart === 'time' ? 'No times' : chart === 'fallback' ? 'No data' : undefined;
   const buckets = bucketsFor(range, today);
   const names = flows.map((f) => ({ id: f.variantId, name: f.name }));
   const series = toSeries(now, chart, breakdown, buckets, names);
@@ -223,6 +224,13 @@ export function ChartView({
     return (
       <div className="analytics-empty">
         <p>No times in this period. Apps send them from version 0.8 of the Kopees SDK, when someone finishes a flow.</p>
+      </div>
+    );
+  }
+  if (chart === 'fallback' && total === null) {
+    return (
+      <div className="analytics-empty">
+        <p>Nothing to show for this period. Apps send this from version 0.10 of the Kopees SDK, when someone opens a flow.</p>
       </div>
     );
   }
@@ -252,6 +260,11 @@ export function ChartView({
       )}
       <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} unit={unit} none={none} marks={marks} />
       {marked && <p className="modal-sub">A dotted line marks a {range > 28 ? 'week' : 'day'} when someone published a flow or changed who sees it.</p>}
+      {chart === 'fallback' && (
+        <p className="modal-sub">
+          {formatCount(sum(now, 'opened_saved'))} saw a saved flow, and {formatCount(sum(now, 'opened_bundled'))} saw the one bundled with the app. Phones that stay offline until the app closes can’t report it.
+        </p>
+      )}
       {chart === 'notifications' && total === 0 && (
         <p className="modal-sub">
           If this looks wrong, check that your app passes <code>onRequestPermission</code>. Without it, every answer counts as no.
