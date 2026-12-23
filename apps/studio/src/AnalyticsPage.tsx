@@ -7,6 +7,7 @@ import {
   addDays,
   bucketsFor,
   changeLabel,
+  isPercent,
   measure,
   onPlatform,
   toFunnel,
@@ -202,15 +203,23 @@ export function ChartView({
   }
   if (chart === 'funnel') return <Funnel rows={now} flows={flows} />;
 
-  const percent = chart === 'rate';
+  const percent = isPercent(chart);
+  const none = chart === 'notifications' ? 'Not asked' : undefined;
   const buckets = bucketsFor(range, today);
   const series = toSeries(now, chart, breakdown, buckets, flows.map((f) => ({ id: f.variantId, name: f.name })));
   const total = measure(now, chart);
+  if (chart === 'notifications' && total === null) {
+    return (
+      <div className="analytics-empty">
+        <p>No one was asked in this period. To ask people, add the “Native OS Permission” element to a flow and set it to push.</p>
+      </div>
+    );
+  }
   const change = changeLabel(total, measure(rows.filter((r) => r.day < start), chart), chart);
   return (
     <>
       <p className="analytics-total">
-        <strong>{formatValue(total, percent)}</strong>
+        <strong>{formatValue(total, percent, none)}</strong>
         {change && <span>{change === 'Same as before' ? change : `${change} from the ${RANGES[range]} before`}</span>}
       </p>
       {series.length > 1 && (
@@ -218,12 +227,17 @@ export function ChartView({
           {series.map((s) => (
             <li key={s.id} className={`chart-s${s.slot}`}>
               <span className="chart-key" aria-hidden="true" />
-              {s.label} <span>{formatValue(s.total, percent)}</span>
+              {s.label} <span>{formatValue(s.total, percent, none)}</span>
             </li>
           ))}
         </ul>
       )}
-      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} percent={percent} />
+      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} percent={percent} none={none} />
+      {chart === 'notifications' && total === 0 && (
+        <p className="modal-sub">
+          If this looks wrong, check that your app passes <code>onRequestPermission</code>. Without it, every answer counts as no.
+        </p>
+      )}
       <details className="analytics-table">
         <summary>Show as a table</summary>
         <div className="analytics-scroll">
@@ -244,7 +258,7 @@ export function ChartView({
                   <tr key={b.from}>
                     <th scope="row">{formatBucket(b)}</th>
                     {series.map((s) => (
-                      <td key={s.id}>{formatValue(s.values[i] ?? null, percent)}</td>
+                      <td key={s.id}>{formatValue(s.values[i] ?? null, percent, none)}</td>
                     ))}
                   </tr>
                 ))

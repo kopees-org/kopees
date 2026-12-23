@@ -24,14 +24,15 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: `main` is at #116; 0.6.0 of all three packages is on npm, CI is green, and production runs everything up to #116 (Studio `3e10e235`, with D1 migrations up to `0013_campaign_names.sql`). Data regions are on (#117). In progress: Phase 6, performance.
+State on 2026-12-23: production runs everything up to #132, with D1 migrations up to `0015_delete_workspaces.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the analytics follow-ups (Deliverable 11).
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
 What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left: a real iPhone with VoiceOver, and a low-end Android.
-2. **Phase 6:** launch hardening.
+2. **Phase 6:** the steps that wait on the maintainer (below).
+3. **Analytics follow-ups:** notification opt-in is built. Next: publishes and campaign changes marked on the charts, then time to complete.
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
@@ -70,6 +71,8 @@ Working notes for a new session:
 - **Phase 3.5 sign-off:** the maintainer will sign off later.
 - **Privacy policy and terms:** the company is Kopees Inc., CA 92376, United States (2026-12-23). Still open: the facts marked in `apps/site/privacy.html` and `terms.html` (`node apps/site/scripts/check-legal.mjs` lists them), and a lawyer's check.
 - **Typed answers in analytics:** a draft PR stops the SDK from sending typed text. It needs the maintainer's OK, then a release. Apps on 0.6 or older keep sending it until they update.
+- **Status page (decide later, 2026-12-23):** a hosted service, so it stays up when Kopees is down. Recommended: Instatus's free plan (15 checks, every 2 minutes, 200 subscribers; an own address costs $20 a month). UptimeRobot is cheaper with an own address ($10 a month), but its free checks run every 5 minutes. Better Stack's free plan is for personal projects only. Prices as of 2026-12-23. The maintainer creates the account.
+- **Request traces:** 1% of requests, or not at all. They count toward Cloudflare usage.
 - **GitHub Discussions** is off, but the README, the roadmap and the self-hosting guide link to it. Turn it on in the repo settings, or drop the links.
 
 ---
@@ -326,7 +329,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
   - ❌ Smart Placement: not used. Flows are answered from KV near the phone, and each workspace's data has its own place, so there is no single spot to move the Worker to.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). zod 4: tried, and [proposed to wait](https://github.com/kopees-org/kopees/issues/130), because it adds 84 kB (compressed) to every app. One accepted warning until 2027-03-31, see `scripts/audit.mjs`.
-- **Product:** 🟡 a landing page (`apps/site`, drafted with sign-up as its main button; left: the maintainer's review and the first `npm run deploy:site`), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (drafts in `apps/site`; the deploy refuses to run until the maintainer's facts are filled in, and a lawyer should check them), a data processing agreement, a status page, and `security.txt` (written, goes live with the site).
+- **Product:** 🟡 a landing page (`apps/site`, drafted with sign-up as its main button; left: the maintainer's review and the first `npm run deploy:site`), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (drafts in `apps/site`; the deploy refuses to run until the maintainer's facts are filled in, and a lawyer should check them), a data processing agreement, a status page (service to be decided later), and `security.txt` (written, goes live with the site).
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
 - **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).

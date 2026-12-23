@@ -18,7 +18,7 @@ import {
 } from '../store.js';
 import type { CampaignName, FlowLink } from '../campaigns.js';
 import type { FlowTest } from '../flowTests.js';
-import { attributeEvents, buildFunnel, type CampaignCount, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from '../funnel.js';
+import { attributeEvents, buildFunnel, type CampaignCount, countedAs, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -216,8 +216,9 @@ export class SqlFlowRepository implements FlowRepository {
       ...[...campaignHits.values()].map((h) =>
         countCampaign.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId, h.campaignId),
       ),
+      // Stored under the name it counts as, which is what `isNew` looks for.
       ...batch.map((e) =>
-        insert.bind(this.workspaceId, e.placement, e.variantId, e.event, e.screenId ?? null, e.userId, e.timestamp, e.campaignId ?? null),
+        insert.bind(this.workspaceId, e.placement, e.variantId, countedAs(e) ?? e.event, e.screenId ?? null, e.userId, e.timestamp, e.campaignId ?? null),
       ),
       this.db.prepare('DELETE FROM events WHERE occurred_at < ?').bind(Date.now() - retentionMs),
     ]);
