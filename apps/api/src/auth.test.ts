@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore, OWNED_WORKSPACES_LIMIT, type AuthStore } from './auth.js';
+import { ACCOUNT_ERASE_DELAY_MS, RESTORE_WINDOW_MS, eraseDueWorkspaces } from './erase.js';
 import { INVITE_DAILY_LIMIT, inviteEmail } from './invites.js';
 import { mailerFromEnv, type Mailer, type MailMessage } from './mailer.js';
 import { InMemoryKeyStore, type KeyStore } from './keys.js';
@@ -63,7 +64,7 @@ const setups: Array<[string, () => Promise<{ keys: KeyStore; auth: AuthStore; re
       const keys = new InMemoryKeyStore();
       return {
         keys,
-        auth: new InMemoryAuthStore((name, region) => keys.createWorkspace(name, 'test', region)),
+        auth: new InMemoryAuthStore((name, region) => keys.createWorkspace(name, 'test', region), (id, open) => keys.setOpen(id, open)),
         repoFor: inMemoryWorkspaceRepo,
         defaultRepo: new InMemoryFlowRepository(),
       };
@@ -447,6 +448,162 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     expect((await list(t.mate)).map((m) => m.userId)).toEqual([mia]);
   });
 
+  /** Olu (owner) has a second workspace, `side`, with a key. Mia is a member of it. */
+  async function deletionSetup() {
+    const t = await inviteSetup();
+    const created = (await (await t.send('POST', '/workspaces', t.owner, { name: 'Side' })).json()) as { workspace: { id: string } };
+    const side = created.workspace.id;
+    const { link } = (await (await t.send('POST', `/workspaces/${side}/invites`, t.owner, { email: 'mate@example.com', role: 'member' })).json()) as { link: string };
+    const sideInvite = new URL(link).searchParams.get('invite')!;
+    expect((await t.accept(sideInvite)).status).toBe(200);
+    const { key } = await t.keys.createKey(side, 'secret', null, 'test');
+    const withKey = async () => (await t.app.request(`${API}/v1/studio/placements`, { headers: { 'X-API-Key': key } })).status;
+    const ids = async (cookie = t.owner) => (await t.workspacesOf(cookie)).map((w) => w.id);
+    const remove = (confirm: unknown, cookie = t.owner, id = side, origin: string | null = STUDIO) =>
+      t.send('DELETE', `/workspaces/${id}`, cookie, { confirm }, origin);
+    const restore = (cookie = t.owner) => t.send('POST', `/workspaces/${side}/restore`, cookie, {});
+    const account = async (cookie = t.owner) =>
+      (await (await t.send('GET', '/account', cookie)).json()) as Record<'deletes' | 'needsOwner' | 'restorable', Array<{ id: string; name: string }>>;
+    const eraseAt = (now: number, data: (id: string) => Promise<void> = async () => {}) => eraseDueWorkspaces(t.auth, data, now);
+    return { ...t, side, sideInvite, key, withKey, ids, remove, restore, account, eraseAt };
+  }
+
+  it('deletes a workspace only for an owner who types its name, from Studio', async () => {
+    const t = await deletionSetup();
+    expect((await t.remove('Side', t.owner, t.side, null)).status).toBe(403);
+    expect((await t.remove('Side', t.owner, t.side, 'https://evil.example')).status).toBe(403);
+    expect((await t.remove('Side', t.mate)).status).toBe(403);
+    expect((await t.remove('Side', '')).status).toBe(401);
+    for (const wrong of ['side', '', undefined, 7]) expect((await t.remove(wrong)).status).toBe(400);
+    expect((await t.remove('Side', t.owner, 'ws_missing')).status).toBe(404);
+    // A key can't do it, not even a secret one.
+    const byKey = await t.app.request(`${API}/v1/auth/workspaces/${t.side}`, {
+      method: 'DELETE',
+      headers: { 'X-API-Key': t.key, Origin: STUDIO, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: 'Side' }),
+    });
+    expect(byKey.status).toBe(401);
+    expect(await t.ids()).toEqual([t.wsId, t.side]);
+    expect(await t.withKey()).toBe(200);
+  });
+
+  it('closes a deleted workspace for everyone at once, and restores all of it', async () => {
+    const t = await deletionSetup();
+    expect(await t.withKey()).toBe(200);
+    expect((await t.remove(' Side ')).status).toBe(200);
+    expect(await t.withKey()).toBe(401);
+    expect(await t.ids()).toEqual([t.wsId]);
+    expect(await t.ids(t.mate)).not.toContain(t.side);
+    // Nothing of it can be read, changed or joined.
+    const send = (method: string, path: string, body?: unknown) => t.send(method, `/workspaces/${t.side}${path}`, t.owner, body);
+    expect((await send('GET', '/members')).status).toBe(404);
+    expect((await send('GET', '/invites')).status).toBe(404);
+    expect((await send('PATCH', '', { name: 'Mine' })).status).toBe(404);
+    expect((await send('POST', '/invites', { email: 'x@example.com', role: 'member' })).status).toBe(404);
+    expect((await t.accept(t.sideInvite)).status).toBe(404);
+    expect((await t.remove('Side')).status).toBe(404);
+
+    // Only someone who owned it sees it, and can bring it back.
+    expect((await t.account()).restorable).toMatchObject([{ id: t.side, name: 'Side' }]);
+    expect((await t.account(t.mate)).restorable).toEqual([]);
+    expect((await t.restore(t.mate)).status).toBe(404);
+    expect((await t.restore()).status).toBe(200);
+    expect((await t.restore()).status).toBe(404);
+    expect(await t.ids()).toEqual(expect.arrayContaining([t.wsId, t.side]));
+    // Other people's sessions are cached for 30 seconds.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31_000 });
+    expect((await t.workspacesOf(t.mate)).find((w) => w.id === t.side)).toMatchObject({ role: 'member' });
+    expect(await t.auth.dueWorkspaces('9999', 10)).toEqual([]);
+    expect(await t.keys.verify(t.key)).toMatchObject({ workspaceId: t.side });
+  });
+
+  it("doesn't accept an invite to a deleted workspace", async () => {
+    const t = await deletionSetup();
+    const { token } = await t.invite();
+    expect((await t.remove("Olu's workspace", t.owner, t.wsId)).status).toBe(200);
+    expect((await t.accept(token)).status).toBe(404);
+    expect(await t.ids(t.mate)).not.toContain(t.wsId);
+  });
+
+  it('keeps your only workspace', async () => {
+    const t = await deletionSetup();
+    expect((await t.remove('Side')).status).toBe(200);
+    const last = await t.remove("Olu's workspace", t.owner, t.wsId);
+    expect([last.status, ((await last.json()) as { code: string }).code]).toEqual([409, 'only_workspace']);
+  });
+
+  it('erases a deleted workspace after a week, and tries again when that fails', async () => {
+    const t = await deletionSetup();
+    await t.remove('Side');
+    const early = Date.now() + RESTORE_WINDOW_MS - 60_000;
+    const late = Date.now() + RESTORE_WINDOW_MS + 60_000;
+    expect(await t.eraseAt(early)).toEqual({ erased: 0, failed: 0 });
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await t.eraseAt(late, async () => Promise.reject(new Error('storage is down')))).toEqual({ erased: 0, failed: 1 });
+    const seen: string[] = [];
+    expect(await t.eraseAt(late, async (id) => void seen.push(id))).toEqual({ erased: 1, failed: 0 });
+    expect(seen).toEqual([t.side]);
+    expect(await t.eraseAt(late)).toEqual({ erased: 0, failed: 0 });
+    expect((await t.restore()).status).toBe(404);
+    expect((await t.account()).restorable).toEqual([]);
+    expect(await t.ids()).toEqual([t.wsId]);
+  });
+
+  it("can't restore a workspace once its time is up, even before it's erased", async () => {
+    const t = await deletionSetup();
+    await t.remove('Side');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + RESTORE_WINDOW_MS + 1 });
+    expect((await t.restore()).status).toBe(404);
+  });
+
+  it('never erases an open workspace', async () => {
+    const t = await deletionSetup();
+    await t.auth.eraseWorkspace(t.side);
+    expect(await t.ids()).toContain(t.side);
+  });
+
+  it('deletes an account with the workspaces only that person is in', async () => {
+    const t = await deletionSetup();
+    const [own] = (await t.ids(t.mate)) as [string];
+    expect((await t.account(t.mate)).deletes.map((w) => w.id)).toEqual([own]);
+    const remove = (confirm: string, origin: string | null = STUDIO) => t.send('DELETE', '/account', t.mate, { confirm }, origin);
+    expect((await remove('mate@example.com', 'https://evil.example')).status).toBe(403);
+    expect((await remove('olu@example.com')).status).toBe(400);
+
+    const done = await remove('Mate@example.com');
+    expect(done.status).toBe(200);
+    expect(done.headers.get('Set-Cookie')).toMatch(/Max-Age=0/);
+    expect((await t.send('GET', '/me', t.mate)).status).toBe(401);
+    const members = (await (await t.send('GET', `/workspaces/${t.side}/members`, t.owner)).json()) as { members: Array<{ email: string }> };
+    expect(members.members.map((m) => m.email)).not.toContain('mate@example.com');
+    // Theirs is erased soon; the shared one stays.
+    expect(await t.auth.dueWorkspaces(new Date().toISOString(), 10)).toEqual([]);
+    expect(await t.auth.dueWorkspaces(new Date(Date.now() + ACCOUNT_ERASE_DELAY_MS + 1000).toISOString(), 10)).toEqual([own]);
+
+    // Signing in again starts over with a new account.
+    const again = (await signIn(t.app, 'google')).jar.header();
+    expect(await t.ids(again)).toHaveLength(1);
+    expect(await t.ids(again)).not.toContain(own);
+  });
+
+  it('asks for another owner before an account with a shared workspace goes', async () => {
+    const t = await deletionSetup();
+    const email = ((await (await t.send('GET', '/me', t.owner)).json()) as { user: { email: string } }).user.email;
+    const remove = () => t.send('DELETE', '/account', t.owner, { confirm: email });
+    const blocked = await remove();
+    expect(blocked.status).toBe(409);
+    expect(await blocked.json()).toMatchObject({ code: 'last_owner', workspaces: [{ id: t.side, name: 'Side' }] });
+    // Nothing happened, not even to the workspace only they are in.
+    expect(await t.ids()).toEqual([t.wsId, t.side]);
+    expect(await t.auth.dueWorkspaces('9999', 10)).toEqual([]);
+
+    // Deleting the shared one is the other way out. Then nobody can restore it.
+    await t.remove('Side');
+    expect((await remove()).status).toBe(200);
+    expect(await t.auth.dueWorkspaces('9999', 10)).toHaveLength(2);
+  });
+
   it('lets someone with another workspace leave', async () => {
     const t = await inviteSetup();
     const { token } = await t.invite();
@@ -661,5 +818,60 @@ describe('mailerFromEnv', () => {
     expect(mailerFromEnv({ EMAIL: { send } })).toBeUndefined();
     await mailerFromEnv({ EMAIL: { send }, EMAIL_FROM: 'team@example.com' })!.send({ to: 'a@example.com', subject: 's', text: 't', html: 'h' });
     expect(send).toHaveBeenCalledWith({ to: 'a@example.com', subject: 's', text: 't', html: 'h', from: { email: 'team@example.com', name: 'Kopees' } });
+  });
+});
+
+describe('What deleting leaves behind (SQL)', () => {
+  it('nothing in any table, for a workspace or a person', async () => {
+    const db = await openMigratedNodeSqlite(':memory:');
+    const auth = new SqlAuthStore(db);
+    const profile = (n: number, email: string) => ({ provider: 'github' as const, providerUserId: String(n), email, name: email, avatarUrl: null });
+    const olu = (await auth.signIn(profile(1, 'olu@example.com'))).user;
+    const mia = (await auth.signIn(profile(2, 'mia@example.com'))).user;
+    const side = await auth.createWorkspace(olu.id, 'Side');
+    if (side === 'limit') throw new Error('unexpected');
+    const id = side.workspaceId;
+    await new SqlKeyStore(db).createKey(id, 'secret', null, 'test');
+    await auth.createInvite(olu.id, id, { email: 'mia@example.com', role: 'member', tokenHash: 'h' });
+    await auth.acceptInvite(mia.id, 'h');
+    await auth.createSession(mia.id, 's', new Date(Date.now() + 60_000).toISOString());
+    const repo = await SqlFlowRepository.open(db, id);
+    await repo.saveFlow('welcome', { ...DEMO_FLOW, placement: 'welcome' });
+    await repo.recordEvents([{ event: 'flow_started', userId: 'p', flowId: DEMO_FLOW.id, variantId: DEMO_FLOW.variantId, placement: 'welcome', timestamp: Date.now() }]);
+    await db.prepare("INSERT INTO agent_memory (workspace_id, path, content, updated_at) VALUES (?, 'a', 'note', 'now')").bind(id).run();
+    await db.prepare("INSERT INTO agent_usage (workspace_id, day, turns) VALUES (?, '2026-12-23', 1)").bind(id).run();
+
+    /** Every row in the database that mentions `text`, as `table`. */
+    const mentions = async (text: string) => {
+      const { results: tables } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<{ name: string }>();
+      const found: string[] = [];
+      for (const { name } of tables) {
+        const { results } = await db.prepare(`SELECT * FROM "${name}"`).all<Record<string, unknown>>();
+        if (results.some((row) => JSON.stringify(row).includes(text))) found.push(name);
+      }
+      return found;
+    };
+    expect((await mentions(id)).length).toBeGreaterThan(8);
+
+    expect(await auth.closeWorkspace(olu.id, id, 'Side')).toHaveProperty('eraseAt');
+    await auth.eraseWorkspace(id);
+    expect(await mentions(id)).toEqual([]);
+
+    expect(await auth.deleteAccount(mia.id, 'mia@example.com')).toHaveProperty('closed');
+    for (const own of await auth.dueWorkspaces('9999', 10)) await auth.eraseWorkspace(own);
+    expect(await mentions('mia@example.com')).toEqual([]);
+    expect(await mentions(mia.id)).toEqual([]);
+    expect(await mentions('olu@example.com')).toContain('users');
+  });
+
+  it("the server's own workspace can't be deleted, not even with the only account in it", async () => {
+    const db = await openMigratedNodeSqlite(':memory:');
+    const auth = new SqlAuthStore(db);
+    const { user } = await auth.signIn({ provider: 'github', providerUserId: '1', email: 'olu@example.com', name: null, avatarUrl: null });
+    await db.prepare("INSERT INTO memberships (workspace_id, user_id, role) VALUES ('default', ?, 'owner')").bind(user.id).run();
+    expect(await auth.closeWorkspace(user.id, 'default', 'Default workspace')).toBe('protected');
+    expect((await auth.accountDeletionPlan(user.id)).deletes.map((w) => w.id)).not.toContain('default');
+    await auth.deleteAccount(user.id, 'olu@example.com');
+    expect(await auth.dueWorkspaces('9999', 10)).not.toContain('default');
   });
 });

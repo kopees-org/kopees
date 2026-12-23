@@ -157,7 +157,7 @@ Deliverable 11. The spec is in `DESIGN.md` → "Studio UX v2".
 | U.7 | Publish and Share popovers | ✅ #74, deployed |
 | U.7b | Email invites through Cloudflare Email Service (design below) | ✅ #77, deployed (by link) |
 | U.8 | Workspace home (flow cards) | ✅ Deployed |
-| U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone). Left for later: a workspace logo, and deleting a workspace (it has to clear D1, the Durable Object and the edge cache together). | Done, deployed |
+| U.9 | Settings page (Account, General, Members, API keys, Usage, Danger zone). Left for later: a workspace logo. Deleting a workspace came in Phase 6. | Done, deployed |
 | U.9b | Create a workspace (asked for 2026-12-22): **New workspace…** in the account menu and in Settings → General, `POST /v1/auth/workspaces`, up to 20 owned per person (#94). | Done, deployed 2026-12-22 (API `6cb1a41b`, Studio `8d50203d`, no migration) |
 | U.10 | A/B tests page, mode ⌥2: start a test between published flows, see which wins, make it live. Left for later: a chart over time (needs counts per day, U.11), new installs only (needs the SDK to say when the app was installed) and notification opt-in as a goal. | Done, deployed |
 | U.11 | Analytics page, mode ⌥3: flow starts, completed flows, completion rate and the screen funnel, by date, platform and flow. Left for later: time to complete, engagement charts (quiz answers, notification opt-in, skips), delivery charts (fetches, latency, fallback rate), annotations and the Ask bar. | Done, deployed |
@@ -324,6 +324,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). Left: move the flow schema to zod 4, which needs its own Proposal (one accepted warning until then, see `scripts/audit.mjs`).
 - **Product:** 🟡 a landing page (`apps/site`, drafted with sign-up as its main button; left: the maintainer's review and the first `npm run deploy:site`), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (drafts in `apps/site`; the deploy refuses to run until the maintainer's facts are filled in, and a lawyer should check them), a data processing agreement, a status page, and `security.txt` (written, goes live with the site).
+- **Deleting workspaces and accounts:** 🟡 built ([proposal](https://github.com/kopees-org/kopees/issues/126)), waiting for the maintainer's OK to merge, apply migration `0015` and deploy the API, then Studio.
 - **Not in launch scope:** billing, native Kotlin or Flutter SDKs, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
 
 ## Later (after launch): Mascots, media hosting & motion graphics

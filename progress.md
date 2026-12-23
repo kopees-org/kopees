@@ -1367,3 +1367,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Released:** `@kopees/react-native` 0.7.0 (typed text stays out of analytics). #124 is deployed to Studio.
 - **Privacy policy and terms** name Kopees Inc. in the United States. Still marked: street and city, the date, transfers outside the EU, the data processing agreement, the liability limit, and California law (to confirm).
+
+### Iteration 98: delete a workspace or an account (Phase 6, #126)
+
+- **Workspaces:** an owner types the name to delete one. It closes at once, can be restored for 7 days, and is then erased by the hourly job.
+- **Accounts:** anyone can delete theirs. Workspaces only they are in go too; shared ones need another owner first.
+- **Studio:** both dialogs, restoring in Settings → Account, and a screen for someone who is in no workspace (before, that was a sign-in loop).
+- **Checked:** both account stores, every database table after erasing, the real Worker with local storage (nothing left in D1, KV, R2 or the Durable Object, a second workspace untouched, a late event dropped), and a click-through in Chrome.

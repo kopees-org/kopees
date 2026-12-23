@@ -101,6 +101,17 @@ describe('KvCachedKeyStore', () => {
     expect(await cached.verify(created.key)).toBeNull();
   });
 
+  it("drops every key of a workspace that closes, and no other workspace's", async () => {
+    const { cached, kv, ws, created } = await setup();
+    const other = await cached.createWorkspace('Other');
+    const theirs = await cached.createKey(other.id, 'secret', null, 'test');
+    await cached.verify(created.key);
+    await cached.verify(theirs.key);
+    await cached.drain();
+    await cached.forgetWorkspace(ws.id);
+    expect([...kv.data.keys()]).toEqual([KEY_CACHE_PREFIX + theirs.record.prefix]);
+  });
+
   it('falls back to the database when KV fails', async () => {
     const { cached, calls, created } = await setup();
     const broken = new KvCachedKeyStore(

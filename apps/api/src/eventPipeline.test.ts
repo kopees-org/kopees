@@ -84,6 +84,15 @@ describe('consumeBatches', () => {
     expect(await starts()).toBe(2);
   });
 
+  it('drops a late batch of an erased workspace, and keeps the others', async () => {
+    const { files, steps } = setup();
+    const late = message(batchOf('1', ['a'], 'ws_gone'));
+    const other = message(batchOf('2', ['b']));
+    await consumeBatches([late, other], { ...steps, count: async (b) => (b.workspaceId === 'ws_gone' ? null : steps.count(b)) });
+    for (const m of [late, other]) expect([m.ack.mock.calls.length, m.retry.mock.calls.length]).toEqual([1, 0]);
+    expect([...files.keys()]).toEqual([`events/default/2026-12-22/${RECEIVED}-2.ndjson`]);
+  });
+
   it('retries only the batch that failed', async () => {
     const { steps, starts, lines } = setup();
     const [good, bad] = [message(batchOf('good', ['a'])), message(batchOf('bad', ['b']), 3)];
@@ -153,6 +162,13 @@ describe('recountFailedBatches', () => {
     expect((await repo.getDaily(DEMO_FLOW.placement, '2026-12-22', '2026-12-22'))[0]?.users).toBe(2);
     expect([...files.keys()]).toEqual([`events/default/2026-12-22/${RECEIVED}-1.ndjson`]);
     expect(lines()[0]).toMatchObject({ userId: 'a', campaignId: null });
+  });
+
+  it("deletes an erased workspace's batch without archiving it", async () => {
+    const { steps, files } = setup();
+    await keepFailedBatches([message(batchOf('1', ['a']))], steps.archive);
+    expect(await recountFailedBatches(filesOf(files), async () => null, NOW)).toEqual({ counted: 0, failed: 0 });
+    expect(files.size).toBe(0);
   });
 
   it('keeps a batch that still fails for a week, then sets it aside, and counts the others', async () => {

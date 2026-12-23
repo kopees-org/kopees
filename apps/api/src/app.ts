@@ -454,6 +454,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/auth/:provider/start', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/:provider/callback', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/workspaces/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  app.use('/v1/auth/account', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/invites/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/workspaces/:id/invites', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.invites, clientIp)));
   app.use('/v1/events', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.events, clientIp)));
@@ -466,7 +467,15 @@ export function createApiApp(options: ApiOptions = {}) {
     app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
   }
 
-  if (options.auth && sessions) registerAuthRoutes(app, options.auth, sessions);
+  if (options.auth && sessions) {
+    const onWorkspacesClosed = async (ids: string[]) => {
+      for (const id of ids) {
+        for (const { prefix } of (await keys?.listKeys(id)) ?? []) callers.forget(prefix);
+        await keys?.forgetWorkspace?.(id);
+      }
+    };
+    registerAuthRoutes(app, { onWorkspacesClosed, ...options.auth }, sessions);
+  }
 
   /** The draft a request works on: `?draft=<id>`, or the workspace's current flow. */
   const draftOf = (c: Context<AppEnv>): LiveWorkspaceService => c.get('draft') ?? c.get('ws').live;

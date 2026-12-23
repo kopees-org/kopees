@@ -120,13 +120,14 @@ export class SqlKeyStore implements KeyStore {
     const find = (db: SqlDatabase) =>
       db
         .prepare(
-          'SELECT id, workspace_id, kind, prefix, key_hash, last_used_at, revoked_at FROM api_keys WHERE prefix = ?',
+          `SELECT k.id, k.workspace_id, k.kind, k.prefix, k.key_hash, k.last_used_at, k.revoked_at, w.deleted_at
+             FROM api_keys k JOIN workspaces w ON w.id = k.workspace_id WHERE k.prefix = ?`,
         )
         .bind(lookupPrefix(key))
-        .first<KeyRow & { key_hash: string }>();
+        .first<KeyRow & { key_hash: string; deleted_at: string | null }>();
     // Revocation is final, so a revoked row on the replica needs no second look.
     const row = (await find(this.reads)) ?? (this.reads === this.db ? null : await find(this.db));
-    if (!row || row.revoked_at) return null;
+    if (!row || row.revoked_at || row.deleted_at) return null;
     if (!timingSafeEqual(row.key_hash, await hashKey(key))) return null;
 
     const now = Date.now();

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from './AuthGate';
 import type { WorkspaceMember } from './apiConfig';
+import { AccountPlan, deleteWorkspaceWarning, untilLabel } from './DeleteDialogs';
 import { AgentUsage, MemberList, SettingsPage } from './SettingsPage';
 import { assignableRoles, toSettingsSection, type SettingsSection } from './settingsSections';
 
@@ -45,6 +46,35 @@ describe('Settings', () => {
   it('offers leaving only when there is another workspace to open', () => {
     expect(page('danger', session('member', 2))).toContain('>Leave</button>');
     expect(page('danger', session('member', 1))).not.toContain('>Leave</button>');
+  });
+
+  it('lets only an owner delete the workspace, and never the only one', () => {
+    expect(page('danger', session('owner', 2))).toContain('>Delete workspace</button>');
+    expect(page('danger', session('admin', 2))).not.toContain('>Delete workspace</button>');
+    expect(page('danger', session('owner', 1))).not.toContain('>Delete workspace</button>');
+    expect(page('danger', session('owner', 1))).toContain('This is your only workspace');
+  });
+
+  it('offers deleting the account only when there is one', () => {
+    expect(page('account', session('member'))).toContain('>Delete account</button>');
+    expect(page('account')).not.toContain('Delete account');
+  });
+
+  it('says what deleting does to live apps', () => {
+    expect(deleteWorkspaceWarning(2)).toMatch(/^2 campaigns are live\. /);
+    expect(deleteWorkspaceWarning(1)).toMatch(/^1 campaign is live\. /);
+    for (const none of [0, null]) expect(deleteWorkspaceWarning(none)).toMatch(/^Its API keys stop working/);
+    expect(untilLabel('2026-12-30T11:19:48Z', 'en-US', 'UTC')).toMatch(/December 30.*11:19/);
+  });
+
+  it('lists what goes with an account, or what has to happen first', () => {
+    const plan = (over: object) => renderToStaticMarkup(<AccountPlan plan={{ deletes: [], needsOwner: [], restorable: [], ...over }} />);
+    const [a, b] = [{ id: 'a', name: 'Focus' }, { id: 'b', name: 'Side' }];
+    expect(plan({ deletes: [a, b] })).toContain('“Focus” and “Side”, so they’re erased too');
+    expect(plan({})).not.toContain('erased too');
+    const blocked = plan({ deletes: [a], needsOwner: [b] });
+    expect(blocked).toContain('only owner of “Side”');
+    expect(blocked).not.toContain('erased too');
   });
 
   it('says where the data is stored when the workspace has a region', () => {

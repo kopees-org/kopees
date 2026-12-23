@@ -208,3 +208,9 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Load test (local; results in ADR 0001), a retention setting, and deleting a workspace's raw events from Studio.
 - [x] kopees.com keeps raw events for 365 days (maintainer's choice, 2026-12-23).
 - [x] A.5 deployed (#114).
+
+## Deliverable 16: Launch hardening (launch plan, Phase 6)
+
+- [x] An owner can delete a workspace and restore it for 7 days; after that nothing of it is left in any store ([#126](https://github.com/kopees-org/kopees/issues/126)).
+- [x] Anyone can delete their account, and no shared workspace loses its last owner that way.
+- [ ] Both deployed to production.

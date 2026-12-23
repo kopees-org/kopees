@@ -1,6 +1,7 @@
 import {
   OWNED_WORKSPACES_LIMIT,
   personalWorkspaceName,
+  checkCloseWorkspace,
   checkMemberChange,
   sortMembers,
   type AuthStore,
@@ -15,6 +16,14 @@ import {
   type WorkspaceUpdateResult,
 } from '../auth.js';
 import {
+  ACCOUNT_ERASE_DELAY_MS,
+  RESTORE_WINDOW_MS,
+  type AccountDeletionPlan,
+  type CloseWorkspaceResult,
+  type DeleteAccountResult,
+  type RestoreWorkspaceResult,
+} from '../erase.js';
+import {
   INVITE_DAILY_LIMIT,
   INVITE_DAY_MS,
   INVITE_TTL_MS,
@@ -27,7 +36,7 @@ import {
 } from '../invites.js';
 import { newId, slugify } from '../keys.js';
 import { newWorkspaceId, type Region } from '../regions.js';
-import type { SqlDatabase } from './sql.js';
+import type { SqlDatabase, SqlStatement } from './sql.js';
 
 interface UserRow {
   id: string;
@@ -369,7 +378,7 @@ export class SqlAuthStore implements AuthStore {
           `SELECT i.id, i.workspace_id, i.email, i.expires_at, i.accepted_by, i.accepted_at, i.revoked_at,
                   w.name AS workspace_name, u.email AS user_email,
                   EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = i.workspace_id AND m.user_id = u.id) AS is_member
-             FROM invites i JOIN workspaces w ON w.id = i.workspace_id JOIN users u ON u.id = ?
+             FROM invites i JOIN workspaces w ON w.id = i.workspace_id AND w.deleted_at IS NULL JOIN users u ON u.id = ?
             WHERE i.token_hash = ?`,
         )
         .bind(userId, tokenHash)
@@ -397,7 +406,10 @@ export class SqlAuthStore implements AuthStore {
       const claimed = 'FROM invites WHERE id = ? AND accepted_by = ? AND accepted_at = ?';
       await this.db.batch([
         this.db
-          .prepare('UPDATE invites SET accepted_at = ?, accepted_by = ? WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL')
+          .prepare(
+            `UPDATE invites SET accepted_at = ?, accepted_by = ? WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL
+              AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = invites.workspace_id AND w.deleted_at IS NULL)`,
+          )
           .bind(now, userId, invite.id),
         this.db
           .prepare(`INSERT INTO audit_log (workspace_id, actor, action, target, metadata_json) SELECT workspace_id, ?, 'invite.accept', id, ? ${claimed}`)
@@ -411,6 +423,163 @@ export class SqlAuthStore implements AuthStore {
     }
     if (!invite || invite.accepted_by !== userId || !invite.is_member) return 'invalid';
     return { workspaceId: invite.workspace_id, workspaceName: invite.workspace_name };
+  }
+
+  async closeWorkspace(userId: string, workspaceId: string, confirm: string): Promise<CloseWorkspaceResult> {
+    const current = await this.db
+      .prepare(
+        `SELECT w.name, m.role, (SELECT COUNT(*) FROM memberships WHERE user_id = ?1) AS workspaces
+           FROM memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ?1 AND w.id = ?2`,
+      )
+      .bind(userId, workspaceId)
+      .first<{ name: string; role: MembershipRecord['role']; workspaces: number }>();
+    if (!current) return 'not_found';
+    const denied = checkCloseWorkspace({ workspaceId, confirm, ...current });
+    if (denied) return denied;
+    const now = Date.now();
+    const eraseAt = new Date(now + RESTORE_WINDOW_MS).toISOString();
+    // One transaction, with the owner checked again in the first write. The others follow it.
+    await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE workspaces SET deleted_at = ?1, erase_at = ?2 WHERE id = ?3 AND deleted_at IS NULL
+             AND EXISTS (SELECT 1 FROM memberships WHERE workspace_id = ?3 AND user_id = ?4 AND role = 'owner')`,
+        )
+        .bind(new Date(now).toISOString(), eraseAt, workspaceId, userId),
+      this.db
+        .prepare(`INSERT INTO audit_log (workspace_id, actor, action, target)
+          SELECT id, ?1, 'workspace.delete', id FROM workspaces WHERE id = ?2 AND deleted_at IS NOT NULL
+             AND EXISTS (SELECT 1 FROM memberships WHERE workspace_id = ?2)`)
+        .bind(`user:${userId}`, workspaceId),
+      ...this.moveMembersOut('w.id = ?', [workspaceId]),
+    ]);
+    const closed = await this.db.prepare('SELECT erase_at FROM workspaces WHERE id = ?').bind(workspaceId).first<{ erase_at: string | null }>();
+    return closed?.erase_at ? { eraseAt: closed.erase_at } : 'forbidden';
+  }
+
+  /** Moves the members of closed workspaces that match `which` to `closed_memberships`. */
+  private moveMembersOut(which: string, params: string[]): SqlStatement[] {
+    const closed = `SELECT w.id FROM workspaces w WHERE w.deleted_at IS NOT NULL AND ${which}`;
+    return [
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO closed_memberships (workspace_id, user_id, role, created_at)
+            SELECT workspace_id, user_id, role, created_at FROM memberships WHERE workspace_id IN (${closed})`,
+        )
+        .bind(...params),
+      this.db.prepare(`DELETE FROM memberships WHERE workspace_id IN (${closed})`).bind(...params),
+    ];
+  }
+
+  async restoreWorkspace(userId: string, workspaceId: string): Promise<RestoreWorkspaceResult> {
+    const now = new Date().toISOString();
+    const state = await this.db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM memberships WHERE user_id = ?1 AND role = 'owner') AS owned
+           FROM closed_memberships m JOIN workspaces w ON w.id = m.workspace_id
+          WHERE m.user_id = ?1 AND m.role = 'owner' AND w.id = ?2 AND w.erase_at > ?3`,
+      )
+      .bind(userId, workspaceId, now)
+      .first<{ owned: number }>();
+    if (!state) return 'not_found';
+    if (Number(state.owned) >= OWNED_WORKSPACES_LIMIT) return 'limit';
+    const open = 'EXISTS (SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NULL)';
+    await this.db.batch([
+      // Checked again, so a workspace that is being erased can't come back halfway.
+      this.db.prepare('UPDATE workspaces SET deleted_at = NULL, erase_at = NULL WHERE id = ? AND erase_at > ?').bind(workspaceId, now),
+      this.db
+        .prepare(
+          `INSERT INTO audit_log (workspace_id, actor, action, target)
+            SELECT ?1, ?2, 'workspace.restore', ?1 WHERE ${open} AND EXISTS (SELECT 1 FROM closed_memberships WHERE workspace_id = ?1)`,
+        )
+        .bind(workspaceId, `user:${userId}`),
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO memberships (workspace_id, user_id, role, created_at)
+            SELECT workspace_id, user_id, role, created_at FROM closed_memberships WHERE workspace_id = ?1 AND ${open}`,
+        )
+        .bind(workspaceId),
+      this.db.prepare(`DELETE FROM closed_memberships WHERE workspace_id = ?1 AND ${open}`).bind(workspaceId),
+    ]);
+    const restored = await this.db.prepare('SELECT id FROM workspaces WHERE id = ? AND deleted_at IS NULL').bind(workspaceId).first();
+    return restored ? 'ok' : 'not_found';
+  }
+
+  async accountDeletionPlan(userId: string): Promise<AccountDeletionPlan> {
+    const [open, closed] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT w.id, w.name, m.role,
+                  (SELECT COUNT(*) FROM memberships o WHERE o.workspace_id = w.id AND o.user_id <> ?1) AS others,
+                  (SELECT COUNT(*) FROM memberships o WHERE o.workspace_id = w.id AND o.user_id <> ?1 AND o.role = 'owner') AS owners
+             FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
+            WHERE m.user_id = ?1 ORDER BY m.created_at, w.id`,
+        )
+        .bind(userId)
+        .all<{ id: string; name: string; role: string; others: number; owners: number }>(),
+      this.db
+        .prepare(
+          `SELECT w.id, w.name, w.erase_at FROM closed_memberships m JOIN workspaces w ON w.id = m.workspace_id
+            WHERE m.user_id = ? AND m.role = 'owner' AND w.erase_at > ? ORDER BY w.erase_at, w.id`,
+        )
+        .bind(userId, new Date().toISOString())
+        .all<{ id: string; name: string; erase_at: string }>(),
+    ]);
+    const named = ({ id, name }: { id: string; name: string }) => ({ id, name });
+    return {
+      // The server's own workspace stays, without this member.
+      deletes: open.results.filter((w) => Number(w.others) === 0 && w.id !== 'default').map(named),
+      needsOwner: open.results.filter((w) => w.role === 'owner' && Number(w.others) > 0 && Number(w.owners) === 0).map(named),
+      restorable: closed.results.map((w) => ({ ...named(w), eraseAt: w.erase_at })),
+    };
+  }
+
+  async deleteAccount(userId: string, confirm: string): Promise<DeleteAccountResult> {
+    const user = await this.db.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first<{ email: string }>();
+    if (!user) return 'not_found';
+    if (confirm.trim().toLowerCase() !== user.email.toLowerCase()) return 'wrong_email';
+
+    const now = Date.now();
+    // One transaction. Every step checks again that no workspace would lose its last owner,
+    // so if someone joined or stepped down just now, either all of it happens or nothing.
+    const allowed = `NOT EXISTS (
+      SELECT 1 FROM memberships m WHERE m.user_id = ?1 AND m.role = 'owner'
+         AND EXISTS (SELECT 1 FROM memberships o WHERE o.workspace_id = m.workspace_id AND o.user_id <> ?1)
+         AND NOT EXISTS (SELECT 1 FROM memberships o WHERE o.workspace_id = m.workspace_id AND o.user_id <> ?1 AND o.role = 'owner'))`;
+    const onlyMember = `id <> 'default'
+      AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = workspaces.id AND m.user_id = ?1)
+      AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = workspaces.id AND m.user_id <> ?1)`;
+    const deletedAt = new Date(now).toISOString();
+    const { deletes } = await this.accountDeletionPlan(userId);
+    await this.db.batch([
+      this.db
+        .prepare(`UPDATE workspaces SET deleted_at = ?2, erase_at = ?3 WHERE deleted_at IS NULL AND ${onlyMember} AND ${allowed}`)
+        .bind(userId, deletedAt, new Date(now + ACCOUNT_ERASE_DELAY_MS).toISOString()),
+      this.db.prepare(`DELETE FROM invites WHERE email = ?2 AND ${allowed}`).bind(userId, user.email),
+      // Takes the sign-in links, sessions and memberships along.
+      this.db.prepare(`DELETE FROM users WHERE id = ?1 AND ${allowed}`).bind(userId),
+    ]);
+    const left = await this.db.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first();
+    if (left) return { needsOwner: (await this.accountDeletionPlan(userId)).needsOwner };
+    return { closed: deletes.map((w) => w.id) };
+  }
+
+  async dueWorkspaces(now: string, limit: number): Promise<string[]> {
+    const { results } = await this.db
+      .prepare('SELECT id FROM workspaces WHERE erase_at IS NOT NULL AND erase_at <= ? ORDER BY erase_at LIMIT ?')
+      .bind(now, limit)
+      .all<{ id: string }>();
+    return results.map((r) => r.id);
+  }
+
+  async eraseWorkspace(workspaceId: string): Promise<void> {
+    const closed = 'EXISTS (SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NOT NULL)';
+    await this.db.batch([
+      // These two tables don't reference `workspaces`. Every other one follows its row.
+      this.db.prepare(`DELETE FROM agent_usage WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
+      this.db.prepare(`DELETE FROM agent_memory WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
+      this.db.prepare('DELETE FROM workspaces WHERE id = ? AND deleted_at IS NOT NULL').bind(workspaceId),
+    ]);
   }
 
   /** The stored first-run setup, or null. */

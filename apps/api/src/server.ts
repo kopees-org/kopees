@@ -10,13 +10,15 @@ import {
 } from './agent/index.js';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
+import { eraseDueWorkspaces } from './erase.js';
+import { InMemoryFlowRepository } from './store.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
 import { SqlKeyStore } from './db/sqlKeyStore.js';
 import { retentionDays } from './eventPipeline.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
 import { InMemoryKeyStore } from './keys.js';
-import { inMemoryWorkspaceRepo } from './tenancy.js';
+import { WorkspaceRouter, inMemoryWorkspaceRepo } from './tenancy.js';
 
 const port = Number(process.env.PORT ?? 8787);
 
@@ -77,7 +79,18 @@ const clientIp = (c: Context): string => {
   }
 };
 
-const keys = db ? new SqlKeyStore(db) : new InMemoryKeyStore();
+const memoryKeys = new InMemoryKeyStore();
+const keys = db ? new SqlKeyStore(db) : memoryKeys;
+const accounts = db
+  ? new SqlAuthStore(db)
+  : new InMemoryAuthStore(
+      (name, region) => memoryKeys.createWorkspace(name, 'signup', region),
+      (id, open) => memoryKeys.setOpen(id, open),
+    );
+const router = new WorkspaceRouter({
+  defaultRepo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio', eventRetentionDays }) : new InMemoryFlowRepository(),
+  openRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio', eventRetentionDays }) : inMemoryWorkspaceRepo,
+});
 // Studio AI agent: on when ANTHROPIC_API_KEY is set (e.g. in .env.local). See docs/SELF_HOSTING.md.
 const agent = agentFromEnv(
   process.env,
@@ -87,12 +100,17 @@ const agent = agentFromEnv(
 );
 const app = createApiApp({
   agent,
-  repo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio', eventRetentionDays }) : undefined,
-  openWorkspaceRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio', eventRetentionDays }) : inMemoryWorkspaceRepo,
+  router,
   keys,
   clientIp,
-  auth: authOptions(db ? new SqlAuthStore(db) : new InMemoryAuthStore((name, region) => keys.createWorkspace(name, 'signup', region))),
+  auth: authOptions(accounts),
 });
+
+// Deleted workspaces are erased after a week. Everything they have is in the one database.
+const erase = () =>
+  eraseDueWorkspaces(accounts, async (id) => router.forget(id)).catch((err: unknown) => console.error('Erasing deleted workspaces failed', err));
+void erase();
+setInterval(erase, 60 * 60_000).unref();
 
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Kopees Edge API running at http://localhost:${info.port}`);

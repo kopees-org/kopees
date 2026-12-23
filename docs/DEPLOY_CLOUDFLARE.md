@@ -111,7 +111,7 @@ npx wrangler r2 bucket create kopees-events-eu --jurisdiction eu
 
 ## Later deploys
 
-If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0014_events_person_index.sql`.
+If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0014_events_person_index.sql`. `0015_delete_workspaces.sql` has to be applied before the API that deletes workspaces is deployed: checking an API key uses its columns. If a D1 backup is ever restored, delete again what was deleted after it.
 
 ```bash
 npm run deploy          # API, then Studio

@@ -63,6 +63,11 @@ export class WorkspaceRouter {
     return services;
   }
 
+  /** Lets go of an erased workspace's services. */
+  forget(workspaceId: string): void {
+    this.services.delete(workspaceId);
+  }
+
   private build(id: string, repo: FlowRepository, flows: FlowLibrary): WorkspaceServices {
     const health = new SdkHealthMonitor(repo, (install) => flows.notify({ type: 'sdk_heartbeat', install }));
     return {
