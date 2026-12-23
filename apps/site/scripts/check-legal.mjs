@@ -1,7 +1,7 @@
-// Stops a deploy while the privacy policy or terms still have facts to fill in.
+// Stops a deploy while the legal pages still have facts to fill in.
 import { readFileSync } from 'node:fs';
 
-const left = ['privacy', 'terms'].flatMap((page) => {
+const left = ['privacy', 'terms', 'data-processing'].flatMap((page) => {
   const html = readFileSync(new URL(`../${page}.html`, import.meta.url), 'utf8');
   return [...html.matchAll(/<mark>(.*?)<\/mark>/g)].map((match) => `  ${page}.html: ${match[1]}`);
 });
