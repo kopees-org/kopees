@@ -1,5 +1,13 @@
 # @kopees/react-native
 
+## 0.9.0
+
+### Minor Changes
+
+- d9be430: - `flow_started` now says whether the person saw the latest flow, a saved one, or the one bundled with the app (`{ shown }`). Studio shows it under Analytics → Fallback rate.
+  - Analytics events that can't be sent, because the phone is offline or the server has a problem, are kept in memory (up to 200) and sent with the next ones, instead of being dropped.
+- 2794461: Analytics events now say when someone got to a screen, or finished, by tapping Skip or Back, and on which screen (`{ from, via }`). Studio shows it under Analytics → Screen funnel.
+
 ## 0.8.0
 
 ### Minor Changes
