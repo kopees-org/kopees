@@ -12,6 +12,7 @@
  * Web Crypto only: this file runs on Node and in the Cloudflare Worker.
  */
 
+import { newWorkspaceId, type Region } from './regions.js';
 export type ApiKeyKind = 'secret' | 'publishable';
 
 export const KEY_PREFIX_BY_KIND: Record<ApiKeyKind, string> = {
@@ -61,7 +62,7 @@ export interface WorkspaceRecord {
  * and SqlKeyStore (SQLite on Node, Cloudflare D1 in production).
  */
 export interface KeyStore {
-  createWorkspace(name: string, actor?: string): Promise<WorkspaceRecord>;
+  createWorkspace(name: string, actor?: string, region?: Region | null): Promise<WorkspaceRecord>;
   createKey(workspaceId: string, kind: ApiKeyKind, name: string | null, actor: string): Promise<CreatedApiKey>;
   listKeys(workspaceId: string): Promise<ApiKeyRecord[]>;
   /** Returns false when the key doesn't exist in this workspace. Revoking twice is a no-op. */
@@ -143,8 +144,8 @@ export class InMemoryKeyStore implements KeyStore {
   ]);
   private keys = new Map<string, StoredKey>();
 
-  async createWorkspace(name: string, _actor?: string): Promise<WorkspaceRecord> {
-    const record = { id: newId('ws'), name, slug: slugify(name) };
+  async createWorkspace(name: string, _actor?: string, region?: Region | null): Promise<WorkspaceRecord> {
+    const record = { id: newWorkspaceId(region), name, slug: slugify(name) };
     this.workspaces.set(record.id, record);
     return record;
   }

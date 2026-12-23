@@ -9,8 +9,11 @@ import {
   type BrandIconProps,
 } from './BrandIcons';
 import { IconCheck } from './icons';
+import { RegionChoice, useRegions } from './RegionChoice';
 import {
+  openWorkspaceNext,
   updateWorkspace,
+  type Region,
   type AppPlatform,
   type UseCase,
   type WorkspaceUpdateBody,
@@ -64,6 +67,8 @@ export interface WorkspaceSetupProps {
 export function WorkspaceSetup({ workspaceId, initialName, userName, named = false, onDone, save = updateWorkspace }: WorkspaceSetupProps) {
   const [step, setStep] = useState<0 | 1 | 2>(named ? 1 : 0);
   const [name, setName] = useState(initialName);
+  const [region, setRegion] = useState<Region | null>(null);
+  const regions = useRegions();
   const [appName, setAppName] = useState('');
   const [platforms, setPlatforms] = useState<AppPlatform[]>([]);
   const [useCase, setUseCase] = useState<UseCase | null>(null);
@@ -75,12 +80,13 @@ export function WorkspaceSetup({ workspaceId, initialName, userName, named = fal
   const finish = async (body: WorkspaceUpdateBody, next: SetupDestination) => {
     setBusy(true);
     setError(null);
-    const result = await save(workspaceId, body);
+    const result = await save(workspaceId, region ? { ...body, region } : body);
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    if (result.workspaceId && result.workspaceId !== workspaceId) openWorkspaceNext(result.workspaceId);
     onDone(next);
   };
 
@@ -133,6 +139,7 @@ export function WorkspaceSetup({ workspaceId, initialName, userName, named = fal
                 onChange={(e) => setName(e.target.value)}
               />
               <p className="setup-hint">Your company or team name works well. You can change it later.</p>
+              <RegionChoice regions={regions} value={region} onChange={setRegion} />
             </>
           )}
 

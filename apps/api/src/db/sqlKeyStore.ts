@@ -14,6 +14,7 @@ import {
   type VerifiedKey,
   type WorkspaceRecord,
 } from '../keys.js';
+import { newWorkspaceId, type Region } from '../regions.js';
 import type { SqlDatabase } from './sql.js';
 
 interface KeyRow {
@@ -43,8 +44,8 @@ export class SqlKeyStore implements KeyStore {
     private readonly reads: SqlDatabase = db,
   ) {}
 
-  async createWorkspace(name: string, actor = 'system'): Promise<WorkspaceRecord> {
-    const record = { id: newId('ws'), name, slug: slugify(name) };
+  async createWorkspace(name: string, actor = 'system', region?: Region | null): Promise<WorkspaceRecord> {
+    const record = { id: newWorkspaceId(region), name, slug: slugify(name) };
     await this.db.batch([
       this.db.prepare('INSERT INTO workspaces (id, name, slug) VALUES (?, ?, ?)').bind(record.id, name, record.slug),
       this.db

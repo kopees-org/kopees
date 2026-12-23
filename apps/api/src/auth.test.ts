@@ -1,3 +1,4 @@
+import type { Region } from './regions.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
 import { createApiApp } from './app.js';
@@ -62,7 +63,7 @@ const setups: Array<[string, () => Promise<{ keys: KeyStore; auth: AuthStore; re
       const keys = new InMemoryKeyStore();
       return {
         keys,
-        auth: new InMemoryAuthStore((name) => keys.createWorkspace(name)),
+        auth: new InMemoryAuthStore((name, region) => keys.createWorkspace(name, 'test', region)),
         repoFor: inMemoryWorkspaceRepo,
         defaultRepo: new InMemoryFlowRepository(),
       };
@@ -96,7 +97,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     vi.restoreAllMocks();
   });
 
-  async function makeApp(accounts: Parameters<typeof fakeProviders>[0], mailer?: Mailer) {
+  async function makeApp(accounts: Parameters<typeof fakeProviders>[0], mailer?: Mailer, regions?: Region[]) {
     const s = await create();
     const providers = fakeProviders(accounts);
     const app = createApiApp({
@@ -112,6 +113,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
         studioUrl: STUDIO,
         fetch: providers.fetchFn,
         mailer,
+        regions,
       },
     });
     return { app, calls: providers.calls, ...s };
@@ -132,7 +134,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
 
   it('lists configured providers', async () => {
     const { app } = await makeApp({});
-    expect(await (await app.request(`${API}/v1/auth/providers`)).json()).toEqual({ providers: ['github', 'google'] });
+    expect(await (await app.request(`${API}/v1/auth/providers`)).json()).toEqual({ providers: ['github', 'google'], regions: [] });
   });
 
   it('signs in with GitHub, creates a personal workspace and returns to Studio', async () => {
@@ -289,6 +291,42 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     const meA = (await (await app.request(`${API}/v1/auth/me`, { headers: { Cookie: a } })).json()) as { workspaces: Array<{ id: string }> };
     const asB = await app.request(`${API}/v1/workspace`, { headers: { Cookie: b, 'X-Kopees-Workspace': meA.workspaces[0]!.id } });
     expect(asB.status).toBe(403);
+  });
+
+  it('lets an owner choose where data is stored, once', async () => {
+    const { app, keys } = await makeApp({ github: { id: '71', email: 'eu@example.com', name: 'Olu' } }, undefined, ['eu', 'apac']);
+    const Cookie = (await signIn(app, 'github')).jar.header();
+    const send = async (method: string, path: string, body?: unknown) => {
+      const res = await app.request(`${API}/v1/auth/${path}`, {
+        method,
+        headers: { Cookie, Origin: STUDIO, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: res.status, body: (await res.json()) as Record<string, any> };
+    };
+    const mine = async () => (await send('GET', 'me')).body.workspaces as Array<Record<string, unknown>>;
+
+    expect((await send('GET', 'providers')).body.regions).toEqual(['eu', 'apac']);
+    const first = (await mine())[0]!;
+    expect(first.region).toBeNull();
+
+    // First-run setup: the empty workspace is replaced by one in the region.
+    expect((await send('PATCH', `workspaces/${first.id}`, { region: 'mars' })).status).toBe(400);
+    expect((await send('PATCH', `workspaces/${first.id}`, { region: 'us' })).status).toBe(400); // not offered here
+    const setup = await send('PATCH', `workspaces/${first.id}`, { region: 'eu', name: 'Focus', onboarded: true });
+    expect(setup.body.workspaceId).toMatch(/^ws_eu_/);
+    expect(await mine()).toEqual([{ id: setup.body.workspaceId, name: 'Focus', role: 'owner', onboarded: true, region: 'eu' }]);
+
+    const again = await send('PATCH', `workspaces/${setup.body.workspaceId}`, { region: 'apac' });
+    expect([again.status, again.body.code]).toEqual([409, 'region_fixed']);
+    expect((await send('PATCH', `workspaces/${first.id}`, { name: 'Old' })).status).toBe(404);
+
+    // A new workspace gets it right away, and its keys work.
+    const made = await send('POST', 'workspaces', { name: 'Asia', region: 'apac' });
+    expect(made.body.workspace).toMatchObject({ region: 'apac', id: expect.stringMatching(/^ws_apac_/) });
+    expect((await keys.verify((await keys.createKey(made.body.workspace.id, 'secret', null, 'test')).key))?.workspaceId).toBe(made.body.workspace.id);
+    expect((await send('POST', 'workspaces', { name: 'No', region: 'us' })).status).toBe(400);
+    expect((await send('POST', 'workspaces', { name: 'Plain' })).body.workspace.region).toBeNull();
   });
 
   it('lists a workspace\'s members to its members only (Share popover)', async () => {

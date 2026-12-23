@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { REGION_LABELS } from './RegionChoice';
 import { useAuth, type AuthContextValue } from './AuthGate';
 import { fetchAgentMemory, fetchAgentStatus, forgetAgentMemory, type AgentStatus } from './agent/agentClient';
 import {
@@ -61,6 +62,11 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
           {section === 'general' && (
             <>
               {session && workspace && <WorkspaceName key={workspace.id} session={session} workspace={workspace} />}
+              {workspace?.region && (
+                <Row label="Data location" hint={`${REGION_LABELS[workspace.region].hint}. Names and emails of members are stored separately.`}>
+                  <span>{REGION_LABELS[workspace.region].label}</span>
+                </Row>
+              )}
               {session && <NewWorkspace />}
               <AgentMemory />
             </>

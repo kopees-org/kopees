@@ -71,6 +71,40 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # [triggers]
 # crons = ["17 * * * *"]   # every hour, count batches that failed again
 
+# Optional, needs D1, sign-in, and the queue and bucket above if you use them.
+# Regions a new workspace can choose for its data (docs/DEPLOY_CLOUDFLARE.md, "Data regions").
+# "eu" and "us" need these bindings, each created with --jurisdiction. "apac" needs none.
+# Set REGIONS under [vars] last, once the Worker with the bindings is live.
+# [[kv_namespaces]]
+# binding = "FLOWS_EU"
+# id = "REPLACE_WITH_YOUR_EU_KV_NAMESPACE_ID"
+#
+# [[queues.producers]]
+# binding = "EVENTS_EU"
+# queue = "kopees-events-eu"
+#
+# [[queues.consumers]]
+# queue = "kopees-events-eu"
+# max_batch_size = 100
+# max_batch_timeout = 10
+# max_retries = 10
+# dead_letter_queue = "kopees-events-eu-failed"
+#
+# [[queues.consumers]]
+# queue = "kopees-events-eu-failed"
+# max_batch_size = 100
+# max_batch_timeout = 30
+# max_retries = 100
+#
+# [[r2_buckets]]
+# binding = "ARCHIVE_EU"
+# bucket_name = "kopees-events-eu"
+# jurisdiction = "eu"
+#
+# The same again for the US, with _US, -us and "us".
+# [vars]
+# REGIONS = "eu,us,apac"
+
 # Optional: email workspace invites through Cloudflare Email Service (needs D1 and sign-in).
 # Without it, Studio shows an invite link to copy. See docs/SELF_HOSTING.md.
 # [[send_email]]

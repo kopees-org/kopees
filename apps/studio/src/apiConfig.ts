@@ -78,9 +78,12 @@ export function signInUrl(provider: string): string {
   return apiUrl(`/v1/auth/${provider}/start?return=${encodeURIComponent(back)}`);
 }
 
+/** Where a workspace's data is stored. */
+export type Region = 'eu' | 'us' | 'apac';
+
 export interface SessionInfo {
   user: { id: string; email: string; name: string | null; avatarUrl: string | null };
-  workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member'; onboarded?: boolean }>;
+  workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member'; onboarded?: boolean; region?: Region | null }>;
 }
 
 export const APP_PLATFORMS = ['react-native', 'expo', 'ios', 'android', 'flutter', 'web'] as const;
@@ -92,10 +95,12 @@ export interface WorkspaceUpdateBody {
   name?: string;
   setup?: { appName: string; platforms: AppPlatform[]; useCase: UseCase | null };
   onboarded?: true;
+  /** Only before setup is done. The workspace gets a new id. */
+  region?: Region;
 }
 
 /** Renames a workspace or saves its first-run setup (signed-in owners and admins). */
-export async function updateWorkspace(id: string, body: WorkspaceUpdateBody): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function updateWorkspace(id: string, body: WorkspaceUpdateBody): Promise<{ ok: true; workspaceId?: string } | { ok: false; error: string }> {
   try {
     const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(id)}`), {
       method: 'PATCH',
@@ -103,8 +108,8 @@ export async function updateWorkspace(id: string, body: WorkspaceUpdateBody): Pr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (res.ok) return { ok: true };
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({}))) as { error?: string; workspaceId?: string };
+    if (res.ok) return { ok: true, workspaceId: data.workspaceId };
     return { ok: false, error: data.error ?? `Couldn't save (HTTP ${res.status})` };
   } catch {
     return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
@@ -185,8 +190,11 @@ export function revokeInvite(workspaceId: string, inviteId: string) {
 }
 
 /** Creates a workspace owned by the signed-in user. */
-export function createWorkspace(name: string) {
-  return sessionRequest<{ workspace: SessionInfo['workspaces'][number] }>('POST', '/v1/auth/workspaces', "Couldn't create the workspace", { name });
+export function createWorkspace(name: string, region: Region | null) {
+  return sessionRequest<{ workspace: SessionInfo['workspaces'][number] }>('POST', '/v1/auth/workspaces', "Couldn't create the workspace", {
+    name,
+    ...(region ? { region } : {}),
+  });
 }
 
 /** Joins the invite's workspace as the signed-in user. */
@@ -205,6 +213,16 @@ export async function fetchProviders(): Promise<string[]> {
     const res = await fetch(apiUrl('/v1/auth/providers'), { credentials: 'include' });
     if (!res.ok) return [];
     return ((await res.json()) as { providers?: string[] }).providers ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Regions this server can store a new workspace in ([] when it offers no choice). */
+export async function fetchRegions(): Promise<Region[]> {
+  try {
+    const res = await fetch(apiUrl('/v1/auth/providers'), { credentials: 'include' });
+    return res.ok ? (((await res.json()) as { regions?: Region[] }).regions ?? []) : [];
   } catch {
     return [];
   }

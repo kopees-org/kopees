@@ -78,9 +78,38 @@ Raw events are kept for 365 days (`EVENT_RETENTION_DAYS` under `[vars]`), or unt
 
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
+## Data regions
+
+With `REGIONS` set, the owner of a new workspace chooses where its data is stored. It needs D1 and sign-in. Decisions and reasons are in [issue 115](https://github.com/kopees-org/kopees/issues/115).
+
+| Choice | What Cloudflare promises |
+|---|---|
+| European Union (`eu`), United States (`us`) | Data is stored there and nowhere else |
+| Asia-Pacific (`apac`) | A preference for the workspace's object. The other stores are the shared ones |
+| Automatic | Nothing. Usually close to the person who created the workspace |
+
+**To turn it on**, for `eu` (repeat with `us`):
+
+```bash
+cd apps/api
+npx wrangler kv namespace create FLOWS_EU --jurisdiction eu
+npx wrangler queues create kopees-events-eu --jurisdiction eu
+npx wrangler queues create kopees-events-eu-failed --jurisdiction eu
+npx wrangler r2 bucket create kopees-events-eu --jurisdiction eu
+```
+
+1. Uncomment the region's bindings in the Wrangler config, add the KV id, and deploy.
+2. Only then set `REGIONS = "eu,us,apac"` under `[vars]` and deploy again. A region with a missing binding isn't offered, and the logs say so.
+
+**Never remove a region's bindings or go back to a Worker from before regions** once a workspace uses one. Its requests fail rather than put data in the wrong place. The region is part of the workspace id (`ws_eu_…`) and can't be changed.
+
+**What isn't in the region:** names and emails of people who sign in, workspace names, invites, key hashes and usage counts (all in the shared D1 database), copies of live flows cached worldwide, Cloudflare's logs, and what the AI agent sends to its model provider. Requests are handled by the nearest data center, wherever that is.
+
+`wrangler dev` can't run `eu` or `us` workspaces: Cloudflare's local runtime has no jurisdictions.
+
 ## Later deploys
 
-If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0012_campaign_counts.sql`; `0013_campaign_names.sql` is next.
+If `apps/api/migrations/` has new files, apply them first (see [Accounts database](#accounts-database-d1)). Production has everything up to `0013_campaign_names.sql`.
 
 ```bash
 npm run deploy          # API, then Studio
