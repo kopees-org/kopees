@@ -18,7 +18,7 @@ import {
 } from '../store.js';
 import type { CampaignName, FlowLink } from '../campaigns.js';
 import type { FlowTest } from '../flowTests.js';
-import { attributeEvents, buildFunnel, type CampaignCount, countedAs, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from '../funnel.js';
+import { attributeEvents, buildFunnel, type CampaignCount, countedAs, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -281,6 +281,25 @@ export class SqlFlowRepository implements FlowRepository {
       .bind(this.workspaceId, placement, from, to)
       .all<DailyCount>();
     return results;
+  }
+
+  /** Read from the audit log, which also has the changes from before this was shown. */
+  async listChanges(placement: string, from: string, to: string): Promise<PlacementChange[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT substr(created_at, 1, 10) AS day, action, target, MAX(json_extract(metadata_json, '$.version')) AS version
+           FROM audit_log
+          WHERE workspace_id = ?1 AND substr(created_at, 1, 10) BETWEEN ?3 AND ?4
+            AND ((action IN ('flow.traffic', 'flow.campaigns') AND target = ?2)
+              OR (action = 'flow.publish' AND substr(target, 1, length(?2) + 1) = ?2 || '/'))
+          GROUP BY 1, 2, 3 ORDER BY MIN(id)`,
+      )
+      .bind(this.workspaceId, placement, from, to)
+      .all<{ day: string; action: string; target: string; version: number | null }>();
+    return results.map(({ day, action, target, version }): PlacementChange => {
+      if (action !== 'flow.publish') return { placement, day, kind: action === 'flow.traffic' ? 'split' : 'audiences' };
+      return { placement, day, kind: 'published', variantId: target.slice(placement.length + 1), ...(version === null ? {} : { version }) };
+    });
   }
 
   async listTests(): Promise<FlowTest[]> {

@@ -11,8 +11,10 @@ import {
   measure,
   onPlatform,
   toFunnel,
+  toMarks,
   toSeries,
   type Breakdown,
+  type ChangeRow,
   type ChartId,
   type DailyRow,
   type PlatformFilter,
@@ -45,7 +47,7 @@ export function toPlacements(body: unknown): Placement[] {
     .filter((p) => p.flows.length > 0);
 }
 
-type Data = { key: string; rows: DailyRow[]; today: string };
+type Data = { key: string; rows: DailyRow[]; changes: ChangeRow[]; today: string };
 
 /** Analytics (DESIGN.md → Studio UX v2): one big chart; the sidebar picks which. */
 export function AnalyticsPage({
@@ -82,7 +84,10 @@ export function AnalyticsPage({
     const today = new Date().toISOString().slice(0, 10);
     // Twice the range: the period before is what the change compares with.
     request(`/v1/studio/analytics/${encodeURIComponent(name)}/daily?from=${addDays(today, 1 - 2 * range)}&to=${today}`, 'GET')
-      .then((body) => active && setData({ key, rows: (body as { daily: DailyRow[] }).daily, today }))
+      .then((body) => {
+        const { daily, changes = [] } = body as { daily: DailyRow[]; changes?: ChangeRow[] };
+        if (active) setData({ key, rows: daily, changes, today });
+      })
       .catch(() => active && setFailed(true));
     return () => {
       active = false;
@@ -137,6 +142,7 @@ export function AnalyticsPage({
                 <ChartView
                   chart={chart}
                   rows={onPlatform(data.rows, platform)}
+                  changes={data.changes}
                   range={data.key === key ? range : ((JSON.parse(data.key) as [string, Range])[1])}
                   today={data.today}
                   breakdown={breakdown}
@@ -174,6 +180,7 @@ export function Select({ label, value, onChange, options }: { label: string; val
 export function ChartView({
   chart,
   rows,
+  changes = [],
   range,
   today,
   breakdown,
@@ -183,6 +190,7 @@ export function ChartView({
   chart: ChartId;
   /** This period and the one before it. */
   rows: DailyRow[];
+  changes?: ChangeRow[];
   range: Range;
   today: string;
   breakdown: Breakdown;
@@ -206,7 +214,10 @@ export function ChartView({
   const percent = isPercent(chart);
   const none = chart === 'notifications' ? 'Not asked' : undefined;
   const buckets = bucketsFor(range, today);
-  const series = toSeries(now, chart, breakdown, buckets, flows.map((f) => ({ id: f.variantId, name: f.name })));
+  const names = flows.map((f) => ({ id: f.variantId, name: f.name }));
+  const series = toSeries(now, chart, breakdown, buckets, names);
+  const marks = toMarks(changes, buckets, names);
+  const marked = marks.some((texts) => texts.length > 0);
   const total = measure(now, chart);
   if (chart === 'notifications' && total === null) {
     return (
@@ -232,7 +243,8 @@ export function ChartView({
           ))}
         </ul>
       )}
-      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} percent={percent} none={none} />
+      <LineChart label={CHARTS[chart].label} buckets={buckets} series={series} percent={percent} none={none} marks={marks} />
+      {marked && <p className="modal-sub">A dotted line marks a {range > 28 ? 'week' : 'day'} when someone published a flow or changed who sees it.</p>}
       {chart === 'notifications' && total === 0 && (
         <p className="modal-sub">
           If this looks wrong, check that your app passes <code>onRequestPermission</code>. Without it, every answer counts as no.
@@ -250,6 +262,7 @@ export function ChartView({
                     {s.label}
                   </th>
                 ))}
+                {marked && <th scope="col">Changes</th>}
               </tr>
             </thead>
             <tbody>
@@ -260,6 +273,7 @@ export function ChartView({
                     {series.map((s) => (
                       <td key={s.id}>{formatValue(s.values[i] ?? null, percent, none)}</td>
                     ))}
+                    {marked && <td>{marks[i]!.join(', ')}</td>}
                   </tr>
                 ))
                 .reverse()}

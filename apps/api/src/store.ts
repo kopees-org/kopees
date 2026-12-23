@@ -9,7 +9,7 @@ import {
 } from '@kopees/core';
 import type { CampaignName, FlowLink } from './campaigns.js';
 import type { FlowTest } from './flowTests.js';
-import { attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform } from './funnel.js';
+import { attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from './funnel.js';
 import { MemoryPeopleLedger, type PeopleLedger } from './peopleLedger.js';
 import {
   applyHeartbeat,
@@ -42,6 +42,7 @@ export interface FlowRepositoryState {
   /** Left out by state saved before daily counts existed. */
   dailyCounts?: DailyCount[];
   campaignCounts?: CampaignCount[];
+  changes?: PlacementChange[];
   tests?: FlowTest[];
   campaignNames?: CampaignName[];
   links?: FlowLink[];
@@ -51,6 +52,8 @@ export interface FlowRepositoryState {
 const MAX_EVENTS = 50_000;
 /** A person's step can be remembered twice: for the flow, and for the campaign. */
 const MAX_COUNTED = 2 * MAX_EVENTS;
+/** Changes remembered per workspace. There's at most one per day, flow and kind. */
+const MAX_CHANGES = 2000;
 
 export interface DeletedPerson {
   /** Whether anything recent was stored about them. False can mean the id is misspelled. */
@@ -96,6 +99,8 @@ export interface FlowRepository extends SdkInstallStore {
   setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig>;
   /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
   getDaily(placement: string, from: string, to: string): Promise<DailyCount[]>;
+  /** When flows were published and splits or audiences changed, on the same days. */
+  listChanges(placement: string, from: string, to: string): Promise<PlacementChange[]>;
   /** A/B tests, running and ended. Use FlowTests to start and end them. */
   listTests(): Promise<FlowTest[]>;
   saveTest(test: FlowTest): Promise<void>;
@@ -183,6 +188,10 @@ export function campaignKey(c: Omit<CampaignCount, 'users'>): string {
   return JSON.stringify([c.campaignId, c.variantId, c.event, c.screenId, c.platform]);
 }
 
+function changeKey(c: PlacementChange): string {
+  return JSON.stringify([c.placement, c.day, c.kind, c.variantId]);
+}
+
 export function dailyKey(c: Omit<DailyCount, 'users'>): string {
   return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform]);
 }
@@ -201,6 +210,7 @@ export class InMemoryFlowRepository implements FlowRepository {
   private counts = new Map<string, FunnelCount>();
   private daily = new Map<string, DailyCount>();
   private campaignCounts = new Map<string, CampaignCount>();
+  private changes = new Map<string, PlacementChange>();
   private readonly people: PeopleLedger;
   private readonly keepEvents: boolean;
   protected sdkInstalls = new Map<string, SdkInstall>();
@@ -214,6 +224,7 @@ export class InMemoryFlowRepository implements FlowRepository {
         this.placements.set(config.placement, config);
       }
       if (this.keepEvents) this.events = [...initialState.events];
+      for (const change of initialState.changes ?? []) this.changes.set(changeKey(change), change);
       for (const test of initialState.tests ?? []) this.tests.set(test.id, test);
       for (const { placement, name } of initialState.campaignNames ?? []) this.campaignNames.set(placement, name);
       for (const link of initialState.links ?? []) this.links.set(JSON.stringify([link.placement, link.variantId]), link);
@@ -250,6 +261,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       funnelCounts: [...this.counts.values()],
       dailyCounts: [...this.daily.values()],
       campaignCounts: [...this.campaignCounts.values()],
+      changes: [...this.changes.values()],
       tests: [...this.tests.values()],
       campaignNames: [...this.campaignNames].map(([placement, name]) => ({ placement, name })),
       links: [...this.links.values()],
@@ -294,6 +306,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     const config: PlacementConfig = { ...existing, placement, variants: nextVariants };
 
     this.placements.set(placement, config);
+    this.noteChange({ placement, kind: 'published', variantId, version: nextVersion });
     return config;
   }
 
@@ -302,6 +315,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     const variants = applyTraffic(existing?.variants ?? [], traffic);
     const config: PlacementConfig = { ...existing, placement, variants };
     this.placements.set(placement, config);
+    this.noteChange({ placement, kind: 'split' });
     return config;
   }
 
@@ -310,7 +324,19 @@ export class InMemoryFlowRepository implements FlowRepository {
     if (!existing) throw new TrafficError('Nothing is published on this placement', 404);
     const config = withCampaigns(existing, campaigns);
     this.placements.set(placement, config);
+    this.noteChange({ placement, kind: 'audiences' });
     return config;
+  }
+
+  private noteChange(change: Omit<PlacementChange, 'day'>): void {
+    const dated = { ...change, day: dayOf(Date.now()) };
+    this.changes.set(changeKey(dated), dated);
+    // Maps keep insertion order, so the first entry is the oldest.
+    if (this.changes.size > MAX_CHANGES) this.changes.delete(this.changes.keys().next().value!);
+  }
+
+  async listChanges(placement: string, from: string, to: string): Promise<PlacementChange[]> {
+    return [...this.changes.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
   }
 
   async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now()): Promise<AnalyticsEvent[]> {

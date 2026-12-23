@@ -20,7 +20,23 @@ function segments(points: Array<{ x: number; y: number } | null>): Array<Array<{
 }
 
 /** Lines over time. Pointing at it, or the arrow keys, shows every line's value on that date. */
-export function LineChart({ label, buckets, series, percent, none }: { label: string; buckets: Bucket[]; series: Series[]; percent: boolean; /** Says why a value is missing. */ none?: string }) {
+export function LineChart({
+  label,
+  buckets,
+  series,
+  percent,
+  none,
+  marks = [],
+}: {
+  label: string;
+  buckets: Bucket[];
+  series: Series[];
+  percent: boolean;
+  /** Says why a value is missing. */
+  none?: string;
+  /** What changed in each bucket. */
+  marks?: string[][];
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
   const [active, setActive] = useState<number | null>(null);
@@ -78,6 +94,9 @@ export function LineChart({ label, buckets, series, percent, none }: { label: st
               </text>
             ),
         )}
+        {marks.map(
+          (texts, i) => texts.length > 0 && <line key={buckets[i]!.from} className="chart-mark" x1={x(i)} x2={x(i)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />,
+        )}
         {shown !== null && <line className="chart-cursor" x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />}
         {series.map((s) => {
           const lines = segments(s.values.map((v, i) => (v === null ? null : { x: x(i), y: y(v) })));
@@ -112,6 +131,11 @@ export function LineChart({ label, buckets, series, percent, none }: { label: st
               <span className="chart-key" aria-hidden="true" />
               <strong>{formatValue(s.values[shown] ?? null, percent, none)}</strong>
               <span>{s.label}</span>
+            </div>
+          ))}
+          {marks[shown]?.map((text) => (
+            <div key={text} className="chart-tip-mark">
+              {text}
             </div>
           ))}
         </div>

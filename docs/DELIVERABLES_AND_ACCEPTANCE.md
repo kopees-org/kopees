@@ -153,7 +153,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] N.5 Overview page, Studio's first (`OverviewPage.tsx`, `overview.ts`); MCP's `set_studio_view` can open it.
 - [x] N.6 Unused code removed; accessibility pass over every page, the editor and its dialogs, in both themes.
 - [x] U.11 follow-up: notification opt-in, the share of people who allowed notifications out of those who answered.
-- [ ] U.11 follow-ups: time to complete, quiz answers, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, annotations for publishes and tests, Ask bar.
+- [x] U.11 follow-up: the charts mark when flows were published, and when splits or audiences changed.
+- [ ] U.11 follow-ups: time to complete, quiz answers, skips and back taps, fetches, fetch latency p95, fallback rate, filter by app version, Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
 

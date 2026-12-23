@@ -1405,3 +1405,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **API:** answers to the notification prompt are counted per flow, platform and day, like starts. Apps already send them, so there's no SDK release or migration. Counting starts with the deploy.
 - **Studio:** Analytics → Notifications allowed. It says so when nobody was asked, and points to `onRequestPermission` when every answer is no.
 - **Released:** #131 and #132. The status page is a later decision, noted in the launch plan.
+
+### Iteration 104: changes marked on the charts (Phase 2b, U.11)
+
+- **Studio:** a dotted line on the Analytics charts marks a day (or week) when a flow was published, or a split or audience changed. Pointing at it says what changed, and the table has a column for it.
+- **API:** `GET /v1/studio/analytics/:placement/daily` also returns `changes`. Self-hosted servers read them from the audit log, with the past included. On Cloudflare each workspace's Durable Object notes them from now on, once per day, flow and kind.
+- **Released:** notification opt-in (#133).

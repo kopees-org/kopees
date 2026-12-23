@@ -39,6 +39,17 @@ export interface DailyCount extends FunnelCount {
   day: string;
 }
 
+/** Something that changed what a placement shows, noted once per day (UTC). */
+export interface PlacementChange {
+  placement: string;
+  day: string;
+  /** `split` is the placement's own traffic split, `audiences` its campaign's audiences. */
+  kind: 'published' | 'split' | 'audiences';
+  /** The published flow and its newest version that day. */
+  variantId?: string;
+  version?: number;
+}
+
 /** People who reached a step because a campaign gave them the flow. */
 export interface CampaignCount extends FunnelCount {
   campaignId: string;
