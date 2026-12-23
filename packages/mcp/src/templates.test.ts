@@ -11,6 +11,9 @@ import {
 } from '@kopees/core';
 import { FLOW_TEMPLATES, FLOW_TEMPLATE_KEYS } from './templates.js';
 
+/** The only hosted files a template may use. */
+const FREE_PHOTO = /"https:\/\/images\.unsplash\.com\/photo-[\w-]+\?[\w=&]+"/;
+
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -45,7 +48,7 @@ describe('flow templates', () => {
   });
 
   it('has photos in some, a chevron in some, and keeps most stickers still', () => {
-    const withPhotos = FLOW_TEMPLATES.filter((t) => JSON.stringify(t.flow).includes('images.unsplash.com'));
+    const withPhotos = FLOW_TEMPLATES.filter((t) => FREE_PHOTO.test(JSON.stringify(t.flow)));
     expect(withPhotos.length).toBeGreaterThanOrEqual(5);
     expect(withPhotos.length).toBeLessThan(10);
     expect(new Set(FLOW_TEMPLATES.map((t) => t.flow.theme.backStyle))).toEqual(new Set(['round', 'chevron', undefined]));
@@ -114,7 +117,7 @@ describe('flow templates', () => {
     });
 
     it('hosts nothing but free photos, and has no paywall or invented proof', () => {
-      const json = JSON.stringify(flow).replace(/https:\/\/images\.unsplash\.com\/photo-[\w-]+\?[\w=&]+/g, 'PHOTO');
+      const json = JSON.stringify(flow).replace(new RegExp(FREE_PHOTO, 'g'), 'PHOTO');
       expect(json).not.toMatch(/https?:|lottie|paywall|free trial|subscri/i);
       expect(json).not.toMatch(/\d+(\.\d+)?\s?[%x×]|\d[\d,]*\+|\d+(,\d{3})+/i);
       for (const block of flow.screens.flatMap((s) => s.blocks)) {
