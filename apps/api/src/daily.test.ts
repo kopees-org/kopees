@@ -58,6 +58,26 @@ describe.each<[string, () => Promise<FlowRepository>]>([
   });
 });
 
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('time to complete (%s)', (_name, create) => {
+  const done = (userId: string, durationMs?: unknown) => event(userId, 'flow_completed', durationMs === undefined ? {} : { properties: { durationMs } });
+
+  it('counts how long the first completion took, in ranges', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    await repo.recordEvents([done('a', 31_000), done('a', 5_000), done('b', 44_999), done('c', 9_000_000), done('old'), done('odd', 'soon'), done('neg', -1)], 'ios');
+    await repo.recordEvents([done('b', 2_000), done('old', 2_000)], 'ios');
+    expect(await rows(repo)).toEqual([
+      '2026-03-01 completed_in 1800- ios 1',
+      '2026-03-01 completed_in 30-45 ios 2',
+      '2026-03-01 flow_completed ios 6',
+    ]);
+    expect((await repo.getFunnel(placement))[0]!.completions).toBe(6);
+  });
+});
+
 describe('daily counts from before they existed', () => {
   const old = [
     event('a', 'flow_started', { timestamp: Date.parse('2026-02-01T10:00:00Z') }),

@@ -1411,3 +1411,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** a dotted line on the Analytics charts marks a day (or week) when a flow was published, or a split or audience changed. Pointing at it says what changed, and the table has a column for it.
 - **API:** `GET /v1/studio/analytics/:placement/daily` also returns `changes`. Self-hosted servers read them from the audit log, with the past included. On Cloudflare each workspace's Durable Object notes them from now on, once per day, flow and kind.
 - **Released:** notification opt-in (#133).
+
+### Iteration 105: time to complete (Phase 2b, U.11)
+
+- **SDK:** `flow_completed` carries `durationMs`, from the first screen to the last tap. Time with the app in the background counts too, which is why Studio shows the median and not the average.
+- **API:** each person's first completion is counted in a range of seconds (`30-45`), next to the daily counts. No one's own time is kept in them, and there's no migration.
+- **Studio:** Analytics → Time to complete. Charts can now show times, as well as people and percentages.
+- **Released:** changes marked on the charts (#134).
