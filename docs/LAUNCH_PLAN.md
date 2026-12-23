@@ -68,7 +68,7 @@ Working notes for a new session:
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
 - **U.7b invites:** sending to any address through Cloudflare Email Service needs the **Workers Paid** plan on the kopees.com account (Free only sends to verified addresses), plus onboarding kopees.com as a sending domain. Until then Studio shows an invite link to copy. When both are done, uncomment `EMAIL` and `EMAIL_FROM` in `wrangler.kopees.toml` and deploy the API.
 - **Phase 3.5 sign-off:** the maintainer will sign off later.
-- **Privacy policy and terms:** the facts marked in `apps/site/privacy.html` and `terms.html` (`node apps/site/scripts/check-legal.mjs` lists them), and a lawyer's check.
+- **Privacy policy and terms:** the company is Kopees Inc., CA 92376, United States (2026-12-23). Still open: the facts marked in `apps/site/privacy.html` and `terms.html` (`node apps/site/scripts/check-legal.mjs` lists them), and a lawyer's check.
 - **Typed answers in analytics:** a draft PR stops the SDK from sending typed text. It needs the maintainer's OK, then a release. Apps on 0.6 or older keep sending it until they update.
 - **GitHub Discussions** is off, but the README, the roadmap and the self-hosting guide link to it. Turn it on in the repo settings, or drop the links.
 
