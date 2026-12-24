@@ -545,7 +545,7 @@ export function PhonePreview({
       screen: screenSize,
       siblings,
       marginX: bodyRef.current ? parseFloat(getComputedStyle(bodyRef.current).paddingLeft) || 0 : 0,
-      guides: guidesRef.current && placeGuideLayer(guidesRef.current, screenRect, scale),
+      guides: guidesRef.current && placeGuideLayer(guidesRef.current, screenRect, scale, device.screenRadius),
       centerXPin: zoneEl.dataset.centerXPin === '1',
       centerYPin: zoneEl.dataset.centerYPin === '1',
       activated: false,

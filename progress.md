@@ -1472,6 +1472,6 @@ User feedback: show official logos wherever the app names a platform, and make t
 ### Iteration 114: alignment guides and a grid
 
 - **Asked for by the maintainer:** moving elements should be guided the way pro design tools do it.
-- **Studio:** a moving element snaps to edges, middles and margins, and to equal distances between neighbours. All matching lines show at once, across the canvas. An 8px grid shows during the move (off with a button in the view bar). `⇧` moves in a straight line, `⌘` or `Ctrl` without snapping.
+- **Studio:** a moving element snaps to edges, middles and margins, and to equal distances between neighbours. Its own edges and middles show as dashed lines inside the phone, and turn solid where they line up. An 8px grid shows during the move (off with a button in the view bar). `⇧` moves in a straight line, `⌘` or `Ctrl` without snapping.
 - **Fixed:** the centre guide was a pixel or two off, because the phone's border wasn't counted.
 - **Released:** who published a flow (#146), and `@kopees/react-native` and `@kopees/mcp` 0.10.0 (#145).

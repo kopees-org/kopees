@@ -63,6 +63,9 @@ export interface DragComputeResult {
   guidesX: number[];
   guidesY: number[];
   gaps: GapMark[];
+  /** The element's own edges and middles, where it isn't on a line. Shown fainter. */
+  ownX: number[];
+  ownY: number[];
   visualCenterX: number;
   visualBottomY: number;
 }
@@ -194,6 +197,11 @@ function linesOn(a: AxisInput, me: Span): number[] {
   return lines.sort((x, y) => x - y);
 }
 
+/** The element's edges and middle that no guide covers. */
+function ownLines(me: Span, guides: number[]): number[] {
+  return [me.start, mid(me), me.end].filter((at) => !guides.some((g) => Math.abs(g - at) <= 2 * ON_LINE));
+}
+
 /**
  * Where a dragged element goes, and which guides to show. It's kept inside the safe area and
  * the schema's limits, then snaps to the nearest line within reach.
@@ -241,11 +249,15 @@ export function computeDragPosition(input: DragComputeInput): DragComputeResult 
   const y = axisY();
   const meX = spanAt(x, offsetX);
   const meY = spanAt(y, offsetY);
+  const guidesX = snap ? linesOn(x, meX) : [];
+  const guidesY = snap ? linesOn(y, meY) : [];
   return {
     offsetX,
     offsetY,
-    guidesX: snap ? linesOn(x, meX) : [],
-    guidesY: snap ? linesOn(y, meY) : [],
+    guidesX,
+    guidesY,
+    ownX: ownLines(meX, guidesX),
+    ownY: ownLines(meY, guidesY),
     gaps: snap ? [...evenGaps(meX, x.siblings, 'x'), ...evenGaps(meY, y.siblings, 'y')] : [],
     visualCenterX: mid(meX),
     visualBottomY: meY.end,

@@ -42,6 +42,8 @@ describe('U.6 drag snapping, safe-area clamping & GPU transforms', () => {
     expect(drag(-15, 13)).toMatchObject({ offsetX: -18, guidesX: [22] });
     expect(drag(214, 13)).toMatchObject({ offsetX: 211, guidesX: [371] });
     expect(drag(94 - SNAP_PX, 13).guidesX).toEqual([]);
+    // Its own lines show in both directions, except where a guide already does.
+    expect(middle).toMatchObject({ ownX: [137, 257], guidesY: [], ownY: [213, 233, 253] });
   });
 
   it('snaps to edges and middles of other elements, and shows every line it is on', () => {

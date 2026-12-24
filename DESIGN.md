@@ -677,7 +677,7 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
 - **Lift:** the dragged element scales to 1.03, shows a soft shadow and a `grabbing` cursor, and keeps the 1.5px accent outline.
 - **Snapping:**
   - Edges snap to edges and middles to middles: of the other elements, of the screen, and of its margins. The nearest wins, within 4px on the user's screen at any zoom.
-  - Every line the element is on shows as a 1px `#ff5577` guide, across the whole canvas and under the view bar.
+  - The moving element's edges and middles always show as lines, across and down, inside the phone's screen only. They are dashed and faint, and turn into a solid 1px `#ff5577` guide when they line up with something.
   - Equal distances to the neighbours snap too. Bars mark them, with the distance in pixels beside each.
   - An 8px grid shows on the phone during a drag, and catches the element only when no guide is near. The grid button in the view bar turns it off, and the browser remembers it.
   - `⇧` keeps the element on a straight line. `⌘` or `Ctrl` moves it freely, without snapping.

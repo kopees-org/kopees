@@ -2265,10 +2265,9 @@ body.is-resizing-panel {
   pointer-events: none;
 }
 
-/* Guides while an element moves: one layer over the canvas, drawn by dragGuides.ts */
+/* Guides while an element moves: one layer over the phone's screen, drawn by dragGuides.ts */
 .drag-guides {
   position: absolute;
-  /* Above the phone, below the view bar. */
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
@@ -2294,6 +2293,19 @@ body.is-resizing-panel {
 .drag-guide.is-horizontal {
   width: 100%;
   height: 1px;
+}
+
+/* The element's own edges and middle, before they line up with anything. */
+.drag-guide.is-own {
+  opacity: 0.45;
+}
+
+.drag-guide.is-own.is-vertical {
+  background: repeating-linear-gradient(to bottom, #ff5577 0 4px, transparent 4px 8px);
+}
+
+.drag-guide.is-own.is-horizontal {
+  background: repeating-linear-gradient(to right, #ff5577 0 4px, transparent 4px 8px);
 }
 
 .drag-gap.is-vertical {
