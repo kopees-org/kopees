@@ -1,6 +1,6 @@
 ---
 name: sdui-block-change
-description: Use when adding or changing an SDUI block type, a block or screen property, theme token, layout or animation field, or anything in packages/core/src/schema.ts. It keeps core, the React Native SDK, Studio and MCP in parity.
+description: Use when adding or changing an SDUI block type, a block or screen property, theme token, layout or animation field, or anything in packages/core/src/schema.ts. It keeps core, the React Native and native iOS SDKs, Studio and MCP in parity.
 ---
 
 # SDUI block / property change checklist
@@ -17,6 +17,11 @@ The flow schema is a contract between Studio, the API, MCP and every installed a
 ## 2. React Native renderer: `packages/react-native/src/OnboardingFlow.tsx`
 - Render the new block or property. Only use `react-native` primitives. Anything native (haptics, permissions, Lottie) goes through an injected prop.
 - Honor the shared layout fields (offset, width, padding, opacity, radius, `verticalAlign`).
+
+## 2b. Native iOS renderer: `packages/ios`
+- Run `npm run build && npm run native-data`. It writes the format, the drawings and the test cases. If it stops at a new kind of rule, teach it and `FlowFormat.swift` that rule.
+- Draw the block or property in `Sources/Kopees/UI/` with the same numbers, and mirror engine changes in `Format/`. Run `swift test`.
+- Compare with the React Native app in the simulator: `examples/ios-demo` opens one screen with `-template <key> -screen <id> -mode light`.
 
 ## 3. Studio
 - `apps/studio/src/PhonePreview.tsx` must look the same as the RN render.

@@ -1,0 +1,166 @@
+/** Test cases for the native SDKs, with the answers `@kopees/core` gives. Used by native-sdk-data.mjs. */
+import * as core from '../packages/core/dist/index.js';
+import { upcomingImages } from '../packages/react-native/dist/images.js';
+
+/** Object keys in order, so two languages write the same text for the same value. */
+const stable = (value) =>
+  JSON.stringify(value, (_key, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+
+/** FNV-1a over UTF-16, as in `hashToBucket`: short enough to keep thousands of answers in a file. */
+function print(value) {
+  const text = stable(value);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(16);
+}
+
+/** The same "random" numbers on every run. */
+function dice(seed) {
+  let state = seed;
+  return (below) => {
+    state = Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x9e3779b9;
+    return ((state ^ (state >>> 13)) >>> 0) % below;
+  };
+}
+
+const ODD = [null, true, false, 0, -1, 1, 2.5, 99999, '', ' ', 'x', '#FFF', '#12345', '#zzzzzz', '#11223344', 'https://example.com/a.png', 'https://', 'not a url', [], {}, [1], { kind: 'solid' }, 'x'.repeat(5000)];
+
+/** Every place in a value, as a list of keys. */
+function places(value, path = []) {
+  if (!value || typeof value !== 'object') return [path];
+  return [path, ...Object.entries(value).flatMap(([key, child]) => places(child, [...path, Array.isArray(value) ? Number(key) : key]))];
+}
+
+function change(flow, path, value) {
+  const copy = structuredClone(flow);
+  const last = path.at(-1);
+  const parent = path.slice(0, -1).reduce((at, key) => at[key], copy);
+  if (value !== undefined) parent[last] = value;
+  else if (Array.isArray(parent)) parent.splice(last, 1);
+  else delete parent[last];
+  return copy;
+}
+
+const checked = (flow) => {
+  const result = core.FlowSchema.safeParse(flow);
+  return result.success ? print(result.data) : null;
+};
+
+/** `result` is the print of the parsed flow, or null when it isn't valid. */
+export function flowCases(flows) {
+  const roll = dice(20261224);
+  return flows.map(({ key, flow }) => {
+    const all = places(flow).filter((path) => path.length > 0);
+    const broken = Array.from({ length: 220 }, (_, i) => {
+      const path = all[roll(all.length)];
+      // A third are left out, a third get an unknown key, and the rest an odd value.
+      if (i % 3 === 0) return { path, result: checked(change(flow, path, undefined)) };
+      const value = ODD[roll(ODD.length)];
+      const at = i % 3 === 1 && typeof path.at(-1) === 'string' ? [...path.slice(0, -1), 'unheard_of'] : path;
+      return { path: at, value, result: checked(change(flow, at, value)) };
+    });
+    const parsed = core.FlowSchema.parse(flow);
+    return {
+      key,
+      // Old flows aren't in flows.json.
+      ...(key.startsWith('v1-') ? { flow } : {}),
+      result: print(parsed),
+      modes: Object.fromEntries(['light', 'dark'].map((mode) => [mode, print(core.resolveFlowForMode(parsed, mode))])),
+      // Without its own themes, a flow gets a counterpart made from its one theme.
+      derived: Object.fromEntries(['light', 'dark'].map((mode) => [mode, print(core.resolveFlowTheme({ ...parsed, themes: undefined }, mode))])),
+      images: parsed.screens.map((s) => upcomingImages(parsed, s.id, 'dark', 'https://app.example.com/').sort()),
+      broken,
+    };
+  });
+}
+
+/** Answers a person could give on a screen, by turns. */
+function answersFor(screen, roll) {
+  const answers = {};
+  for (const block of screen.blocks) {
+    if (block.type === 'quiz_single' && roll(5) > 0) answers[block.answerKey] = block.options[roll(block.options.length)].id;
+    if (block.type === 'quiz_multi') answers[block.answerKey] = block.options.filter(() => roll(2)).map((o) => o.id);
+    if (block.type === 'text_input' && roll(3) > 0) answers[block.answerKey] = block.picker ? block.picker.min + roll(20) : ['Sam', '', '  '][roll(3)];
+    if (block.type === 'switch') answers[block.answerKey ?? block.id] = roll(2) === 1;
+  }
+  return answers;
+}
+
+const near = (value) => JSON.parse(JSON.stringify(value, (_key, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)));
+
+export function logicCases(flows) {
+  const roll = dice(7);
+  const parsed = flows.map(({ key, flow }) => ({ key, flow: core.FlowSchema.parse(flow) }));
+
+  const sessions = parsed.flatMap(({ key, flow }) =>
+    [0, 1, 2].map(() => {
+      let state = core.createFlowSession(flow, { plan: 'pro' });
+      const steps = [];
+      while (!state.completed && steps.length < 90) {
+        const screen = core.getScreenById(flow, state.currentScreenId);
+        const answers = answersFor(screen, roll);
+        state = { ...state, answers: { ...state.answers, ...answers } };
+        const valid = core.isScreenValid(screen, state.answers);
+        const back = roll(6) === 0;
+        state = back ? core.goBackSession(state) : core.advanceSession(flow, state);
+        steps.push({ answers, valid, back, at: state.currentScreenId, completed: state.completed, progress: core.getFlowProgress(flow, state), all: print(state.answers) });
+      }
+      return { key, steps };
+    }),
+  );
+
+  const answers = { name: 'Sam', empty: '', goal: 'focus', many: ['a', 'b'], none: [], age: 31, tall: 1.5, tiny: 0.00000123, small: 0.00001, big: 1e21, yes: true };
+  const attributes = { utm: 'ads', count: 3, on: false, name: 'attr' };
+  const labels = { goal: { focus: 'Deep focus' }, many: { a: 'First', b: 'Second' } };
+  const copy = [
+    'Hi {{answers.name}}', 'Hi {{ answers.name | friend }}!', '{{answers.missing | friend}}', '{{answers.missing}}', '{{answers.empty|you}}', '{{answers.goal.label | better focus}}',
+    '{{answers.many.label}}', '{{answers.many}}', '{{answers.none | nothing}}', '{{answers.none.label | nothing}}', '{{answers.age}} and {{answers.tall}}', '{{answers.tiny}} {{answers.small}} {{answers.big}}',
+    '{{attr.utm}} {{attr.count}} {{attr.on}}', '{{name}} {{utm}} {{nope | x}}', '{{answers.yes}}', 'No tokens', '{{}}', '{{ }}', '{{a|b|c}}', '{{answers.name', '{{\n answers.name \n}}', '💚 {{answers.name}} 💚', '$1 {{answers.name | $&}}',
+  ].map((text) => ({ text, result: core.interpolateCopy(text, answers, attributes, labels) }));
+
+  const conditions = ['exists', 'eq', 'neq', 'contains'].flatMap((op) =>
+    [['name', 'Sam'], ['name', 'S'], ['name', undefined], ['empty', ''], ['many', 'a'], ['many', 'z'], ['none', 'a'], ['age', 31], ['age', '31'], ['yes', true], ['missing', undefined], ['missing', 'x'], ['attr.utm', 'ads'], ['attr.count', 3], ['attr.on', false]].map(([key, value]) => {
+      const condition = { key, op, ...(value === undefined ? {} : { value }) };
+      return { condition, result: core.evaluateCondition(condition, answers, attributes) };
+    }),
+  );
+
+  const base = { style: 'ruler', min: 0, max: 100, step: 1, initial: 50, unit: 'kg', altUnit: 'none' };
+  const pickers = [
+    base, { ...base, min: 120, max: 220, initial: 172, unit: 'cm', altUnit: 'ft_in' }, { ...base, min: 40, max: 160, step: 0.1, initial: 70.35, altUnit: 'lb' }, { ...base, min: 90, max: 10 },
+    { ...base, max: 1000000, step: 1000, initial: 42000, unit: '' }, { ...base, max: 5000, stickers: ['avocado', '🔥', 'star'] }, { ...base, min: -5, max: 5, step: 0.25, initial: 0.1 },
+  ].map((picker) => ({
+    picker,
+    steps: core.pickerSteps(picker),
+    values: [undefined, picker.min, picker.max, picker.initial + picker.step * 3.4, -1e6, 1e9, 'text'].map((answer) => {
+      const value = core.pickerValue(picker, answer);
+      return { ...(answer === undefined ? {} : { answer }), value, step: core.pickerStepOf(picker, value), text: core.formatPicked(picker, value), alt: core.formatPicked(picker, value, true), sticker: core.pickerSticker(picker, value) ?? null };
+    }),
+  }));
+
+  const patterns = ['none', 'sunburst', 'dots', 'grid', 'checker', 'blobs', 'rings', 'hills', 'arch', 'stripes'].map((pattern) => {
+    const shapes = near(core.patternShapes(pattern, 393, 852, '#ABCDEF'));
+    return { pattern, count: shapes.length, first: shapes[0] ?? null, last: shapes.at(-1) ?? null };
+  });
+  const paths = [0, 1, 2, 7].flatMap((index) =>
+    ['float', 'fall', 'rise'].map((motion) => {
+      const item = { y: 12 * index, size: 40 + index * 20 };
+      return { item, index, motion, speed: 1.5, result: near(core.stickerPath(item, index, motion, 1.5)) };
+    }),
+  );
+  const colors = ['#fff', '#000000', '#54C07F', '#FFD84D', '#8E5BFF', '#777777', '#11223344'];
+
+  return {
+    sessions,
+    copy: { answers, attributes, labels, cases: copy },
+    conditions,
+    pickers,
+    patterns,
+    paths,
+    readable: colors.map((color) => ({ color, result: core.readableOn(color) })),
+    kinds: ['avocado', 'nope', '🔥', '👨‍👩‍👧‍👦', 'https://example.com/a.png', 'http://example.com/a.png', 'toString', '7', ''].map((sticker) => ({ sticker, result: core.stickerKind(sticker, core.STICKERS) })),
+    grown: Object.values(core.STICKERS).slice(0, 12).map((shapes) => near(core.stickerEdge(shapes).map((s) => core.grownShape(s, 4.5, '#FFFFFF')))),
+    drift: [1, 2, 3, 5].flatMap((n) => [0, 1].map((lane) => ({ n, lane, result: core.driftOrder(Array.from({ length: n }, (_, i) => i), lane, 4) }))),
+    numbers: [0, -0, 1, -1.5, 0.1, 1e21, 1.5e-7, 0.000001, 0.0000012, 123456789012, 1e20, 5e-324, 1 / 3].map((n) => ({ n, result: String(n) })),
+  };
+}

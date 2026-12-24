@@ -228,3 +228,14 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] That deployed to production (#129, 2026-12-23).
 - [x] App users' ids stay out of Cloudflare's request logs (#131).
 - [ ] Privacy policy, terms and data processing agreement: drafted; left are the marked facts and a lawyer's check.
+
+## Deliverable 17: Native SDKs (launch plan, Phase 6b)
+
+- [x] The design is written up ([ADR 0002](adr/0002-native-sdks.md)).
+- [x] iOS: flow format and engine in Swift, with the same answers as the TypeScript engine on every generated case.
+- [x] iOS: a client with the time limit, saved flow, flow in the app, analytics and setup check.
+- [x] iOS: every element drawn in SwiftUI, compared with the React Native app on all 99 template screens.
+- [x] iOS: a demo app, running on a real iPhone (iPhone 16, 2026-12-24).
+- [ ] iOS: a pass with VoiceOver on a real iPhone (owner: maintainer).
+- [ ] iOS: published for the Swift Package Manager (owner: maintainer decides when).
+- [ ] Android: the same in Kotlin with Jetpack Compose.

@@ -24,6 +24,7 @@
     "lighthouse": "node scripts/lighthouse.mjs",
     "load-test": "node scripts/load-test.mjs",
     "audit": "node scripts/audit.mjs",
+    "native-data": "node scripts/native-sdk-data.mjs",
     "unused": "npx --yes knip@6.57.0 --no-progress",
     "dev:worker": "npm run build && cd apps/api && wrangler dev",
     "deploy:api": "npm run build && cd apps/api && wrangler deploy -c wrangler.kopees.toml",

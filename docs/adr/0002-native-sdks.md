@@ -1,0 +1,35 @@
+# ADR 0002: Native SDKs for iOS and Android
+
+- **Status:** accepted by the maintainer on 2026-12-24: build them before launch, iOS first
+- **Date:** 2026-12-24
+
+## The problem
+
+Kopees draws flows in React Native apps only. Many iPhone and Android apps are written in Swift or Kotlin, and adding React Native to one for its onboarding is too much. Until now the plan was a native iOS SDK after launch.
+
+A second and third SDK can drift from the first: a rule that means something else, a check that lets a broken flow through, a sticker that looks different.
+
+## Options
+
+| | A. Written natively, tested against the TypeScript engine | B. The TypeScript engine inside, drawn natively | C. A web view |
+|---|---|---|---|
+| **Feels native** | Yes | Yes | No |
+| **Works offline, starts at once** | Yes | Yes, after starting a JavaScript engine | Slower to start |
+| **What ships in the app** | Only native code | A JavaScript engine too on Android; iOS has one built in | Web files |
+| **Risk of drifting** | Needs tests that catch it | None in the engine, the same in drawing | None |
+| **Easy to debug for native teams** | Yes | Two languages | No |
+
+## Decision: A, with everything that can be shared generated
+
+- **SwiftUI** on iOS 16 and later, and **Jetpack Compose** on Android. No other dependencies.
+- **Generated, not copied by hand.** `npm run native-data` reads the TypeScript packages and writes the flow format (every field, limit and default from the Zod schema) and all drawings (stickers, illustrations and patterns). It stops with an error when the schema uses a rule it doesn't know.
+- **The same answers.** The same command writes test cases with the TypeScript engine's results: thousands of altered flows that must be accepted or refused alike, light and dark themes, paths through flows, filled-in copy, conditions and number pickers. The native tests must match all of them.
+- **The same promises as the React Native SDK:** a time limit, a saved flow, the flow in the app, no crash, and no typed text in analytics.
+
+**Where the code lives:** in this repository, `packages/ios` first, because a change to the flow format has to reach every SDK in one pull request. The Swift Package Manager needs `Package.swift` at the top of a repository, so releases will be copied to `kopees-org/kopees-ios`, which nobody edits by hand.
+
+## What we give up
+
+- A new element or property has to be drawn in four places instead of two: React Native, Studio's preview, SwiftUI and Compose. The generated format and the tests find a missing field, but not a missing picture. Side-by-side screenshots do.
+- An older app can't show a new element. As before, the server doesn't send a flow with a newer schema version to it, and the app shows its own.
+- Before iOS 17, a swiped row of cards stops where the finger leaves it instead of at a card.

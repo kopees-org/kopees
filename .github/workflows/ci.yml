@@ -66,6 +66,25 @@ jobs:
       # Fails on wrong answers or miscounted people. The speeds are only printed.
       - run: npm run load-test -- --seconds 5
 
+  ios-sdk:
+    name: Native iOS SDK
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace=@kopees/core && npm run build --workspace=@kopees/mcp && npm run build --workspace=@kopees/react-native
+      # Fails when the schema, engine or drawings changed without `npm run native-data`.
+      - run: npm run native-data -- --check
+      - run: swift test
+        working-directory: packages/ios
+      # `swift test` runs on macOS, which leaves out the SwiftUI part, so build the demo for iPhone too.
+      - run: xcodebuild build -project KopeesDemo.xcodeproj -scheme KopeesDemo -destination 'generic/platform=iOS Simulator' -quiet
+        working-directory: examples/ios-demo
+
   expo-demo:
     name: Expo demo typecheck
     runs-on: ubuntu-latest

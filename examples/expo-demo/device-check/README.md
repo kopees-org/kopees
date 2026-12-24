@@ -9,7 +9,7 @@ An Xcode UI test that goes through the demo app on an iPhone simulator, plus a p
 - **Network:** slow, dripping, failing, broken and offline responses use the saved flow, or the bundled one, within the 700 ms limit. The app recovers when the network does.
 - **Timings:** the first screen was ready in 50 ms from the saved flow, the others in 3 to 6 ms, and the app starts in about 1.8 s. A simulator on a Mac is much faster than a phone.
 - **Found and fixed:** iOS keeps its own copy of responses. After one broken response, an app without a saved flow showed the bundled flow until the next publish. The SDK now asks once more for the whole flow.
-- **Not covered:** 60 fps, a real iPhone, Android and TalkBack.
+- **Not covered:** 60 fps, VoiceOver and TalkBack. The maintainer also tried the app by hand on an Android phone and an iPhone 16 (2026-12-24): both look right.
 
 **To run it**
 
