@@ -24,15 +24,17 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-24: production runs everything up to #148, with D1 migrations up to `0015_delete_workspaces.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the analytics follow-ups (Deliverable 11).
+State on 2026-12-24: production runs everything up to #150, with D1 migrations up to `0016_daily_app_version.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the native SDKs (Phase 6b): iOS first, then Android.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
 What's next, in order:
 
-1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left, by the maintainer: a real iPhone with VoiceOver, and a low-end Android. SDK 0.6 to 0.9 have run only on the iPhone simulator; the maintainer chose to test Android on a phone instead of an emulator (2026-12-23).
+1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). The maintainer also tried the demo app on an Android phone and an iPhone 16 (2026-12-24, both fine). Left: VoiceOver and TalkBack, and a low-end Android.
 2. **Phase 6:** the steps that wait on the maintainer (below).
-3. **Analytics follow-ups:** notification opt-in is live (#133), and so are publishes and campaign changes marked on the charts (#134). Time to complete is live too (#135, with `@kopees/react-native` 0.8.0). Skips and back taps per screen are live (#137). The fallback rate (how often apps show a saved or bundled flow) is live (#139). Both need SDK 0.9.0, which is on npm (#138). Quiz answers are live (#140), and so is loading time (#141). Both work with SDK versions already in use. The filter by app version is built (migration `0016_daily_app_version`). Left for later: the Ask bar.
+3. **Analytics follow-ups:** notification opt-in is live (#133), and so are publishes and campaign changes marked on the charts (#134). Time to complete is live too (#135, with `@kopees/react-native` 0.8.0). Skips and back taps per screen are live (#137). The fallback rate (how often apps show a saved or bundled flow) is live (#139). Both need SDK 0.9.0, which is on npm (#138). Quiz answers are live (#140), and so is loading time (#141). Both work with SDK versions already in use. The filter by app version is live (#150). Left for later: the Ask bar.
+
+4. **Phase 6b, native SDKs:** iOS is built in `packages/ios` with a demo app in `examples/ios-demo` ([ADR 0002](adr/0002-native-sdks.md)). Next: Android in Kotlin, the same way.
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
@@ -55,7 +57,7 @@ Working notes for a new session:
 | 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
 | 5b | Analytics storage at scale | ✅ Done and deployed (#110 to #114, [ADR 0001](adr/0001-analytics-store.md)) |
 | 6 | Launch hardening and checklist | Planned |
-| — | Native iOS SDK (`kopees-org/kopees-ios`, Swift Package Manager) | After Phase 4 |
+| **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **🟡 iOS built. Left: publishing it for the Swift Package Manager (`kopees-org/kopees-ios`), and Android** |
 | — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
 
 ### Open items waiting on the maintainer
@@ -87,7 +89,7 @@ Working notes for a new session:
 | 2026-12-23 | Templates: calm motion (few moving stickers, a short and slow slide), real photos in some, and a chevron as a choice for the back button. |
 | 2026-12-23 | Templates have to look bold and different from each other: stickers, moving slides, reviews and pickers for height and weight. Made-up reviews are allowed in a template, but such a flow can't be published until they are replaced. |
 | 2026-12-20 | Templates must be original: remove brand-named templates (trademark risk). |
-| 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. |
+| 2026-12-20 | Native iOS SDK in a separate repo after Phase 4, distributed through Swift Package Manager. Changed on 2026-12-24, below. |
 | 2026-12-20 | R.4 (Durable Object placement) folds into R.5 (data residency). New workspace objects already land near their creator. |
 | 2026-12-21 | Studio UX v2 (Phase 2b) is adopted from reference patterns (no third-party branding). Publish is the one blue fill. Invites go out by email. Modes: Editor ⌥1, A/B tests ⌥2, Analytics ⌥3, Connect ⌥4, Settings ⌥5. |
 | 2026-12-22 | Agent **memory** uses Claude's memory tool (`memory_20250818`, the SDK's `betaMemoryTool` with our own handlers), stored per workspace in D1, visible and clearable in Studio. **No RAG for now:** the agent reads the flow through tools, and the block and template reference is small enough for the cached system prompt (step 3.3). Revisit RAG if a large knowledge base appears (docs, many flows per workspace). |
@@ -99,6 +101,7 @@ Working notes for a new session:
 | 2026-12-22 | **Campaigns** replace single A/B tests: several per placement, in order, each with its own flows and results. People keep the flow they got. There is no "control" to pick: results compare with the flow that has the most users. |
 | 2026-12-23 | **Flows go live only through campaigns,** and any flow can be used in any campaign. A campaign is one placement with several ordered **audiences**, each with its own flows and split; "Everyone else" is the placement's normal split. This replaces several campaigns per placement: they become audiences, in the same order. Studio gets one sidebar with an Overview. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
+| 2026-12-24 | Native iOS and Android SDKs come **before launch**, iOS first. They live in this repository, so a format change reaches every SDK in one pull request; a copy is published where each package manager needs it ([ADR 0002](adr/0002-native-sdks.md)). |
 
 ---
 
@@ -333,7 +336,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
 - **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
-- **Not in launch scope:** billing, native Kotlin or Flutter SDKs, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
+- **Not in launch scope:** billing, a Flutter SDK, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
 
 ## Later (after launch): Mascots, media hosting & motion graphics
 

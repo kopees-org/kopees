@@ -31,6 +31,13 @@ final class ParityTests: XCTestCase {
         return .object(fields)
     }
 
+    func testReadsASavedAnswerOfTheAPI() throws {
+        let flow = try XCTUnwrap(Self.flows()["demo"])
+        let answer = KopeesValue.object(["flow": flow, "campaignId": .null])
+        XCTAssertEqual(try KopeesFlow(json: Data(answer.json.utf8)), try KopeesFlow(json: Data(flow.json.utf8)))
+        XCTAssertThrowsError(try KopeesFlow(json: Data("{\"error\":\"Not found\"}".utf8)))
+    }
+
     /// Whole flows, and thousands of flows with one thing changed: valid or not, and with the same defaults.
     func testFlowFormat() throws {
         let flows = try Self.flows()

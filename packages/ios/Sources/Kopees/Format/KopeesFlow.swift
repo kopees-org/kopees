@@ -17,10 +17,11 @@ public struct KopeesFlow: Hashable, Sendable {
     let screens: [KopeesValue]
     let entryScreenId: String
 
-    /// Reads a flow, such as one you downloaded with **Export JSON** in Studio.
+    /// Reads a flow, or an answer of the API with a flow in it.
     public init(json data: Data) throws {
         guard let value = try? KopeesValue(json: data) else { throw InvalidFlow(errorDescription: "This isn't JSON.") }
-        try self.init(value)
+        let isAnswer = value["screens"] == nil
+        try self.init(isAnswer ? value["flow"] ?? value : value)
     }
 
     /// Reads a flow from a `.json` file in your app: the one to show while the phone is offline.

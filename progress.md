@@ -1491,3 +1491,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Migration `0016_daily_app_version`:** copies `funnel_daily` to add the column to its key. On Cloudflare the daily counts are in the workspace's Durable Object, which needs no change.
 - **Studio:** an "App version" filter and breakdown on every chart, shown once apps send a version. Days from before this have no version.
 - **Released:** folders for flows (#148).
+
+### Iteration 117: a native iOS SDK
+
+- **Asked for by the maintainer:** apps written in Swift and Kotlin should work before launch, iOS first.
+- **`packages/ios`:** flows drawn with SwiftUI on iOS 16 and later, with no dependencies: all 20 kinds of elements, stickers and patterns, motion, number pickers, light and dark, larger text and VoiceOver labels.
+- **One source:** `npm run native-data` writes the flow format, the drawings and thousands of test cases from the TypeScript packages, and CI fails when they are out of date ([ADR 0002](docs/adr/0002-native-sdks.md)).
+- **`examples/ios-demo`:** a SwiftUI app with the ten templates, a placement from any server, and a log.
+- **Checked:** all 99 template screens next to the React Native app in light mode, a sample in dark mode and with large text, and by hand in the simulator: quiz, swiping cards, ruler, typing, back, skip, the location question and the end of a flow. Installed on an iPhone 16.
+- **Found that way:** photos stayed empty in rows that drift, and only the first screen of a flow was counted in analytics. Both are fixed. Neither shows up in `swift test`, which leaves out the SwiftUI part.
+- **Left:** a pass with VoiceOver on a real iPhone.
+- **Released:** results by app version (#150).
