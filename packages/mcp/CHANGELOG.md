@@ -1,5 +1,11 @@
 # @kopees/mcp
 
+## 0.10.0
+
+### Patch Changes
+
+- a03319e: In the Crewlane template, a sticker no longer sits behind the close button.
+
 ## 0.6.0
 
 ### Minor Changes
