@@ -11,72 +11,83 @@ import {
   computeDragPosition,
   createDragPositionBus,
   selectionMatchesTarget,
-  SNAP_SIBLING_CENTER_PX,
-  SNAP_VERTICAL_CENTER_PX,
+  SNAP_PX,
+  type DragComputeInput,
 } from './dragSnap';
 
 describe('U.6 drag snapping, safe-area clamping & GPU transforms', () => {
   const safeArea = { left: 8, top: 48, right: 385, bottom: 720 };
-  const screenCenterX = 393 / 2; // 196.5
+  const screen = { width: 393, height: 852 };
 
-  it('snaps element horizontal centre to the screen vertical centre within 6px', () => {
-    // baseRect left=100, width=100 -> un-offset centerX = 150
-    // deltaX = +43 -> centerX = 193 (3.5px from 196.5 -> within 6px -> snaps to center)
-    const snapped = computeDragPosition({
+  /** A 120 × 40 element at (40, 200), moved by (dx, dy). */
+  const drag = (dx: number, dy: number, more: Partial<DragComputeInput> = {}) =>
+    computeDragPosition({
       origOffsetX: 0,
       origOffsetY: 0,
-      rawDeltaX: 43,
-      rawDeltaY: 20,
-      baseRect: { left: 100, top: 200, width: 100, height: 40 },
+      rawDeltaX: dx,
+      rawDeltaY: dy,
+      baseRect: { left: 40, top: 200, width: 120, height: 40 },
       safeArea,
-      screenCenterX,
-      siblingCenterYs: [],
+      screen,
+      marginX: 22,
+      siblings: [],
+      ...more,
     });
-    expect(snapped.snapVerticalCenterX).toBe(screenCenterX);
-    expect(snapped.offsetX).toBe(47); // 100 + 47 + 50 = 197 (within 0.5px of 196.5)
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height });
 
-    // 9px away (> 6px) must NOT snap
-    const free = computeDragPosition({
-      origOffsetX: 0,
-      origOffsetY: 0,
-      rawDeltaX: 43 - (SNAP_VERTICAL_CENTER_PX + 4),
-      rawDeltaY: 20,
-      baseRect: { left: 100, top: 200, width: 100, height: 40 },
-      safeArea,
-      screenCenterX,
-      siblingCenterYs: [],
-    });
-    expect(free.snapVerticalCenterX).toBeNull();
+  it('snaps to the middle of the screen and to its margins', () => {
+    const middle = drag(94, 13); // centre at 194, the middle is 196.5
+    expect(middle.offsetX).toBe(97);
+    expect(middle.guidesX).toEqual([196.5]);
+    expect(drag(-15, 13)).toMatchObject({ offsetX: -18, guidesX: [22] });
+    expect(drag(214, 13)).toMatchObject({ offsetX: 211, guidesX: [371] });
+    expect(drag(94 - SNAP_PX, 13).guidesX).toEqual([]);
+    // Its own lines show in both directions, except where a guide already does.
+    expect(middle).toMatchObject({ ownX: [137, 257], guidesY: [], ownY: [213, 233, 253] });
   });
 
-  it('snaps element vertical centre to closest sibling horizontal centre line within 5px', () => {
-    // baseRect top=200, height=40 -> un-offset centerY = 220
-    // deltaY = +97 -> centerY = 317 (3px from sibling center 320 -> snaps to 320)
-    const snapped = computeDragPosition({
-      origOffsetX: 0,
-      origOffsetY: 0,
-      rawDeltaX: 0,
-      rawDeltaY: 97,
-      baseRect: { left: 40, top: 200, width: 120, height: 40 },
-      safeArea,
-      screenCenterX,
-      siblingCenterYs: [150, 320, 324],
-    });
-    expect(snapped.snapHorizontalCenterY).toBe(320);
-    expect(snapped.offsetY).toBe(100); // 200 + 100 + 20 = 320
+  it('snaps to edges and middles of other elements, and shows every line it is on', () => {
+    const same = box(210, 300, 120, 40);
+    expect(drag(0, 97, { siblings: [same] })).toMatchObject({ offsetY: 100, guidesY: [300, 320, 340] });
+    // Taller: only one line can match. The nearest wins.
+    const tall = box(210, 300, 120, 100);
+    expect(drag(0, 102, { siblings: [tall] })).toMatchObject({ offsetY: 100, guidesY: [300] });
+    expect(drag(0, 131, { siblings: [tall] })).toMatchObject({ offsetY: 130, guidesY: [350] });
+    expect(drag(0, 158, { siblings: [tall] })).toMatchObject({ offsetY: 160, guidesY: [400] });
+    // Under it, edge to edge.
+    expect(drag(0, 202, { siblings: [tall] })).toMatchObject({ offsetY: 200, guidesY: [400] });
+  });
 
-    // Beyond 5px must NOT snap
-    const free = computeDragPosition({
-      origOffsetX: 0,
-      origOffsetY: 0,
-      rawDeltaX: 0,
-      rawDeltaY: 100 + SNAP_SIBLING_CENTER_PX + 2,
-      baseRect: { left: 40, top: 200, width: 120, height: 40 },
-      safeArea,
-      screenCenterX,
-      siblingCenterYs: [320],
-    });
-    expect(free.snapHorizontalCenterY).toBeNull();
+  it('snaps from the same distance on the user’s screen at every zoom', () => {
+    const siblings = [box(210, 300, 120, 100)];
+    expect(drag(0, 107, { siblings }).guidesY).toEqual([]);
+    expect(drag(0, 107, { siblings, scale: 0.5 })).toMatchObject({ offsetY: 100, guidesY: [300] });
+  });
+
+  it('snaps to equal gaps and measures them', () => {
+    const between = drag(0, 12, { siblings: [box(40, 110, 120, 40), box(40, 310, 120, 40)] });
+    expect(between.offsetY).toBe(10);
+    expect(between.gaps).toEqual([
+      { axis: 'y', from: 150, to: 210, at: 100 },
+      { axis: 'y', from: 250, to: 310, at: 100 },
+    ]);
+    // The same distance as the two above it.
+    const next = drag(0, 22, { siblings: [box(40, 100, 120, 40), box(40, 160, 120, 40)] });
+    expect(next.offsetY).toBe(20);
+    expect(next.gaps.map((g) => g.to - g.from)).toEqual([20, 20]);
+    // Elements beside it don't count.
+    expect(drag(0, 12, { siblings: [box(210, 110, 120, 40), box(210, 310, 120, 40)] }).gaps).toEqual([]);
+  });
+
+  it('uses the grid only when no line is near, and nothing at all while ⌘ is held', () => {
+    expect(drag(60, 62.6, { grid: true })).toMatchObject({ offsetX: 61, offsetY: 64, guidesX: [], guidesY: [] });
+    expect(drag(94, 13, { grid: true }).offsetX).toBe(97);
+    expect(drag(94, 13, { grid: true, snap: false })).toMatchObject({ offsetX: 94, offsetY: 13, guidesX: [], gaps: [] });
+  });
+
+  it('keeps a straight line while Shift is held', () => {
+    expect(drag(94, 30, { straight: true })).toMatchObject({ offsetX: 97, offsetY: 0 });
+    expect(drag(30, 94, { straight: true, origOffsetX: 5 })).toMatchObject({ offsetX: 5, offsetY: 94 });
   });
 
   it('clamps elements inside the safe area across full phone travel without overlapping status bar or footer', () => {
@@ -88,8 +99,9 @@ describe('U.6 drag snapping, safe-area clamping & GPU transforms', () => {
       rawDeltaY: -600,
       baseRect: { left: 100, top: 220, width: 120, height: 48 },
       safeArea,
-      screenCenterX,
-      siblingCenterYs: [],
+      screen,
+      marginX: 22,
+      siblings: [],
     });
     expect(100 + topClamped.offsetX).toBeGreaterThanOrEqual(safeArea.left);
     expect(220 + topClamped.offsetY).toBeGreaterThanOrEqual(safeArea.top);
@@ -102,8 +114,9 @@ describe('U.6 drag snapping, safe-area clamping & GPU transforms', () => {
       rawDeltaY: 900,
       baseRect: { left: 100, top: 120, width: 120, height: 48 },
       safeArea,
-      screenCenterX,
-      siblingCenterYs: [],
+      screen,
+      marginX: 22,
+      siblings: [],
     });
     expect(bottomClamped.offsetY).toBe(552); // 120 + 552 + 48 === 720 (safeArea.bottom)
     expect(bottomClamped.offsetY).toBeLessThanOrEqual(ELEMENT_OFFSET_Y_LIMIT);
@@ -119,23 +132,22 @@ describe('U.6 drag snapping, safe-area clamping & GPU transforms', () => {
       rawDeltaY: 24,
       baseRect: { left: 0, top: 100, width: 393, height: 120 },
       safeArea,
-      screenCenterX,
-      siblingCenterYs: [],
+      screen,
+      marginX: 22,
+      siblings: [],
     });
     expect(Number.isFinite(res.offsetX)).toBe(true);
     expect(res.offsetX).toBe(0);
     expect(res.offsetY).toBe(24);
   });
 
-  it('builds GPU translate3d transforms with lift scale and pinned-centre support', () => {
+  it('builds GPU translate3d transforms at real size, with pinned-centre support', () => {
     expect(buildElementTransform({ offsetX: 0, offsetY: 0 })).toBeUndefined();
     expect(buildElementTransform({ offsetX: 12, offsetY: -24 })).toBe('translate3d(12px, -24px, 0)');
-    expect(buildElementTransform({ offsetX: 0, offsetY: 0, lifted: true })).toBe(
-      'translate3d(0px, 0px, 0) scale(1.03)',
-    );
+    expect(buildElementTransform({ offsetX: 0, offsetY: 0, centerXPin: true })).toBe('translateX(-50%)');
     expect(
-      buildElementTransform({ centerXPin: true, centerYPin: true, offsetX: 8, offsetY: 16, lifted: true }),
-    ).toBe('translateX(-50%) translateY(-50%) translate3d(8px, 16px, 0) scale(1.03)');
+      buildElementTransform({ centerXPin: true, centerYPin: true, offsetX: 8, offsetY: 16 }),
+    ).toBe('translateX(-50%) translateY(-50%) translate3d(8px, 16px, 0)');
   });
 
   it('publishes live drag coordinates on DragPositionBus and matches selection targets', () => {
@@ -204,6 +216,7 @@ describe('U.6 Device frame headers & accessible PhonePreview drag controls', () 
         scale={0.84}
         selectedScreenId={firstScreen.id}
         interactive={false}
+        showGrid
         resetSignal={0}
         selection={heading ? { kind: 'block', blockId: heading.id } : { kind: 'frame' }}
         onSelectTarget={vi.fn()}
@@ -214,8 +227,8 @@ describe('U.6 Device frame headers & accessible PhonePreview drag controls', () 
 
     expect(editHtml).toContain('aria-label="Move Heading (arrow keys nudge)"');
     expect(editHtml).toContain('aria-label="Move Primary CTA (arrow keys nudge)"');
-    expect(editHtml).toContain('drag-snap-guide is-vertical');
-    expect(editHtml).toContain('drag-snap-guide is-horizontal');
+    expect(editHtml).toContain('drag-guides');
+    expect(editHtml).toContain('drag-grid');
     expect(editHtml).toContain('drag-coord-readout');
     expect(editHtml).toContain('translate3d(18px, -240px, 0)');
 
@@ -231,7 +244,7 @@ describe('U.6 Device frame headers & accessible PhonePreview drag controls', () 
       />,
     );
     expect(previewHtml).not.toContain('zone-move-btn');
-    expect(previewHtml).not.toContain('drag-snap-guide');
+    expect(previewHtml).not.toMatch(/drag-guides|drag-grid/);
   });
 
   it('renders play trigger, device width chip, and quick add button on FlowCanvas artboard headers', () => {

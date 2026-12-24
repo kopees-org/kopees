@@ -28,9 +28,11 @@ import { PanelResizer } from './shell/PanelResizer';
 import {
   loadLeftTab,
   loadPanelWidth,
+  loadShowGrid,
   matchesQuery,
   saveLeftTab,
   savePanelWidth,
+  saveShowGrid,
   type LeftTab,
   type PanelSide,
 } from './shell/panelLayout';
@@ -242,6 +244,7 @@ export function App() {
   const [panelsHidden, setPanelsHidden] = useState<boolean>(false);
   // Left panel tabs and side panel widths, remembered per browser (DESIGN.md → Studio UX v2).
   const [leftTab, setLeftTabState] = useState<LeftTab>(loadLeftTab);
+  const [showGrid, setShowGrid] = useState<boolean>(loadShowGrid);
   const [leftQuery, setLeftQuery] = useState<string>('');
   const [savedColorStyles, setSavedColorStyles] = useState<SavedColorStyle[]>(loadSavedColorStyles);
   const handleSaveColorStyle = useCallback((name: string, color: string) => {
@@ -2865,6 +2868,11 @@ export function App() {
             }}
             colorMode={previewColorMode}
             onColorModeChange={handleToolbarColorModeChange}
+            showGrid={showGrid}
+            onShowGridChange={(show) => {
+              setShowGrid(show);
+              saveShowGrid(show);
+            }}
             zoom={zoom}
             zoomMin={ZOOM_MIN}
             zoomMax={ZOOM_MAX}
@@ -2909,6 +2917,7 @@ export function App() {
                   onDragCommit={handleDragCommit}
                   onNudgeTarget={handleNudgeTarget}
                   dragPositionBus={dragPositionBusRef.current}
+                  showGrid={showGrid}
                   onSelectScreen={setSelectedScreenId}
                 />
               </div>

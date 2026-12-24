@@ -24,7 +24,7 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-24: production runs everything up to #144, with D1 migrations up to `0015_delete_workspaces.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the analytics follow-ups (Deliverable 11).
+State on 2026-12-24: production runs everything up to #146, with D1 migrations up to `0015_delete_workspaces.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the analytics follow-ups (Deliverable 11).
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 

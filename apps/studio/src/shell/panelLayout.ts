@@ -16,6 +16,7 @@ const WIDTH_KEY: Record<PanelSide, string> = {
   right: 'kopees.studio.rightPanelWidth',
 };
 const TAB_KEY = 'kopees.studio.leftTab';
+const GRID_KEY = 'kopees.studio.grid';
 const LEFT_TABS: LeftTab[] = ['screens', 'layers', 'assets'];
 
 export function clampPanelWidth(side: PanelSide, width: number): number {
@@ -53,6 +54,19 @@ export function loadLeftTab(): LeftTab {
 export function saveLeftTab(tab: LeftTab): void {
   try {
     storage()?.setItem(TAB_KEY, tab);
+  } catch {
+    // Not remembered; harmless.
+  }
+}
+
+/** The grid shown while an element moves. On until someone turns it off. */
+export function loadShowGrid(): boolean {
+  return storage()?.getItem(GRID_KEY) !== 'off';
+}
+
+export function saveShowGrid(show: boolean): void {
+  try {
+    storage()?.setItem(GRID_KEY, show ? 'on' : 'off');
   } catch {
     // Not remembered; harmless.
   }
