@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
-import { saveSdk, savedSdk, sdkSetup, type Sdk } from './sdkSetup';
+import { SDKS, saveSdk, savedSdk, sdkSetup, type Sdk } from './sdkSetup';
 
 const install = (overrides: Partial<SdkInstallReport> = {}): SdkInstallReport => ({
   installKey: 'main_onboarding|react-native/0.4.0|ios|2.3.1',
@@ -82,7 +82,7 @@ describe('code for each SDK', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('has the server, placement and key in every one', () => {
-    for (const sdk of ['react-native', 'ios', 'android'] as const) {
+    for (const sdk of SDKS) {
       const setup = sdkSetup(sdk, target);
       for (const code of [setup.render.code, setup.verify]) {
         expect(code).toContain('https://api.example.com');
@@ -94,7 +94,7 @@ describe('code for each SDK', () => {
   });
 
   it('leaves the key out for a server with a single workspace', () => {
-    for (const sdk of ['react-native', 'ios', 'android'] as const) expect(all(sdk, { key: null })).not.toMatch(/publishableKey|X-API-Key|null/);
+    for (const sdk of SDKS) expect(all(sdk, { key: null })).not.toMatch(/publishableKey|X-API-Key|null/);
   });
 
   it('uses the address an Android emulator needs for this computer', () => {

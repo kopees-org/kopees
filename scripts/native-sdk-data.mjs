@@ -108,6 +108,16 @@ const kotlin = (parts) =>
     })
     .join('\n')}\n}\n`;
 
+/** Dart raw strings. JSON never has three single quotes in a row here, and a check below makes sure of it. */
+const dart = ({ format, drawings: shapes }) => {
+  const text = (value) => {
+    const json = JSON.stringify(value);
+    if (json.includes("'''")) throw new Error("A Dart string can't hold three single quotes in a row.");
+    return `r'''${json}'''`;
+  };
+  return `// Written by scripts/native-sdk-data.mjs from @kopees/core. Don't edit: run \`npm run native-data\`.\n\nconst flowFormatSpec =\n    ${text(format)};\nconst drawingsData =\n    ${text(shapes)};\n`;
+};
+
 const shared = { format: formatSpec(core.FlowSchema), drawings };
 
 const flows = [
@@ -123,7 +133,9 @@ const oldFlows = ['v1-demo', 'v1-minimal'].map((name) => ({
 const files = {
   'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift(shared),
   'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
-  // The Android tests read these too.
+  'packages/flutter/lib/src/generated_data.dart': dart(shared),
+  'examples/flutter-demo/assets/flows.json': `${JSON.stringify(flows)}\n`,
+  // The Android and Flutter tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows]))}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/logic-cases.json': `${JSON.stringify(logicCases(flows))}\n`,

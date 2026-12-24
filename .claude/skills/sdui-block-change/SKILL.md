@@ -1,6 +1,6 @@
 ---
 name: sdui-block-change
-description: Use when adding or changing an SDUI block type, a block or screen property, theme token, layout or animation field, or anything in packages/core/src/schema.ts. It keeps core, the React Native, iOS and Android SDKs, Studio and MCP in parity.
+description: Use when adding or changing an SDUI block type, a block or screen property, theme token, layout or animation field, or anything in packages/core/src/schema.ts. It keeps core, the React Native, iOS, Android and Flutter SDKs, Studio and MCP in parity.
 ---
 
 # SDUI block / property change checklist
@@ -27,6 +27,11 @@ The flow schema is a contract between Studio, the API, MCP and every installed a
 - `npm run native-data` writes its `GeneratedData.kt` too. A new kind of rule also goes into `FlowFormat.kt`.
 - Draw the block or property in `src/main/kotlin/com/kopees/sdk/` (`Blocks.kt`, `Cards.kt`, `KopeesOnboarding.kt`) with the same numbers, and mirror engine changes in `FlowEngine.kt`. Run `./gradlew testDebugUnitTest`.
 - Compare with the React Native app in an emulator: `examples/android-demo` opens one screen with `--es template <key> --es screen <id> --es mode light`.
+
+## 2d. Flutter renderer: `packages/flutter`
+- `npm run native-data` writes its `generated_data.dart` too. A new kind of rule also goes into `flow_format.dart`.
+- Draw the block or property in `lib/src/ui/` (`blocks.dart`, `cards.dart`, `onboarding.dart`) with the same numbers, and mirror engine changes in `flow_engine.dart`. Run `flutter test`, which also draws every template screen on small and turned phones.
+- Compare with the React Native app: `examples/flutter-demo` opens one screen with the route `/<key>/<id>/light`.
 
 ## 3. Studio
 - `apps/studio/src/PhonePreview.tsx` must look the same as the RN render.

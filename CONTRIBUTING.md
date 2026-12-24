@@ -65,6 +65,7 @@ packages/core           The flow schema (Zod) and engine. The contract everyone 
 packages/react-native   The SDK that apps install. Renders flows natively.                Apache-2.0
 packages/ios            The native iOS SDK (SwiftUI). Not an npm package.                  Apache-2.0
 packages/android        The native Android SDK (Jetpack Compose). Not an npm package.       Apache-2.0
+packages/flutter        The Flutter SDK (Dart). Not an npm package.                       Apache-2.0
 packages/mcp            MCP server so AI agents can edit flows.                           Apache-2.0
 apps/api                The server. Delivers flows, receives events, hosts /mcp.         AGPL-3.0
 apps/studio             The visual editor (Vite + React).                                 AGPL-3.0

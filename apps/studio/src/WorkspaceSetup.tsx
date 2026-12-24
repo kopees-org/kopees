@@ -9,7 +9,7 @@ import {
   type BrandIconProps,
 } from './BrandIcons';
 import { IconCheck } from './icons';
-import { saveSdk } from './sdkSetup';
+import { saveSdk, SDKS } from './sdkSetup';
 import { RegionChoice, useRegions } from './RegionChoice';
 import {
   openWorkspaceNext,
@@ -32,7 +32,7 @@ const PLATFORM_OPTIONS: Array<{
   { id: 'react-native', label: 'React Native', Logo: BrandIconReact },
   { id: 'ios', label: 'iOS · Swift', Logo: BrandIconSwift },
   { id: 'android', label: 'Android · Kotlin', Logo: BrandIconAndroid },
-  { id: 'flutter', label: 'Flutter', Logo: BrandIconFlutter, badge: 'Planned' },
+  { id: 'flutter', label: 'Flutter', Logo: BrandIconFlutter },
   { id: 'web', label: 'Web', Logo: BrandIconWeb, badge: 'Planned' },
 ];
 
@@ -94,7 +94,7 @@ export function WorkspaceSetup({ workspaceId, initialName, userName, named = fal
   const submitAll = () => {
     // Connect app then opens with the right code.
     const first = platforms[0];
-    if (first) saveSdk(first === 'ios' || first === 'android' ? first : 'react-native');
+    if (first) saveSdk(SDKS.find((sdk) => sdk === first) ?? 'react-native');
     void finish(
       {
         name: name.trim() || initialName,

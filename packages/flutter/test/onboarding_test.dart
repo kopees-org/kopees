@@ -1,0 +1,425 @@
+import 'dart:convert';
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kopees/kopees.dart';
+import 'package:kopees/src/json.dart';
+
+import 'fixtures.dart';
+
+class MemoryStorage implements KopeesStorage {
+  final saved = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => saved[key];
+
+  @override
+  Future<void> write(String key, String value) async => saved[key] = value;
+}
+
+const screenDefaults = {'name': 'Screen', 'type': 'custom', 'showProgress': false, 'showBack': true};
+
+/// A flow with the given screens.
+KopeesFlow flowOf(List<Map<String, Object?>> screens) {
+  final demo = fixtureFlows()['demo'].fields;
+  return KopeesFlow.fromJson(
+    jsonEncode({
+      ...demo,
+      'entryScreenId': screens.first['id'],
+      'screens': [
+        for (final screen in screens) {...screenDefaults, ...screen},
+      ],
+    }),
+  );
+}
+
+Map<String, Object?> heading(String id, String text, [Map<String, Object?> layout = const {}]) => {
+  'id': id,
+  'type': 'heading',
+  'text': text,
+  'layout': layout,
+};
+
+void main() {
+  KopeesResult? result;
+  setUp(() => result = null);
+
+  Future<void> open(
+    WidgetTester tester,
+    KopeesFlow flow, {
+    KopeesOptions options = const KopeesOptions(),
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view
+      ..physicalSize = size * 2
+      ..devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      Localizations(
+        locale: const Locale('en'),
+        delegates: const [DefaultWidgetsLocalizations.delegate],
+        child: MediaQuery.fromView(
+          view: tester.view,
+          child: DefaultTextEditingShortcuts(
+            child: Overlay.wrap(
+              // Nothing is served in a test, so the flow in the app is shown.
+              child: KopeesOnboarding(
+                key: UniqueKey(),
+                placement: 'test',
+                userId: 'someone',
+                fallback: flow,
+                configuration: KopeesConfiguration(storage: MemoryStorage()),
+                options: options,
+                onComplete: (each) => result = each,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> tap(WidgetTester tester, Finder what) async {
+    await tester.tap(what);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// Ends the timers of analytics and motion.
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  }
+
+  Finder text(String text) => find.text(text, findRichText: true);
+
+  group('every template screen is drawn', () {
+    for (final (name, size, scale, dark) in [
+      ('on a phone', const Size(390, 844), 1.0, false),
+      ('on a small phone with big text', const Size(320, 568), 2.0, true),
+      ('on a phone on its side', const Size(844, 390), 1.3, false),
+    ]) {
+      testWidgets(name, (tester) async {
+        tester.platformDispatcher
+          ..textScaleFactorTestValue = scale
+          ..platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        var seen = 0;
+        for (final flow in fixtureFlows().values) {
+          for (final screen in flow.list('screens')) {
+            await open(tester, KopeesFlow.fromJson(jsonEncode({...flow.fields, 'entryScreenId': screen['id']})), size: size);
+            expect(tester.takeException(), isNull, reason: '${flow['name']} ${screen['id']}');
+            seen++;
+          }
+        }
+        expect(seen, greaterThan(90));
+        await close(tester);
+      });
+    }
+  });
+
+  testWidgets('a flow from start to end', (tester) async {
+    final flow = flowOf([
+      {
+        'id': 'one',
+        'blocks': [
+          {
+            'id': 'quiz',
+            'type': 'quiz_single',
+            'question': 'Which?',
+            'answerKey': 'which',
+            'autoAdvance': false,
+            'options': [
+              {'id': 'a', 'label': 'Apples'},
+              {'id': 'b', 'label': 'Pears'},
+            ],
+          },
+        ],
+        'validation': {
+          'requiredAnswerKeys': ['which'],
+        },
+      },
+      {
+        'id': 'two',
+        'blocks': [
+          heading('h', 'You picked {{answers.which.label}}'),
+          {'id': 'name', 'type': 'text_input', 'label': 'Your name', 'placeholder': 'Name', 'answerKey': 'name'},
+        ],
+      },
+    ]);
+    await open(tester, flow);
+    // Nothing is picked yet, so the button waits.
+    await tap(tester, text('Continue'));
+    expect(text('Which?'), findsOneWidget);
+    await tap(tester, text('Pears'));
+    await tap(tester, text('Continue'));
+    expect(text('You picked Pears'), findsOneWidget);
+
+    await tester.enterText(find.byType(EditableText), 'Sam');
+    await tester.pump();
+    await tap(tester, find.bySemanticsLabel('Back'));
+    expect(text('Which?'), findsOneWidget);
+    await tap(tester, text('Continue'));
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'Sam');
+    await tap(tester, text('Continue'));
+    expect(result?.answers, {'which': 'b', 'name': 'Sam'});
+    await close(tester);
+  });
+
+  testWidgets("Android's back button goes to the screen before", (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('h', 'First')],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('h', 'Second')],
+        },
+      ]),
+    );
+    PopScope<Object?> scope() => tester.widget(find.byWidgetPredicate((each) => each is PopScope));
+    expect(scope().canPop, isTrue);
+    await tap(tester, text('Continue'));
+    expect(scope().canPop, isFalse);
+    scope().onPopInvokedWithResult!(false, null);
+    await tester.pump();
+    expect(text('First'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('an element moved out of its place can still be tapped', (tester) async {
+    Object? opened;
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'contentAlign': 'top',
+          'blocks': [
+            {
+              'id': 'link',
+              'type': 'button',
+              'label': 'Open',
+              'action': 'open_url',
+              'url': 'https://example.com/',
+              'layout': {'offsetX': -150, 'offsetY': 300, 'widthMode': 'hug'},
+            },
+            {
+              'id': 'mode',
+              'type': 'button',
+              'slot': 'footer',
+              'label': 'Dark',
+              'action': 'set_dark_mode',
+              'layout': {'offsetY': -200},
+            },
+          ],
+        },
+      ]),
+      options: KopeesOptions(openUrl: (url) async => opened = url, onColorModeChange: (mode) => opened = mode),
+    );
+    await tap(tester, text('Open'));
+    expect(opened, Uri.parse('https://example.com/'));
+    await tap(tester, text('Dark'));
+    expect(opened, KopeesColorMode.dark);
+    await close(tester);
+  });
+
+  testWidgets('asks for a permission once, and goes on', (tester) async {
+    final asked = <KopeesPermission>[];
+    final flow = flowOf([
+      {
+        'id': 'ask',
+        'hideCta': true,
+        'blocks': [
+          {
+            'id': 'p',
+            'type': 'permission',
+            'title': 'Stay close',
+            'permissionType': 'push',
+            'allowLabel': 'Yes please',
+            'skipLabel': 'Later',
+          },
+        ],
+      },
+      {
+        'id': 'end',
+        'blocks': [heading('h', 'Thanks')],
+      },
+    ]);
+    await open(
+      tester,
+      flow,
+      options: KopeesOptions(
+        requestPermission: (permission) async {
+          asked.add(permission);
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return true;
+        },
+      ),
+    );
+    await tester.tap(text('Yes please'));
+    await tester.tap(text('Yes please'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(asked, [KopeesPermission.push]);
+    expect(text('Thanks'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets("an app's own screen gets answers and goes on", (tester) async {
+    final flow = flowOf([
+      {
+        'id': 'own',
+        'hideCta': true,
+        'blocks': [
+          {
+            'id': 'c',
+            'type': 'custom',
+            'componentName': 'Mine',
+            'props': {'title': 'Hello'},
+          },
+          {'id': 'x', 'type': 'custom', 'componentName': 'Unknown', 'props': <String, Object?>{}},
+        ],
+      },
+      {
+        'id': 'end',
+        'blocks': [heading('h', 'Got {{answers.own}}')],
+      },
+    ]);
+    await open(
+      tester,
+      flow,
+      options: KopeesOptions(
+        customScreens: {
+          'Mine': (_, screen) => GestureDetector(
+            onTap: () {
+              screen.setAnswer('own', 3);
+              screen.next();
+            },
+            child: Text('${screen.props['title']}'),
+          ),
+        },
+      ),
+    );
+    await tap(tester, text('Hello'));
+    expect(text('Got 3'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a number is picked by hand and by a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    final flow = flowOf([
+      {
+        'id': 'one',
+        'blocks': [
+          {
+            'id': 'n',
+            'type': 'text_input',
+            'label': 'Weight',
+            'answerKey': 'kg',
+            'picker': {'style': 'ruler', 'min': 40, 'max': 160, 'step': 1, 'initial': 70, 'unit': 'kg'},
+          },
+        ],
+      },
+    ]);
+    await open(tester, flow);
+    expect(text('70'), findsOneWidget);
+    final ruler = find.byWidgetPredicate((each) => each is GestureDetector && each.onHorizontalDragDown != null);
+    await tester.timedDrag(ruler, const Offset(-100, 0), const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final shown = [for (final each in tester.widgetList<RichText>(find.byType(RichText))) ?int.tryParse(each.text.toPlainText())].single;
+    expect(shown, inInclusiveRange(78, 84));
+
+    final node = tester.getSemantics(find.bySemanticsLabel('Weight').last);
+    expect((node.value, node.increasedValue, node.decreasedValue), ('$shown kg', '${shown + 1} kg', '${shown - 1} kg'));
+    tester.binding.performSemanticsAction(
+      SemanticsActionEvent(type: SemanticsAction.increase, nodeId: node.id, viewId: tester.view.viewId),
+    );
+    await tester.pumpAndSettle();
+    expect(text('${shown + 1}'), findsOneWidget);
+    await tap(tester, text('Continue'));
+    expect(result?.answers, {'kg': shown + 1});
+    await close(tester);
+    handle.dispose();
+  });
+
+  testWidgets('screen readers hear buttons, headings and picked options', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [
+            heading('h', 'Hello'),
+            {
+              'id': 'q',
+              'type': 'quiz_multi',
+              'question': 'Which?',
+              'answerKey': 'which',
+              'options': [
+                {'id': 'a', 'label': 'Apples', 'subtitle': 'Red'},
+                {'id': 'b', 'label': 'Pears'},
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    expect(tester.getSemantics(find.bySemanticsLabel('Hello')), matchesSemantics(label: 'Hello', isHeader: true));
+    await tap(tester, text('Apples'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Apples, Red')),
+      isSemantics(isButton: true, isSelected: true, hasTapAction: true, label: 'Apples, Red'),
+    );
+    expect(tester.getSemantics(find.bySemanticsLabel('Pears')), isSemantics(isButton: true, isSelected: false));
+    await close(tester);
+    handle.dispose();
+  });
+
+  testWidgets('nothing keeps moving when animations are off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true, reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    for (final flow in fixtureFlows().values) {
+      await open(tester, KopeesFlow.fromJson(jsonEncode(flow)));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: flow.text('name'));
+    }
+    await close(tester);
+  });
+
+  testWidgets('pasting works in a text field', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => switch (call.method) {
+        'Clipboard.getData' => {'text': 'Pasted'},
+        'Clipboard.hasStrings' => {'value': true},
+        _ => null,
+      },
+    );
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [
+            {'id': 'name', 'type': 'text_input', 'label': 'Your name', 'placeholder': 'Name', 'answerKey': 'name'},
+          ],
+        },
+      ]),
+    );
+    await tester.longPress(find.byType(EditableText));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tap(tester, text('Paste'));
+    await tap(tester, text('Continue'));
+    expect(result?.answers, {'name': 'Pasted'});
+    await close(tester);
+  });
+}

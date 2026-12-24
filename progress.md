@@ -1520,3 +1520,16 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Workspace setup:** iOS and Android can be picked, and Connect app then opens on the first one picked.
 - **Also:** the setup check, the media picker, the editor's code tab and the quick start no longer talk only about React Native.
 - **Checked:** the Swift and Kotlin code from the page compiles with the SDKs, the Android library builds in a separate app that adds it this way, and both pages in the browser.
+
+### Iteration 120: a Flutter SDK
+
+- **Asked for by the maintainer:** Flutter apps should work before launch too.
+- **`packages/flutter`:** the same flows drawn with Flutter's own widgets on iPhone and Android, with no other packages: all 20 kinds of elements, stickers and patterns, motion, number pickers, light and dark, larger text and screen reader labels.
+- **One source:** `npm run native-data` writes its flow format and drawings too, and its tests use the same cases as iOS and Android ([ADR 0002](docs/adr/0002-native-sdks.md)).
+- **`examples/flutter-demo`:** an app with the ten templates, a placement from any server, and a log.
+- **Studio:** Connect app and workspace setup cover Flutter.
+- **Checked:** 33 tests, which also draw every template screen on small and turned phones and with large text, and all 99 template screens next to the React Native app in the iPhone simulator, most of them before the last fixes to line heights and the top bar. Nine screens were compared again after those.
+- **Found that way:** Flutter leaves out Apple's letter spacing and places lines that are lower than the letters differently, so headings were too wide or too low. Both are measured and corrected.
+- **Different from React Native:** the heaviest monospaced letters are slightly thinner on iPhone.
+- **Left:** building and comparing it on Android, trying it by hand on a phone, VoiceOver and TalkBack, and publishing it on pub.dev.
+- **Released:** the native Android SDK (#152) and Studio's Swift and Kotlin setup pages (#153).
