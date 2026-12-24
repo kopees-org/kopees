@@ -2218,20 +2218,20 @@ body.is-resizing-panel {
   outline: 1.5px solid var(--accent);
 }
 
-.selectable-zone.is-dragging {
-  outline: 1.5px solid var(--accent);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+/* `.drag-box` outlines the moving element, exactly on its edges. */
+.selectable-zone[data-dragging] {
+  outline: none;
   z-index: 40 !important;
   cursor: grabbing;
   transition: none;
   will-change: transform;
 }
 
-.selectable-zone.is-dragging .zone-move-btn {
+.selectable-zone[data-dragging] .zone-move-btn {
   cursor: grabbing;
 }
 
-.selectable-zone.is-dragging .zone-pill-bar {
+.selectable-zone[data-dragging] .zone-pill-bar {
   opacity: 0;
   pointer-events: none;
 }
@@ -2285,6 +2285,11 @@ body.is-resizing-panel {
   background: #ff5577;
 }
 
+/* An I between two elements. Heavier than a guide, so it shows on top of one. */
+.drag-gap {
+  background: #d6224a;
+}
+
 .drag-guide.is-vertical {
   width: 1px;
   height: 100%;
@@ -2308,15 +2313,24 @@ body.is-resizing-panel {
   background: repeating-linear-gradient(to right, #ff5577 0 4px, transparent 4px 8px);
 }
 
+.drag-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+}
+
 .drag-gap.is-vertical {
-  width: 1px;
+  width: 2px;
+  margin-left: -0.5px;
 }
 
 .drag-gap.is-horizontal {
-  height: 1px;
+  height: 2px;
+  margin-top: -0.5px;
 }
 
-/* The small bars that close a gap at both ends. */
 .drag-gap::before,
 .drag-gap::after {
   content: '';
@@ -2327,15 +2341,15 @@ body.is-resizing-panel {
 .drag-gap.is-vertical::before,
 .drag-gap.is-vertical::after {
   left: -4px;
-  width: 9px;
-  height: 1px;
+  width: 10px;
+  height: 1.5px;
 }
 
 .drag-gap.is-horizontal::before,
 .drag-gap.is-horizontal::after {
   top: -4px;
-  width: 1px;
-  height: 9px;
+  width: 1.5px;
+  height: 10px;
 }
 
 .drag-gap.is-vertical::before {
@@ -2357,11 +2371,11 @@ body.is-resizing-panel {
 /* Beside the bar: under it, the number would cover the element's own position. */
 .drag-gap span {
   position: absolute;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
   background: #d6224a;
   color: #ffffff;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
@@ -2369,7 +2383,7 @@ body.is-resizing-panel {
 
 .drag-gap.is-vertical span {
   top: 50%;
-  left: 22px;
+  left: 9px;
   transform: translateY(-50%);
 }
 

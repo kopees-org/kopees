@@ -66,6 +66,8 @@ export interface DragComputeResult {
   /** The element's own edges and middles, where it isn't on a line. Shown fainter. */
   ownX: number[];
   ownY: number[];
+  /** The element itself, as drawn. */
+  box: RectBox;
   visualCenterX: number;
   visualBottomY: number;
 }
@@ -259,6 +261,7 @@ export function computeDragPosition(input: DragComputeInput): DragComputeResult 
     ownX: ownLines(meX, guidesX),
     ownY: ownLines(meY, guidesY),
     gaps: snap ? [...evenGaps(meX, x.siblings, 'x'), ...evenGaps(meY, y.siblings, 'y')] : [],
+    box: { left: meX.start, top: meY.start, width: meX.end - meX.start, height: meY.end - meY.start },
     visualCenterX: mid(meX),
     visualBottomY: meY.end,
   };
@@ -273,16 +276,12 @@ export function buildElementTransform(opts: {
   centerYPin?: boolean;
   offsetX: number;
   offsetY: number;
-  lifted?: boolean;
 }): string | undefined {
   const parts: string[] = [];
   if (opts.centerXPin) parts.push('translateX(-50%)');
   if (opts.centerYPin) parts.push('translateY(-50%)');
-  if (opts.offsetX !== 0 || opts.offsetY !== 0 || opts.lifted) {
+  if (opts.offsetX !== 0 || opts.offsetY !== 0) {
     parts.push(`translate3d(${opts.offsetX}px, ${opts.offsetY}px, 0)`);
-  }
-  if (opts.lifted) {
-    parts.push('scale(1.03)');
   }
   return parts.length > 0 ? parts.join(' ') : undefined;
 }

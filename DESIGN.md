@@ -674,11 +674,11 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
   - Pointer events with pointer capture, so the drag survives leaving the element.
   - Position is written as `transform: translate3d()` once per animation frame. No layout properties change during a drag.
   - No transition while dragging. On drop the element settles with `transform 160ms cubic-bezier(.2,.8,.2,1)`, or with no animation under `prefers-reduced-motion`.
-- **Lift:** the dragged element scales to 1.03, shows a soft shadow and a `grabbing` cursor, and keeps the 1.5px accent outline.
+- **While moving:** the element keeps its real size, with a `grabbing` cursor and a 1px accent box exactly on its edges. It isn't scaled up or given a shadow, so lines and distances touch what they measure.
 - **Snapping:**
   - Edges snap to edges and middles to middles: of the other elements, of the screen, and of its margins. The nearest wins, within 4px on the user's screen at any zoom.
   - The moving element's edges and middles always show as lines, across and down, inside the phone's screen only. They are dashed and faint, and turn into a solid 1px `#ff5577` guide when they line up with something.
-  - Equal distances to the neighbours snap too. Bars mark them, with the distance in pixels beside each.
+  - Equal distances to the neighbours snap too. I-shaped bars mark them, from one element's edge to the other's, with the distance in pixels beside each. Edges are what people see: a drawing's empty margin and the empty row around a badge don't count.
   - An 8px grid shows on the phone during a drag, and catches the element only when no guide is near. The grid button in the view bar turns it off, and the browser remembers it.
   - `⇧` keeps the element on a straight line. `⌘` or `Ctrl` moves it freely, without snapping.
   - Elements are clamped to the screen's safe area, clear of the status bar and the footer.

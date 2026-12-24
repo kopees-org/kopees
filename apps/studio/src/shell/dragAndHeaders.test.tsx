@@ -141,15 +141,13 @@ describe('U.6 drag snapping, safe-area clamping & GPU transforms', () => {
     expect(res.offsetY).toBe(24);
   });
 
-  it('builds GPU translate3d transforms with lift scale and pinned-centre support', () => {
+  it('builds GPU translate3d transforms at real size, with pinned-centre support', () => {
     expect(buildElementTransform({ offsetX: 0, offsetY: 0 })).toBeUndefined();
     expect(buildElementTransform({ offsetX: 12, offsetY: -24 })).toBe('translate3d(12px, -24px, 0)');
-    expect(buildElementTransform({ offsetX: 0, offsetY: 0, lifted: true })).toBe(
-      'translate3d(0px, 0px, 0) scale(1.03)',
-    );
+    expect(buildElementTransform({ offsetX: 0, offsetY: 0, centerXPin: true })).toBe('translateX(-50%)');
     expect(
-      buildElementTransform({ centerXPin: true, centerYPin: true, offsetX: 8, offsetY: 16, lifted: true }),
-    ).toBe('translateX(-50%) translateY(-50%) translate3d(8px, 16px, 0) scale(1.03)');
+      buildElementTransform({ centerXPin: true, centerYPin: true, offsetX: 8, offsetY: 16 }),
+    ).toBe('translateX(-50%) translateY(-50%) translate3d(8px, 16px, 0)');
   });
 
   it('publishes live drag coordinates on DragPositionBus and matches selection targets', () => {

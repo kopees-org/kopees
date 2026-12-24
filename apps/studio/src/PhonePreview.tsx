@@ -38,7 +38,7 @@ import {
   type RectBox,
   type SafeAreaBounds,
 } from './shell/dragSnap';
-import { clearGuides, drawGuides, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
+import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
 import { VectorIcon } from './VectorIcons';
 import { DecorLayer, FONT_STACKS, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
 import { MediaRenderer } from './VisualAssets';
@@ -442,7 +442,6 @@ export function PhonePreview({
         centerYPin: drag.centerYPin,
         offsetX: res.offsetX,
         offsetY: res.offsetY,
-        lifted: true,
       }) ?? '';
 
     if (drag.guides) drawGuides(drag.guides, res);
@@ -450,9 +449,13 @@ export function PhonePreview({
     const readout = coordReadoutRef.current;
     if (readout) {
       readout.textContent = `${res.offsetX}  ${res.offsetY}`;
-      const rx = Math.max(38, Math.min(device.width - 38, Math.round(res.visualCenterX)));
+      // Left of the marker when a gap is measured right below the element.
+      const below = res.gaps.find((g) => g.axis === 'y' && Math.abs(g.from - res.visualBottomY) < 1);
+      const rx = below
+        ? Math.max(64, below.at - 12)
+        : Math.max(38, Math.min(device.width - 38, Math.round(res.visualCenterX)));
       const ry = Math.max(48, Math.min(device.height - 32, Math.round(res.visualBottomY + 8)));
-      readout.style.transform = `translate3d(${rx}px, ${ry}px, 0) translateX(-50%)`;
+      readout.style.transform = `translate3d(${rx}px, ${ry}px, 0) translateX(${below ? '-100%' : '-50%'})`;
       readout.style.opacity = '1';
     }
 
@@ -486,15 +489,17 @@ export function PhonePreview({
 
     const screenRect = screenEl.getBoundingClientRect();
     const screenSize = { width: screenRect.width / scale, height: screenRect.height / scale };
-    const zoneRect = zoneEl.getBoundingClientRect();
-    const localLeft = (zoneRect.left - screenRect.left) / scale;
-    const localTop = (zoneRect.top - screenRect.top) / scale;
-    const baseRect: RectBox = {
-      left: localLeft - origX,
-      top: localTop - origY,
-      width: zoneRect.width / scale,
-      height: zoneRect.height / scale,
+    const boxOf = (el: HTMLElement): RectBox => {
+      const r = drawnBounds(el);
+      return {
+        left: (r.left - screenRect.left) / scale,
+        top: (r.top - screenRect.top) / scale,
+        width: (r.right - r.left) / scale,
+        height: (r.bottom - r.top) / scale,
+      };
     };
+    const now = boxOf(zoneEl);
+    const baseRect: RectBox = { ...now, left: now.left - origX, top: now.top - origY };
 
     const statusBottom = statusBarRef.current
       ? (statusBarRef.current.getBoundingClientRect().bottom - screenRect.top) / scale
@@ -524,11 +529,10 @@ export function PhonePreview({
             : Math.max(statusBottom + 48, footerTop - 4),
     };
 
-    const siblings = [...screenEl.querySelectorAll<HTMLElement>('[data-drag-id]')].flatMap((sib): RectBox[] => {
-      const r = sib.getBoundingClientRect();
-      if (sib === zoneEl || r.height <= 0) return [];
-      return [{ left: (r.left - screenRect.left) / scale, top: (r.top - screenRect.top) / scale, width: r.width / scale, height: r.height / scale }];
-    });
+    const siblings = [...screenEl.querySelectorAll<HTMLElement>('[data-drag-id]')]
+      .filter((sib) => sib !== zoneEl)
+      .map(boxOf)
+      .filter((box) => box.height > 0);
 
     dragRef.current = {
       target,
@@ -570,7 +574,8 @@ export function PhonePreview({
       suppressClickRef.current = true;
       onSelectTarget?.(drag.target);
       drag.zoneEl.classList.remove('is-settling');
-      drag.zoneEl.classList.add('is-dragging');
+      // Not a class: React rewrites those when the element gets selected mid-drag.
+      drag.zoneEl.dataset.dragging = '1';
       phoneScreenRef.current?.classList.add('is-phone-dragging');
     }
 
@@ -608,7 +613,7 @@ export function PhonePreview({
     hideDragOverlays();
     phoneScreenRef.current?.classList.remove('is-phone-dragging');
     dragPositionBus?.emit(null);
-    drag.zoneEl.classList.remove('is-dragging');
+    delete drag.zoneEl.dataset.dragging;
 
     if (drag.activated) {
       const finalRes = cancelled ? null : positionOf(drag, pointerOf(e));
@@ -622,7 +627,6 @@ export function PhonePreview({
           centerYPin: drag.centerYPin,
           offsetX: finalX,
           offsetY: finalY,
-          lifted: false,
         }) ?? '';
 
       const zoneEl = drag.zoneEl;
