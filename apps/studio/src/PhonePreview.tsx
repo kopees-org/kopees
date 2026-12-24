@@ -444,7 +444,7 @@ export function PhonePreview({
         offsetY: res.offsetY,
       }) ?? '';
 
-    if (drag.guides) drawGuides(drag.guides, res);
+    if (drag.guides) drawGuides(drag.guides, res, drag.siblings);
 
     const readout = coordReadoutRef.current;
     if (readout) {
@@ -454,7 +454,8 @@ export function PhonePreview({
       const rx = below
         ? Math.max(64, below.at - 12)
         : Math.max(38, Math.min(device.width - 38, Math.round(res.visualCenterX)));
-      const ry = Math.max(48, Math.min(device.height - 32, Math.round(res.visualBottomY + 8)));
+      const under = below ? (below.from + below.to - readout.offsetHeight) / 2 : res.visualBottomY + 8;
+      const ry = Math.max(48, Math.min(device.height - 32, Math.round(under)));
       readout.style.transform = `translate3d(${rx}px, ${ry}px, 0) translateX(${below ? '-100%' : '-50%'})`;
       readout.style.opacity = '1';
     }

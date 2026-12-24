@@ -1473,6 +1473,6 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Asked for by the maintainer:** moving elements should be guided the way pro design tools do it.
 - **Studio:** a moving element snaps to edges, middles and margins, and to equal distances between neighbours. Its own edges and middles show as dashed lines inside the phone, and turn solid where they line up. An 8px grid shows during the move (off with a button in the view bar). `⇧` moves in a straight line, `⌘` or `Ctrl` without snapping.
-- **Exact edges:** the moving element is no longer drawn 3% larger, and distances run between the edges people see, not the empty space around a drawing.
+- **Exact edges:** the moving element is no longer drawn 3% larger, and distances run between what people see: letters, drawings and badges, without the empty space around them. The measured elements get an outline.
 - **Fixed:** the centre guide was a pixel or two off, because the phone's border wasn't counted.
 - **Released:** who published a flow (#146), and `@kopees/react-native` and `@kopees/mcp` 0.10.0 (#145).

@@ -2317,8 +2317,11 @@ body.is-resizing-panel {
   position: absolute;
   top: 0;
   left: 0;
-  box-sizing: border-box;
-  border: 1px solid var(--accent);
+  outline: 1px solid var(--accent);
+}
+
+.drag-box.is-measured {
+  outline-color: #d6224a;
 }
 
 .drag-gap.is-vertical {
