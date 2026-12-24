@@ -375,11 +375,14 @@ void main() {
     );
     expect(tester.getSemantics(find.bySemanticsLabel('Hello')), matchesSemantics(label: 'Hello', isHeader: true));
     await tap(tester, text('Apples'));
+    // Flutter 3.35, the oldest version this supports, doesn't have `isSemantics` yet.
+    // ignore: deprecated_member_use
+    const contains = containsSemantics;
     expect(
       tester.getSemantics(find.bySemanticsLabel('Apples, Red')),
-      isSemantics(isButton: true, isSelected: true, hasTapAction: true, label: 'Apples, Red'),
+      contains(isButton: true, isSelected: true, hasTapAction: true, label: 'Apples, Red'),
     );
-    expect(tester.getSemantics(find.bySemanticsLabel('Pears')), isSemantics(isButton: true, isSelected: false));
+    expect(tester.getSemantics(find.bySemanticsLabel('Pears')), contains(isButton: true, isSelected: false));
     await close(tester);
     handle.dispose();
   });
