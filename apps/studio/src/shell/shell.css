@@ -2265,26 +2265,124 @@ body.is-resizing-panel {
   pointer-events: none;
 }
 
-/* 1px #ff5577 snap guides & live accent x y readout (GPU-composited only) */
-.drag-snap-guide {
+/* Guides while an element moves: one layer over the canvas, drawn by dragGuides.ts */
+.drag-guides {
+  position: absolute;
+  /* Above the phone, below the view bar. */
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drag-guides:empty {
+  display: none;
+}
+
+.drag-guide,
+.drag-gap {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 50;
   background: #ff5577;
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform, opacity;
 }
 
-.drag-snap-guide.is-vertical {
+.drag-guide.is-vertical {
   width: 1px;
   height: 100%;
 }
 
-.drag-snap-guide.is-horizontal {
+.drag-guide.is-horizontal {
   width: 100%;
   height: 1px;
+}
+
+.drag-gap.is-vertical {
+  width: 1px;
+}
+
+.drag-gap.is-horizontal {
+  height: 1px;
+}
+
+/* The small bars that close a gap at both ends. */
+.drag-gap::before,
+.drag-gap::after {
+  content: '';
+  position: absolute;
+  background: inherit;
+}
+
+.drag-gap.is-vertical::before,
+.drag-gap.is-vertical::after {
+  left: -4px;
+  width: 9px;
+  height: 1px;
+}
+
+.drag-gap.is-horizontal::before,
+.drag-gap.is-horizontal::after {
+  top: -4px;
+  width: 1px;
+  height: 9px;
+}
+
+.drag-gap.is-vertical::before {
+  top: 0;
+}
+
+.drag-gap.is-horizontal::before {
+  left: 0;
+}
+
+.drag-gap.is-vertical::after {
+  bottom: 0;
+}
+
+.drag-gap.is-horizontal::after {
+  right: 0;
+}
+
+/* Beside the bar: under it, the number would cover the element's own position. */
+.drag-gap span {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #d6224a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.drag-gap.is-vertical span {
+  top: 50%;
+  left: 22px;
+  transform: translateY(-50%);
+}
+
+.drag-gap.is-horizontal span {
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* 8px squares (GRID_PX), with a line on the screen's middle. Shown only during a drag. */
+.drag-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 49;
+  background-image:
+    linear-gradient(to right, rgba(0, 153, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 153, 255, 0.14) 1px, transparent 1px);
+  background-size: 8px 8px;
+  background-position: calc(50% + 4px) 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.is-phone-dragging > .drag-grid {
+  opacity: 1;
 }
 
 .drag-coord-readout {

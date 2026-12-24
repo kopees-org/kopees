@@ -664,7 +664,7 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   - Every section is collapsible (a caret button with `aria-expanded`), and its state is remembered per browser (`shell/FigSection.tsx`). Optional sections with nothing set show only their title and a "+": Element Animation does this today, and Effects and Visibility will when they become their own sections.
   - Style starts with a row of alignment icons. Below it are the selection's name and its Region (Header, Page, Footer), Size (Fixed, Fill, Fit) and Position (live X and Y), then Appearance. Sections such as Effects, Motion and Visibility stay empty until "+" adds a property.
   - Agent (`agent/AgentPanel.tsx`) is hidden when no AI key is configured. It holds the daily quota ("12 of 50 today"), "New chat", the conversation (your messages right-aligned, the agent's tool steps as small check rows, then its answer), and a composer (Enter sends, Shift+Enter adds a line, Stop while it works). **Attach** (or paste, or drop on the panel) adds up to 4 images, PDFs or text files, shown as removable chips with thumbnails. **Memory** opens the notes the agent keeps for the workspace, each with "Forget", plus "Forget everything". After a reply that changed the flow: "Undo all" and "Publish…", which asks for confirmation inline. The chat is remembered per browser; a picker for older chats comes later. Screen readers hear one status line per reply instead of every streamed word.
-- **Floating view bar (44px, centred 18px above the bottom):** Device / Canvas, light/dark preview and, in Device view, zoom. In Canvas view, select (`V`) and hand (`H`) stay in the flow map's own toolbar. A 14px radius, the elevated panel color, a 1px border and a soft shadow. It holds view controls only.
+- **Floating view bar (44px, centred 18px above the bottom):** Device / Canvas, light/dark preview and, in Device view, the grid for moving elements and zoom. In Canvas view, select (`V`) and hand (`H`) stay in the flow map's own toolbar. A 14px radius, the elevated panel color, a 1px border and a soft shadow. It holds view controls only.
 
 ### Moving elements on the phone
 
@@ -676,9 +676,11 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
   - No transition while dragging. On drop the element settles with `transform 160ms cubic-bezier(.2,.8,.2,1)`, or with no animation under `prefers-reduced-motion`.
 - **Lift:** the dragged element scales to 1.03, shows a soft shadow and a `grabbing` cursor, and keeps the 1.5px accent outline.
 - **Snapping:**
-  - The element's centre snaps to the screen's vertical centre within 6px.
-  - It snaps to another element's horizontal centre line within 5px.
-  - A 1px `#ff5577` guide shows only while a snap is active.
+  - Edges snap to edges and middles to middles: of the other elements, of the screen, and of its margins. The nearest wins, within 4px on the user's screen at any zoom.
+  - Every line the element is on shows as a 1px `#ff5577` guide, across the whole canvas and under the view bar.
+  - Equal distances to the neighbours snap too. Bars mark them, with the distance in pixels beside each.
+  - An 8px grid shows on the phone during a drag, and catches the element only when no guide is near. The grid button in the view bar turns it off, and the browser remembers it.
+  - `⇧` keeps the element on a straight line. `⌘` or `Ctrl` moves it freely, without snapping.
   - Elements are clamped to the screen's safe area, clear of the status bar and the footer.
 - **Feedback:** a small accent label under the element shows `x  y` while dragging. The Style panel follows the selection and shows the same numbers live.
 - **Keyboard:** arrow keys nudge the focused element by 1px, or 10px with `⇧`. Elements are real `<button>`s with an `aria-label` ("Move Heading (arrow keys nudge)").

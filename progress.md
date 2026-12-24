@@ -1468,3 +1468,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** the Publish window says who published the live version. Versions from before this say nothing.
 - **Tests:** three account and workspace deletion tests failed now and then, because two workspaces made in the same millisecond have no fixed order. They no longer depend on it.
 - **Released:** the templates list (#142), the text warning (#144) and the Android system bars (#143, on npm with the next release).
+
+### Iteration 114: alignment guides and a grid
+
+- **Asked for by the maintainer:** moving elements should be guided the way pro design tools do it.
+- **Studio:** a moving element snaps to edges, middles and margins, and to equal distances between neighbours. All matching lines show at once, across the canvas. An 8px grid shows during the move (off with a button in the view bar). `⇧` moves in a straight line, `⌘` or `Ctrl` without snapping.
+- **Fixed:** the centre guide was a pixel or two off, because the phone's border wasn't counted.
+- **Released:** who published a flow (#146), and `@kopees/react-native` and `@kopees/mcp` 0.10.0 (#145).

@@ -12,6 +12,8 @@ const render = (canvasView: 'single' | 'map', colorMode: 'light' | 'dark' = 'dar
       onCanvasViewChange={() => {}}
       colorMode={colorMode}
       onColorModeChange={() => {}}
+      showGrid
+      onShowGridChange={() => {}}
       zoom={0.64}
       zoomMin={0.45}
       zoomMax={1}
@@ -26,6 +28,8 @@ describe('Canvas view bar', () => {
     expect(html).toContain('role="toolbar"');
     expect(html).toMatch(/aria-pressed="true"[^>]*title="Device/);
     expect(html).toContain('64%, reset zoom to fit');
+    expect(html).toMatch(/aria-label="Grid while moving elements" aria-pressed="true"/);
+    expect(render('map')).not.toContain('Grid while moving elements');
   });
 
   it('hides zoom on the flow map, which has its own', () => {

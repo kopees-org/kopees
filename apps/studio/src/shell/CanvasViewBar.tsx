@@ -1,11 +1,14 @@
 import React from 'react';
-import { IconFlowMap, IconMoon, IconPhone, IconSun, IconZoomIn, IconZoomOut } from '../icons';
+import { IconFlowMap, IconGrid, IconMoon, IconPhone, IconSun, IconZoomIn, IconZoomOut } from '../icons';
 
 export interface CanvasViewBarProps {
   canvasView: 'single' | 'map';
   onCanvasViewChange: (view: 'single' | 'map') => void;
   colorMode: 'light' | 'dark';
   onColorModeChange: (mode: 'light' | 'dark') => void;
+  /** The grid on the phone while an element moves. Device view only, where elements move. */
+  showGrid: boolean;
+  onShowGridChange: (show: boolean) => void;
   /** Zoom controls show in Device view only; the flow map has its own zoom. */
   zoom: number;
   zoomMin: number;
@@ -23,6 +26,8 @@ export function CanvasViewBar({
   onCanvasViewChange,
   colorMode,
   onColorModeChange,
+  showGrid,
+  onShowGridChange,
   zoom,
   zoomMin,
   zoomMax,
@@ -69,6 +74,16 @@ export function CanvasViewBar({
 
       {canvasView === 'single' && (
         <>
+          <button
+            type="button"
+            className="view-bar-btn icon"
+            aria-label="Grid while moving elements"
+            aria-pressed={showGrid}
+            title={showGrid ? 'Hide the grid while moving elements' : 'Show a grid while moving elements'}
+            onClick={() => onShowGridChange(!showGrid)}
+          >
+            <IconGrid size={14} />
+          </button>
           <span className="view-bar-sep" aria-hidden="true" />
           <div className="view-bar-seg" role="group" aria-label="Zoom">
             <button
