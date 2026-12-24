@@ -130,6 +130,7 @@ export function NameDialog({
   submitLabel,
   name: initial = '',
   hint,
+  maxLength = 100,
   onSubmit,
   onClose,
 }: {
@@ -137,6 +138,7 @@ export function NameDialog({
   submitLabel: string;
   name?: string;
   hint?: string;
+  maxLength?: number;
   onSubmit: (name: string) => Result;
   onClose: () => void;
 }) {
@@ -146,7 +148,7 @@ export function NameDialog({
     <HomeDialog title={title} submitLabel={submitLabel} busyLabel="Saving…" disabled={!name.trim()} onSubmit={() => onSubmit(name.trim())} onClose={onClose}>
       <label className="home-field">
         Name
-        <input autoFocus maxLength={100} autoComplete="off" aria-describedby={hint ? hintId : undefined} value={name} onChange={(e) => setName(e.target.value)} />
+        <input autoFocus maxLength={maxLength} autoComplete="off" aria-describedby={hint ? hintId : undefined} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {hint && (
         <p id={hintId} className="modal-sub">

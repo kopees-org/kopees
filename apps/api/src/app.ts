@@ -283,11 +283,13 @@ const KEY_KINDS: readonly ApiKeyKind[] = ['secret', 'publishable'];
 
 const DraftName = z.string().trim().min(1).max(100);
 const DraftActor = z.string().max(80).optional();
+const FolderName = z.string().trim().min(1).max(60);
 const CreateDraftBody = z.object({
   name: DraftName.optional(),
   placement: z.string().trim().min(1).max(64).optional(),
   copyOf: z.string().max(400).optional(),
   flow: FlowSchema.optional(),
+  folder: FolderName.optional(),
   open: z.boolean().optional(),
   actor: DraftActor,
 });
@@ -325,8 +327,8 @@ const CampaignBody = z.object({ name: z.string().trim().min(1).max(100), placeme
 const AddFlowBody = z.object({ draftId: z.string().min(1).max(400) }).strict();
 const EndTestBody = z.object({ winner: z.string().min(1).max(64).optional() }).strict();
 const UpdateDraftBody = z
-  .object({ name: DraftName.optional(), archived: z.boolean().optional(), actor: DraftActor })
-  .refine((b) => b.name !== undefined || b.archived !== undefined);
+  .object({ name: DraftName.optional(), archived: z.boolean().optional(), folder: FolderName.nullable().optional(), actor: DraftActor })
+  .refine((b) => b.name !== undefined || b.archived !== undefined || b.folder !== undefined);
 
 function libraryError(c: Context, err: unknown): Response {
   if (err instanceof FlowLibraryError) return c.json({ error: err.message }, err.status);
@@ -485,7 +487,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
   app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
-  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/raw-events', '/v1/studio/people']) {
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/folders/*', '/v1/studio/raw-events', '/v1/studio/people']) {
     app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
   }
 
@@ -1029,15 +1031,27 @@ export function createApiApp(options: ApiOptions = {}) {
 
   app.patch('/v1/studio/drafts/:id', async (c) => {
     const parsed = UpdateDraftBody.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) return c.json({ error: 'Send a "name", "archived", or both', issues: parsed.error.flatten() }, 400);
-    const { name, archived, actor } = parsed.data;
+    if (!parsed.success) return c.json({ error: 'Send a "name", "archived" or "folder"', issues: parsed.error.flatten() }, 400);
+    const { name, archived, folder, actor } = parsed.data;
     const flows = c.get('ws').flows;
     const id = c.req.param('id');
     try {
       // Archiving can be refused, so it goes first: a refusal changes nothing.
       if (archived !== undefined) await flows.setArchived(id, archived);
       if (name !== undefined) await flows.rename(id, name, actor);
+      if (folder !== undefined) await flows.setFolder(id, folder);
       return c.json({ draft: (await flows.list()).find((d) => d.draftId === id) });
+    } catch (err) {
+      return libraryError(c, err);
+    }
+  });
+
+  app.patch('/v1/studio/folders/:name', async (c) => {
+    const parsed = z.object({ name: FolderName }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Send a "name" of up to 60 characters' }, 400);
+    try {
+      c.get('ws').flows.renameFolder(c.req.param('name'), parsed.data.name);
+      return c.json({ ok: true });
     } catch (err) {
       return libraryError(c, err);
     }

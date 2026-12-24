@@ -231,6 +231,35 @@ describe('flow library routes and tools', () => {
     expect((await call('/v1/studio/drafts/nope/open', 'POST')).status).toBe(404);
   });
 
+  it('keeps flows in folders, over HTTP and after a restart', async () => {
+    const { call } = setup();
+    const add = async (body: object) => (await call('/v1/studio/drafts', 'POST', body)).json.draft;
+    const first = await add({ name: 'First', folder: ' Brand A ' });
+    expect(first.folder).toBe('Brand A');
+    // Another spelling joins the same folder, and a copy stays in it.
+    const second = await add({ name: 'Second' });
+    expect(second.folder).toBeNull();
+    const path = `/v1/studio/drafts/${second.draftId}`;
+    expect((await call(path, 'PATCH', { folder: 'brand a' })).json.draft.folder).toBe('Brand A');
+    expect((await add({ copyOf: second.draftId })).folder).toBe('Brand A');
+
+    const folders = async () => (await call('/v1/studio/drafts')).json.drafts.map((d: any) => d.folder).filter(Boolean);
+    expect((await call('/v1/studio/folders/Brand%20A', 'PATCH', { name: 'Brand 50% / B' })).status).toBe(200);
+    expect(await folders()).toEqual(Array(3).fill('Brand 50% / B'));
+    expect((await call(`/v1/studio/folders/${encodeURIComponent('Brand 50% / B')}`, 'PATCH', { name: 'brand 50% / b' })).status).toBe(200);
+    expect(await folders()).toEqual(Array(3).fill('brand 50% / b'));
+    expect((await call('/v1/studio/folders/Gone', 'PATCH', { name: 'X' })).status).toBe(404);
+    expect((await call(path, 'PATCH', { folder: ' ' })).status).toBe(400);
+    expect((await call(path, 'PATCH', { folder: null })).json.draft.folder).toBeNull();
+    expect(await folders()).toHaveLength(2);
+
+    const storage = jsonStorage();
+    const repo = new InMemoryFlowRepository();
+    const kept = await new FlowLibrary(repo, undefined, storage).create({ name: 'Kept', folder: 'Brand A' });
+    const after = await new FlowLibrary(repo, undefined, storage).list();
+    expect(after.find((d) => d.draftId === kept.draftId)?.folder).toBe('Brand A');
+  });
+
   it('edits the named draft and leaves the current one alone', async () => {
     const { call } = setup();
     const { draftId } = (await call('/v1/studio/drafts', 'POST', {})).json.draft;

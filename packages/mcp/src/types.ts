@@ -146,6 +146,8 @@ export interface FlowDraftSummary {
   /** The flow tools and Studio work on when no draftId is given. */
   current: boolean;
   archived: boolean;
+  /** The folder it's kept in on Studio's Flows page, or null. Absent on older servers. */
+  folder?: string | null;
   updatedAt: string | null;
   /** The published version and its share of the placement's users, or null if never published. */
   published: PublishedInfo | null;
@@ -190,6 +192,8 @@ export interface CreateDraftInput {
   copyOf?: string;
   /** Start from this flow. Without `flow` or `copyOf` the new flow is blank. */
   flow?: Flow;
+  /** Keep it in this folder. Defaults to the copied flow's folder. */
+  folder?: string;
   /** Make it the current flow. */
   open?: boolean;
   actor?: string;

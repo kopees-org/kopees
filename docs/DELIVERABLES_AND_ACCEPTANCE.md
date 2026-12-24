@@ -133,7 +133,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
   - [x] Who published the live version, in Publish. Known for versions published after this was added.
   - [ ] Member presence in Share (not stored yet).
 - [x] U.8 Workspace home (`HomePage.tsx`, `homeCards.ts`), Studio's first page: flow cards (thumbnail, name, placement, status, publish time) for every published variant and the draft; Live and Unpublished filters; search; "New flow" on a free placement; a confirm before unpublished changes are replaced.
-  - [ ] Folders.
+  - [x] Folders on the Flows page (`flowLibrary.ts` `setFolder`, `FlowsPage.tsx`): move, rename, filter, and new flows land in the open folder.
 - [x] F.1 Flow library (`apps/api/src/flowLibrary.ts`): every flow has its own draft and undo history; `/v1/studio/drafts` and `?draft=<id>`; MCP `list_flows`, `create_flow`, `open_flow`, `archive_flow` and `draftId`; single-draft workspaces upgrade in place.
 - [x] F.2 Traffic shares per placement, separate for iOS and Android: `PUT /v1/studio/placements/:placement/traffic`, `platformWeights`, MCP `set_flow_traffic` (confirmed), migration `0007_platform_weights.sql`. The controls in Studio are F.3.
 - [x] F.3 Studio: Home opens each flow's own draft (new, rename, duplicate, archive), "Make live" and a percentage editor with separate iOS and Android splits, both confirmed. Two people can work on different flows at once.
