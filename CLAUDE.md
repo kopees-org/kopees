@@ -9,12 +9,14 @@ Server-Driven UI (SDUI) platform for mobile onboarding flows. Teams design flows
 | `packages/core` | Zod `FlowSchema` (`schema.ts`), the deterministic flow engine (`engine.ts`), color modes, and `DEMO_FLOW` | Shared by every other package. The source of truth. |
 | `packages/react-native` | `KopeesClient` (`client.ts`: ETag cache, timeout, fallback) and `<OnboardingFlow>` (`OnboardingFlow.tsx`, the native renderer) | Pure TS. No native modules. |
 | `packages/ios` | Native iOS SDK in Swift: format, engine and client (`Sources/Kopees/Format`, `Client`) and the SwiftUI renderer (`UI`) | Not an npm package. `Generated/` and the test fixtures come from `npm run native-data`. See ADR 0002. |
+| `packages/android` | Native Android SDK in Kotlin: format, engine, client and the Jetpack Compose renderer, in one package `com.kopees.sdk` | Not an npm package. `GeneratedData.kt` comes from `npm run native-data`; its tests use the iOS fixtures. See ADR 0002. |
 | `packages/mcp` | MCP server: 44 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
 | `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, campaigns and traffic shares), `POST /v1/events`, `/mcp`, Studio SSE bridge, flow library (`flowLibrary.ts`), campaigns (`flowTests.ts`), sign-in and workspaces (`auth.ts`), Studio AI agent (`agent/`) | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
 | `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`), plus Overview (`OverviewPage.tsx`), Flows (`FlowsPage.tsx`), Campaigns (`CampaignsPage.tsx`, `CampaignPage.tsx`), Analytics, Connect and Settings pages | |
 | `apps/site` | The kopees.com landing page (Vite). Its playable phone uses Studio's `PhonePreview.tsx`; its pictures come from the MCP templates | Not needed for self-hosting |
 | `examples/expo-demo` | Expo app that runs the SDK on real iOS and Android devices | **Not** an npm workspace. It has its own `node_modules`, and Metro maps the SDK to `packages/*/dist`. |
 | `examples/ios-demo` | SwiftUI app that runs the native iOS SDK | Open the `.xcodeproj`. Don't commit a team or bundle id of your own. |
+| `examples/android-demo` | Compose app that runs the native Android SDK | Built from `packages/android`: `./gradlew :demo:installRelease`. |
 
 ## Commands (run from the repo root)
 
@@ -27,7 +29,7 @@ npm run dev          # API + Studio together (what contributors run first)
 npm run dev:api      # http://localhost:8787 (+ /mcp), listens on all interfaces
 npm run dev:studio   # http://localhost:5173 (proxies /v1 and /mcp to :8787)
 npm run dev:expo     # Expo dev server for examples/expo-demo (scan the QR code with Expo Go)
-npm run native-data  # after a change to the schema, engine, templates or drawings: updates packages/ios (then `swift test` there)
+npm run native-data  # after a change to the schema, engine, templates or drawings: updates packages/ios and packages/android (then `swift test` and `./gradlew testDebugUnitTest` there)
 npm run deploy       # Cloudflare: api.kopees.com + app.kopees.com. Ask before running.
 ```
 
@@ -37,7 +39,7 @@ After you edit `packages/core` or `packages/react-native`, rebuild them (`npm ru
 
 ## Invariants (do not break)
 
-1. **Parity.** Every schema property or block exists in `core` (with a safe Zod `.default(...)` so older JSON still parses). It is rendered in `react-native/OnboardingFlow.tsx`, mirrored in Studio's `PhonePreview.tsx` and the native iOS SDK (`packages/ios`), editable in `Inspector.tsx`, and creatable through MCP `catalog.ts`. The `sdui-block-change` skill has the checklist.
+1. **Parity.** Every schema property or block exists in `core` (with a safe Zod `.default(...)` so older JSON still parses). It is rendered in `react-native/OnboardingFlow.tsx`, mirrored in Studio's `PhonePreview.tsx` and the native SDKs (`packages/ios`, `packages/android`), editable in `Inspector.tsx`, and creatable through MCP `catalog.ts`. The `sdui-block-change` skill has the checklist.
 2. **Address blocks by `block.id`.** Never use `screen.blocks[0]`.
 3. **The SDK never blocks or crashes the host app.** Network: 700ms timeout by default. On failure it uses the validated cache, then the bundled `fallback` flow. Storage and analytics failures are swallowed. Every payload goes through `FlowSchema.safeParse`.
 4. **The SDK stays pure TS.** No native dependencies in `packages/react-native`. Host apps inject haptics, permissions, Lottie and storage through props.

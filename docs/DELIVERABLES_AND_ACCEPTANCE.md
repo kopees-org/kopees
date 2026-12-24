@@ -238,4 +238,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] iOS: a demo app, running on a real iPhone (iPhone 16, 2026-12-24).
 - [ ] iOS: a pass with VoiceOver on a real iPhone (owner: maintainer).
 - [ ] iOS: published for the Swift Package Manager (owner: maintainer decides when).
-- [ ] Android: the same in Kotlin with Jetpack Compose.
+- [x] Android: flow format, engine and client in Kotlin, with the same answers as the TypeScript engine on every generated case.
+- [x] Android: every element drawn in Jetpack Compose, compared with the React Native app on all 99 template screens.
+- [ ] Android: the demo app on a real phone, and a pass with TalkBack (owner: maintainer).
+- [ ] Android: published on Maven Central (owner: maintainer decides when).

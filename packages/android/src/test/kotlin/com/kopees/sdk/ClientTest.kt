@@ -69,7 +69,7 @@ class ClientTest {
     )
 
     private fun client(timeout: Long = 2000, key: String = "kp_pub_test", address: String = "https://kopees.test//", transport: Transport = server) =
-        KopeesClient("user 1/ä", KopeesConfiguration(address, key, timeout), KopeesClient.Phone("android 16", "2.3.1", storage, false), transport)
+        KopeesClient("user 1/ä", KopeesConfiguration(address, key, timeout), KopeesClient.Phone("android 36", "2.3.1", storage, false), transport)
 
     private fun served(flow: KopeesFlow, campaign: KopeesValue? = null, etag: String = "\"1\"", delay: Long = 0): Answer {
         val body = mapOf("flow" to flow.json) + (campaign?.let { mapOf("campaignId" to it) }.orEmpty())
@@ -100,7 +100,7 @@ class ClientTest {
         assertEquals("android/${KopeesClient.SDK_VERSION}", request.headers["X-Kopees-SDK"])
         assertEquals("2.3.1", request.headers["X-Kopees-App-Version"])
         assertEquals("kp_pub_test", request.headers["X-API-Key"])
-        assertEquals("android 16", request.headers["X-Kopees-Platform"])
+        assertEquals("android 36", request.headers["X-Kopees-Platform"])
     }
 
     @Test
@@ -325,5 +325,11 @@ class ClientTest {
         assertEquals("back" to second, views[2].text("via") to views[2].text("from"))
         assertEquals("skip", views[3].text("via"))
         assertFalse(events.any { "Sam" in it.json })
+    }
+
+    @Test
+    fun `an answer prints as JSON`() {
+        assertEquals("15", KopeesValue.of(15).toString())
+        assertEquals("[\"read\",1.5,true,null]", KopeesValue.of(listOf("read", 1.5, true, null)).toString())
     }
 }

@@ -1502,3 +1502,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found that way:** photos stayed empty in rows that drift, and only the first screen of a flow was counted in analytics. Both are fixed. Neither shows up in `swift test`, which leaves out the SwiftUI part.
 - **Left:** a pass with VoiceOver on a real iPhone.
 - **Released:** results by app version (#150).
+
+### Iteration 118: a native Android SDK
+
+- **`packages/android`:** the same flows drawn with Jetpack Compose on Android 7 and later: all 20 kinds of elements, stickers and patterns, motion, number pickers, light and dark, larger text and TalkBack labels.
+- **One source:** `npm run native-data` writes its flow format and drawings too, and its tests use the same cases as iOS.
+- **Made for Android:** turning the phone keeps the person's place, and the system's back button goes to the screen before.
+- **`examples/android-demo`:** a Compose app with the ten templates, a placement from any server, and a log.
+- **Checked:** all 99 template screens next to the React Native app in light mode, a sample in dark mode and with large text, and by hand in an Android 14 emulator: quizzes, cards, rulers and sliders, typing, back, turning the phone, the notification question, "Remove animations", and a whole flow from a local server, with every screen counted once and the saved flow shown when the server is gone.
+- **Different from React Native on purpose:** the clock and battery icons turn light or dark with each screen, sticker points aren't cut off, and the label of a button that can't be used yet is dimmed once instead of twice.
+- **Left:** a real Android phone, TalkBack, and versions of Android other than 14.
+- **Released:** nothing. The native iOS SDK is merged (#151).

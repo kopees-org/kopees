@@ -322,7 +322,7 @@ public class KopeesClient internal constructor(
         private val String.headerText get() = filter { it in ' '..'~' }
 
         private fun phone(app: Context, configuration: KopeesConfiguration) = Phone(
-            "android ${Build.VERSION.RELEASE}",
+            "android ${Build.VERSION.SDK_INT}",
             configuration.appVersion ?: runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull(),
             configuration.storage ?: runCatching { KopeesFileStorage(File(app.cacheDir, "kopees")) }.getOrNull(),
             app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,

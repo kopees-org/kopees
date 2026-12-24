@@ -25,7 +25,7 @@ public sealed class KopeesValue {
     public val strings: List<String>? get() = list?.mapNotNull { it.string }
 
     /** The value as JSON. */
-    override fun toString(): String = json
+    final override fun toString(): String = json
 
     /** The same text for the same value: keys are in order, and numbers are written as JavaScript does. */
     internal val json: String get() = StringBuilder().also { write(it) }.toString()

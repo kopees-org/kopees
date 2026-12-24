@@ -1,0 +1,105 @@
+# Kopees for Android
+
+The native Kopees SDK for Android apps written in Kotlin. It draws onboarding flows with **Jetpack Compose**, and you can change them over the air from [Kopees Studio](https://github.com/kopees-org/kopees) without a Play Store release.
+
+- **Never blocks your app.** It waits at most 0.7 seconds for the network, then uses the last saved flow, then the one in your app.
+- **Small.** It only uses Compose and other AndroidX libraries that Compose apps already have.
+- **Checked.** A flow is shown only if it follows the same rules as in Studio and the other SDKs.
+
+It needs Android 7 (API 24) or later.
+
+## Install
+
+The library isn't published yet. Until it is, add this folder to your app's build:
+
+```kotlin
+// settings.gradle.kts
+include(":kopees")
+project(":kopees").projectDir = file("path/to/kopees/packages/android")
+
+// app/build.gradle.kts
+dependencies { implementation(project(":kopees")) }
+```
+
+The versions of the Android and Kotlin plugins come from this folder's `build.gradle.kts`. If your app uses others, remove the versions there.
+
+## Use
+
+```kotlin
+// onboarding.json in src/main/assets. It's shown if there is no network and no saved flow.
+val offlineFlow = KopeesFlow.fromAssets(context, "onboarding.json")
+
+setContent {
+    KopeesOnboarding(
+        placement = "onboarding",
+        userId = currentUser.id,
+        fallback = offlineFlow,
+        onComplete = { result -> save(result.answers) },
+    )
+}
+```
+
+Save the flow that's live now as `onboarding.json` and put it in your app's assets. Do it again before each release:
+
+```bash
+curl -H "X-API-Key: kp_pub_…" "https://api.kopees.com/v1/flows/onboarding?userId=build" -o onboarding.json
+```
+
+In an app with XML layouts, show it in a `ComposeView`. The person keeps their place when the phone is turned, and the back button goes to the screen before.
+
+### Where flows come from
+
+```kotlin
+KopeesConfiguration(
+    apiUrl = "https://api.kopees.com",  // or your own server
+    publishableKey = "kp_pub_…",        // Studio → Connect app. Safe to ship: it only reads flows and sends analytics.
+    timeoutMillis = 700,
+    debug = false,                      // true prints each request and decision
+)
+```
+
+### Options
+
+All of them are optional, in `KopeesOptions`:
+
+| Option | What it does |
+|---|---|
+| `colorMode` | Always light or dark. Otherwise it follows the phone. |
+| `attributes` | What you know about the person, for copy like `{{attr.plan}}` and for rules. It stays on the phone. |
+| `requestPermission` | Shows the system's question and returns whether the person said yes. Without it, the answer is no. |
+| `customScreens` | Your own composables, by the name used in the flow. |
+| `image` | A picture in your app, by name. Your drawables by default. If you shrink resources, [keep](https://developer.android.com/build/shrink-code#keep-resources) the ones only a flow names. |
+| `lottie` | Draws Lottie animations with the player your app uses. Without it, they are left out. |
+| `haptics` | Small vibrations when something is picked. On by default. |
+| `loading` | Shown while the flow loads, for the time limit at most. |
+| `onDismiss` | Adds a close button. |
+| `onColorModeChange`, `onScreenTiming` | Tell your app about a switch to light or dark, and how long each screen took. |
+| `nextImageBaseUrl` | Your Next.js site, to resize pictures that ask for it. |
+
+## Check your setup
+
+Open **Connect app** in Studio and start your app: it appears there live. From code:
+
+```kotlin
+val report = KopeesClient(context, userId = "test", configuration).verify("onboarding")
+println(report.message)
+```
+
+## What analytics gets
+
+Each event has your `userId`, the screen and the time. Choices and numbers are sent, but **text people type isn't**: analytics only learns that a field was filled in. Your app gets everything in `onComplete`. Values that your own screens set with `setAnswer` are sent, so don't pass anything private there.
+
+## Work on the SDK
+
+It needs JDK 17 and the Android SDK, with `ANDROID_HOME` set.
+
+```bash
+npm run build && npm run native-data   # from the repo root, after a change to the flow format or a drawing
+./gradlew testDebugUnitTest            # in packages/android
+```
+
+`GeneratedData.kt` and the test cases are written by `npm run native-data` from the TypeScript packages. The test cases are the ones in `packages/ios/Tests`, so both native SDKs must give the same answers. Why it's built this way: [ADR 0002](../../docs/adr/0002-native-sdks.md). An app to try it with: [`examples/android-demo`](../../examples/android-demo).
+
+## License
+
+[Apache-2.0](./LICENSE)
