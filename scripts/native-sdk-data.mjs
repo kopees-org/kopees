@@ -99,6 +99,17 @@ const swift = (parts) =>
     .map(([name, value]) => `    static let ${name} = ###"${JSON.stringify(value)}"###`)
     .join('\n')}\n}\n`;
 
+/** Kotlin strings. One in a class file holds at most 65,535 bytes, so a long one is written in parts. */
+const kotlin = (parts) =>
+  `// Written by scripts/native-sdk-data.mjs from @kopees/core. Don't edit: run \`npm run native-data\`.\npackage com.kopees.sdk\n\ninternal object GeneratedData {\n${Object.entries(parts)
+    .map(([name, value]) => {
+      const pieces = JSON.stringify(value).match(/.{1,16000}/gsu);
+      return `    val ${name}: String get() = listOf(\n${pieces.map((piece) => `        ${JSON.stringify(piece).replaceAll('$', '\\$')},`).join('\n')}\n    ).joinToString("")`;
+    })
+    .join('\n')}\n}\n`;
+
+const shared = { format: formatSpec(core.FlowSchema), drawings };
+
 const flows = [
   { key: 'demo', name: 'Demo flow', flow: core.DEMO_FLOW },
   ...FLOW_TEMPLATES.map(({ key, appName, flow }) => ({ key, name: appName, flow })),
@@ -110,7 +121,9 @@ const oldFlows = ['v1-demo', 'v1-minimal'].map((name) => ({
 }));
 
 const files = {
-  'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift({ format: formatSpec(core.FlowSchema), drawings }),
+  'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift(shared),
+  'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
+  // The Android tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows]))}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/logic-cases.json': `${JSON.stringify(logicCases(flows))}\n`,
