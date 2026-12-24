@@ -1,5 +1,11 @@
 # @kopees/react-native
 
+## 0.10.0
+
+### Minor Changes
+
+- a03319e: On Android, flows no longer draw their top bar under the status bar, or their button under the navigation bar. Apps can pass exact numbers with the new `androidInsets` prop.
+
 ## 0.9.0
 
 ### Minor Changes
