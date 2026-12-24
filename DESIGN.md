@@ -732,8 +732,9 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
   - A new workspace gets a checklist: create a flow, add it to a campaign, connect the app. Only the next step has the main button. The checklist goes away once all three are done, and the tiles appear once someone starts a flow.
 - **Flows** (`FlowsPage.tsx`): the library. Who sees a flow is decided in Campaigns, never here.
   - Filters All, In use, Not in use and Archived, search, and a grid or a list (remembered per browser). "New flow" asks only for a name.
+  - Folders: once a flow is in one, a second row filters by folder (All folders, each folder with its count, No folder). A folder is only a name on its flows, so an empty one disappears. "New flow" adds to the folder that's open. Folders never change what apps show.
   - A card is a large preview, the name, when it was edited, and one status: "In 2 campaigns" or "Not in use". "Unpublished changes" shows next to it when true.
-  - The card opens the editor. Everything else is in its "⋯" menu (`shell/MenuButton.tsx`): Add to a campaign, Results, Rename, Duplicate, Archive. Add to a campaign continues on the campaign's page, with the flow ready in the split.
+  - The card opens the editor. Everything else is in its "⋯" menu (`shell/MenuButton.tsx`): Add to a campaign, Results, Rename, Move to a folder, Duplicate, Archive. Add to a campaign continues on the campaign's page, with the flow ready in the split.
   - Results adds up the flow's campaigns, and says that someone in two of them counts twice.
 - **Settings:**
   - Account; General (name, what the AI agent remembers; a logo later); Members; API keys; Usage; Danger zone (leave; delete later).

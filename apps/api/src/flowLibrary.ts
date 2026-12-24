@@ -19,7 +19,8 @@ export const MAX_DRAFTS = 200;
 
 export interface FlowLibraryIndex {
   currentId: string;
-  drafts: Array<{ id: string; archived: boolean; updatedAt: string | null }>;
+  /** `folder` is missing on flows that aren't in one. */
+  drafts: Array<{ id: string; archived: boolean; updatedAt: string | null; folder?: string }>;
 }
 
 /** Where drafts are kept between restarts (Durable Object storage). Without it they live in memory. */
@@ -33,6 +34,7 @@ export interface DraftStorage {
 interface Entry {
   live: LiveWorkspaceService;
   archived: boolean;
+  folder: string | null;
   updatedAt: string | null;
   /** The revision `updatedAt` belongs to, so read-only activity doesn't count as an edit. */
   revision: number;
@@ -124,6 +126,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           screenCount: flow.screens.length,
           current: draftId === this.currentId,
           archived: entry.archived,
+          folder: entry.folder,
           updatedAt: entry.updatedAt,
           published: live ? publishedInfo(live) : null,
           unpublishedChanges: !live || !sameContent(flow, live.flow),
@@ -158,7 +161,9 @@ export class FlowLibrary implements FlowLibraryAdapter {
       version: 1,
       updatedAt: undefined,
     };
+    const folder = input.folder ?? (input.copyOf ? this.entries.get(input.copyOf)?.folder : null);
     this.addFlow(id, flow, new Date().toISOString());
+    if (folder) await this.setFolder(id, folder);
     if (input.open) await this.open(id, input.actor);
     return this.summaryOf(id);
   }
@@ -209,6 +214,31 @@ export class FlowLibrary implements FlowLibraryAdapter {
     entry.archived = archived;
     this.saveIndex();
     return this.summaryOf(draftId);
+  }
+
+  /**
+   * Keeps a flow in a folder, or in none. A folder is only a name on its flows, so it exists while
+   * it has one. "brand a" joins an existing "Brand A".
+   */
+  async setFolder(draftId: string, folder: string | null): Promise<FlowDraftSummary> {
+    const entry = await this.entry(draftId);
+    entry.folder = folder ? (this.folderLike(folder) ?? folder) : null;
+    this.saveIndex();
+    return this.summaryOf(draftId);
+  }
+
+  /** Renames a folder on all its flows, archived ones included. An existing name merges the two. */
+  renameFolder(from: string, to: string): void {
+    const inside = [...this.entries.values()].filter((e) => e.folder === from);
+    if (inside.length === 0) throw new FlowLibraryError(`No folder “${from}” in this workspace`, 404);
+    const name = this.folderLike(to, from) ?? to;
+    for (const entry of inside) entry.folder = name;
+    this.saveIndex();
+  }
+
+  private folderLike(name: string, except?: string): string | undefined {
+    const folders = [...this.entries.values()].map((e) => e.folder);
+    return folders.find((f): f is string => f !== null && f !== except && f.toLowerCase() === name.toLowerCase());
   }
 
   /**
@@ -395,10 +425,11 @@ export class FlowLibrary implements FlowLibraryAdapter {
     this.saveIndex();
   }
 
-  private add(id: string, live: LiveWorkspaceService, saved?: { archived: boolean; updatedAt: string | null }): void {
+  private add(id: string, live: LiveWorkspaceService, saved?: Omit<FlowLibraryIndex['drafts'][number], 'id'>): void {
     const entry: Entry = {
       live,
       archived: saved?.archived ?? false,
+      folder: saved?.folder ?? null,
       updatedAt: saved?.updatedAt ?? null,
       revision: live.exportState().revision,
     };
@@ -418,7 +449,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
   private saveIndex(): void {
     this.storage?.writeIndex({
       currentId: this.currentId,
-      drafts: [...this.entries].map(([id, { archived, updatedAt }]) => ({ id, archived, updatedAt })),
+      drafts: [...this.entries].map(([id, { archived, updatedAt, folder }]) => ({ id, archived, updatedAt, ...(folder ? { folder } : {}) })),
     });
   }
 }

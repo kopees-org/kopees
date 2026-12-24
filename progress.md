@@ -1476,3 +1476,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Exact edges:** the moving element is no longer drawn 3% larger, and distances run between what people see: letters, drawings and badges, without the empty space around them. The measured elements get an outline.
 - **Fixed:** the centre guide was a pixel or two off, because the phone's border wasn't counted.
 - **Released:** who published a flow (#146), and `@kopees/react-native` and `@kopees/mcp` 0.10.0 (#145).
+
+### Iteration 115: folders for flows
+
+- **Why:** a workspace can hold 10 or more flows for each app, and the Flows page listed them all together.
+- **API:** a flow has an optional `folder`, stored with the draft list, so there's no migration. `PATCH /v1/studio/drafts/:id` and `POST /v1/studio/drafts` take it, copies keep it, and `PATCH /v1/studio/folders/:name` renames one. "brand a" joins an existing "Brand A".
+- **Studio:** a row of folders on the Flows page, "Move to a folder" in a flow's menu, and "Rename folder".
+- **MCP:** `list_flows` shows each flow's folder.
+- **Released:** alignment guides (#147).

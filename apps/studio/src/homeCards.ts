@@ -29,12 +29,19 @@ export function liveUses({ uses, published }: Pick<FlowCard, 'uses' | 'published
 export const FLOW_FILTERS = { all: 'All', used: 'In use', unused: 'Not in use', archived: 'Archived' } as const;
 export type FlowFilter = keyof typeof FLOW_FILTERS;
 
-export function filterFlowCards(cards: FlowCard[], filter: FlowFilter, query = ''): FlowCard[] {
+/** The folders of these flows, by name. */
+export function foldersOf(cards: Pick<FlowCard, 'folder'>[]): string[] {
+  return [...new Set(cards.flatMap((c) => c.folder ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/** `folder`: a name, null for flows without one, or undefined for every flow. */
+export function filterFlowCards(cards: FlowCard[], filter: FlowFilter, query = '', folder?: string | null): FlowCard[] {
   const q = query.trim().toLowerCase();
   return cards.filter((c) => {
     if (c.archived !== (filter === 'archived')) return false;
+    if (folder !== undefined && (c.folder ?? null) !== folder) return false;
     if (filter === 'used' && liveUses(c) === 0) return false;
     if (filter === 'unused' && liveUses(c) > 0) return false;
-    return !q || c.name.toLowerCase().includes(q);
+    return !q || c.name.toLowerCase().includes(q) || (c.folder ?? '').toLowerCase().includes(q);
   });
 }

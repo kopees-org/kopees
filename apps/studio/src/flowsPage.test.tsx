@@ -5,7 +5,7 @@ import { DEMO_FLOW } from '@kopees/core';
 import { publishTargets, type Campaign } from './campaigns';
 import { FlowCardView, FlowsPage } from './FlowsPage';
 import { TrafficDialog } from './HomeDialogs';
-import { filterFlowCards, liveUses, toFlowCards } from './homeCards';
+import { filterFlowCards, foldersOf, liveUses, toFlowCards } from './homeCards';
 import { ResultsView } from './ResultsDialog';
 import { addResults, biggestDrop, isLinear } from './results';
 import { evenShares, shareLabel, toTraffic, trafficTotal } from './traffic';
@@ -49,6 +49,15 @@ describe('Flow cards', () => {
     expect(liveUses({ published: null, uses: [use('a', true), use('b', false), use('c', true)] })).toBe(2);
     // Older servers don't send `uses`.
     expect(cards.map(liveUses)).toEqual([1, 0, 1, 0, 0, 1]);
+  });
+
+  it('lists folders by name, and filters by one', () => {
+    const sorted = cards.map((c, i) => ({ ...c, folder: [undefined, 'Brand 10', 'Brand 2', 'Brand 2', 'Old', null][i] }));
+    expect(foldersOf(sorted)).toEqual(['Brand 2', 'Brand 10', 'Old']);
+    const ids = (folder?: string | null, query = '') => filterFlowCards(sorted, 'all', query, folder).map((c) => c.draftId);
+    expect(ids('Brand 2')).toEqual(['c', 'd']);
+    expect(ids(null)).toEqual(['main', 'f']);
+    expect(ids(undefined, 'brand 10')).toEqual(['b']);
   });
 
   it('filters, and keeps archived flows to their own list', () => {

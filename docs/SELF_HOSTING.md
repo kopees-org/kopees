@@ -190,7 +190,7 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 
 These work on every setup, with no configuration:
 
-- **Flows:** Studio's **Flows** page lists every flow in the workspace, each with its own draft.
+- **Flows:** Studio's **Flows** page lists every flow in the workspace, each with its own draft. Folders keep them sorted, for example one per app.
 - **Campaigns** decide who sees which flow. A campaign is one placement with a name. Add flows to it and share its people between them by percentage, with separate splits for iOS and Android if you want them. Audiences give people on one platform their own flows, checked in order, and compare them fairly.
 - **Analytics** shows starts, completions and the drop-off per screen by day. Raw events are kept for 90 days with SQLite, and up to 50,000 of them in memory or per workspace on Cloudflare (or all of them, with the archive in [C](#c-your-own-cloudflare-account)). The counts are kept after that. `EVENT_RETENTION_DAYS` changes how long. An owner can delete all of a workspace's raw events under **Settings → Danger zone**; the totals stay.
 

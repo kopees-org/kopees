@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { NameDialog } from './CampaignDialogs';
 import type { Campaign } from './campaigns';
 import { FlowThumb } from './FlowThumb';
-import { FLOW_FILTERS, filterFlowCards, liveUses, toFlowCards, type FlowCard, type FlowFilter } from './homeCards';
+import { FLOW_FILTERS, filterFlowCards, foldersOf, liveUses, toFlowCards, type FlowCard, type FlowFilter } from './homeCards';
 import { HomeDialog } from './HomeDialogs';
-import { IconPlus } from './icons';
+import { IconFolder, IconPlus } from './icons';
 import { reasonOf, request } from './request';
 import { ResultsDialog } from './ResultsDialog';
 import { MenuButton, type MenuItem } from './shell/MenuButton';
@@ -24,7 +24,7 @@ const EMPTY: Record<FlowFilter, string> = {
 const LAYOUT_KEY = 'kopees.flows.layout';
 
 type Loaded = { status: 'loading' } | { status: 'error'; reason: string } | { status: 'ok'; cards: FlowCard[] };
-type Dialog = { kind: 'new' } | { kind: 'results' | 'rename' | 'campaign'; card: FlowCard };
+type Dialog = { kind: 'new' | 'rename-folder' } | { kind: 'results' | 'rename' | 'campaign' | 'folder'; card: FlowCard };
 
 interface FlowsPageProps {
   /** The flow open in this Studio's editor. */
@@ -45,6 +45,8 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [filter, setFilter] = useState<FlowFilter>('all');
   const [query, setQuery] = useState('');
+  /** A folder, null for flows without one, or undefined for every flow. */
+  const [chosenFolder, setFolder] = useState<string | null>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [asList, setAsList] = useState(() => {
@@ -67,7 +69,10 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   useEffect(() => void load(), [load]);
 
   const cards = loaded.status === 'ok' ? loaded.cards : [];
-  const shown = filterFlowCards(cards, filter, query);
+  const folders = foldersOf(cards);
+  // The last flow left the folder: show them all.
+  const folder = chosenFolder && !folders.includes(chosenFolder) ? undefined : chosenFolder;
+  const shown = filterFlowCards(cards, filter, query, folder);
   const draftUrl = (card: FlowCard) => `/v1/studio/drafts/${encodeURIComponent(card.draftId)}`;
 
   /** Runs a change, then reloads the cards. Returns what went wrong, if anything. */
@@ -94,13 +99,14 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   };
 
   const menuOf = (card: FlowCard): MenuItem[] => {
-    const open = (kind: 'results' | 'rename' | 'campaign') => () => setDialog({ kind, card });
+    const open = (kind: 'results' | 'rename' | 'campaign' | 'folder') => () => setDialog({ kind, card });
     const results = card.published ? [{ label: 'Results', onSelect: open('results') }] : [];
     if (card.archived) return [...results, { label: 'Restore', onSelect: () => void changeNow(() => request(draftUrl(card), 'PATCH', { archived: false })) }];
     return [
       { label: 'Add to a campaign', onSelect: open('campaign') },
       ...results,
       { label: 'Rename', onSelect: open('rename') },
+      { label: card.folder ? 'Change folder' : 'Move to a folder', onSelect: open('folder') },
       { label: 'Duplicate', onSelect: () => void changeNow(() => request('/v1/studio/drafts', 'POST', { copyOf: card.draftId })) },
       // A flow people get, or the one in the editor, can't be archived.
       ...(liveUses(card) === 0 && card.draftId !== openDraftId
@@ -124,7 +130,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
             <div role="group" aria-label="Show" className="campaign-filters">
               {(Object.keys(FLOW_FILTERS) as FlowFilter[]).map((f) => (
                 <button key={f} type="button" className="home-nav" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {FLOW_FILTERS[f]} <span className="home-count">{filterFlowCards(cards, f).length}</span>
+                  {FLOW_FILTERS[f]} <span className="home-count">{filterFlowCards(cards, f, '', folder).length}</span>
                 </button>
               ))}
             </div>
@@ -139,6 +145,23 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {folders.length > 0 && (
+          <div role="group" aria-label="Folder" className="campaign-filters flow-folders">
+            {[undefined, ...folders, null].map((f) => (
+              <button key={f === undefined ? 'all' : f === null ? 'none' : `in ${f}`} type="button" className="home-nav" aria-pressed={folder === f} onClick={() => setFolder(f)}>
+                {f && <IconFolder size={13} />}
+                <span className="flow-folder-name">{f === undefined ? 'All folders' : (f ?? 'No folder')}</span>
+                <span className="home-count">{filterFlowCards(cards, filter, '', f).length}</span>
+              </button>
+            ))}
+            {folder && (
+              <button type="button" className="ghost-btn" onClick={() => setDialog({ kind: 'rename-folder' })}>
+                Rename folder
+              </button>
+            )}
           </div>
         )}
 
@@ -168,7 +191,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
             </button>
           </div>
         )}
-        {cards.length > 0 && shown.length === 0 && <p className="home-note">{query ? `No flows match “${query}”.` : EMPTY[filter] || 'Every flow is archived.'}</p>}
+        {cards.length > 0 && shown.length === 0 && <p className="home-note">{query ? `No flows match “${query}”.` : folder !== undefined ? 'Nothing here with this filter.' : EMPTY[filter] || 'Every flow is archived.'}</p>}
 
         {shown.length > 0 && (
           <ul className={asList ? 'library-list' : 'home-grid'}>
@@ -178,6 +201,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
                 card={card}
                 now={now}
                 asList={asList}
+                showFolder={folder === undefined}
                 menu={menuOf(card)}
                 onOpen={() => (card.draftId === openDraftId ? onContinueEditing() : void onOpenDraft(card.draftId))}
               />
@@ -190,10 +214,10 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
         <NameDialog
           title="New flow"
           submitLabel="Create flow"
-          hint="Nobody sees it yet. Add it to a campaign when it’s ready."
+          hint={`${folder ? `It goes in “${folder}”. ` : ''}Nobody sees it yet. Add it to a campaign when it’s ready.`}
           onSubmit={async (name) => {
             try {
-              const { draft } = (await request('/v1/studio/drafts', 'POST', { name })) as { draft: { draftId: string } };
+              const { draft } = (await request('/v1/studio/drafts', 'POST', { name, ...(folder ? { folder } : {}) })) as { draft: { draftId: string } };
               await onOpenDraft(draft.draftId);
               return null;
             } catch (err) {
@@ -213,13 +237,36 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === 'rename-folder' && folder && (
+        <NameDialog
+          title="Rename folder"
+          submitLabel="Rename"
+          name={folder}
+          maxLength={60}
+          onSubmit={async (name) => {
+            const reason = await change(() => request(`/v1/studio/folders/${encodeURIComponent(folder)}`, 'PATCH', { name }));
+            // Another folder can have this name with other capitals. Then the two are one now.
+            if (!reason) setFolder(folders.find((f) => f !== folder && f.toLowerCase() === name.toLowerCase()) ?? name);
+            return reason;
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'folder' && (
+        <FolderDialog
+          card={dialog.card}
+          folders={folders}
+          onSubmit={(next) => change(() => request(draftUrl(dialog.card), 'PATCH', { folder: next }))}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === 'campaign' && <ChooseCampaign card={dialog.card} onChoose={(placement) => onAddToCampaign(placement, dialog.card.draftId)} onClose={() => setDialog(null)} />}
     </main>
   );
 }
 
 /** One flow: its picture, its name, and whether anyone gets it. Everything else is in the menu. */
-export function FlowCardView({ card, now, asList = false, menu, onOpen }: { card: FlowCard; now: number; asList?: boolean; menu: MenuItem[]; onOpen: () => void }) {
+export function FlowCardView({ card, now, asList = false, showFolder = false, menu, onOpen }: { card: FlowCard; now: number; asList?: boolean; showFolder?: boolean; menu: MenuItem[]; onOpen: () => void }) {
   const uses = liveUses(card);
   const edited = formatAge(card.updatedAt ?? card.published?.updatedAt, now);
   return (
@@ -247,6 +294,11 @@ export function FlowCardView({ card, now, asList = false, menu, onOpen }: { card
             )}
           </h2>
           <p className="flow-card-meta">
+            {showFolder && card.folder && (
+              <span className="flow-card-folder">
+                <IconFolder size={12} /> {card.folder}
+              </span>
+            )}
             {edited ? `Edited ${edited}` : `${card.screenCount} ${card.screenCount === 1 ? 'screen' : 'screens'}`}
           </p>
           <p className="flow-card-badges">
@@ -257,6 +309,45 @@ export function FlowCardView({ card, now, asList = false, menu, onOpen }: { card
         <MenuButton label={`More for ${card.name}`} items={menu} />
       </div>
     </li>
+  );
+}
+
+const NEW = -1;
+
+/** Picks a folder for a flow, or names a new one. Folders are only names, so there's nothing to create first. */
+export function FolderDialog({ card, folders, onSubmit, onClose }: { card: FlowCard; folders: string[]; onSubmit: (folder: string | null) => Promise<string | null>; onClose: () => void }) {
+  const options = [null, ...folders];
+  /** The place in `options`, or NEW. */
+  const [picked, setPicked] = useState(folders.length > 0 ? options.indexOf(card.folder ?? null) : NEW);
+  const [name, setName] = useState('');
+  return (
+    <HomeDialog
+      title={`Move “${card.name}” to a folder`}
+      submitLabel="Move"
+      busyLabel="Moving…"
+      disabled={picked === NEW && !name.trim()}
+      onSubmit={() => onSubmit(picked === NEW ? name.trim() : (options[picked] ?? null))}
+      onClose={onClose}
+    >
+      {folders.length > 0 && (
+        <fieldset className="choose-campaign">
+          <legend className="sr-only">Folder</legend>
+          {[...options.map((f, i) => ({ at: i, label: f ?? 'No folder' })), { at: NEW, label: 'A new folder' }].map((o) => (
+            <label key={o.at}>
+              <input type="radio" name="folder" checked={picked === o.at} onChange={() => setPicked(o.at)} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {picked === NEW && (
+        <label className="home-field">
+          Folder name
+          <input autoFocus={folders.length === 0} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+      )}
+      <p className="modal-sub">Folders only sort this page. Nothing changes in your apps.</p>
+    </HomeDialog>
   );
 }
 

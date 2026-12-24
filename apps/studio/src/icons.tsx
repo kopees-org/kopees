@@ -112,6 +112,12 @@ export const IconGrid = ({ size = 14, className }: IconProps) => (
   </svg>
 );
 
+export const IconFolder = ({ size = 14, className }: IconProps) => (
+  <svg {...baseProps(size, className)}>
+    <path d="M4 5h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
+  </svg>
+);
+
 export const IconZoomIn = ({ size = 14, className }: IconProps) => (
   <svg {...baseProps(size, className)}>
     <circle cx="11" cy="11" r="8" />

@@ -23,6 +23,29 @@ ul.home-grid,
   flex-wrap: nowrap;
 }
 
+.flow-folders .home-nav {
+  max-width: 240px;
+}
+
+.flow-folders svg,
+.flow-card-folder svg {
+  flex-shrink: 0;
+}
+
+.flow-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-card-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  overflow-wrap: anywhere;
+}
+
 .home-card .home-card-stage {
   height: 330px;
 }
