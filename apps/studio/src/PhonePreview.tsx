@@ -2339,7 +2339,7 @@ function PreviewBlock({
             }}
           >
             <strong translate="no">Custom Screen: {block.componentName}</strong>
-            <p style={{ color: theme.textSecondary }}>Rendered by your host React Native app.</p>
+            <p style={{ color: theme.textSecondary }}>Drawn by your app.</p>
           </div>
         );
     }

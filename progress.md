@@ -1513,3 +1513,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Different from React Native on purpose:** the clock and battery icons turn light or dark with each screen, sticker points aren't cut off, and the label of a button that can't be used yet is dimmed once instead of twice.
 - **Left:** a real Android phone, TalkBack, and versions of Android other than 14.
 - **Released:** nothing. The native iOS SDK is merged (#151).
+
+### Iteration 119: Swift and Kotlin in Studio's setup pages
+
+- **Connect app:** pick React Native, iOS or Android and get the steps and code for it, with your server, placement and key filled in. Until the native SDKs are published, the steps add them from a copy of this repository.
+- **Workspace setup:** iOS and Android can be picked, and Connect app then opens on the first one picked.
+- **Also:** the setup check, the media picker, the editor's code tab and the quick start no longer talk only about React Native.
+- **Checked:** the Swift and Kotlin code from the page compiles with the SDKs, the Android library builds in a separate app that adds it this way, and both pages in the browser.
