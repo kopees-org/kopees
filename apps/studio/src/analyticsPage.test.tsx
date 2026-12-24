@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
-import { axisTicks, bucketsFor, changeLabel, toChart, toMarks, toSeries, type Breakdown, type ChartId, type DailyRow } from './analytics';
+import { axisTicks, bucketsFor, changeLabel, toChart, toMarks, toSeries, versionsIn, type Breakdown, type ChartId, type DailyRow } from './analytics';
 import { ChartView, toPlacements } from './AnalyticsPage';
 
 const today = '2026-12-22';
@@ -37,6 +37,16 @@ describe('analytics numbers', () => {
     const rows = flows.map((f, i) => row(today, 10 - i, { variantId: f.id })).concat(row(today, 1, { variantId: 'gone' }));
     const series = toSeries(rows, 'starts', 'flow', bucketsFor(7, today), flows);
     expect(series.map((s) => [s.label, s.slot, s.total])).toEqual([['A', 1, 10], ['B', 2, 9], ['C', 3, 8], ['D', 4, 7], ['Other flows', 0, 12]]);
+  });
+
+  it('gives the four newest app versions a line, and nobody gets lost', () => {
+    const rows = ['2.9', '2.10', '2.1', '1.0', '2.2', '0.9'].map((appVersion, i) => row(today, i + 1, { appVersion })).concat(row(today, 7));
+    expect(versionsIn(rows)).toEqual(['2.10', '2.9', '2.2', '2.1', '1.0', '0.9']);
+    const series = toSeries(rows, 'starts', 'version', bucketsFor(7, today), flows);
+    expect(series.map((s) => [s.label, s.slot, s.total])).toEqual([['2.10', 1, 2], ['2.9', 2, 1], ['2.2', 3, 5], ['2.1', 4, 3], ['Older or unknown', 0, 17]]);
+    const labels = (own: DailyRow[]) => toSeries(own, 'starts', 'version', bucketsFor(7, today), flows).map((s) => s.label);
+    expect(labels(rows.slice(0, 6)).at(-1)).toBe('Older versions');
+    expect(labels([rows[0]!, rows[6]!])).toEqual(['2.9', 'Unknown']);
   });
 
   it('compares with the period before only when there is one', () => {

@@ -16,6 +16,7 @@ import {
   toMarks,
   toSeries,
   unitOf,
+  versionsIn,
   type Breakdown,
   type ChangeRow,
   type ChartId,
@@ -67,6 +68,7 @@ export function AnalyticsPage({
   const [picked, setPicked] = useState<string | null>(null);
   const [range, setRange] = useState<Range>(28);
   const [platform, setPlatform] = useState<PlatformFilter>('all');
+  const [version, setVersion] = useState('');
   const [breakdown, setBreakdown] = useState<Breakdown>('none');
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
@@ -96,6 +98,12 @@ export function AnalyticsPage({
       active = false;
     };
   }, [name, range, key, attempt]);
+
+  const versions = versionsIn(data?.rows ?? []);
+  // Another placement or range may not have the picked version.
+  const appVersion = versions.includes(version) ? version : '';
+  const shownBy = breakdown === 'version' && versions.length === 0 ? 'none' : breakdown;
+  const rows = onPlatform(data?.rows ?? [], platform).filter((r) => !appVersion || r.appVersion === appVersion);
 
   const retry = useCallback(() => {
     setFailed(false);
@@ -131,12 +139,13 @@ export function AnalyticsPage({
                   <Select label="Placement" value={current.placement} onChange={setPicked} options={placements!.map((p) => [p.placement, p.placement])} />
                 )}
                 <Select label="Platform" value={platform} onChange={(v) => setPlatform(v as PlatformFilter)} options={Object.entries(PLATFORMS)} />
+                {versions.length > 0 && <Select label="App version" value={appVersion} onChange={setVersion} options={[['', 'All versions'], ...versions.map((v) => [v, v] as const)]} />}
                 {chart !== 'funnel' && chart !== 'answers' && (
                   <Select
                     label="Break down by"
-                    value={breakdown}
+                    value={shownBy}
                     onChange={(v) => setBreakdown(v as Breakdown)}
-                    options={[['none', 'Nothing'], ['flow', 'Flow'], ['platform', 'Platform']]}
+                    options={[['none', 'Nothing'], ['flow', 'Flow'], ['platform', 'Platform'], ...(versions.length > 0 ? [['version', 'App version'] as const] : [])]}
                   />
                 )}
               </div>
@@ -144,11 +153,11 @@ export function AnalyticsPage({
               <div className="analytics-chart" aria-busy={data.key !== key}>
                 <ChartView
                   chart={chart}
-                  rows={onPlatform(data.rows, platform)}
+                  rows={rows}
                   changes={data.changes}
                   range={data.key === key ? range : ((JSON.parse(data.key) as [string, Range])[1])}
                   today={data.today}
-                  breakdown={breakdown}
+                  breakdown={shownBy}
                   flows={current.flows}
                   onOpenConnect={onOpenConnect}
                 />
@@ -156,6 +165,7 @@ export function AnalyticsPage({
               <p className="modal-sub">
                 Each person counts once per flow, on the day they first got there. Days are in UTC, and today isn’t over yet.
                 {platform !== 'all' && ' People counted before Kopees recorded platforms are only under Everyone.'}
+                {(appVersion || shownBy === 'version') && ' People count under the version of your app they had that day.'}
               </p>
             </>
           )}

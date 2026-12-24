@@ -48,7 +48,7 @@ import { registerStudioSpeed } from './studioSpeed.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { toFunnelPlatform, type FunnelPlatform } from './funnel.js';
-import { identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
+import { appVersionOf, identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { MAX_LIST_ENTRIES, hasTooManyEntries } from './jsonLimits.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
@@ -197,7 +197,7 @@ export function flowFetchHeartbeat(c: Context, response: Response, keyPrefix: st
 }
 
 /** The events in a `POST /v1/events` request, or the error to answer with. */
-export async function readEvents(c: Context): Promise<{ events: AnalyticsEvent[]; platform: FunnelPlatform } | Response> {
+export async function readEvents(c: Context): Promise<{ events: AnalyticsEvent[]; platform: FunnelPlatform; appVersion?: string } | Response> {
   let body: unknown;
   try {
     body = await c.req.json();
@@ -212,7 +212,9 @@ export async function readEvents(c: Context): Promise<{ events: AnalyticsEvent[]
   if (!parsed.success) {
     return c.json({ error: 'Validation failed', issues: parsed.error.flatten() }, 400);
   }
-  return { events: parsed.data.events, platform: toFunnelPlatform(platformOf((name) => c.req.header(name))) };
+  const header = (name: string) => c.req.header(name);
+  const appVersion = appVersionOf(header);
+  return { events: parsed.data.events, platform: toFunnelPlatform(platformOf(header)), ...(appVersion ? { appVersion } : {}) };
 }
 
 /** SDK heartbeats a batch of events stands for: one per placement. */
@@ -892,7 +894,7 @@ export function createApiApp(options: ApiOptions = {}) {
     if (batch instanceof Response) return batch;
 
     const ws = c.get('ws');
-    await ws.repo.recordEvents(batch.events, batch.platform);
+    await ws.repo.recordEvents(batch.events, batch.platform, Date.now(), batch.appVersion);
 
     const heartbeats = eventHeartbeats(c, batch.events, c.get('caller').keyPrefix);
     if (heartbeats.length > 0) runInBackground(c, Promise.all(heartbeats.map((h) => ws.health.record(h))));

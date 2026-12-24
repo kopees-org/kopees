@@ -92,6 +92,11 @@ export function platformOf(header: (name: string) => string | undefined | null):
   return clean(name?.toLowerCase(), 16) ?? platformFromUserAgent(header('User-Agent') ?? '');
 }
 
+/** The app's own version, such as `2.3.1`, when it's passed to the SDK. */
+export function appVersionOf(header: (name: string) => string | undefined | null): string | null {
+  return clean(header(SDK_HEADERS.appVersion), 32);
+}
+
 export interface HeartbeatSource {
   header(name: string): string | undefined | null;
   /** Query parameter reader (flow fetches). */
@@ -125,7 +130,7 @@ export function identifySdkClient(
     sdk,
     platform: platformOf((name) => source.header(name)),
     osVersion: clean(osParts.join(' '), 24),
-    appVersion: clean(source.header(SDK_HEADERS.appVersion), 32),
+    appVersion: appVersionOf((name) => source.header(name)),
   };
 }
 

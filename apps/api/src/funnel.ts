@@ -42,7 +42,15 @@ export interface FunnelCount extends FunnelStep {
 export interface DailyCount extends FunnelCount {
   /** `2026-12-22` */
   day: string;
+  /** The version of the app they had. Missing when the app didn't send one. */
+  appVersion?: string;
 }
+
+/**
+ * App versions counted per placement and day. Anyone holding an app's publishable key can send
+ * made-up ones, so people on any further version count without one.
+ */
+export const MAX_DAILY_VERSIONS = 20;
 
 /** Something that changed what a placement shows, noted once per day (UTC). */
 export interface PlacementChange {

@@ -161,7 +161,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.11 follow-up: fallback rate, the share of people who saw a saved or bundled flow. From SDK 0.9.0.
 - [x] U.11 follow-up: quiz answers, how many people picked each option.
 - [x] U.11 follow-up: loading time, how long people wait for a flow's first screen (median, and the slowest 5%).
-- [ ] U.11 follow-ups: filter by app version, Ask bar.
+- [x] U.11 follow-up: filter and breakdown by app version in Analytics (`funnel.ts`, migration `0016_daily_app_version.sql`).
+- [ ] U.11 follow-up: Ask bar.
 
 ## Deliverable 12: AI chat agent in Studio (launch plan, Phase 3)
 

@@ -707,7 +707,7 @@ A campaign is one place in the app (a placement) with a name. It's the only page
 The layout follows a product-analytics pattern: pick a chart type on the left, read one big chart on the right.
 
 - **Left:** the charts: Flow starts, Completed flows, Completion rate, Screen funnel.
-- **Filters:** one row above the chart: dates (7 days, 4, 13 or 52 weeks), placement when there's more than one, platform, and "Break down by" (nothing, flow, platform). Up to four weeks shows days, longer ranges show weeks.
+- **Filters:** one row above the chart: dates (7 days, 4, 13 or 52 weeks), placement when there's more than one, platform, app version once apps send one, and "Break down by" (nothing, flow, platform, app version). Up to four weeks shows days, longer ranges show weeks.
 - **Chart:**
   - The total with its change against the period before.
   - A line per series, with a light fill when there's only one. A day nobody started leaves a gap in the rate, not a zero.
@@ -716,7 +716,8 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
 - **Funnel:** a horizontal bar per screen for one flow. It names the screen most people leave on only when everyone sees the same screens in order.
 - **No sample data:** without numbers the page says so and links to Connect app.
 - **Dataviz rules:** series are blue, orange, aqua and yellow in that order, and grey for everything else (`--series-*` in `analytics-page.css`). Each interface has its own steps, checked for color blindness. The earlier blue and violet pair looked the same to people with protanopia. A color belongs to a flow or platform, not its rank. Gridlines are quiet and numbers use `tabular-nums`.
-- **Later:** time to complete; engagement charts (quiz answers, notification opt-in, skips and back taps); delivery charts (fetches, latency, fallback rate); filter by app version; lines that mark publishes and tests; an Ask bar for questions in plain words.
+- **App versions:** the four newest get a line, the newest in blue. Older ones and people whose app sends none share one grey line, named for what's in it.
+- **Later:** an Ask bar for questions in plain words.
 
 ### Popovers and pages
 

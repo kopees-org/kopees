@@ -1484,3 +1484,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** a row of folders on the Flows page, "Move to a folder" in a flow's menu, and "Rename folder".
 - **MCP:** `list_flows` shows each flow's folder.
 - **Released:** alignment guides (#147).
+
+### Iteration 116: results by app version
+
+- **API:** each day's counts now remember which version of the app people had, from the `X-Kopees-App-Version` header the SDK already sends with `appVersion`. At most 20 versions count per placement and day, because anyone with an app's publishable key can make some up; people on any further version count without one. The event queue and the archive carry the version too.
+- **Migration `0016_daily_app_version`:** copies `funnel_daily` to add the column to its key. On Cloudflare the daily counts are in the workspace's Durable Object, which needs no change.
+- **Studio:** an "App version" filter and breakdown on every chart, shown once apps send a version. Days from before this have no version.
+- **Released:** folders for flows (#148).
