@@ -222,7 +222,7 @@ class _Block {
   Widget? _picture() {
     if (block['media'] case final media?) return MediaView(media, flow);
     final emoji = block.text('emoji') ?? '';
-    return emoji.isEmpty ? null : ExcludeSemantics(child: FlowText(emoji, 48, openText));
+    return emoji.isEmpty ? null : ExcludeSemantics(child: FlowText(emoji, 48, openText, line: emojiLine(48)));
   }
 
   Widget _media() {
@@ -448,7 +448,7 @@ class _Block {
     final sticker = option.text('sticker');
     final emoji = option.text('emoji') ?? '';
     return optionCard(picked ? theme.surfaceActive : surface, picked ? theme.primary : border, [
-      if (sticker != null) StickerView(sticker, 36, theme) else if (emoji.isNotEmpty) FlowText(emoji, 22, cardText),
+      if (sticker != null) StickerView(sticker, 36, theme) else if (emoji.isNotEmpty) FlowText(emoji, 22, cardText, line: emojiLine(22)),
       _words(option.text('label'), option.text('subtitle')),
       if (several) FlowText(picked ? '✓' : '○', 14, picked ? accent : theme.textSecondary),
     ]);

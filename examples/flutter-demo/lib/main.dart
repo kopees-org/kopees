@@ -30,12 +30,33 @@ class DemoApp extends StatelessWidget {
       builder: (_) => ListenableBuilder(
         listenable: demo,
         builder: (_, _) => switch (demo.showing) {
-          null => Panel(demo),
+          null => _ClearBars(child: Panel(demo)),
           final showing => Scaffold(resizeToAvoidBottomInset: false, body: OnboardingScreen(key: ValueKey(showing), demo, showing)),
         },
       ),
     ),
   );
+}
+
+/// The panel reaches behind Android's system bars. A flow does this itself.
+class _ClearBars extends StatelessWidget {
+  const _ClearBars({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bars = isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+    return AnnotatedRegion(
+      value: bars.copyWith(
+        statusBarColor: const Color(0x00000000),
+        systemNavigationBarColor: const Color(0x00000000),
+        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: child,
+    );
+  }
 }
 
 /// The part to copy into your own app.

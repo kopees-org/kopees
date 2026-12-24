@@ -18,5 +18,5 @@ For screenshots, one screen can be opened directly:
 
 ```bash
 xcrun simctl launch booted com.kopees.flutterdemo --route=/nutrition/height/dark
-adb shell am start -S -n com.kopees.flutterdemo/.MainActivity --es route /nutrition/height/dark
+adb shell am start -S -n com.kopees.flutterdemo/.MainActivity --es screen /nutrition/height/dark
 ```
