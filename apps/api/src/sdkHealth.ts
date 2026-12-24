@@ -183,7 +183,7 @@ export function assessSdkInstall(install: SdkInstall, now = Date.now()): SdkInst
       id: 'flow',
       label: 'Flow delivered',
       state: 'fail',
-      detail: 'The published flow needs a newer SDK, so the app shows its bundled fallback. Update @kopees/react-native.',
+      detail: 'The published flow needs a newer SDK, so the app shows its bundled fallback. Update the Kopees SDK in your app.',
     });
   } else if (status === null) {
     checks.push({

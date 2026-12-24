@@ -322,8 +322,8 @@ export function MediaPicker({
             />
           </div>
           <p className="helper-copy">
-            Passed to your React Native SDK&apos;s <code translate="no">assetResolver</code> map so
-            local images load instantaneously offline.
+            Your app finds the picture by this name: <code translate="no">assetResolver</code> in React Native,
+            the asset catalog on iOS and drawables on Android. It loads at once, also offline.
           </p>
           <div className="field-row-2">
             <div className="field">

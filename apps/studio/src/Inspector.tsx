@@ -5323,6 +5323,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
               <pre className="code-view" translate="no" tabIndex={0} aria-label="SDK code">
                 {sdkSnippet}
               </pre>
+              <p className="helper-copy">An app in Swift or Kotlin? Its code is under Connect app.</p>
             </FigSection>
 
             <FigSection

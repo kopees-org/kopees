@@ -240,5 +240,6 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [ ] iOS: published for the Swift Package Manager (owner: maintainer decides when).
 - [x] Android: flow format, engine and client in Kotlin, with the same answers as the TypeScript engine on every generated case.
 - [x] Android: every element drawn in Jetpack Compose, compared with the React Native app on all 99 template screens.
+- [x] Studio's Connect app page and workspace setup cover Swift and Kotlin.
 - [ ] Android: the demo app on a real phone, and a pass with TalkBack (owner: maintainer).
 - [ ] Android: published on Maven Central (owner: maintainer decides when).

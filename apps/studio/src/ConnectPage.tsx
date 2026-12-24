@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PageTitle } from './shell/PageTitle';
-import { BrandIconExpo, BrandIconReact, BrandIconSwift } from './BrandIcons';
+import { BrandIconAndroid, BrandIconReact, BrandIconSwift, type BrandIconProps } from './BrandIcons';
 import { PUBLIC_API_URL, apiFetch } from './apiConfig';
 import { IconAlert, IconAndroid, IconApple, IconCheck, IconCopy, IconPhone } from './icons';
+import { savedSdk, saveSdk, sdkSetup, type Sdk } from './sdkSetup';
 import './connectPage.css';
 
 /** Mirrors SdkInstallReport in apps/api/src/sdkHealth.ts (GET /v1/studio/sdk-status). */
@@ -30,6 +31,12 @@ export interface SdkInstallReport {
   health: 'healthy' | 'warning' | 'error';
   checks: SdkCheck[];
 }
+
+const SDK_CARDS: Array<{ id: Sdk; label: string; detail: string; Logo: React.FC<BrandIconProps> }> = [
+  { id: 'react-native', label: 'React Native', detail: 'With or without Expo', Logo: BrandIconReact },
+  { id: 'ios', label: 'iOS · Swift', detail: 'Drawn with SwiftUI', Logo: BrandIconSwift },
+  { id: 'android', label: 'Android · Kotlin', detail: 'Drawn with Jetpack Compose', Logo: BrandIconAndroid },
+];
 
 /** Same window as the API: seen in the last 2 minutes counts as live. */
 const LIVE_WINDOW_MS = 2 * 60_000;
@@ -161,6 +168,7 @@ function InstallCard({ install, now }: { install: SdkInstallReport; now: number 
  */
 export function ConnectPage({ placement, installs, statusLoaded, liveConnected, onRefresh }: ConnectPageProps) {
   const [now, setNow] = useState(() => Date.now());
+  const [sdk, setSdk] = useState<Sdk>(savedSdk);
   const [keyState, setKeyState] = useState<KeyState>({ status: 'loading' });
 
   // Re-render relative times ("12s ago", Live → idle) without refetching.
@@ -205,34 +213,7 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
 
   const keyForSnippet = keyState.status === 'created' ? keyState.key : 'kp_pub_…';
   const usesKeys = keyState.status !== 'unavailable';
-  const snippet = useMemo(
-    () =>
-      [
-        "import { OnboardingFlow } from '@kopees/react-native';",
-        '',
-        '<OnboardingFlow',
-        `  apiUrl="${PUBLIC_API_URL}"`,
-        ...(usesKeys ? [`  publishableKey="${keyForSnippet}"`] : []),
-        `  placement="${placement}"`,
-        '  userId={userId}',
-        '  fallback={bundledFlow}',
-        '  appVersion="1.0.0"',
-        '  debug={__DEV__}',
-        '  onComplete={({ answers }) => saveAnswers(answers)}',
-        '/>',
-      ].join('\n'),
-    [keyForSnippet, placement, usesKeys],
-  );
-  const verifySnippet = [
-    "import { verifyKopeesSetup } from '@kopees/react-native';",
-    '',
-    'verifyKopeesSetup({',
-    `  apiUrl: '${PUBLIC_API_URL}',`,
-    ...(usesKeys ? [`  publishableKey: '${keyForSnippet}',`] : []),
-    `  placement: '${placement}',`,
-    '});',
-    `// [Kopees] ✓ Kopees is set up: "${placement}" v… from ${PUBLIC_API_URL}`,
-  ].join('\n');
+  const setup = sdkSetup(sdk, { apiUrl: PUBLIC_API_URL, placement, key: usesKeys ? keyForSnippet : null });
 
   const liveCount = installs.filter((i) => isInstallLive(i, now)).length;
 
@@ -241,20 +222,26 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
       <header className="connect-hero">
         <PageTitle>Connect your app</PageTitle>
         <p>Add the SDK, run your app, and watch it check in here in real time.</p>
-        <ul className="connect-works-with" aria-label="Works with">
-          <li>
-            <BrandIconExpo size={16} />
-            Expo
-          </li>
-          <li>
-            <BrandIconReact size={16} />
-            React Native
-          </li>
-          <li className="is-soon">
-            <BrandIconSwift size={16} />
-            iOS · Swift <span>soon</span>
-          </li>
-        </ul>
+        <div className="connect-sdks" role="group" aria-label="Your app is built with">
+          {SDK_CARDS.map(({ id, label, detail, Logo }) => (
+            <button
+              key={id}
+              type="button"
+              className="connect-sdk"
+              aria-pressed={sdk === id}
+              onClick={() => {
+                setSdk(id);
+                saveSdk(id);
+              }}
+            >
+              <Logo size={28} />
+              <span>
+                <strong>{label}</strong>
+                <span>{detail}</span>
+              </span>
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="connect-grid">
@@ -267,7 +254,9 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
               <span className="connect-step-num" aria-hidden="true">1</span>
               <div>
                 <h4>Install the SDK</h4>
-                <CodeBlock code="npm install @kopees/react-native @kopees/core" label="Copy install command" />
+                <CodeBlock code={setup.install.code} label="Copy install command" />
+                {setup.install.project && <CodeBlock code={setup.install.project} label="Copy Gradle lines" />}
+                {setup.install.note && <p className="connect-note">{setup.install.note}</p>}
               </div>
             </li>
 
@@ -307,25 +296,39 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
               </div>
             </li>
 
+            {setup.offline && (
+              <li className="connect-step">
+                <span className="connect-step-num" aria-hidden="true">3</span>
+                <div>
+                  <h4>Save the live flow in your app</h4>
+                  <CodeBlock code={setup.offline.code} label="Copy download command" />
+                  <p className="connect-note">
+                    {setup.offline.note} Publish the flow first, and run this again before each release.
+                  </p>
+                </div>
+              </li>
+            )}
+
             <li className="connect-step">
-              <span className="connect-step-num" aria-hidden="true">3</span>
+              <span className="connect-step-num" aria-hidden="true">{setup.offline ? 4 : 3}</span>
               <div>
                 <h4>Render the flow</h4>
-                <CodeBlock code={snippet} label="Copy component snippet" />
+                <CodeBlock code={setup.render.code} label="Copy component snippet" />
                 <p className="connect-note">
-                  With <code>debug</code> on, the SDK logs each request and explains any fallback in your console.
+                  With <code>debug</code> on, {setup.render.note}
                 </p>
+                {setup.localNote && <p className="connect-note">{setup.localNote}</p>}
               </div>
             </li>
 
             <li className="connect-step">
-              <span className="connect-step-num" aria-hidden="true">4</span>
+              <span className="connect-step-num" aria-hidden="true">{setup.offline ? 5 : 4}</span>
               <div>
                 <h4>Run your app</h4>
                 <p className="connect-note">
                   It appears on the right as soon as it loads the flow. To check from code instead (a debug screen, a test):
                 </p>
-                <CodeBlock code={verifySnippet} label="Copy verify snippet" />
+                <CodeBlock code={setup.verify} label="Copy verify snippet" />
               </div>
             </li>
           </ol>

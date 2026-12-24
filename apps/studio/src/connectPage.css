@@ -468,34 +468,65 @@
   }
 }
 
-.connect-works-with {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
+.connect-sdks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
 }
 
-.connect-works-with li {
-  display: inline-flex;
+.connect-sdk {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
+  gap: 14px;
+  min-height: 72px;
+  padding: 14px 18px;
+  text-align: left;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: var(--panel);
   color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.connect-works-with li.is-soon {
+.connect-sdk:hover {
+  background: var(--panel-hover);
+  border-color: var(--border-strong);
+}
+
+.connect-sdk:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.connect-sdk[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.connect-sdk[aria-pressed='true']:focus-visible {
+  box-shadow: var(--shadow-focus);
+}
+
+.connect-sdk svg {
+  flex: none;
+}
+
+.connect-sdk strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.connect-sdk strong + span {
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
-.connect-works-with li span {
-  font-size: 12px;
-  color: var(--text-secondary);
+@media (max-width: 720px) {
+  .connect-sdks {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
