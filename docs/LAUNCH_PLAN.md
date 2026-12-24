@@ -24,7 +24,7 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-23: production runs everything up to #140, with D1 migrations up to `0015_delete_workspaces.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the analytics follow-ups (Deliverable 11).
+State on 2026-12-24: production runs everything up to #144, with D1 migrations up to `0015_delete_workspaces.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the analytics follow-ups (Deliverable 11).
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
@@ -32,7 +32,7 @@ What's next, in order:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). Left, by the maintainer: a real iPhone with VoiceOver, and a low-end Android. SDK 0.6 to 0.9 have run only on the iPhone simulator; the maintainer chose to test Android on a phone instead of an emulator (2026-12-23).
 2. **Phase 6:** the steps that wait on the maintainer (below).
-3. **Analytics follow-ups:** notification opt-in is live (#133), and so are publishes and campaign changes marked on the charts (#134). Time to complete is live too (#135, with `@kopees/react-native` 0.8.0). Skips and back taps per screen are live (#137). The fallback rate (how often apps show a saved or bundled flow) is live (#139). Both need SDK 0.9.0, which is on npm (#138). Quiz answers are live (#140), and loading time is built. Both work with SDK versions already in use. Left for later: a filter by app version and the Ask bar.
+3. **Analytics follow-ups:** notification opt-in is live (#133), and so are publishes and campaign changes marked on the charts (#134). Time to complete is live too (#135, with `@kopees/react-native` 0.8.0). Skips and back taps per screen are live (#137). The fallback rate (how often apps show a saved or bundled flow) is live (#139). Both need SDK 0.9.0, which is on npm (#138). Quiz answers are live (#140), and so is loading time (#141). Both work with SDK versions already in use. Left for later: a filter by app version and the Ask bar.
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 

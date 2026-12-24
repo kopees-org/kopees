@@ -133,13 +133,13 @@ export class Campaigns {
  * Publishes a flow to its variant, then to every variant linked to it. Shares don't change.
  * If a linked one fails, the error names it. Publishing again is safe.
  */
-export async function publishEverywhere(repo: FlowRepository, placement: string, flow: Flow): Promise<PlacementConfig> {
-  const config = await repo.saveFlow(placement, flow, flow.variantId);
+export async function publishEverywhere(repo: FlowRepository, placement: string, flow: Flow, by?: string): Promise<PlacementConfig> {
+  const config = await repo.saveFlow(placement, flow, flow.variantId, undefined, by);
   const links = (await repo.listLinks()).filter((l) => l.home.placement === placement && l.home.variantId === flow.variantId);
   const failed: string[] = [];
   for (const link of links) {
     try {
-      await repo.saveFlow(link.placement, flow, link.variantId);
+      await repo.saveFlow(link.placement, flow, link.variantId, undefined, by);
     } catch (err) {
       console.error(`Publishing to ${link.placement} failed`, err);
       failed.push(link.placement);

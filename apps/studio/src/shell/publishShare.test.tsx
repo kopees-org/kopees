@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../AuthGate';
-import { PublishPopover, formatAge, summarizePublish, toPlacementSummaries, type PlacementSummary, type PublishPopoverProps } from './PublishPopover';
+import { PublishPopover, formatAge, publisherLabel, summarizePublish, toPlacementSummaries, type PlacementSummary, type PublishPopoverProps } from './PublishPopover';
 import { InviteResult, PendingInvites, inviteExpiry } from './InvitePeople';
 import { SharePopover } from './SharePopover';
 
@@ -51,8 +51,33 @@ describe('toPlacementSummaries', () => {
     expect(toPlacementSummaries(body)).toEqual([
       { placement: 'main_onboarding', variants: [{ id: 'control', weight: 100, version: 2, updatedAt: '2026-12-22T06:26:44.734Z' }] },
     ]);
+    const publishers = [
+      { placement: 'main_onboarding', variantId: 'control', type: 'person', userId: 'u1' },
+      { placement: 'main_onboarding', variantId: 'control', type: 'something new' },
+      null,
+    ];
+    expect(toPlacementSummaries({ ...body, publishers })[0]?.variants[0]?.publisher).toEqual({ type: 'person', userId: 'u1' });
     expect(toPlacementSummaries(null)).toEqual([]);
     expect(toPlacementSummaries({ placements: 'nope' })).toEqual([]);
+  });
+});
+
+describe('publisherLabel', () => {
+  const dana = { type: 'person', userId: 'dana' } as const;
+  const members = [{ userId: 'dana', name: null, email: 'dana@example.com' }];
+
+  it('names the person, or how it was published', () => {
+    expect(publisherLabel(dana, 'dana', null)).toBe('Published by you');
+    expect(publisherLabel(dana, 'me', members)).toBe('Published by dana@example.com');
+    expect(publisherLabel(dana, 'me', [{ ...members[0]!, name: 'Dana' }])).toBe('Published by Dana');
+    expect(publisherLabel(dana, 'me', [])).toBe('Published by someone who left the workspace');
+    expect(publisherLabel({ type: 'mcp' }, 'me', null)).toBe('Published through MCP');
+    expect(publisherLabel({ type: 'key' }, 'me', null)).toBe('Published with an API key');
+  });
+
+  it('says nothing when it isn’t known yet', () => {
+    expect(publisherLabel(dana, 'me', null)).toBeNull();
+    expect(publisherLabel(undefined, 'me', members)).toBeNull();
   });
 });
 

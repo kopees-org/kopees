@@ -2400,6 +2400,12 @@ body.is-resizing-panel {
   margin: 0;
 }
 
+.publish-by {
+  display: block;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .publish-warning {
   display: flex;
   align-items: center;

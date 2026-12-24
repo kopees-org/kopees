@@ -111,6 +111,21 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(await changes('2020-01-01', '2020-12-31')).toEqual([]);
   });
 
+  it('remembers who published the live version, outside the flow', async () => {
+    const repo = await create();
+    const { placement } = DEMO_FLOW;
+    const publisher = async (id: string) => (await repo.listPublishers()).find((p) => p.variantId === id)?.by;
+    await repo.saveFlow(placement, { ...DEMO_FLOW, variantId: 'b' }, 'b', undefined, 'user:dana');
+    expect(await publisher('b')).toBe('user:dana');
+    const live = await repo.saveFlow(placement, { ...DEMO_FLOW, variantId: 'b' }, 'b', undefined, 'mcp');
+    expect(await publisher('b')).toBe('mcp');
+    // The placement is what apps download.
+    expect(JSON.stringify([live, await repo.listPlacements()])).not.toMatch(/user:dana|"by"/);
+    // An older server version doesn't say who: then nobody is named, not the one before.
+    await repo.saveFlow(placement, { ...DEMO_FLOW, variantId: 'b' }, 'b');
+    expect(await publisher('b')).not.toBe('mcp');
+  });
+
   it('keeps variant order when a variant is republished, so A/B buckets stay stable', async () => {
     const repo = await create();
     await repo.saveFlow('ab', { ...DEMO_FLOW, variantId: 'a' }, 'a', 50);

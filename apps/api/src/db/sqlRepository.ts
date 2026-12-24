@@ -15,6 +15,7 @@ import {
   type VariantFunnel,
   TrafficError,
   withCampaigns,
+  type PublishedBy,
 } from '../store.js';
 import type { CampaignName, FlowLink } from '../campaigns.js';
 import type { FlowTest } from '../flowTests.js';
@@ -120,6 +121,7 @@ export class SqlFlowRepository implements FlowRepository {
     flow: Flow,
     variantId = flow.variantId,
     weight?: number,
+    by?: string,
   ): Promise<PlacementConfig> {
     for (let attempt = 1; ; attempt += 1) {
       const variants = (await this.getPlacement(placement))?.variants;
@@ -132,7 +134,7 @@ export class SqlFlowRepository implements FlowRepository {
         updatedAt: new Date().toISOString(),
       };
       try {
-        await this.db.batch(this.writeVersion(updated, weight ?? publishedShare(variants, variantId), 'publish'));
+        await this.db.batch(this.writeVersion(updated, weight ?? publishedShare(variants, variantId), 'publish', by));
         break;
       } catch (err) {
         // flow_versions' primary key rejects a second write of the same version.
@@ -309,6 +311,20 @@ export class SqlFlowRepository implements FlowRepository {
     return results;
   }
 
+  async listPublishers(): Promise<PublishedBy[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.placement, p.variant_id AS variantId, v.created_by AS by
+           FROM placement_variants p
+           JOIN flow_versions v ON v.workspace_id = p.workspace_id AND v.placement = p.placement
+                               AND v.variant_id = p.variant_id AND v.version = p.version
+          WHERE p.workspace_id = ? AND v.created_by IS NOT NULL`,
+      )
+      .bind(this.workspaceId)
+      .all<PublishedBy>();
+    return results;
+  }
+
   /** Read from the audit log, which also has the changes from before this was shown. */
   async listChanges(placement: string, from: string, to: string): Promise<PlacementChange[]> {
     const { results } = await this.db
@@ -445,9 +461,9 @@ export class SqlFlowRepository implements FlowRepository {
   }
 
   /** Upserts the live variant and appends the immutable version + audit entry, atomically. */
-  private writeVersion(flow: Flow, weight: number, action: 'publish' | 'seed'): SqlStatement[] {
+  private writeVersion(flow: Flow, weight: number, action: 'publish' | 'seed', by?: string): SqlStatement[] {
     const json = JSON.stringify(flow);
-    const actor = this.options.actor ?? 'system';
+    const actor = by ?? this.options.actor ?? 'system';
     const updatedAt = flow.updatedAt ?? new Date().toISOString();
     return [
       this.db

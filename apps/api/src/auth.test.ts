@@ -180,6 +180,21 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     expect((await publish({})).status).toBe(403); // no Origin
     expect((await publish({ Origin: 'https://evil.test' })).status).toBe(403);
     expect((await publish({ Origin: STUDIO })).status).toBe(200);
+    // Studio learns who published it. Apps don't.
+    const placements = () => app.request(`${API}/v1/studio/placements`, { headers: { Cookie: cookie } });
+    const { user } = (await (await app.request(`${API}/v1/auth/me`, { headers: { Cookie: cookie } })).json()) as { user: { id: string } };
+    expect(((await (await placements()).json()) as { publishers: unknown }).publishers).toEqual([
+      { placement: 'welcome', variantId: 'control', type: 'person', userId: user.id },
+    ]);
+    // An MCP client picks its own name, so it can't pass for a person.
+    const viaMcp = await app.request(`${API}/v1/mcp/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: STUDIO },
+      body: JSON.stringify({ tool: 'publish_flow_ota', args: { confirm: true, placement: 'welcome' }, actor: `user:${user.id}` }),
+    });
+    expect(viaMcp.status).toBe(200);
+    const { publishers } = (await (await placements()).json()) as { publishers: Array<{ type: string }> };
+    expect(publishers.map((p) => p.type)).toEqual(['person', 'mcp']);
 
     // Only this user's workspace: the default workspace's demo flow isn't visible.
     expect((await app.request(`${API}/v1/studio/placements`, { headers: { Cookie: cookie } })).status).toBe(200);
@@ -493,7 +508,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
       body: JSON.stringify({ confirm: 'Side' }),
     });
     expect(byKey.status).toBe(401);
-    expect(await t.ids()).toEqual([t.wsId, t.side]);
+    expect(new Set(await t.ids())).toEqual(new Set([t.wsId, t.side]));
     expect(await t.withKey()).toBe(200);
   });
 
@@ -575,7 +590,8 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
 
   it('deletes an account with the workspaces only that person is in', async () => {
     const t = await deletionSetup();
-    const [own] = (await t.ids(t.mate)) as [string];
+    // Both workspaces can be from the same millisecond, so their order says nothing.
+    const own = (await t.ids(t.mate)).find((id) => id !== t.side)!;
     expect((await t.account(t.mate)).deletes.map((w) => w.id)).toEqual([own]);
     const remove = (confirm: string, origin: string | null = STUDIO) => t.send('DELETE', '/account', t.mate, { confirm }, origin);
     expect((await remove('mate@example.com', 'https://evil.example')).status).toBe(403);
@@ -605,7 +621,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     expect(blocked.status).toBe(409);
     expect(await blocked.json()).toMatchObject({ code: 'last_owner', workspaces: [{ id: t.side, name: 'Side' }] });
     // Nothing happened, not even to the workspace only they are in.
-    expect(await t.ids()).toEqual([t.wsId, t.side]);
+    expect(new Set(await t.ids())).toEqual(new Set([t.wsId, t.side]));
     expect(await t.auth.dueWorkspaces('9999', 10)).toEqual([]);
 
     // Deleting the shared one is the other way out. Then nobody can restore it.

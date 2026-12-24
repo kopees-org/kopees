@@ -311,9 +311,10 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
     return { changed: true, snapshot: snap };
   }
 
-  async publishOta(flow: Flow, placement: string, actor = 'mcp-agent') {
+  /** `actor` is a name the MCP client chose, so it isn't saved as who published. `by` is. */
+  async publishOta(flow: Flow, placement: string, actor = 'mcp-agent', by = 'mcp') {
     flow = (await this.slotGuard?.({ ...flow, placement })) ?? flow;
-    const config = await publishEverywhere(this.repo, placement, flow);
+    const config = await publishEverywhere(this.repo, placement, flow, by);
     const saved = config.variants.find((v) => v.id === flow.variantId)?.flow ?? flow;
     this.present = structuredClone(saved);
     this.revision += 1;
