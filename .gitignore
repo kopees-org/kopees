@@ -31,3 +31,8 @@ coverage/
 
 # Claude Code: shared skills/agents/settings are committed, personal settings are not
 .claude/settings.local.json
+
+# Swift
+.build/
+.swiftpm/
+xcuserdata/
