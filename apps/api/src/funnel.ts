@@ -53,6 +53,8 @@ export interface PlacementChange {
   /** The published flow and its newest version that day. */
   variantId?: string;
   version?: number;
+  /** Who published it, as in `actorOf` (app.ts). */
+  by?: string;
 }
 
 /** People who reached a step because a campaign gave them the flow. */

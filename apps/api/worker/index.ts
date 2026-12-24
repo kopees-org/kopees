@@ -290,8 +290,9 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     flow: Flow,
     variantId?: string,
     weight?: number,
+    by?: string,
   ): Promise<PlacementConfig> {
-    const config = await super.saveFlow(placement, flow, variantId, weight);
+    const config = await super.saveFlow(placement, flow, variantId, weight, by);
     this.hooks.onSave(config);
     return config;
   }

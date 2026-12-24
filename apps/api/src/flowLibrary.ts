@@ -218,7 +218,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
    * A flow that was never published moves to the placement and is published. One that was is
    * linked, so publishing it later updates both. Safe to repeat.
    */
-  async addToPlacement(draftId: string, placement: string, actor = 'studio'): Promise<{ variantId: string; config: PlacementConfig }> {
+  async addToPlacement(draftId: string, placement: string, by = 'studio'): Promise<{ variantId: string; config: PlacementConfig }> {
     const published = await this.adoptPublished();
     const entry = await this.entry(draftId);
     if (entry.archived) throw new FlowLibraryError('This flow is archived. Restore it first.', 409);
@@ -229,7 +229,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
       const parsed = FlowSchema.safeParse(flow);
       const [issue] = parsed.success ? validateFlowGraph(parsed.data) : [{ message: 'Some of its content isn’t valid.' }];
       if (issue) throw new FlowLibraryError(`“${flow.name}” can’t be published yet. ${issue.message}`, 400);
-      const { variantId } = await entry.live.publishOta(flow, placement, actor);
+      const { variantId } = await entry.live.publishOta(flow, placement, 'studio', by);
       return { variantId, config: (await this.repo.getPlacement(placement))! };
     }
 
@@ -243,7 +243,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
     }
     const config = published.has(slotOf(placement, variantId))
       ? (await this.repo.getPlacement(placement))!
-      : await this.repo.saveFlow(placement, home.flow, variantId);
+      : await this.repo.saveFlow(placement, home.flow, variantId, undefined, by);
     return { variantId, config };
   }
 

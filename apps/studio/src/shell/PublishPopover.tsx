@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlatformWeights } from '@kopees/core';
 import type { PublishTargets } from '../campaigns';
+import { useAuth } from '../AuthGate';
+import { fetchMembers, type WorkspaceMember } from '../apiConfig';
 import type { UnreadableText } from '../unreadableText';
 import { IconAlert, IconCopy } from '../icons';
 
@@ -11,7 +13,11 @@ export interface PlacementVariantSummary {
   platformWeights?: PlatformWeights;
   version: number;
   updatedAt?: string;
+  /** Who published this version. Missing when the server doesn't know. */
+  publisher?: Publisher;
 }
+
+export type Publisher = { type: 'person'; userId: string } | { type: 'mcp' } | { type: 'key' };
 
 export interface PlacementSummary {
   placement: string;
@@ -25,6 +31,7 @@ export interface PlacementSummary {
 export function toPlacementSummaries(body: unknown): PlacementSummary[] {
   const list = (body as { placements?: unknown } | null)?.placements;
   if (!Array.isArray(list)) return [];
+  const publishers = readPublishers((body as { publishers?: unknown }).publishers);
   return list.flatMap((p): PlacementSummary[] => {
     const placement = (p as { placement?: unknown })?.placement;
     const variants = (p as { variants?: unknown })?.variants;
@@ -42,12 +49,43 @@ export function toPlacementSummaries(body: unknown): PlacementSummary[] {
               ...(raw.platformWeights ? { platformWeights: raw.platformWeights } : {}),
               version: raw.flow.version,
               updatedAt: typeof raw.flow.updatedAt === 'string' ? raw.flow.updatedAt : undefined,
+              ...publishers.get(slotKey(placement, raw.id)),
             },
           ];
         }),
       },
     ];
   });
+}
+
+const slotKey = (placement: string, variantId: string) => JSON.stringify([placement, variantId]);
+
+/** By placement and variant. Servers from before this was saved send nothing. */
+function readPublishers(list: unknown): Map<string, { publisher: Publisher }> {
+  const found = new Map<string, { publisher: Publisher }>();
+  if (!Array.isArray(list)) return found;
+  for (const raw of list as Array<{ placement?: unknown; variantId?: unknown; type?: unknown; userId?: unknown } | null>) {
+    if (typeof raw?.placement !== 'string' || typeof raw.variantId !== 'string') continue;
+    const key = slotKey(raw.placement, raw.variantId);
+    if (raw.type === 'person' && typeof raw.userId === 'string') found.set(key, { publisher: { type: 'person', userId: raw.userId } });
+    else if (raw.type === 'mcp' || raw.type === 'key') found.set(key, { publisher: { type: raw.type } });
+  }
+  return found;
+}
+
+/** "Published by Dana". Null when there's nothing to say, or `members` is needed and not loaded. */
+export function publisherLabel(
+  publisher: Publisher | undefined,
+  me: string | null,
+  members: Array<Pick<WorkspaceMember, 'userId' | 'name' | 'email'>> | null,
+): string | null {
+  if (!publisher) return null;
+  if (publisher.type === 'mcp') return 'Published through MCP';
+  if (publisher.type === 'key') return 'Published with an API key';
+  if (publisher.userId === me) return 'Published by you';
+  if (!members) return null;
+  const member = members.find((m) => m.userId === publisher.userId);
+  return member ? `Published by ${member.name || member.email}` : 'Published by someone who left the workspace';
 }
 
 /** The part of an SDK install the popover needs (see `SdkInstallReport`). */
@@ -80,6 +118,7 @@ export interface PublishSummary {
   /** The live version of the variant being edited, or null if it was never published. */
   liveVersion: number | null;
   liveAge: string | null;
+  publisher?: Publisher;
   /** The version this publish will create. */
   nextVersion: number;
   /** Distinct app installs that asked for a campaign with this flow in the last 24 hours. */
@@ -101,6 +140,7 @@ export function summarizePublish(input: {
   return {
     liveVersion: live?.version ?? null,
     liveAge: formatAge(live?.updatedAt, input.now),
+    ...(live?.publisher ? { publisher: live.publisher } : {}),
     nextVersion: (live?.version ?? 0) + 1,
     recentInstalls: input.installs.filter(
       (i) => input.reached.includes(i.placement) && input.now - Date.parse(i.lastSeenAt) <= DAY_MS,
@@ -192,6 +232,25 @@ export function PublishPopover({
   const known = targets !== null && targets !== 'error' ? targets : null;
   const reached = known ? known.campaigns.map((c) => c.placement) : [placement];
   const summary = summarizePublish({ placement, variantId, placements, installs, reached, now: now() });
+
+  const auth = useAuth();
+  const me = auth.mode === 'session' ? auth.user.id : null;
+  const workspaceId = auth.mode === 'session' ? auth.workspaceId : null;
+  const [members, setMembers] = useState<WorkspaceMember[] | null>(null);
+  const someoneElse = summary.publisher?.type === 'person' && summary.publisher.userId !== me;
+  useEffect(() => {
+    if (!open || !workspaceId || !someoneElse) return;
+    let cancelled = false;
+    // If this fails, the window leaves the name out.
+    void fetchMembers(workspaceId).then((result) => {
+      if (!cancelled) setMembers(result.ok ? result.members : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, workspaceId, someoneElse]);
+  const publishedBy = publisherLabel(summary.publisher, me, members);
+
   // Publishing can change live apps, so people first see which ones.
   const blocked = issueCount > 0 || targets === null;
 
@@ -237,6 +296,7 @@ export function PublishPopover({
                   : summary.liveVersion === null
                     ? 'Not published yet'
                     : `v${summary.liveVersion}${summary.liveAge ? ` · ${summary.liveAge}` : ''}`}
+                {publishedBy && <span className="publish-by">{publishedBy}</span>}
               </dd>
             </div>
             <div>

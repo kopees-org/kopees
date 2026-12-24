@@ -55,6 +55,13 @@ const MAX_COUNTED = 2 * MAX_EVENTS;
 /** Changes remembered per workspace. There's at most one per day, flow and kind. */
 const MAX_CHANGES = 2000;
 
+/** Who published a flow's live version, as in `actorOf` (app.ts). */
+export interface PublishedBy {
+  placement: string;
+  variantId: string;
+  by: string;
+}
+
 export interface DeletedPerson {
   /** Whether anything recent was stored about them. False can mean the id is misspelled. */
   found: boolean;
@@ -73,9 +80,12 @@ export interface FlowRepository extends SdkInstallStore {
   listPlacements(): Promise<PlacementConfig[]>;
   /**
    * Publishes a new version. Without `weight` the variant keeps its share of users; a new one
-   * gets everyone if nothing else is live on the placement, and nobody otherwise.
+   * gets everyone if nothing else is live on the placement, and nobody otherwise. `by` is who
+   * published it, as in `actorOf` (app.ts). It never becomes part of the flow, which is public.
    */
-  saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number): Promise<PlacementConfig>;
+  saveFlow(placement: string, flow: Flow, variantId?: string, weight?: number, by?: string): Promise<PlacementConfig>;
+  /** Who published each version that's live now. Leaves out the ones where that wasn't saved. */
+  listPublishers(): Promise<PublishedBy[]>;
   /** Replaces a placement's traffic split. Throws TrafficError when the shares don't fit it. */
   setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig>;
   /**
@@ -281,6 +291,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     flow: Flow,
     variantId = flow.variantId,
     weight?: number,
+    by?: string,
   ): Promise<PlacementConfig> {
     const existing = this.placements.get(placement);
     const prevVariant = existing?.variants.find((v) => v.id === variantId);
@@ -306,8 +317,15 @@ export class InMemoryFlowRepository implements FlowRepository {
     const config: PlacementConfig = { ...existing, placement, variants: nextVariants };
 
     this.placements.set(placement, config);
-    this.noteChange({ placement, kind: 'published', variantId, version: nextVersion });
+    this.noteChange({ placement, kind: 'published', variantId, version: nextVersion, ...(by ? { by } : {}) });
     return config;
+  }
+
+  async listPublishers(): Promise<PublishedBy[]> {
+    return [...this.changes.values()].flatMap(({ placement, variantId, version, by }) => {
+      const live = this.placements.get(placement)?.variants.find((v) => v.id === variantId);
+      return by && variantId && live?.flow.version === version ? [{ placement, variantId, by }] : [];
+    });
   }
 
   async setTraffic(placement: string, traffic: TrafficSplit): Promise<PlacementConfig> {

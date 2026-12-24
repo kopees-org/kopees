@@ -255,6 +255,15 @@ function actorOf(caller: ResolvedCaller): string {
   return caller.keyPrefix ?? (caller.kind === 'secret' ? 'workspace-key' : 'local-dev');
 }
 
+type Publisher = { type: 'person'; userId: string } | { type: 'mcp' } | { type: 'key' };
+
+/** What Studio shows of `actorOf`. Null when it names nobody, like the server's own key. */
+function publisherOf(by: string): Publisher | null {
+  if (by.startsWith('user:')) return { type: 'person', userId: by.slice('user:'.length) };
+  if (by === 'mcp') return { type: 'mcp' };
+  return by.startsWith('kp_') ? { type: 'key' } : null;
+}
+
 /**
  * The workspace a signed-in Studio asks for: the X-Kopees-Workspace header, or `?workspace=`
  * on GET requests (EventSource can't send headers).
@@ -892,7 +901,13 @@ export function createApiApp(options: ApiOptions = {}) {
    * Studio API: list placements & read funnel analytics
    */
   app.get('/v1/studio/placements', async (c) => {
-    return c.json({ placements: await c.get('ws').repo.listPlacements() });
+    const { repo } = c.get('ws');
+    const [placements, published] = await Promise.all([repo.listPlacements(), repo.listPublishers()]);
+    const publishers = published.flatMap(({ placement, variantId, by }) => {
+      const publisher = publisherOf(by);
+      return publisher ? [{ placement, variantId, ...publisher }] : [];
+    });
+    return c.json({ placements, publishers });
   });
 
   app.get('/v1/studio/analytics/:placement', async (c) => {
@@ -915,7 +930,7 @@ export function createApiApp(options: ApiOptions = {}) {
     return c.json({
       placement,
       daily: daily.map(({ placement: _same, ...count }) => count),
-      changes: changes.map(({ placement: _same, ...change }) => change),
+      changes: changes.map(({ placement: _same, by: _by, ...change }) => change),
     });
   });
 
@@ -1161,7 +1176,7 @@ export function createApiApp(options: ApiOptions = {}) {
     const placement = z.string().min(1).max(64).safeParse(c.req.param('placement'));
     if (!parsed.success || !placement.success) return c.json({ error: 'Send a "draftId"' }, 400);
     try {
-      return c.json({ variantId: (await c.get('ws').flows.addToPlacement(parsed.data.draftId, placement.data)).variantId });
+      return c.json({ variantId: (await c.get('ws').flows.addToPlacement(parsed.data.draftId, placement.data, actorOf(c.get('caller')))).variantId });
     } catch (err) {
       return campaignError(c, err);
     }
@@ -1233,7 +1248,7 @@ export function createApiApp(options: ApiOptions = {}) {
         return libraryError(c, err);
       }
     }
-    const updated = await publishEverywhere(c.get('ws').repo, placement, flow);
+    const updated = await publishEverywhere(c.get('ws').repo, placement, flow, actorOf(c.get('caller')));
     return c.json({ placement: updated, variantId: flow.variantId }, 200);
   });
 

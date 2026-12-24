@@ -129,7 +129,8 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
   - [x] U.7b Email invites with a role (`invites.ts`, `mailer.ts`, migration `0006_invites`): create, list, revoke and accept; 7-day single-use links bound to the invited verified email; 50 a day per workspace; Share popover form and pending invites; copyable link when no mailer is configured or a send fails.
     - [x] Invites by link live in production (2026-12-22): migration `0006` applied, API and Studio deployed.
     - [ ] Emails turned on in production: Workers Paid confirmed, kopees.com onboarded for sending, and one real invite email received.
-  - [ ] Member presence in Share, and the publishing author in Publish (neither is stored yet).
+  - [x] Who published the live version, in Publish. Known for versions published after this was added.
+  - [ ] Member presence in Share (not stored yet).
 - [x] U.8 Workspace home (`HomePage.tsx`, `homeCards.ts`), Studio's first page: flow cards (thumbnail, name, placement, status, publish time) for every published variant and the draft; Live and Unpublished filters; search; "New flow" on a free placement; a confirm before unpublished changes are replaced.
   - [ ] Folders.
 - [x] F.1 Flow library (`apps/api/src/flowLibrary.ts`): every flow has its own draft and undo history; `/v1/studio/drafts` and `?draft=<id>`; MCP `list_flows`, `create_flow`, `open_flow`, `archive_flow` and `draftId`; single-draft workspaces upgrade in place.

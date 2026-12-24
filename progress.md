@@ -1461,3 +1461,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Found by** the Android test: the live flow had white text on white in light mode, and nothing said so before publishing.
 - **Studio:** the Publish window lists text whose color is too close to what's behind it (contrast under 2), in light and dark mode. Picking one opens that element in that mode. It warns and doesn't block. Text on photos isn't checked.
+
+### Iteration 113: who published a flow
+
+- **API:** each published version now remembers who published it: a person, an API key, or an MCP client. `GET /v1/studio/placements` returns it as `publishers`, next to the flows and never inside them, because apps download those. An MCP client picks its own name, so it's only shown as MCP. No migration.
+- **Studio:** the Publish window says who published the live version. Versions from before this say nothing.
+- **Tests:** three account and workspace deletion tests failed now and then, because two workspaces made in the same millisecond have no fixed order. They no longer depend on it.
+- **Released:** the templates list (#142), the text warning (#144) and the Android system bars (#143, on npm with the next release).
