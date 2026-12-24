@@ -85,6 +85,20 @@ jobs:
       - run: xcodebuild build -project KopeesDemo.xcodeproj -scheme KopeesDemo -destination 'generic/platform=iOS Simulator' -quiet
         working-directory: examples/ios-demo
 
+  android-sdk:
+    name: Native Android SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      # Its generated file is checked by the iOS job. The demo is a release build, so shrinking is checked too.
+      - run: ./gradlew testDebugUnitTest lintRelease :demo:assembleRelease
+        working-directory: packages/android
+
   expo-demo:
     name: Expo demo typecheck
     runs-on: ubuntu-latest
