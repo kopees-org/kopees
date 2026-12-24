@@ -163,7 +163,7 @@ class MediaView extends StatelessWidget {
 
     switch (media.text('kind')) {
       case 'emoji':
-        return FlowText(media.text('value') ?? '', 48, flow.theme.textPrimary, line: emojiLine(48));
+        return FlowText(media.text('value') ?? '', 48, flow.theme.textPrimary);
       case 'icon3d':
         return _Icon3D(media.text('name') ?? '', media.number('size') ?? 88);
       case 'illustration':

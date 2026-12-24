@@ -1531,5 +1531,6 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Checked:** 33 tests, which also draw every template screen on small and turned phones and with large text, and all 99 template screens next to the React Native app in the iPhone simulator, most of them before the last fixes to line heights and the top bar. Nine screens were compared again after those.
 - **Found that way:** Flutter leaves out Apple's letter spacing and places lines that are lower than the letters differently, so headings were too wide or too low. Both are measured and corrected.
 - **Different from React Native:** the heaviest monospaced letters are slightly thinner on iPhone.
-- **Left:** building and comparing it on Android, trying it by hand on a phone, VoiceOver and TalkBack, and publishing it on pub.dev.
+- **Android emulator:** all 99 template screens next to the React Native app. That fixed the rounded font's weight and the height of lines; five screens were compared again after the last of it. By hand: typing, going back, the ruler, turning the phone, dark colors, large text, no animations, and a flow from a local API with every screen counted once and the saved flow shown when the API is gone.
+- **Left:** trying it on a real phone, by hand on iPhone, VoiceOver and TalkBack, and publishing it on pub.dev.
 - **Released:** the native Android SDK (#152) and Studio's Swift and Kotlin setup pages (#153).

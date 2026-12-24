@@ -168,11 +168,8 @@ double _spacingOf(String letters, double size) {
   return (family: family, tracking: letters == null ? 0 : _spacingOf(letters, size));
 }
 
-/// The height of a line of 1 point, when a flow doesn't say.
-double _ownLine(String? font) => Platform.isIOS ? (font == 'condensed' ? 1.366 : 1.1934) : (font == 'serif' ? 1.362 : 1.172);
-
-/// Android makes a line with an emoji higher, which Flutter doesn't.
-double? emojiLine(double size) => Platform.isAndroid ? size * 1.36 : null;
+/// The height of a line of 1 point, when a flow doesn't say. On Android with the room apps there usually leave around letters.
+double _ownLine(String? font) => Platform.isIOS ? (font == 'condensed' ? 1.366 : 1.1934) : (font == 'serif' ? 1.362 : 1.327);
 
 /// [grow] is how much bigger the phone's settings make text. Flutter leaves the space between letters as it is.
 TextStyle flowStyle(

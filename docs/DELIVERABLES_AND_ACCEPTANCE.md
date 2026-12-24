@@ -245,6 +245,6 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [ ] Android: published on Maven Central (owner: maintainer decides when).
 - [x] Flutter: flow format, engine and client in Dart, with the same answers as the TypeScript engine on every generated case.
 - [x] Flutter: every element drawn with Flutter's own widgets, compared with the React Native app on all 99 template screens on iPhone.
-- [ ] Flutter: compared with the React Native app on Android.
+- [x] Flutter: compared with the React Native app on all 99 template screens on Android, and tried by hand in the emulator.
 - [ ] Flutter: the demo app on a real phone, and a pass with VoiceOver and TalkBack (owner: maintainer).
 - [ ] Flutter: published on pub.dev (owner: maintainer decides when).
