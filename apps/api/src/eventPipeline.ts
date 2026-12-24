@@ -13,6 +13,8 @@ export interface QueuedBatch {
   batchId: string;
   workspaceId: string;
   platform: FunnelPlatform;
+  /** The app's own version. Missing when it isn't sent, and in batches from before it was kept. */
+  appVersion?: string;
   /** Server time when the request arrived, so a late delivery still counts on the right day. */
   receivedAt: number;
   events: AnalyticsEvent[];
@@ -76,13 +78,13 @@ export function workspaceOfKey(key: string): string {
 }
 
 function toLines(batch: QueuedBatch, campaigns?: CountedEvent[]): string {
-  const { batchId, platform, receivedAt } = batch;
+  const { batchId, platform, appVersion, receivedAt } = batch;
   return batch.events
     .map((event, i) => {
       const campaignId = campaigns?.[i];
       if (campaignId === false) return '';
       const line = campaigns ? { ...event, campaignId: campaignId ?? null } : event;
-      return `${JSON.stringify({ ...line, platform, receivedAt, batchId })}\n`;
+      return `${JSON.stringify({ ...line, platform, appVersion, receivedAt, batchId })}\n`;
     })
     .join('');
 }
@@ -173,8 +175,9 @@ export const RECOUNT_DAYS = 7;
 function parseFailedBatch(key: string, body: string): QueuedBatch {
   const workspaceId = decodeURIComponent(key.split('/')[1]!);
   const lines = body.trim().split('\n').map((line) => JSON.parse(line) as AnalyticsEvent & Omit<QueuedBatch, 'events' | 'workspaceId'>);
-  const { batchId, platform, receivedAt } = lines[0]!;
-  return { batchId, workspaceId, platform, receivedAt, events: lines.map(({ batchId: _b, platform: _p, receivedAt: _r, ...event }) => event) };
+  const { batchId, platform, appVersion, receivedAt } = lines[0]!;
+  const events = lines.map(({ batchId: _b, platform: _p, appVersion: _v, receivedAt: _r, ...event }) => event);
+  return { batchId, workspaceId, platform, ...(appVersion ? { appVersion } : {}), receivedAt, events };
 }
 
 /**

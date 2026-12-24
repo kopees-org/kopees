@@ -4,6 +4,7 @@ import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
+import { MAX_DAILY_VERSIONS } from './funnel.js';
 import { InMemoryFlowRepository, type FlowRepository } from './store.js';
 
 const { placement, variantId } = DEMO_FLOW;
@@ -180,6 +181,77 @@ describe.each<[string, () => Promise<FlowRepository>]>([
       `2026-03-01 screen_viewed ${second} ios 1`,
     ].sort());
   });
+});
+
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('daily counts by app version (%s)', (_name, create) => {
+  const at = (day: string) => Date.parse(`${day}T10:00:00Z`);
+  const byVersion = async (repo: FlowRepository, day: string) =>
+    (await repo.getDaily(placement, day, day)).filter((d) => d.event === 'flow_started').map((d) => `${d.appVersion ?? 'none'} ${d.users}`).sort();
+
+  it('count each person once, under the version they had', async () => {
+    const repo = await create();
+    const screenId = DEMO_FLOW.entryScreenId;
+    await repo.recordEvents([event('a', 'flow_started'), event('b', 'flow_started')], 'ios', at('2026-03-01'), '1.0.0');
+    await repo.recordEvents([event('a', 'flow_started'), event('c', 'flow_started'), event('c', 'screen_viewed', { screenId, properties: { first: true, readyMs: 120 } })], 'ios', at('2026-03-01'), '1.1.0');
+    await repo.recordEvents([event('d', 'flow_started')], 'ios', at('2026-03-01'));
+    expect(await byVersion(repo, '2026-03-01')).toEqual(['1.0.0 2', '1.1.0 1', 'none 1']);
+    expect((await repo.getDaily(placement, '2026-03-01', '2026-03-01')).find((d) => d.event === 'loaded_in')?.appVersion).toBe('1.1.0');
+    expect((await repo.getFunnel(placement))[0]!.starts).toBe(4);
+  });
+
+  it('stop at a limit of versions a day, and nobody gets lost', async () => {
+    const repo = await create();
+    for (let i = 0; i < MAX_DAILY_VERSIONS + 5; i++) await repo.recordEvents([event(`u${i}`, 'flow_started')], 'ios', at('2026-03-01'), `1.${i}`);
+    await repo.recordEvents([event('late', 'flow_started')], 'ios', at('2026-03-01'), '1.0');
+    const rows = await byVersion(repo, '2026-03-01');
+    expect(rows).toHaveLength(MAX_DAILY_VERSIONS + 1);
+    expect(rows).toContain('1.0 2');
+    expect(rows).toContain('none 5');
+    // The next day starts over.
+    await repo.recordEvents([event('next', 'flow_started')], 'ios', at('2026-03-02'), '9.9');
+    expect(await byVersion(repo, '2026-03-02')).toEqual(['9.9 1']);
+  });
+});
+
+it('app versions survive a restart, next to days counted before them', async () => {
+  const first = new InMemoryFlowRepository();
+  await first.recordEvents([event('a', 'flow_started')], 'ios', Date.parse('2026-03-01'));
+  const again = new InMemoryFlowRepository(JSON.parse(JSON.stringify(first.exportState())));
+  for (const [i, user] of ['b', 'c'].entries()) await again.recordEvents([event(user, 'flow_started')], 'ios', Date.parse('2026-03-01'), i ? '1.0' : undefined);
+  const daily = new InMemoryFlowRepository(JSON.parse(JSON.stringify(again.exportState()))).getDaily(placement, '2026-03-01', '2026-03-01');
+  expect((await daily).map((d) => [d.appVersion, d.users])).toEqual([[undefined, 2], ['1.0', 1]]);
+});
+
+it('migration 0016 keeps the days counted before app versions', async () => {
+  const db = await openMigratedNodeSqlite(':memory:');
+  const repo = await SqlFlowRepository.open(db, 'default', { seedDemo: true });
+  const read = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8');
+  await db.exec('DROP TABLE funnel_daily');
+  const before = read('0010_funnel_daily.sql');
+  await db.exec(before.slice(before.indexOf('CREATE TABLE'), before.indexOf(';') + 1));
+  await db
+    .prepare("INSERT INTO funnel_daily (workspace_id, placement, day, variant_id, event, platform, users) VALUES ('default', ?, '2026-03-01', ?, 'flow_started', 'ios', 7)")
+    .bind(placement, variantId)
+    .run();
+  await db.exec(read('0016_daily_app_version.sql'));
+  expect(await rows(repo)).toEqual(['2026-03-01 flow_started ios 7']);
+  expect((await repo.getDaily(placement, '2026-03-01', '2026-03-01'))[0]).not.toHaveProperty('appVersion');
+});
+
+it('POST /v1/events counts the app version from the SDK’s header', async () => {
+  const repo = new InMemoryFlowRepository();
+  const app = createApiApp({ repo, studioApiKey: 'k' });
+  await app.request('/v1/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': 'k', 'X-Kopees-App-Version': '2.3.1' },
+    body: JSON.stringify({ events: [event('a', 'flow_started')] }),
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const res = await app.request(`/v1/studio/analytics/${placement}/daily?from=${today}&to=${today}`, { headers: { 'X-API-Key': 'k' } });
+  expect(((await res.json()) as { daily: Array<{ appVersion?: string }> }).daily[0]!.appVersion).toBe('2.3.1');
 });
 
 describe('daily counts from before they existed', () => {

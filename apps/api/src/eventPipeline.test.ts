@@ -43,7 +43,7 @@ function setup() {
     starts: async () => (await repo.getFunnel(DEMO_FLOW.placement))[0]?.starts,
     lines: () => [...files.values()].flatMap((f) => f.trim().split('\n')).map((l) => JSON.parse(l) as Record<string, unknown>),
     steps: {
-      count: async (b: QueuedBatch) => (await repo.recordEvents(b.events, b.platform, b.receivedAt)).map((e) => e.campaignId ?? null),
+      count: async (b: QueuedBatch) => (await repo.recordEvents(b.events, b.platform, b.receivedAt, b.appVersion)).map((e) => e.campaignId ?? null),
       archive: async (key: string, body: string) => void files.set(key, body),
     },
   };
@@ -159,7 +159,7 @@ describe('recountFailedBatches', () => {
 
   it('counts a kept batch once it works, on the day it arrived, and archives it', async () => {
     const { repo, steps, files, lines, starts } = setup();
-    const batch = batchOf('1', ['a', 'b']);
+    const batch = { ...batchOf('1', ['a', 'b']), appVersion: '2.3.1' };
     await keepFailedBatches([message(batch)], steps.archive);
     const seen: QueuedBatch[] = [];
     const count = async (b: QueuedBatch) => {
@@ -171,7 +171,7 @@ describe('recountFailedBatches', () => {
     expect(await starts()).toBe(2);
     expect((await repo.getDaily(DEMO_FLOW.placement, '2026-12-22', '2026-12-22'))[0]?.users).toBe(2);
     expect([...files.keys()]).toEqual([`events/default/2026-12-22/${RECEIVED}-1.ndjson`]);
-    expect(lines()[0]).toMatchObject({ userId: 'a', campaignId: null });
+    expect(lines()[0]).toMatchObject({ userId: 'a', campaignId: null, appVersion: '2.3.1' });
   });
 
   it("deletes an erased workspace's batch without archiving it", async () => {

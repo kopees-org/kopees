@@ -9,6 +9,8 @@ export interface DailyRow {
   /** For `skipped` and `went_back`, the screen people left. For `answered`, a quiz's answer key, and for `chose`, that and the option (`goal:sleep`). For `completed_in`, a range of seconds such as `30-45`, or `1800-`, and for `loaded_in`, of milliseconds. */
   screenId: string;
   platform: 'ios' | 'android' | 'other';
+  /** The version of the app people had. Missing when the app didn't send it. */
+  appVersion?: string;
   users: number;
 }
 
@@ -44,7 +46,7 @@ export const unitOf = (metric: ChartId): Unit =>
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
 export type Range = keyof typeof RANGES;
-export type Breakdown = 'none' | 'flow' | 'platform';
+export type Breakdown = 'none' | 'flow' | 'platform' | 'version';
 
 export interface Bucket {
   from: string;
@@ -115,9 +117,14 @@ export function measure(rows: DailyRow[], metric: Metric): number | null {
 const within = (rows: DailyRow[], { from, to }: Bucket) => rows.filter((r) => r.day >= from && r.day <= to);
 export const onPlatform = (rows: DailyRow[], platform: PlatformFilter) => (platform === 'all' ? rows : rows.filter((r) => r.platform === platform));
 
+/** The app versions in some rows, newest first: 2.10 comes before 2.9. */
+export function versionsIn(rows: DailyRow[]): string[] {
+  return [...new Set(rows.flatMap((r) => r.appVersion ?? []))].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+}
+
 const MAX_SERIES = 4;
 
-/** The lines of a chart. With more than four flows, the ones with the most starts get a line and the rest share one. */
+/** The lines of a chart. With more than four flows, the ones with the most starts get a line and the rest share one. The four newest app versions do. */
 export function toSeries(
   rows: DailyRow[],
   metric: Metric,
@@ -140,6 +147,17 @@ export function toSeries(
       line('ios', 'iOS', 1, of('ios')),
       line('android', 'Android', 2, of('android')),
       ...(of('other').length > 0 ? [line('other', 'Unknown', 0, of('other'))] : []),
+    ];
+  }
+  if (breakdown === 'version') {
+    const newest = versionsIn(shown).slice(0, MAX_SERIES);
+    // One grey line: two would look the same.
+    const rest = shown.filter((r) => !r.appVersion || !newest.includes(r.appVersion));
+    const known = rest.filter((r) => r.appVersion).length;
+    const label = known === 0 ? 'Unknown' : known === rest.length ? 'Older versions' : 'Older or unknown';
+    return [
+      ...newest.map((v, i) => line(v, v, i + 1, shown.filter((r) => r.appVersion === v))),
+      ...(rest.length > 0 ? [line('rest', label, 0, rest)] : []),
     ];
   }
   const startsOf = (id: string) => sum(shown.filter((r) => r.variantId === id), 'flow_started');

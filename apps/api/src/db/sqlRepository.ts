@@ -19,7 +19,7 @@ import {
 } from '../store.js';
 import type { CampaignName, FlowLink } from '../campaigns.js';
 import type { FlowTest } from '../flowTests.js';
-import { attributeEvents, buildFunnel, type CampaignCount, countedAs, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from '../funnel.js';
+import { MAX_DAILY_VERSIONS, attributeEvents, buildFunnel, type CampaignCount, countedAs, dayOf, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from '../funnel.js';
 import type { SqlDatabase, SqlStatement } from './sql.js';
 
 /** Raw analytics events older than this are pruned when new events arrive. */
@@ -178,7 +178,7 @@ export class SqlFlowRepository implements FlowRepository {
     return withCampaigns(existing, campaigns);
   }
 
-  async recordEvents(received: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now()): Promise<AnalyticsEvent[]> {
+  async recordEvents(received: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now(), appVersion?: string): Promise<AnalyticsEvent[]> {
     if (received.length === 0) return [];
     const names = [...new Set(received.map((e) => e.placement))];
     const configs = (await Promise.all(names.map((name) => this.getPlacement(name)))).flatMap((c) => c ?? []);
@@ -197,13 +197,13 @@ export class SqlFlowRepository implements FlowRepository {
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, 1 ${isNew}`,
     );
     const countDay = this.db.prepare(
-      `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew}`,
+      `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, app_version, users)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, ?9, 1 ${isNew}`,
     );
     // A time counts when the person first reaches its step: the end, or the first screen.
     const countTime = this.db.prepare(
-      `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, users)
-       SELECT ?1, ?2, ?3, ?8, ?4, ?5, ?7, 1
+      `INSERT INTO funnel_daily (workspace_id, placement, variant_id, event, screen_id, platform, day, app_version, users)
+       SELECT ?1, ?2, ?3, ?8, ?4, ?5, ?7, ?11, 1
         WHERE NOT EXISTS (
           SELECT 1 FROM events
            WHERE workspace_id = ?1 AND placement = ?2 AND variant_id = ?3 AND event = ?9 AND (?10 = '' OR screen_id = ?10) AND user_id = ?6)
@@ -214,6 +214,7 @@ export class SqlFlowRepository implements FlowRepository {
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?8, 1 ${isNew.replace('user_id = ?7', 'user_id = ?7 AND campaign_id = ?8')}`,
     );
     const today = dayOf(receivedAt);
+    const versionOn = await this.versionsFor(names, today, appVersion);
     const insert = this.db.prepare(
       'INSERT INTO events (workspace_id, placement, variant_id, event, screen_id, user_id, occurred_at, campaign_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     );
@@ -232,10 +233,10 @@ export class SqlFlowRepository implements FlowRepository {
     await this.db.batch([
       ...[...hits.values()].flatMap((h) => {
         const values = [this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId];
-        return [count.bind(...values), countDay.bind(...values, today)];
+        return [count.bind(...values), countDay.bind(...values, today, versionOn(h.placement))];
       }),
       ...[...firsts.values()].flatMap(({ timed, ...h }) =>
-        timed ? [countTime.bind(this.workspaceId, h.placement, h.variantId, timed.range, platform, h.userId, today, timed.event, h.event, h.screenId)] : [],
+        timed ? [countTime.bind(this.workspaceId, h.placement, h.variantId, timed.range, platform, h.userId, today, timed.event, h.event, h.screenId, versionOn(h.placement))] : [],
       ),
       ...[...campaignHits.values()].map((h) =>
         countCampaign.bind(this.workspaceId, h.placement, h.variantId, h.event, h.screenId, platform, h.userId, h.campaignId),
@@ -251,6 +252,20 @@ export class SqlFlowRepository implements FlowRepository {
       this.db.prepare('DELETE FROM events WHERE occurred_at < ?').bind(Date.now() - retentionMs),
     ]);
     return batch;
+  }
+
+  /** The version to count on each placement: empty once a day has MAX_DAILY_VERSIONS others. */
+  private async versionsFor(placements: string[], day: string, appVersion?: string): Promise<(placement: string) => string> {
+    if (!appVersion) return () => '';
+    const full = new Set<string>();
+    for (const placement of placements) {
+      const { results } = await this.db
+        .prepare("SELECT DISTINCT app_version AS version FROM funnel_daily WHERE workspace_id = ? AND placement = ? AND day = ? AND app_version <> ''")
+        .bind(this.workspaceId, placement, day)
+        .all<{ version: string }>();
+      if (results.length >= MAX_DAILY_VERSIONS && !results.some((r) => r.version === appVersion)) full.add(placement);
+    }
+    return (placement) => (full.has(placement) ? '' : appVersion);
   }
 
   async deleteRawEvents(): Promise<void> {
@@ -303,12 +318,12 @@ export class SqlFlowRepository implements FlowRepository {
   async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT placement, day, variant_id AS variantId, event, screen_id AS screenId, platform, users
+        `SELECT placement, day, variant_id AS variantId, event, screen_id AS screenId, platform, app_version AS appVersion, users
            FROM funnel_daily WHERE workspace_id = ? AND placement = ? AND day BETWEEN ? AND ?`,
       )
       .bind(this.workspaceId, placement, from, to)
       .all<DailyCount>();
-    return results;
+    return results.map(({ appVersion, ...count }) => (appVersion ? { ...count, appVersion } : count));
   }
 
   async listPublishers(): Promise<PublishedBy[]> {

@@ -9,7 +9,7 @@ import {
 } from '@kopees/core';
 import type { CampaignName, FlowLink } from './campaigns.js';
 import type { FlowTest } from './flowTests.js';
-import { attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from './funnel.js';
+import { MAX_DAILY_VERSIONS, attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from './funnel.js';
 import { MemoryPeopleLedger, type PeopleLedger } from './peopleLedger.js';
 import {
   applyHeartbeat,
@@ -93,7 +93,7 @@ export interface FlowRepository extends SdkInstallStore {
    * on the day of `receivedAt` (now, unless they waited in a queue). Returns the events with
    * the campaign each one was credited to.
    */
-  recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform, receivedAt?: number): Promise<AnalyticsEvent[]>;
+  recordEvents(events: AnalyticsEvent[], platform?: FunnelPlatform, receivedAt?: number, appVersion?: string): Promise<AnalyticsEvent[]>;
   /**
    * Deletes everything stored about single people: raw events and who reached which step. The
    * totals stay, as they name nobody. Someone who comes back afterwards counts again.
@@ -203,7 +203,8 @@ function changeKey(c: PlacementChange): string {
 }
 
 export function dailyKey(c: Omit<DailyCount, 'users'>): string {
-  return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform]);
+  // Rows from before versions were counted keep their key.
+  return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform, ...(c.appVersion ? [c.appVersion] : [])]);
 }
 
 /**
@@ -219,6 +220,8 @@ export class InMemoryFlowRepository implements FlowRepository {
   private links = new Map<string, FlowLink>();
   private counts = new Map<string, FunnelCount>();
   private daily = new Map<string, DailyCount>();
+  /** The app versions counted on one day, by placement. */
+  private versions: { day: string; seen: Map<string, Set<string>> } = { day: '', seen: new Map() };
   private campaignCounts = new Map<string, CampaignCount>();
   private changes = new Map<string, PlacementChange>();
   private readonly people: PeopleLedger;
@@ -357,7 +360,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     return [...this.changes.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
   }
 
-  async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now()): Promise<AnalyticsEvent[]> {
+  async recordEvents(batch: AnalyticsEvent[], platform: FunnelPlatform = 'other', receivedAt = Date.now(), appVersion?: string): Promise<AnalyticsEvent[]> {
     const events = await attributeEvents(
       batch,
       this.configsOf(batch),
@@ -366,7 +369,7 @@ export class InMemoryFlowRepository implements FlowRepository {
     );
     const day = dayOf(receivedAt);
     this.save(() => {
-      this.onCounts(this.count(events, platform, () => day));
+      this.onCounts(this.count(events, platform, () => day, appVersion));
       this.onEvents(events);
     });
     if (!this.keepEvents) return events;
@@ -457,11 +460,29 @@ export class InMemoryFlowRepository implements FlowRepository {
     return [...this.daily.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
   }
 
+  /** Whether a version still gets its own count that day (see MAX_DAILY_VERSIONS). */
+  private takesVersion(placement: string, day: string, appVersion: string): boolean {
+    if (this.versions.day !== day) {
+      this.versions = { day, seen: new Map() };
+      for (const c of this.daily.values()) if (c.day === day && c.appVersion) this.versionsOn(c.placement).add(c.appVersion);
+    }
+    const seen = this.versionsOn(placement);
+    if (seen.size < MAX_DAILY_VERSIONS) seen.add(appVersion);
+    return seen.has(appVersion);
+  }
+
+  private versionsOn(placement: string): Set<string> {
+    const seen = this.versions.seen.get(placement) ?? new Set();
+    this.versions.seen.set(placement, seen);
+    return seen;
+  }
+
   /** Counts each person once per step. Returns the counts that changed. */
   private count(
     batch: AnalyticsEvent[],
     platform: FunnelPlatform,
     dayFor: (event: { timestamp: number }) => string,
+    appVersion?: string,
   ): ChangedCounts {
     const changedCampaigns = new Map<string, CampaignCount>();
     const changed = new Map<string, FunnelCount>();
@@ -488,7 +509,8 @@ export class InMemoryFlowRepository implements FlowRepository {
       const next = { ...step, platform, users: (this.counts.get(key)?.users ?? 0) + 1 };
       this.counts.set(key, next);
       changed.set(key, next);
-      const dated = { ...step, platform, day: dayFor({ timestamp }) };
+      const day = dayFor({ timestamp });
+      const dated = { ...step, platform, day, ...(appVersion && this.takesVersion(placement, day, appVersion) ? { appVersion } : {}) };
       addDaily(dated);
       if (timed) addDaily({ ...dated, event: timed.event, screenId: timed.range });
     }

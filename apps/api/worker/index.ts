@@ -653,11 +653,11 @@ export class KopeesHub extends DurableObject<Env> {
   }
 
   /** RPC from the queue consumer: counts a batch. See `PipelineSteps.count` for what it returns. */
-  async countEvents({ workspaceId, events, platform, receivedAt }: QueuedBatch): Promise<CountedEvent[] | null> {
+  async countEvents({ workspaceId, events, platform, appVersion, receivedAt }: QueuedBatch): Promise<CountedEvent[] | null> {
     if (this.erased) return null;
     if (!this.ensureWorkspace(workspaceId)) throw new Error('This object belongs to another workspace');
     const deleted = events.map((e) => this.peopleToDelete!.covers(e.userId, receivedAt));
-    const recorded = await this.repo!.recordEvents(events.filter((_, i) => !deleted[i]), platform, receivedAt);
+    const recorded = await this.repo!.recordEvents(events.filter((_, i) => !deleted[i]), platform, receivedAt, appVersion);
     let next = 0;
     return deleted.map((gone) => !gone && (recorded[next++]?.campaignId ?? null));
   }
