@@ -1535,6 +1535,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Left:** trying it on a real phone, by hand on iPhone, VoiceOver and TalkBack, and publishing it on pub.dev.
 - **Released:** the native Android SDK (#152) and Studio's Swift and Kotlin setup pages (#153).
 
+### Iteration 121: the iOS SDK is published
+
+- **[`kopees-org/kopees-ios`](https://github.com/kopees-org/kopees-ios) 0.1.0:** apps add it by its address in Xcode. It's a copy of `packages/ios`, because the Swift Package Manager needs `Package.swift` at the top of a repository.
+- **`scripts/release-ios.sh`:** copies the committed package, runs its tests in the copy and tags the version. It stops if that version is already out, and only shows what would happen without `--push`.
+- **Studio and the README:** the iOS steps give the address instead of a copy of this repository.
+- **Checked:** the 19 tests in the copy, no secrets in it, and a separate Swift package that gets it from the public address and builds for iPhone.
+- **Released:** the Flutter SDK (#154) and Studio with its setup steps.
+
 ### Iteration 122: the Android SDK is ready for Maven Central
 
 - **`./gradlew centralBundle`:** makes the zip Maven Central takes: the library, its sources, its details and, with a key, signatures. It uses Gradle's own tools, so there is no new plugin.

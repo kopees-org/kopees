@@ -72,8 +72,8 @@ function ios(target: Target): SdkSetup {
   ];
   return {
     install: {
-      code: CLONE,
-      note: "The package isn't published on its own yet. In Xcode, choose File → Add Package Dependencies → Add Local, and pick kopees/packages/ios. It needs iOS 16 or later.",
+      code: 'https://github.com/kopees-org/kopees-ios',
+      note: 'In Xcode, choose File → Add Package Dependencies and paste this address. It needs iOS 16 or later and has no other dependencies.',
     },
     offline: { code: offlineCommand(target), note: 'Add onboarding.json to your app target. People see it on a first launch without a network.' },
     render: {
