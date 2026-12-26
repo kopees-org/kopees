@@ -34,7 +34,7 @@ What's next, in order:
 2. **Phase 6:** the steps that wait on the maintainer (below).
 3. **Analytics follow-ups:** notification opt-in is live (#133), and so are publishes and campaign changes marked on the charts (#134). Time to complete is live too (#135, with `@kopees/react-native` 0.8.0). Skips and back taps per screen are live (#137). The fallback rate (how often apps show a saved or bundled flow) is live (#139). Both need SDK 0.9.0, which is on npm (#138). Quiz answers are live (#140), and so is loading time (#141). Both work with SDK versions already in use. The filter by app version is live (#150). Left for later: the Ask bar.
 
-4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). Next: publishing all three, when the maintainer decides.
+4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). iOS 0.1.0 is published ([`kopees-ios`](https://github.com/kopees-org/kopees-ios), released with `scripts/release-ios.sh`). Next: Flutter on pub.dev and Android on Maven Central, each with the maintainer's OK.
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
@@ -57,7 +57,7 @@ Working notes for a new session:
 | 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
 | 5b | Analytics storage at scale | ✅ Done and deployed (#110 to #114, [ADR 0001](adr/0001-analytics-store.md)) |
 | 6 | Launch hardening and checklist | Planned |
-| **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **🟡 Both built. Left: publishing them, for the Swift Package Manager (`kopees-org/kopees-ios`) and on Maven Central** |
+| **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **🟡 Built, with Flutter too. iOS is published. Left: Maven Central and pub.dev** |
 | — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
 
 ### Open items waiting on the maintainer

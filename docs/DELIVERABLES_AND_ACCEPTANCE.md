@@ -237,7 +237,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] iOS: every element drawn in SwiftUI, compared with the React Native app on all 99 template screens.
 - [x] iOS: a demo app, running on a real iPhone (iPhone 16, 2026-12-24).
 - [ ] iOS: a pass with VoiceOver on a real iPhone (owner: maintainer).
-- [ ] iOS: published for the Swift Package Manager (owner: maintainer decides when).
+- [x] iOS: published for the Swift Package Manager (0.1.0, 2026-12-26).
 - [x] Android: flow format, engine and client in Kotlin, with the same answers as the TypeScript engine on every generated case.
 - [x] Android: every element drawn in Jetpack Compose, compared with the React Native app on all 99 template screens.
 - [x] Studio's Connect app page and workspace setup cover Swift, Kotlin and Flutter.
