@@ -26,7 +26,7 @@ A second and third SDK can drift from the first: a rule that means something els
 - **The same answers.** The same command writes test cases with the TypeScript engine's results: thousands of altered flows that must be accepted or refused alike, light and dark themes, paths through flows, filled-in copy, conditions and number pickers. The native tests must match all of them.
 - **The same promises as the React Native SDK:** a time limit, a saved flow, the flow in the app, no crash, and no typed text in analytics.
 
-**Where the code lives:** in this repository, `packages/ios` and `packages/android`, because a change to the flow format has to reach every SDK in one pull request. The Swift Package Manager needs `Package.swift` at the top of a repository, so releases will be copied to `kopees-org/kopees-ios`, which nobody edits by hand. The Android library will go to Maven Central from here.
+**Where the code lives:** in this repository, `packages/ios` and `packages/android`, because a change to the flow format has to reach every SDK in one pull request. The Swift Package Manager needs `Package.swift` at the top of a repository, so `scripts/release-ios.sh` copies each release to [`kopees-org/kopees-ios`](https://github.com/kopees-org/kopees-ios), which nobody edits by hand. The Android library will go to Maven Central from here.
 
 **On Android:** the library supports Android 7 (API 24) and later. It keeps the person's place in a `ViewModel`, so turning the phone doesn't start onboarding over, and the system's back button goes to the screen before.
 
