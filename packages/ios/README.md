@@ -10,7 +10,19 @@ It needs iOS 16 or later.
 
 ## Install
 
-The package isn't published on its own yet. Until it is, add this folder to your Xcode project: **File → Add Package Dependencies → Add Local**, then pick `packages/ios`.
+In Xcode, choose **File → Add Package Dependencies** and paste:
+
+```
+https://github.com/kopees-org/kopees-ios
+```
+
+Or in a `Package.swift`:
+
+```swift
+.package(url: "https://github.com/kopees-org/kopees-ios", from: "0.1.0"),
+// and in your target:
+.product(name: "Kopees", package: "kopees-ios"),
+```
 
 ## Use
 
@@ -82,12 +94,14 @@ Each event has your `userId`, the screen and the time. Choices and numbers are s
 
 ## Work on the SDK
 
+The code lives in [`packages/ios`](https://github.com/kopees-org/kopees/tree/main/packages/ios) of the main repository. `kopees-ios` is a copy for the Swift Package Manager that each release replaces, so open issues and pull requests in [kopees-org/kopees](https://github.com/kopees-org/kopees).
+
 ```bash
 npm run build && npm run native-data   # from the repo root, after a change to the flow format or a drawing
 swift test                             # in packages/ios
 ```
 
-`Sources/Kopees/Generated` and the test fixtures are written by `npm run native-data` from the TypeScript packages, so the format, the drawings and the engine's expected answers have one source. Why it's built this way: [ADR 0002](../../docs/adr/0002-native-sdks.md). An app to try it with: [`examples/ios-demo`](../../examples/ios-demo).
+`Sources/Kopees/Generated` and the test fixtures are written by `npm run native-data` from the TypeScript packages, so the format, the drawings and the engine's expected answers have one source. Why it's built this way: [ADR 0002](https://github.com/kopees-org/kopees/blob/main/docs/adr/0002-native-sdks.md). An app to try it with: [`examples/ios-demo`](https://github.com/kopees-org/kopees/tree/main/examples/ios-demo).
 
 ## License
 
