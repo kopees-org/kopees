@@ -242,7 +242,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Android: every element drawn in Jetpack Compose, compared with the React Native app on all 99 template screens.
 - [x] Studio's Connect app page and workspace setup cover Swift, Kotlin and Flutter.
 - [ ] Android: the demo app on a real phone, and a pass with TalkBack (owner: maintainer).
-- [ ] Android: published on Maven Central (owner: maintainer decides when).
+- [x] Android: published on Maven Central (0.1.0, 2026-12-26).
 - [x] Flutter: flow format, engine and client in Dart, with the same answers as the TypeScript engine on every generated case.
 - [x] Flutter: every element drawn with Flutter's own widgets, compared with the React Native app on all 99 template screens on iPhone.
 - [x] Flutter: compared with the React Native app on all 99 template screens on Android, and tried by hand in the emulator.
