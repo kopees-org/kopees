@@ -1564,3 +1564,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio and the docs:** the Android steps give one line for `app/build.gradle.kts` instead of a copy of this repository.
 - **Checked:** a separate app that gets it from Maven Central builds a shrunk release with the code from Studio's Connect app page.
 - **Released:** Studio with the pub.dev step for Flutter (#162).
+
+### Iteration 125: the landing page and README cover every SDK
+
+- **Landing page:** the Developers section has a picker for React Native, iOS, Android and Flutter, with how to install each one, the component and a link to its guide. The text no longer speaks only of React Native. Without JavaScript it shows React Native.
+- **README:** the opening, the "Native" point and the setup step name all four and link to their guides.
+- **Checked:** a test compares the install steps with Studio's Connect app page. The page was tried in a browser at 1440 and 390 px: no sideways scrolling, no errors, and the section keeps its height when you switch.
+- **Left:** the MCP code tool still writes only React Native code.
