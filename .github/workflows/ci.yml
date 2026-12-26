@@ -98,6 +98,15 @@ jobs:
       # Its generated file is checked by the iOS job. The demo is a release build, so shrinking is checked too.
       - run: ./gradlew testDebugUnitTest lintRelease :demo:assembleRelease
         working-directory: packages/android
+      # The files for Maven Central, signed with a key that is thrown away.
+      - run: |
+          gpg --batch --quiet --passphrase test --quick-generate-key "CI <ci@example.com>" ed25519 sign never
+          SIGNING_KEY=$(gpg --batch --pinentry-mode loopback --passphrase test --armor --export-secret-keys) \
+            SIGNING_PASSWORD=test ./gradlew centralBundle
+          unzip -q build/kopees-android.zip -d build/check
+          find build/check -name '*.asc' -print0 | xargs -0 -n1 gpg --batch --verify
+          test "$(find build/check -name '*.asc' | wc -l)" -eq 5
+        working-directory: packages/android
 
   flutter-sdk:
     name: Flutter SDK

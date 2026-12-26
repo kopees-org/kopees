@@ -1,0 +1,54 @@
+# Sends packages/android to Maven Central. Started by hand, from main only.
+# It uploads and waits until the Central Portal has checked the files. Nothing is public
+# until a maintainer presses Publish at https://central.sonatype.com/publishing/deployments.
+# Setup: "Release" in packages/android/README.md.
+name: Release Android SDK
+
+on:
+  workflow_dispatch:
+
+concurrency: release-android
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: github.repository == 'kopees-org/kopees' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: maven-central
+    defaults:
+      run:
+        working-directory: packages/android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: ./gradlew testDebugUnitTest centralBundle
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      - name: Upload and wait for the check
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          token=$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | base64 -w0)
+          echo "::add-mask::$token"
+          api=https://central.sonatype.com/api/v1/publisher
+          id=$(curl -sS --fail-with-body -H "Authorization: Bearer $token" \
+            --form bundle=@build/kopees-android.zip "$api/upload?name=kopees-android&publishingType=USER_MANAGED")
+          for _ in $(seq 60); do
+            answer=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $token" "$api/status?id=$id")
+            state=$(jq -r .deploymentState <<<"$answer")
+            echo "$state"
+            case "$state" in
+              VALIDATED) echo "Ready: press Publish at https://central.sonatype.com/publishing/deployments" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              FAILED) jq .errors <<<"$answer"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Still being checked. See https://central.sonatype.com/publishing/deployments"
+          exit 1

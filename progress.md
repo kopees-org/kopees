@@ -1534,3 +1534,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Android emulator:** all 99 template screens next to the React Native app. That fixed the rounded font's weight and the height of lines; five screens were compared again after the last of it. By hand: typing, going back, the ruler, turning the phone, dark colors, large text, no animations, and a flow from a local API with every screen counted once and the saved flow shown when the API is gone.
 - **Left:** trying it on a real phone, by hand on iPhone, VoiceOver and TalkBack, and publishing it on pub.dev.
 - **Released:** the native Android SDK (#152) and Studio's Swift and Kotlin setup pages (#153).
+
+### Iteration 122: the Android SDK is ready for Maven Central
+
+- **`./gradlew centralBundle`:** makes the zip Maven Central takes: the library, its sources, its details and, with a key, signatures. It uses Gradle's own tools, so there is no new plugin.
+- **"Release Android SDK":** a workflow started by hand that tests, signs and uploads. A maintainer still has to press Publish.
+- **CI:** makes the same zip with a throwaway key and checks its signatures.
+- **Checked:** a separate app gets `com.kopees:kopees-android` from the finished files and builds a shrunk release. Adding the folder to an app's build still works too.
+- **Left:** the signing key and the Maven Central token, which only the maintainer can make, and the first release.

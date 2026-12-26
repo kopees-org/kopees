@@ -10,18 +10,10 @@ It needs Android 7 (API 24) or later.
 
 ## Install
 
-The library isn't published yet. Until it is, add this folder to your app's build:
-
 ```kotlin
-// settings.gradle.kts
-include(":kopees")
-project(":kopees").projectDir = file("path/to/kopees/packages/android")
-
-// app/build.gradle.kts
-dependencies { implementation(project(":kopees")) }
+// app/build.gradle.kts, with mavenCentral() in your repositories
+dependencies { implementation("com.kopees:kopees-android:0.1.0") }
 ```
-
-The versions of the Android and Kotlin plugins come from this folder's `build.gradle.kts`. If your app uses others, remove the versions there.
 
 ## Use
 
@@ -99,6 +91,29 @@ npm run build && npm run native-data   # from the repo root, after a change to t
 ```
 
 `GeneratedData.kt` and the test cases are written by `npm run native-data` from the TypeScript packages. The test cases are the ones in `packages/ios/Tests`, so both native SDKs must give the same answers. Why it's built this way: [ADR 0002](../../docs/adr/0002-native-sdks.md). An app to try it with: [`examples/android-demo`](../../examples/android-demo).
+
+### Release
+
+For maintainers. Raise `SDK_VERSION` in `KopeesClient.kt` and the version under Install, merge, then run **Release Android SDK** under Actions on GitHub. It tests, signs and uploads the library. When it's done, press **Publish** at [central.sonatype.com](https://central.sonatype.com/publishing/deployments). A published version can't be changed or removed.
+
+Setting it up, once:
+
+1. On GitHub, add an environment named `maven-central` that only `main` can use and that waits for a maintainer's approval.
+2. Make a signing key and send its public half to a key server. Keep a copy of the key and its passphrase in a password manager.
+
+   ```bash
+   gpg --quick-generate-key "Team Kopees <team@kopees.com>" rsa4096 sign never
+   gpg --keyserver keyserver.ubuntu.com --send-keys "$(gpg --list-keys --with-colons team@kopees.com | awk -F: '/^fpr/ { print $10; exit }')"
+   ```
+
+3. Make a user token on [central.sonatype.com](https://central.sonatype.com/usertoken), then store everything with the [GitHub CLI](https://cli.github.com). Each of the last three commands asks for the value and doesn't show it.
+
+   ```bash
+   gpg --armor --export-secret-keys team@kopees.com | gh secret set SIGNING_KEY --env maven-central
+   gh secret set SIGNING_PASSWORD --env maven-central
+   gh secret set MAVEN_CENTRAL_USERNAME --env maven-central
+   gh secret set MAVEN_CENTRAL_PASSWORD --env maven-central
+   ```
 
 ## License
 
