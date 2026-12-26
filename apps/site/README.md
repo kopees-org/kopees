@@ -8,7 +8,7 @@ npm run dev --workspace=@kopees/site   # http://localhost:5174
 
 - `index.html` holds all the text. `src/main.ts` adds the template picker and the split slider.
 - `play.html` is one playable phone, drawn by Studio's own `PhonePreview`. The page opens it in a frame when someone taps **Tap through it**, so visitors who don't never download it.
-- `privacy.html` and `terms.html` are drafts. Facts to fill in are marked with `<mark>`, and `npm run deploy:site` refuses to run while any are left.
+- `privacy.html` and `terms.html` are drafts. Facts to fill in are marked with `<mark>`. While any are left, the build leaves out these pages and the links to them, and `npm run deploy:site` checks that.
 - `src/sdks.ts` holds the install steps and example code for each SDK in the Developers section. A test compares the install steps with Studio's.
 - `src/apps.ts` lists the template apps with their stage colors and pictures.
 - The pictures in `public/screens` come from the real templates. After changing a template, take them again with `scripts/capture.mjs` (instructions inside).
