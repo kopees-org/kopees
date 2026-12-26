@@ -38,7 +38,7 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Data residency: choose where a workspace's data lives (EU or US, or Asia-Pacific as a preference)
 - [ ] Analytics storage for large event volumes
 - [ ] Richer campaigns: audiences by app version, country and custom attributes; more goals
-- [ ] Native SDKs: Swift (iOS, [published](https://github.com/kopees-org/kopees-ios)), Kotlin (Android, built in `packages/android`), Flutter ([published](https://pub.dev/packages/kopees)) 🙋
+- [x] Native SDKs: Swift (iOS, [published](https://github.com/kopees-org/kopees-ios)), Kotlin (Android, [published](https://central.sonatype.com/artifact/com.kopees/kopees-android)), Flutter ([published](https://pub.dev/packages/kopees))
 - [ ] Web SDK
 - [ ] Localization of flow copy
 - [ ] Plugin points for custom blocks published as npm packages

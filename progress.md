@@ -1557,3 +1557,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio and the docs:** the Flutter steps say `flutter pub add kopees` instead of getting the package from GitHub.
 - **Checked:** a new app that installs it from pub.dev compiles with the code from Studio's Connect app page.
 - **Released:** the iOS SDK (#159), and Studio with its new steps.
+
+### Iteration 124: the Android SDK is published
+
+- **[`com.kopees:kopees-android`](https://central.sonatype.com/artifact/com.kopees/kopees-android) 0.1.0 on Maven Central:** built, signed and uploaded by the "Release Android SDK" workflow, published by the maintainer.
+- **Studio and the docs:** the Android steps give one line for `app/build.gradle.kts` instead of a copy of this repository.
+- **Checked:** a separate app that gets it from Maven Central builds a shrunk release with the code from Studio's Connect app page.
+- **Released:** Studio with the pub.dev step for Flutter (#162).

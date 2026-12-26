@@ -3,8 +3,8 @@ export const SDKS = ['react-native', 'ios', 'android', 'flutter'] as const;
 export type Sdk = (typeof SDKS)[number];
 
 export interface SdkSetup {
-  /** A terminal command, then what to change in the project. */
-  install: { code: string; project?: string; note?: string };
+  /** A terminal command, an address or a line for the project. */
+  install: { code: string; note?: string };
   /** Saves the flow that's live now, to show without a network. Only the native SDKs need this step. */
   offline?: { code: string; note: string };
   render: { code: string; note: string };
@@ -19,8 +19,6 @@ interface Target {
   /** Null when the server runs a single workspace and needs no key. */
   key: string | null;
 }
-
-const CLONE = 'git clone https://github.com/kopees-org/kopees.git';
 
 const lines = (...parts: Array<string | null>) => parts.filter((part) => part !== null).join('\n');
 
@@ -123,16 +121,8 @@ function android(target: Target): SdkSetup {
   ];
   return {
     install: {
-      code: CLONE,
-      project: lines(
-        '// settings.gradle.kts',
-        'include(":kopees")',
-        'project(":kopees").projectDir = file("../kopees/packages/android")',
-        '',
-        '// app/build.gradle.kts',
-        'dependencies { implementation(project(":kopees")) }',
-      ),
-      note: "The library isn't on Maven Central yet, so your app builds it from a copy next to your project. It needs Jetpack Compose and Android 7 or later. If Gradle complains about plugin versions, remove them from kopees/packages/android/build.gradle.kts.",
+      code: 'implementation("com.kopees:kopees-android:0.1.0")',
+      note: 'Add it to dependencies in app/build.gradle.kts, with mavenCentral() in your repositories. It needs Jetpack Compose and Android 7 or later.',
     },
     offline: { code: offlineCommand(target), note: 'Put onboarding.json in src/main/assets. People see it on a first launch without a network.' },
     render: {

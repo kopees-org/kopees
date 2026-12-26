@@ -256,7 +256,6 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
               <div>
                 <h4>Install the SDK</h4>
                 <CodeBlock code={setup.install.code} label="Copy install command" />
-                {setup.install.project && <CodeBlock code={setup.install.project} label="Copy Gradle lines" />}
                 {setup.install.note && <p className="connect-note">{setup.install.note}</p>}
               </div>
             </li>
