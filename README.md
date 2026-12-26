@@ -97,7 +97,7 @@ Studio / AI agents ──edit──► API ──publish──► GET /v1/flows/
 | [`packages/react-native`](packages/react-native) | React Native / Expo SDK | Apache-2.0 |
 | [`packages/ios`](packages/ios) | Native iOS SDK (SwiftUI), for the Swift Package Manager: [`kopees-ios`](https://github.com/kopees-org/kopees-ios) | Apache-2.0 |
 | [`packages/android`](packages/android) | Native Android SDK (Jetpack Compose), not published yet | Apache-2.0 |
-| [`packages/flutter`](packages/flutter) | Flutter SDK, drawn with Flutter's own widgets, not published yet | Apache-2.0 |
+| [`packages/flutter`](packages/flutter) | Flutter SDK, drawn with Flutter's own widgets, on pub.dev: [`kopees`](https://pub.dev/packages/kopees) | Apache-2.0 |
 | [`packages/mcp`](packages/mcp) | MCP server for AI agents | Apache-2.0 |
 | [`apps/api`](apps/api) | Hono API on Node or Cloudflare Workers | AGPL-3.0 |
 | [`apps/studio`](apps/studio) | Visual flow builder (Vite + React) | AGPL-3.0 |

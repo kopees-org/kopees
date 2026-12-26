@@ -180,8 +180,8 @@ function flutter(target: Target): SdkSetup {
   ];
   return {
     install: {
-      code: 'flutter pub add \'kopees:{"git":{"url":"https://github.com/kopees-org/kopees.git","path":"packages/flutter"}}\'',
-      note: "The package isn't on pub.dev yet, so Flutter gets it from GitHub. It needs Flutter 3.35 or later and has no other dependencies.",
+      code: 'flutter pub add kopees',
+      note: 'It needs Flutter 3.35 or later and has no other dependencies.',
     },
     offline: {
       code: offlineCommand(target).replace('-o onboarding', '--create-dirs -o assets/onboarding'),
