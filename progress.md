@@ -1550,3 +1550,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **CI:** makes the same zip with a throwaway key and checks its signatures.
 - **Checked:** a separate app gets `com.kopees:kopees-android` from the finished files and builds a shrunk release. Adding the folder to an app's build still works too.
 - **Left:** the signing key and the Maven Central token, which only the maintainer can make, and the first release.
+
+### Iteration 123: the Flutter SDK is published
+
+- **[`kopees`](https://pub.dev/packages/kopees) 0.1.0 on pub.dev,** published by the maintainer.
+- **Studio and the docs:** the Flutter steps say `flutter pub add kopees` instead of getting the package from GitHub.
+- **Checked:** a new app that installs it from pub.dev compiles with the code from Studio's Connect app page.
+- **Released:** the iOS SDK (#159), and Studio with its new steps.
