@@ -1,5 +1,11 @@
 # @kopees/mcp
 
+## 0.11.0
+
+### Minor Changes
+
+- f887a02: `list_flows` shows the folder each flow is kept in on Studio's Flows page.
+
 ## 0.10.0
 
 ### Patch Changes
