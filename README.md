@@ -5,7 +5,7 @@
   <img src="docs/brand/kopees-logo-black.svg" alt="Kopees" width="280">
 </picture>
 
-**Open-source, server-driven onboarding for React Native and Expo.**
+**Open-source, server-driven onboarding for React Native, iOS, Android and Flutter.**
 Design native onboarding flows visually, A/B test them, and ship changes over the air, with no App Store release.
 
 [Website](https://kopees.com) · [Studio](https://app.kopees.com) · [Docs](docs/QUICK_START.md) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/kopees-org/kopees/discussions)
@@ -24,7 +24,7 @@ Design native onboarding flows visually, A/B test them, and ship changes over th
 
 Onboarding is the screen sequence you change most and can ship least often. With Kopees, your app renders onboarding from JSON served by your Kopees API. Change copy, reorder screens, add a quiz, or launch an A/B test from Studio, and users get it on next launch.
 
-- **Native, not a WebView.** `@kopees/react-native` renders with real React Native components.
+- **Native, not a WebView.** SDKs for React Native and Expo, Swift (SwiftUI), Kotlin (Jetpack Compose) and Flutter draw every screen with the platform's own views.
 - **Never blocks your app.** A 700 ms network budget, then the cached flow, then a bundled fallback. Every payload is schema-validated.
 - **Visual Studio.** A Figma-like editor with a live phone preview, a flow map with branching, themes, light and dark modes, and undo.
 - **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders and more — focused on onboarding only.
@@ -51,7 +51,7 @@ To see it on your phone, run `npm run dev:expo` and scan the QR code with Expo G
 
 ### Add the SDK to your app
 
-The [quick start](docs/QUICK_START.md) goes through every step, and the [block reference](docs/BLOCKS.md) lists what a screen can contain.
+The [quick start](docs/QUICK_START.md) goes through every step, and the [block reference](docs/BLOCKS.md) lists what a screen can contain. This is React Native; for a native app, see the guide for [iOS](packages/ios/README.md), [Android](packages/android/README.md) or [Flutter](packages/flutter/README.md).
 
 ```bash
 npm install @kopees/react-native @kopees/core
@@ -87,7 +87,7 @@ Kopees runs fully without kopees.com. See [docs/SELF_HOSTING.md](docs/SELF_HOSTI
 ## How it works
 
 ```text
-Studio / AI agents ──edit──► API ──publish──► GET /v1/flows/:placement ──► @kopees/react-native in your app
+Studio / AI agents ──edit──► API ──publish──► GET /v1/flows/:placement ──► the Kopees SDK in your app
                                                 (ETag, A/B)                  (cache + fallback, native render)
 ```
 

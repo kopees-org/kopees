@@ -1,4 +1,5 @@
 import { STAGE_APPS, type StageApp } from './apps';
+import { SITE_SDKS, type SiteSdk } from './sdks';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const stage = find('#stage');
@@ -64,3 +65,26 @@ function split(): void {
 }
 share.addEventListener('input', split);
 split();
+
+const picker = find('#sdks');
+function show(sdk: SiteSdk): void {
+  find('#sdk-where').textContent = sdk.installLabel;
+  find('#sdk-install').textContent = sdk.install;
+  find('#sdk-code').textContent = sdk.code;
+  find<HTMLAnchorElement>('#sdk-guide').href = sdk.guide;
+  for (const button of picker.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.sdk === sdk.key));
+  }
+}
+for (const sdk of SITE_SDKS) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.sdk = sdk.key;
+  const logo = new Image(20, 20);
+  logo.src = `/platforms/${sdk.logo}.svg`;
+  logo.alt = '';
+  button.append(logo, sdk.name);
+  button.addEventListener('click', () => show(sdk));
+  picker.append(button);
+}
+show(SITE_SDKS[0]!);

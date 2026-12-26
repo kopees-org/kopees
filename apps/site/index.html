@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kopees: change your app’s onboarding without an app update</title>
-    <meta name="description" content="Design onboarding for your React Native or Expo app, publish it over the air and test flows against each other. Open source, hosted or on your own server." />
+    <meta name="description" content="Design onboarding for your iOS, Android, React Native or Flutter app, publish it over the air and test flows against each other. Open source, hosted or on your own server." />
     <meta name="theme-color" content="#090909" />
     <meta name="color-scheme" content="dark" />
     <link rel="canonical" href="https://kopees.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://kopees.com/" />
     <meta property="og:title" content="Change your app’s onboarding without an app update" />
-    <meta property="og:description" content="Design it, publish it over the air and test flows against each other. Open source, for React Native and Expo." />
+    <meta property="og:description" content="Design it, publish it over the air and test flows against each other. Open source, for iOS, Android, React Native and Flutter." />
     <meta property="og:image" content="https://kopees.com/social.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -38,7 +38,7 @@
       <section class="hero">
         <h1>Change your app’s onboarding without an app update</h1>
         <div class="intro">
-        <p class="lead">Design the screens in your browser and publish. People see the new version the next time they open your React Native or Expo app.</p>
+        <p class="lead">Design the screens in your browser and publish. People see the new version the next time they open your app, on iOS and Android.</p>
         <p class="actions">
           <a class="pill big" href="https://app.kopees.com">Start building</a>
           <a class="pill big dark" href="https://github.com/kopees-org/kopees">View the code</a>
@@ -101,13 +101,15 @@
       <section class="developers" id="developers">
         <div>
           <h2>One component in your app</h2>
-          <p>Screens are drawn with real React Native views, not a web page. The SDK is plain TypeScript with no native code, and hands your app the answers at the end.</p>
+          <p>There’s an SDK for React Native, Swift, Kotlin and Flutter. Each one draws the screens with that platform’s own views, not a web page, and hands your app the answers at the end.</p>
           <p>Prefer to work with an AI agent? Connect Claude Code, Cursor or any other MCP client and ask it to build or change a flow.</p>
-          <p class="links"><a href="https://github.com/kopees-org/kopees/blob/main/docs/QUICK_START.md">Quick start</a><a href="https://github.com/kopees-org/kopees#connect-an-ai-agent-mcp">Connect an agent</a></p>
+          <p class="links"><a id="sdk-guide" href="https://github.com/kopees-org/kopees/blob/main/docs/QUICK_START.md">Setup guide</a><a href="https://github.com/kopees-org/kopees#connect-an-ai-agent-mcp">Connect an agent</a></p>
         </div>
         <div class="code">
-          <pre tabindex="0" aria-label="Install command"><code>npm install @kopees/react-native @kopees/core</code></pre>
-          <pre tabindex="0" aria-label="Example code"><code>import { OnboardingFlow } from '@kopees/react-native';
+          <div class="sdks" id="sdks" role="group" aria-label="Your app’s platform"></div>
+          <p id="sdk-where">With or without Expo</p>
+          <pre tabindex="0" aria-label="How to install"><code id="sdk-install">npm install @kopees/react-native @kopees/core</code></pre>
+          <pre tabindex="0" aria-label="Example code"><code id="sdk-code">import { OnboardingFlow } from '@kopees/react-native';
 
 &lt;OnboardingFlow
   apiUrl="https://api.kopees.com"
