@@ -99,6 +99,36 @@ jobs:
       - run: ./gradlew testDebugUnitTest lintRelease :demo:assembleRelease
         working-directory: packages/android
 
+  flutter-sdk:
+    name: Flutter SDK
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version it supports (see pubspec.yaml), and the newest.
+        flutter: ["3.35.7", "stable"]
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          git clone --quiet --depth 1 --branch ${{ matrix.flutter }} https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # Its generated file is checked by the iOS job.
+      - run: flutter pub get && flutter test
+        working-directory: packages/flutter
+      - if: matrix.flutter == 'stable'
+        run: dart analyze --fatal-infos && dart format --output none --set-exit-if-changed .
+        working-directory: packages/flutter
+      - if: matrix.flutter == 'stable'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      # A release build, so what Flutter leaves out of one is checked too.
+      - if: matrix.flutter == 'stable'
+        run: flutter pub get && dart analyze --fatal-infos lib && flutter build apk --release --target-platform android-arm64
+        working-directory: examples/flutter-demo
+
   expo-demo:
     name: Expo demo typecheck
     runs-on: ubuntu-latest

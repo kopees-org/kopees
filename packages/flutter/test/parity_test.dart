@@ -1,0 +1,212 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kopees/src/color_modes.dart';
+import 'package:kopees/src/drawings.dart';
+import 'package:kopees/src/flow.dart';
+import 'package:kopees/src/flow_engine.dart';
+import 'package:kopees/src/flow_images.dart';
+import 'package:kopees/src/json.dart';
+import 'package:kopees/src/number_picker.dart';
+
+import 'fixtures.dart';
+
+/// JSON with its keys in order, so the same value always gives the same text.
+String ordered(Object? value) => switch (value) {
+  final num number => jsText(number),
+  final List<Object?> items => '[${items.map(ordered).join(',')}]',
+  final Map<String, Object?> fields =>
+    '{${[for (final key in fields.keys.toList()..sort()) '${jsonEncode(key)}:${ordered(fields[key])}'].join(',')}}',
+  _ => jsonEncode(value),
+};
+
+/// FNV-1a, like `print` in scripts/native-sdk-cases.mjs.
+String print(Object? value) =>
+    ordered(value).codeUnits.fold(0x811c9dc5, (hash, unit) => ((hash ^ unit) * 0x01000193) & 0xffffffff).toRadixString(16);
+
+const _gone = Object();
+
+Object? change(Object? value, List<Object?> path, Object? to) {
+  if (path.isEmpty) return to;
+  final [key, ...rest] = path;
+  if (value is List<Object?>) {
+    final index = (key! as num).toInt();
+    final next = change(value[index], rest, to);
+    return <Object?>[...value.take(index), if (!identical(next, _gone)) next, ...value.skip(index + 1)];
+  }
+  final fields = value! as Map<String, Object?>;
+  final next = change(fields[key], rest, to);
+  return {...fields, key! as String: next}..removeWhere((_, field) => identical(field, _gone));
+}
+
+/// Compares this SDK with the answers `@kopees/core` gave.
+void main() {
+  test('reads a saved answer of the API', () {
+    final json = jsonEncode(fixtureFlows()['demo']);
+    expect(KopeesFlow.fromJson('{"flow":$json,"campaignId":null}'), KopeesFlow.fromJson(json));
+    for (final broken in ['{"error":"Not found"}', '', '<html>', '[1,]', '{"a":01}', '[' * 100000, 'null', '1e999']) {
+      expect(() => KopeesFlow.fromJson(broken), throwsFormatException);
+    }
+  });
+
+  test('checks flows like core: whole ones, and thousands with one thing changed', () {
+    final flows = fixtureFlows();
+    var count = 0;
+    for (final each in fixture('flow-cases')! as List<Object?>) {
+      final key = each.text('key')!;
+      final source = each['flow'] ?? flows[key];
+      final flow = KopeesFlow.checked(source);
+      expect(print(flow.json), each['result'], reason: key);
+      for (final mode in KopeesColorMode.values) {
+        final whole = {
+          ...flow.json,
+          'theme': ColorModes.theme(flow.json, mode),
+          'screens': [for (final screen in flow.screens) ColorModes.screen(screen, mode)],
+        };
+        expect(print(whole), each['modes'][mode.name], reason: '$key $mode');
+        expect(print(ColorModes.theme({...flow.json}..remove('themes'), mode)), each['derived'][mode.name], reason: '$key $mode');
+      }
+      for (final (index, images) in each.list('images').indexed) {
+        final id = flow.screens[index].text('id')!;
+        expect(FlowImages.upcoming(flow, id, KopeesColorMode.dark, 'https://app.example.com/'), {...images! as List<Object?>}, reason: key);
+      }
+      for (final broken in each.list('broken')) {
+        final changed = change(source, broken.list('path'), broken.fields.containsKey('value') ? broken['value'] : _gone);
+        String? result;
+        try {
+          result = print(KopeesFlow.checked(changed).json);
+        } on Exception {
+          result = null;
+        }
+        expect(result, broken['result'], reason: '$key $broken');
+        count++;
+      }
+    }
+    expect(count, greaterThan(2000));
+  });
+
+  test('goes through flows like core', () {
+    final flows = fixtureFlows();
+    for (final (index, each) in fixture('logic-cases').list('sessions').indexed) {
+      final flow = KopeesFlow.checked(flows[each.text('key')]);
+      var state = FlowSession.start(flow, {'plan': 'pro'});
+      for (final (number, step) in each.list('steps').indexed) {
+        final reason = 'session $index, step $number';
+        state = state.copy(answers: {...state.answers, ...step['answers'].fields});
+        expect(FlowEngine.isValid(flow.screen(state.screenId), state.answers), step.flag('valid'), reason: reason);
+        state = step.flag('back') ? FlowEngine.back(state) : FlowEngine.advance(flow, state);
+        expect(state.screenId, step['at'], reason: reason);
+        expect(state.completed, step.flag('completed'), reason: reason);
+        expect(FlowEngine.progress(flow, state), closeTo(step.number('progress')!, 1e-9), reason: reason);
+        expect(print(state.answers), step['all'], reason: reason);
+      }
+    }
+  });
+
+  test('fills in copy, conditions and numbers like core', () {
+    final cases = fixture('logic-cases');
+    final given = cases['copy'];
+    final answers = given['answers'].fields;
+    final attributes = given['attributes'].fields;
+    final labels = given['labels'].fields.map((key, words) => MapEntry(key, words.fields.cast<String, String>()));
+    final copy = FlowCopy(answers: answers, attributes: attributes, labels: labels);
+    for (final each in given.list('cases')) {
+      expect(copy.fill(each.text('text')!), each['result'], reason: each.text('text'));
+    }
+    for (final each in cases.list('conditions')) {
+      expect(FlowEngine.matches(each['condition'], answers, attributes), each.flag('result'), reason: '${each['condition']}');
+    }
+    for (final each in cases.list('numbers')) {
+      expect(jsText(each.number('n')!), each['result']);
+    }
+  });
+
+  test('picks numbers like core', () {
+    for (final each in fixture('logic-cases').list('pickers')) {
+      final picker = NumberPicker(each['picker']);
+      expect(picker.steps, each['steps']);
+      for (final value in each.list('values')) {
+        final reason = '${each['picker']} $value';
+        final number = picker.valueFor(value['answer']);
+        expect(number, closeTo(value.number('value')!, 1e-9), reason: reason);
+        expect(picker.stepOf(number), value['step'], reason: reason);
+        for (final (alt, key) in [(false, 'text'), (true, 'alt')]) {
+          expect(picker.textOf(number, alt: alt), (number: value[key]['number'], unit: value[key]['unit']), reason: reason);
+        }
+        expect(picker.stickerAt(number), value['sticker'], reason: reason);
+      }
+    }
+  });
+
+  test('draws like core', () {
+    final cases = fixture('logic-cases');
+    for (final each in cases.list('patterns')) {
+      final shapes = Drawings.pattern(each.text('pattern')!, 393, 852, '#ABCDEF');
+      expect(shapes.length, each['count']);
+      if (shapes.isEmpty) continue;
+      expect(near(shapes.first, DrawnShape.of(each['first'])!), isTrue);
+      expect(near(shapes.last, DrawnShape.of(each['last'])!), isTrue);
+    }
+    for (final each in cases.list('paths')) {
+      final item = each['item'];
+      final path = StickerPath.of(
+        y: item.number('y')!,
+        size: item.number('size')!,
+        index: each.number('index')!.toInt(),
+        motion: each.text('motion')!,
+        speed: each.number('speed')!,
+      );
+      final result = each['result'];
+      expect(path.duration * 1000, closeTo(result.number('duration')!, 1e-5));
+      expect(path.phase, closeTo(result.number('phase')!, 1e-5));
+      expect(path.sway, closeTo(result.number('sway')!, 1e-5));
+      expect(path.turn, closeTo(result.number('turn')!, 1e-5));
+    }
+    for (final each in cases.list('readable')) {
+      expect(Rgba.of(each.text('color')!).readableText, each['result']);
+    }
+    for (final each in cases.list('kinds')) {
+      final kind = Drawings.kindOf(each.text('sticker')!);
+      expect(kind == StickerKind.unknown ? 'none' : kind.name, each['result'], reason: each.text('sticker'));
+    }
+    for (final each in cases.list('drift')) {
+      final items = List.generate(each.number('n')!.toInt(), (index) => index);
+      expect(Drawings.driftOrder(items, each.number('lane')!.toInt(), 4), each['result']);
+    }
+    // Some of the stickers, without their names.
+    final edges = [
+      for (final shapes in Drawings.stickers.values)
+        [
+          for (final shape in shapes)
+            if (!shape.inner) shape.grown(4.5, '#FFFFFF'),
+        ],
+    ];
+    for (final each in cases.list('grown')) {
+      final expected = [for (final shape in each! as List<Object?>) DrawnShape.of(shape)!];
+      bool same(List<DrawnShape> edge) => edge.length == expected.length && edge.indexed.every((pair) => near(pair.$2, expected[pair.$1]));
+      expect(edges.any(same), isTrue);
+    }
+  });
+}
+
+bool near(DrawnShape a, DrawnShape b) {
+  List<double> numbers(DrawnShape shape) => [
+    ...switch (shape) {
+      DrawnOval(:final cx, :final cy, :final rx, :final ry) => [1, cx, cy, rx, ry],
+      DrawnRect(:final x, :final y, :final width, :final height, :final corners) => [
+        2, x, y, width, height, corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft, //
+      ],
+      DrawnTriangle(:final x, :final y, :final length, :final base) => [3, x, y, length, base],
+      DrawnLine(:final points, :final width) => [
+        4,
+        width,
+        for (final point in points) ...[point.x, point.y],
+      ],
+    },
+    shape.opacity,
+    shape.rotate,
+    shape.strokeWidth,
+  ];
+  final (x, y) = (numbers(a), numbers(b));
+  return a.fill == b.fill && a.stroke == b.stroke && x.length == y.length && x.indexed.every((pair) => (pair.$2 - y[pair.$1]).abs() < 1e-4);
+}

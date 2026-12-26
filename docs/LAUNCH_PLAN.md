@@ -24,7 +24,7 @@ Last updated: 2026-12-23 (handoff: see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-24: production runs everything up to #150, with D1 migrations up to `0016_daily_app_version.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the native SDKs (Phase 6b): iOS is merged (#151), and Android is built.
+State on 2026-12-24: production runs everything up to #153, with D1 migrations up to `0016_daily_app_version.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the native SDKs (Phase 6b): iOS (#151) and Android (#152) are merged, and Flutter is built.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
@@ -34,7 +34,7 @@ What's next, in order:
 2. **Phase 6:** the steps that wait on the maintainer (below).
 3. **Analytics follow-ups:** notification opt-in is live (#133), and so are publishes and campaign changes marked on the charts (#134). Time to complete is live too (#135, with `@kopees/react-native` 0.8.0). Skips and back taps per screen are live (#137). The fallback rate (how often apps show a saved or bundled flow) is live (#139). Both need SDK 0.9.0, which is on npm (#138). Quiz answers are live (#140), and so is loading time (#141). Both work with SDK versions already in use. The filter by app version is live (#150). Left for later: the Ask bar.
 
-4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, and Android in `packages/android` with `examples/android-demo` ([ADR 0002](adr/0002-native-sdks.md)). Next: publishing both, when the maintainer decides.
+4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). Next: publishing all three, when the maintainer decides.
 
 Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
 
@@ -336,7 +336,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
 - **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
-- **Not in launch scope:** billing, a Flutter SDK, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
+- **Not in launch scope:** billing, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
 
 ## Later (after launch): Mascots, media hosting & motion graphics
 

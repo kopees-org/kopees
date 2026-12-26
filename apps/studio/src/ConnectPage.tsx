@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PageTitle } from './shell/PageTitle';
-import { BrandIconAndroid, BrandIconReact, BrandIconSwift, type BrandIconProps } from './BrandIcons';
+import { BrandIconAndroid, BrandIconFlutter, BrandIconReact, BrandIconSwift, type BrandIconProps } from './BrandIcons';
 import { PUBLIC_API_URL, apiFetch } from './apiConfig';
 import { IconAlert, IconAndroid, IconApple, IconCheck, IconCopy, IconPhone } from './icons';
 import { savedSdk, saveSdk, sdkSetup, type Sdk } from './sdkSetup';
@@ -36,6 +36,7 @@ const SDK_CARDS: Array<{ id: Sdk; label: string; detail: string; Logo: React.FC<
   { id: 'react-native', label: 'React Native', detail: 'With or without Expo', Logo: BrandIconReact },
   { id: 'ios', label: 'iOS · Swift', detail: 'Drawn with SwiftUI', Logo: BrandIconSwift },
   { id: 'android', label: 'Android · Kotlin', detail: 'Drawn with Jetpack Compose', Logo: BrandIconAndroid },
+  { id: 'flutter', label: 'Flutter', detail: 'Drawn with Flutter widgets', Logo: BrandIconFlutter },
 ];
 
 /** Same window as the API: seen in the last 2 minutes counts as live. */

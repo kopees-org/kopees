@@ -1,6 +1,6 @@
 # Quick start
 
-Get an onboarding flow from Studio into your app: React Native or Expo, iOS (Swift) or Android (Kotlin). You need an app you can run.
+Get an onboarding flow from Studio into your app: React Native or Expo, iOS (Swift), Android (Kotlin) or Flutter. You need an app you can run.
 
 ## 1. Choose where Kopees runs
 
@@ -26,7 +26,7 @@ The first flow you publish in a campaign goes to everyone. For later flows, choo
 
 ## 3. Add the SDK
 
-The steps below are for React Native and Expo. For an app in Swift or Kotlin, open **Connect app** in Studio and pick your platform, or read the guide for [iOS](../packages/ios/README.md) or [Android](../packages/android/README.md). Then go on with [step 4](#4-check-that-it-works).
+The steps below are for React Native and Expo. For an app in Swift, Kotlin or Flutter, open **Connect app** in Studio and pick your platform, or read the guide for [iOS](../packages/ios/README.md), [Android](../packages/android/README.md) or [Flutter](../packages/flutter/README.md). Then go on with [step 4](#4-check-that-it-works).
 
 ```bash
 npm install @kopees/react-native @kopees/core
@@ -92,4 +92,4 @@ The SDK sends the `userId` you chose, which screens were seen, when, and the opt
 - [Block reference](BLOCKS.md): everything a screen can contain.
 - [Self-hosting](SELF_HOSTING.md): run Kopees on your own server.
 - [Connect an AI agent](../README.md#connect-an-ai-agent-mcp): let Claude Code, Cursor and others edit flows.
-- [Demo app](../examples/expo-demo/README.md): a complete Expo app. There is one in [Swift](../examples/ios-demo/README.md) and one in [Kotlin](../examples/android-demo/README.md) too.
+- [Demo app](../examples/expo-demo/README.md): a complete Expo app. There is one in [Swift](../examples/ios-demo/README.md), one in [Kotlin](../examples/android-demo/README.md) and one in [Flutter](../examples/flutter-demo/README.md) too.

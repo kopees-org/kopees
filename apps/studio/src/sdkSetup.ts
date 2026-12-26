@@ -1,5 +1,5 @@
 /** The code people copy to connect an app, for each SDK. */
-export const SDKS = ['react-native', 'ios', 'android'] as const;
+export const SDKS = ['react-native', 'ios', 'android', 'flutter'] as const;
 export type Sdk = (typeof SDKS)[number];
 
 export interface SdkSetup {
@@ -169,8 +169,66 @@ function android(target: Target): SdkSetup {
   };
 }
 
+function flutter(target: Target): SdkSetup {
+  const { apiUrl, placement, key } = target;
+  const configuration = (indent: string) => [
+    `${indent}configuration: const KopeesConfiguration(`,
+    `${indent}  apiUrl: '${apiUrl}',`,
+    key && `${indent}  publishableKey: '${key}',`,
+    `${indent}  debug: true,`,
+    `${indent}),`,
+  ];
+  return {
+    install: {
+      code: 'flutter pub add \'kopees:{"git":{"url":"https://github.com/kopees-org/kopees.git","path":"packages/flutter"}}\'',
+      note: "The package isn't on pub.dev yet, so Flutter gets it from GitHub. It needs Flutter 3.35 or later and has no other dependencies.",
+    },
+    offline: {
+      code: offlineCommand(target).replace('-o onboarding', '--create-dirs -o assets/onboarding'),
+      note: 'List assets/onboarding.json under flutter → assets in pubspec.yaml. People see it on a first launch without a network.',
+    },
+    render: {
+      code: lines(
+        "import 'package:flutter/widgets.dart';",
+        "import 'package:kopees/kopees.dart';",
+        '',
+        'late final KopeesFlow offlineFlow;',
+        '',
+        '// In main(), before runApp:',
+        '// WidgetsFlutterBinding.ensureInitialized();',
+        "// offlineFlow = await KopeesFlow.fromAsset('assets/onboarding.json');",
+        '',
+        'class Onboarding extends StatelessWidget {',
+        '  const Onboarding({super.key, required this.userId});',
+        '',
+        '  final String userId;',
+        '',
+        '  @override',
+        '  Widget build(BuildContext context) => KopeesOnboarding(',
+        `    placement: '${placement}',`,
+        '    userId: userId,',
+        '    fallback: offlineFlow,',
+        "    onComplete: (result) => debugPrint('${result.answers}'),",
+        ...configuration('    '),
+        '  );',
+        '}',
+      ),
+      note: "the SDK prints each request and decision in flutter run's output.",
+    },
+    localNote:
+      'The iOS simulator reaches your computer at localhost, and an Android emulator at 10.0.2.2. A phone needs your computer\'s address on the network.',
+    verify: lines(
+      'final client = KopeesClient(',
+      "  userId: 'test',",
+      ...configuration('  '),
+      ');',
+      `debugPrint((await client.verify('${placement}')).message);`,
+    ),
+  };
+}
+
 export function sdkSetup(sdk: Sdk, target: Target): SdkSetup {
-  const setup = { 'react-native': reactNative, ios, android }[sdk](target);
+  const setup = { 'react-native': reactNative, ios, android, flutter }[sdk](target);
   return target.apiUrl.startsWith('http://') ? setup : { ...setup, localNote: undefined };
 }
 
