@@ -10,16 +10,14 @@ It needs Flutter 3.35 or later.
 
 ## Install
 
-The package isn't on pub.dev yet. Until it is, get it from GitHub:
+```bash
+flutter pub add kopees
+```
+
+Then add the flow that your app shows without a network:
 
 ```yaml
 # pubspec.yaml
-dependencies:
-  kopees:
-    git:
-      url: https://github.com/kopees-org/kopees.git
-      path: packages/flutter
-
 flutter:
   assets:
     - assets/onboarding.json
