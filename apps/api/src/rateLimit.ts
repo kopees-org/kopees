@@ -63,6 +63,8 @@ export const RATE_RULES = {
   keys: { name: 'keys', limit: 20, windowSeconds: 60 },
   /** Publishing to live apps, per caller. */
   publish: { name: 'publish', limit: 30, windowSeconds: 60 },
+  /** Uploading pictures and animations, per caller. */
+  files: { name: 'files', limit: 60, windowSeconds: 60 },
   /** Studio AI agent messages, per caller (the daily quota is separate: see agent/). */
   agent: { name: 'agent', limit: 10, windowSeconds: 60 },
   /** Draft edits, MCP calls and other writes, per caller (AI agents can be chatty). */

@@ -99,6 +99,7 @@ npx wrangler kv namespace create FLOWS_EU --jurisdiction eu
 npx wrangler queues create kopees-events-eu --jurisdiction eu
 npx wrangler queues create kopees-events-eu-failed --jurisdiction eu
 npx wrangler r2 bucket create kopees-events-eu --jurisdiction eu
+npx wrangler r2 bucket create kopees-files-eu --jurisdiction eu   # uploads
 ```
 
 1. Uncomment the region's bindings in the Wrangler config, add the KV id, and deploy.
@@ -106,7 +107,9 @@ npx wrangler r2 bucket create kopees-events-eu --jurisdiction eu
 
 **Never remove a region's bindings or go back to a Worker from before regions** once a workspace uses one. Its requests fail rather than put data in the wrong place. The region is part of the workspace id (`ws_eu_…`) and can't be changed.
 
-**What isn't in the region:** names and emails of people who sign in, workspace names, invites, key hashes and usage counts (all in the shared D1 database), copies of live flows cached worldwide, Cloudflare's logs, and what the AI agent sends to its model provider. Requests are handled by the nearest data center, wherever that is.
+Without `FILES_EU`, uploads are off for workspaces in that region. They never go to the shared bucket.
+
+**What isn't in the region:** names and emails of people who sign in, workspace names, invites, key hashes and usage counts (all in the shared D1 database), copies of live flows and uploaded files cached worldwide, Cloudflare's logs, and what the AI agent sends to its model provider. Requests are handled by the nearest data center, wherever that is.
 
 `wrangler dev` can't run `eu` or `us` workspaces: Cloudflare's local runtime has no jurisdictions.
 

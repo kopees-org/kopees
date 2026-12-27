@@ -68,6 +68,8 @@ import {
   type OAuthClient,
 } from '../src/auth.js';
 import { SqlitePeopleLedger } from '../src/peopleLedger.js';
+import { respondWithFile, type FileStore } from '../src/files.js';
+import { R2FileStore } from './r2Files.js';
 import { isRegion, regionOf, type Region } from '../src/regions.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit } from '../src/rateLimit.js';
 import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
@@ -98,6 +100,10 @@ export interface Env extends AgentEnv {
   EVENTS_US?: Queue<QueuedBatch>;
   ARCHIVE_EU?: R2Bucket;
   ARCHIVE_US?: R2Bucket;
+  /** Uploaded pictures and animations. Optional: without the bucket for a workspace's region, uploads are off there. */
+  FILES?: R2Bucket;
+  FILES_EU?: R2Bucket;
+  FILES_US?: R2Bucket;
   /** Analytics queue and raw event archive. Optional, but only together. */
   EVENTS?: Queue<QueuedBatch>;
   ARCHIVE?: R2Bucket;
@@ -147,6 +153,13 @@ function storesFor(env: Env, workspaceId: string): Stores {
   const stores = regionalStores(env, region);
   if (!stores) throw new Error(`The bindings for region "${region}" are missing`);
   return stores;
+}
+
+/** Where a workspace's uploads go. Never the shared bucket for a workspace that has a region of its own. */
+function filesFor(env: Env, workspaceId: string): FileStore | undefined {
+  const region = regionOf(workspaceId);
+  const bucket = region === 'eu' ? env.FILES_EU : region === 'us' ? env.FILES_US : env.FILES;
+  return bucket && new R2FileStore(bucket);
 }
 
 /** The regions in REGIONS that have all their bindings. */
@@ -547,6 +560,7 @@ export class KopeesHub extends DurableObject<Env> {
       auth: authOptionsFor(this.env),
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
+      files: filesFor(this.env, workspaceId),
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.
       agent: agentFromEnv(
         this.env,
@@ -826,6 +840,29 @@ edge.get('/v1/flows/:placement', async (c, next) => {
   return response;
 });
 
+/** How long a Cloudflare location may keep a file: that long after it's deleted, it can still open there. */
+const FILE_EDGE_SECONDS = 86_400;
+
+// Uploaded pictures, from the cache of the nearest location or straight from the bucket.
+edge.get('/v1/files/:workspace/:file', async (c) => {
+  const { origin, pathname } = new URL(c.req.url);
+  const key = new Request(origin + pathname);
+  const cached = c.req.method === 'GET' ? await caches.default.match(key) : undefined;
+  if (cached) {
+    const response = new Response(cached.body, cached);
+    response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return response;
+  }
+  const response = await respondWithFile(c, filesFor(c.env, c.req.param('workspace')));
+  if (response.status === 200 && c.req.method === 'GET') {
+    const copy = response.clone();
+    const kept = new Response(copy.body, copy);
+    kept.headers.set('Cache-Control', `public, max-age=${FILE_EDGE_SECONDS}`);
+    c.executionCtx.waitUntil(caches.default.put(key, kept));
+  }
+  return response;
+});
+
 /** What the queue consumer does with a batch. */
 function pipelineSteps(env: Env): PipelineSteps {
   return {
@@ -991,6 +1028,7 @@ export default {
         ...(await Promise.allSettled([
           eraseDueWorkspaces(new SqlAuthStore(db), async (id) => {
             await keys.forgetWorkspace(id);
+            await filesFor(env, id)?.removeAll(id);
             await hubFor(env, id).erase(id);
           }).then(({ erased, failed }) => {
             if (erased > 0) console.log('Erased deleted workspaces', { erased });

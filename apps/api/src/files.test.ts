@@ -1,0 +1,145 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { DEMO_FLOW, FlowSchema } from '@kopees/core';
+import { createApiApp } from './app.js';
+import { FILE_LIMITS, MemoryFileStore, saveFile, type FileStore } from './files.js';
+import { FolderFileStore } from './folderFiles.js';
+
+const bytes = (...parts: Array<string | number[]>): Uint8Array<ArrayBuffer> =>
+  new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((ch) => ch.charCodeAt(0)) : p)));
+const png = (seed = 0) => bytes([0x89], 'PNG\r\n', [0x1a], '\n', [seed, 1, 2, 3]);
+const text = (value: unknown) => new Uint8Array(new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value)));
+const lottie = { v: '5.7', w: 100, h: 100, fr: 30, ip: 0, op: 60, layers: [{ ks: { o: { a: 0, k: 100, x: 'fetch("https://example.com")' } } }] };
+
+const folder = await mkdtemp(path.join(os.tmpdir(), 'kopees-files-'));
+afterAll(() => rm(folder, { recursive: true, force: true }));
+
+const auth = { 'X-API-Key': 'test_secret' };
+type Uploaded = { file: { path: string; file: string; name: string } };
+
+const stores: Array<[string, () => FileStore]> = [
+  ['memory', () => new MemoryFileStore()],
+  ['folder', () => new FolderFileStore(path.join(folder, crypto.randomUUID()))],
+];
+
+describe.each(stores)('uploads (%s)', (_name, create) => {
+  const setUp = () => {
+    const files = create();
+    const app = createApiApp({ studioApiKey: 'test_secret', requireAuth: true, files });
+    const upload = (body: Uint8Array<ArrayBuffer>, name = 'hero.png') =>
+      app.request(`/v1/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: auth, body });
+    return { files, app, upload };
+  };
+
+  it('stores a picture that phones can load without a key', async () => {
+    const { app, upload } = setUp();
+    const res = await upload(png(), 'Héro ✨.png');
+    expect(res.status).toBe(201);
+    const { file } = (await res.json()) as Uploaded;
+    expect(file.name).toBe('Héro ✨.png');
+
+    const got = await app.request(file.path);
+    expect(got.status).toBe(200);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(png());
+    expect(Object.fromEntries(got.headers)).toMatchObject({
+      'content-type': 'image/png',
+      'cache-control': 'public, max-age=31536000, immutable',
+      'cross-origin-resource-policy': 'cross-origin',
+      'x-content-type-options': 'nosniff',
+      'access-control-allow-origin': '*',
+    });
+    expect((await app.request(file.path, { headers: { 'If-None-Match': got.headers.get('ETag')! } })).status).toBe(304);
+  });
+
+  it('stores the same file once', async () => {
+    const { app, upload } = setUp();
+    await upload(png(), 'one.png');
+    await upload(png(), 'two.png');
+    const { files } = (await (await app.request('/v1/files', { headers: auth })).json()) as { files: Array<{ name: string }> };
+    expect(files.map((f) => f.name)).toEqual(['one.png']);
+  });
+
+  it('knows a file by its content, and takes the scripts out of animations', async () => {
+    const { app, upload } = setUp();
+    for (const body of [text('<svg onload="alert(1)"/>'), text('<html></html>'), text({ layers: [] }), text(''), text('null')]) {
+      expect((await upload(body, 'picture.png')).status).toBe(400);
+    }
+    const { file } = (await (await upload(text(lottie), 'wave.json')).json()) as Uploaded;
+    const stored = await (await app.request(file.path)).text();
+    expect(stored).not.toContain('fetch');
+    expect(JSON.parse(stored)).toMatchObject({ w: 100, layers: [{ ks: { o: { k: 100 } } }] });
+  });
+
+  it('refuses files that are too large', async () => {
+    const { upload } = setUp();
+    const large = new Uint8Array(FILE_LIMITS.pictureBytes + 1);
+    large.set(png());
+    expect((await upload(large)).status).toBe(413);
+    expect((await upload(new Uint8Array(FILE_LIMITS.lottieBytes + 1).fill(32), 'a.json')).status).toBe(413);
+  });
+
+  it('says which flows use a file, and keeps one that is live', async () => {
+    const { app, upload } = setUp();
+    const used = ((await (await upload(png(1), 'used.png')).json()) as Uploaded).file;
+    const spare = ((await (await upload(png(2), 'spare.png')).json()) as Uploaded).file;
+    const flow = structuredClone(DEMO_FLOW);
+    const media = { kind: 'image_url' as const, url: `https://api.example.com${used.path}`, alt: '', cacheWithNextImage: true, width: 240, height: 150, fit: 'cover' as const };
+    flow.screens[0]!.backgroundMedia = { media, overlayOpacity: 0, blurPx: 0 };
+    const published = await app.request('/v1/studio/placements/main_onboarding/publish', {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify(FlowSchema.parse(flow)),
+    });
+    expect(published.status).toBe(200);
+
+    const { files } = (await (await app.request('/v1/files', { headers: auth })).json()) as { files: Array<{ name: string; live: boolean }> };
+    expect(Object.fromEntries(files.map((f) => [f.name, f.live]))).toEqual({ 'used.png': true, 'spare.png': false });
+
+    const remove = (file: string) => app.request(`/v1/files/${file}`, { method: 'DELETE', headers: auth });
+    expect((await remove(used.file)).status).toBe(409);
+    expect((await remove(spare.file)).status).toBe(204);
+    expect((await app.request(spare.path)).status).toBe(404);
+    expect((await app.request(used.path)).status).toBe(200);
+  });
+
+  it('keeps workspaces apart, and removes everything of one', async () => {
+    const { files, app } = setUp();
+    const a = await saveFile(files, 'ws_a', png(), 'a.png');
+    await saveFile(files, 'ws_b', png(), 'b.png');
+    await files.removeAll('ws_a');
+    expect((await app.request(`/v1/files/ws_a/${a.file}`)).status).toBe(404);
+    expect((await app.request(`/v1/files/ws_b/${a.file}`)).status).toBe(200);
+    expect(await files.list('ws_a')).toEqual([]);
+  });
+
+  it('limits what a workspace stores', async () => {
+    const { files } = setUp();
+    const list = async () => [{ file: 'x', name: 'x', bytes: FILE_LIMITS.totalBytes, uploadedAt: '' }];
+    const full: FileStore = Object.assign(Object.create(files) as FileStore, { list });
+    await expect(saveFile(full, 'ws_a', png(), 'a.png')).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('uploads', () => {
+  it('needs a secret key to upload, list and delete', async () => {
+    const app = createApiApp({ studioApiKey: 'test_secret', requireAuth: true, files: new MemoryFileStore() });
+    expect((await app.request('/v1/files', { method: 'POST', body: png() })).status).toBe(401);
+    expect((await app.request('/v1/files')).status).toBe(401);
+    expect((await app.request(`/v1/files/${'a'.repeat(32)}.png`, { method: 'DELETE' })).status).toBe(401);
+  });
+
+  it('never reads outside its folder', async () => {
+    const app = createApiApp({ studioApiKey: 'test_secret', files: new FolderFileStore(folder) });
+    for (const address of ['..%2F..%2Fetc/passwd', '../../etc/passwd', '%2e%2e/secret.png', `ws_a/..%2F${'a'.repeat(32)}.png`]) {
+      expect((await app.request(`/v1/files/${address}`)).status).not.toBe(200);
+    }
+    expect(await readdir(folder)).toBeDefined();
+  });
+
+  it('answers 501 when the server has no place for files', async () => {
+    const app = createApiApp({ studioApiKey: 'test_secret' });
+    expect((await app.request('/v1/files', { headers: auth })).status).toBe(501);
+  });
+});
