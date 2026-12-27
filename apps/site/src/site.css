@@ -136,6 +136,82 @@ article .pill { margin-top: auto; }
 .cloud p { color: inherit; }
 .self { background: var(--surface); }
 
+/* Words light up while they're scrolled past (src/motion.ts). Without motion they're simply white. */
+.why p { color: #fff; font: 520 clamp(28px, 4.1vw, 60px)/1.12 var(--display); letter-spacing: -0.04em; max-width: 23em; }
+
+/* The phone stays in place while the steps scroll by: that's the point the section makes. */
+.how h2 { max-width: 13em; }
+.how-row { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 clamp(36px, 7vw, 120px); margin-top: clamp(32px, 4vw, 60px); }
+.how-stage { position: sticky; top: 88px; height: calc(100vh - 116px); min-height: 460px; max-height: 780px; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 22px; padding: 34px 30px 26px; border-radius: 44px; background: #6cc3ff; color: #06243d; }
+.stack { position: relative; }
+.stack img { position: absolute; inset: 0; margin: auto; width: auto; height: 100%; opacity: 0; scale: 0.94; transition: opacity 0.4s, scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.stack img.on { opacity: 1; scale: 1; }
+.how-stage dl { display: flex; justify-content: space-between; gap: 20px; margin: 0; }
+.how-stage dt { font-size: 15px; font-weight: 500; }
+.how-stage dd { margin: 0; font: 560 clamp(24px, 2.4vw, 34px)/1.1 var(--display); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.how-stage dl div + div { text-align: right; }
+.how-steps { list-style: none; margin: 0; padding: 0; }
+.how-steps li { display: flex; flex-direction: column; justify-content: center; min-height: 66vh; }
+.how-steps li:last-child { min-height: calc(100vh - 116px); }
+.how-steps img { display: none; }
+.how-steps p { margin-top: 16px; max-width: 26em; font-size: 18px; }
+
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px clamp(24px, 3vw, 48px); margin: clamp(28px, 3vw, 44px) 0 0; }
+.facts dt { font-weight: 550; font-size: 19px; letter-spacing: -0.02em; }
+.facts dd { margin: 8px 0 0; color: var(--muted); font-size: 16px; }
+
+.rail { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: clamp(210px, 19vw, 270px); gap: clamp(20px, 2.4vw, 36px); margin: clamp(32px, 4vw, 60px) calc(-1 * max(20px, 4vw)) 0; padding: 4px max(20px, 4vw) 22px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: max(20px, 4vw); scrollbar-color: #444 transparent; }
+.rail li { scroll-snap-align: start; }
+.rail b { display: block; margin-top: 18px; font-weight: 550; font-size: 19px; letter-spacing: -0.02em; }
+.rail span { display: block; margin-top: 4px; color: var(--muted); font-size: 16px; }
+
+.leaks, .agent { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px clamp(36px, 7vw, 120px); align-items: center; }
+.agent { grid-template-columns: 1fr 1.15fr; }
+.leaks p, .agent p { margin-top: 24px; font-size: 18px; max-width: 30em; }
+.leak-chart { padding: clamp(22px, 3vw, 44px); border-radius: 36px; background: #ffc83a; color: #1d1400; }
+.leak-chart p { color: inherit; font-size: 15px; margin-top: 20px; }
+.leak-chart ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.leak-chart li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-weight: 550; }
+.leak-chart li i { grid-column: 1 / -1; grid-row: 2; height: 34px; width: var(--share); border-radius: 10px; background: #1d1400; transform-origin: left; }
+.leak-chart li.low i { background: #d3280f; }
+.leak-chart li b { font-variant-numeric: tabular-nums; }
+
+.agent a { color: #4db8ff; text-underline-offset: 4px; }
+.agent-demo { padding: clamp(20px, 2.6vw, 38px); border-radius: 36px; background: #3a34a8; overflow: hidden; }
+.agent .ask, .agent .told { margin: 0; width: fit-content; max-width: 25em; padding: 14px 18px; border-radius: 20px; font-size: 17px; line-height: 1.4; }
+.agent .ask { margin-left: auto; background: #fff; color: #17103f; border-bottom-right-radius: 6px; }
+.agent .told { background: #1d1860; color: #fff; border-bottom-left-radius: 6px; }
+.trio { display: flex; justify-content: center; gap: 12px; margin: 26px 0; }
+.trio > * { flex: 0 1 31%; }
+
+.versus .compare tr > :first-child { width: 26%; }
+.versus tbody td { color: var(--muted); }
+.versus tbody td:last-child { color: #fff; font-weight: 550; }
+.answers:has(.faq) { display: grid; grid-template-columns: 1fr 1.5fr; gap: clamp(28px, 4vw, 52px) clamp(36px, 7vw, 120px); align-items: start; }
+.faq summary { padding-top: 6px; }
+.faq details + details summary { padding-top: 22px; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 22px; font-weight: 550; font-size: 20px; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; font: 400 28px/1 var(--display); color: var(--muted); }
+.faq [open] summary::after { content: '−'; }
+.faq details p { padding: 0 48px 26px 0; max-width: 40em; }
+
+.end { position: relative; max-width: none; margin-top: clamp(90px, 11vw, 170px); padding: 0; overflow: hidden; background: var(--lime); color: #12160a; }
+.wall { display: grid; gap: 22px; padding: 26px 0; }
+.wall div { display: flex; gap: 22px; width: max-content; margin-left: -120px; }
+.wall div + div { margin-left: -300px; }
+.wall img { width: clamp(150px, 15vw, 230px); }
+.end-copy { position: absolute; inset: 0; margin: auto; width: min(680px, 100% - 32px); height: fit-content; padding: clamp(30px, 4vw, 56px); border-radius: 40px; background: var(--canvas); color: #fff; text-align: center; }
+.end-copy h2 { font-size: clamp(34px, 4.4vw, 62px); }
+.end-copy p { margin: 18px 0 28px; font-size: 19px; }
+
+/* The phones spread out when the page opens. Only the start is set, so they're right without it. */
+@keyframes spread { from { transform: translate(0, 40px) rotate(0); } }
+@keyframes rise { from { translate: 0 40px; } }
+.phones > img { animation: spread 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.live { animation: rise 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
 footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 40px; max-width: 1480px; margin: clamp(72px, 9vw, 130px) auto 0; padding: 30px max(20px, 4vw) 50px; }
 footer nav { display: flex; flex-wrap: wrap; gap: 0 22px; flex: 1; }
 footer nav a { padding: 11px 0; color: #d0d0d0; font-size: 15px; text-decoration: none; }
@@ -160,10 +236,18 @@ footer p { font-size: 14px; }
 @media (max-width: 860px) {
   .nav { grid-template-columns: 1fr auto; }
   .nav nav { display: none; }
-  .split-head, .testing, .developers, .choices, .plans, .answers dl { grid-template-columns: minmax(0, 1fr); }
+  .split-head, .testing, .developers, .leaks, .agent, .how-row, .choices, .plans, .answers dl { grid-template-columns: minmax(0, 1fr); }
   .plans article { min-height: 0; }
   .compare { font-size: 14px; }
   .compare thead th { font-size: 17px; }
+  .how-stage { display: none; }
+  .how-steps li, .how-steps li:last-child { min-height: 0; }
+  .how-steps li + li { margin-top: 56px; }
+  .how-steps img { display: block; width: min(64%, 250px); margin: 0 0 26px; }
+  .leaks > div:last-child { order: -1; }
+  .answers:has(.faq) { grid-template-columns: minmax(0, 1fr); }
+  .facts { grid-template-columns: 1fr 1fr; }
+  .versus .compare tr > :first-child { width: 28%; }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .steps li, .steps li + li, .steps li + li + li { border-radius: 24px; }
   .steps span { margin-top: 14px; }
@@ -172,5 +256,6 @@ footer p { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+@media (max-width: 480px) { .facts { grid-template-columns: minmax(0, 1fr); } }

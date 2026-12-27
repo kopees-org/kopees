@@ -12,6 +12,7 @@ npm run dev --workspace=@kopees/site   # http://localhost:5174
 - `privacy.html` and `terms.html` are drafts. Facts to fill in are marked with `<mark>`. While any are left, the build leaves out these pages and the links to them, and `npm run deploy:site` checks that.
 - `pricing.html` stays out of the build, with the links to it, until you build with `PRICING=1`. A test compares it with the plans in `apps/api/src/billing/plans.ts`.
 - `src/sdks.ts` holds the install steps and example code for each SDK in the Developers section. A test compares the install steps with Studio's.
+- `src/motion.ts` holds everything that moves, with [Motion](https://motion.dev). It loads after the page, and not at all for people who asked for less motion, so the page has to work without it.
 - `src/apps.ts` lists the template apps with their stage colors and pictures.
 - The pictures in `public/screens` come from the real templates. After changing a template, take them again with `scripts/capture.mjs` (instructions inside).
 - The photos in them are from Unsplash, under the [Unsplash License](https://unsplash.com/license).

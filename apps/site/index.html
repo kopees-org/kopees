@@ -23,6 +23,7 @@
     <header class="nav">
       <a class="brand" href="/" aria-label="Kopees home"><img src="/logo.svg" alt="" width="130" height="30" /></a>
       <nav aria-label="Main">
+        <a href="#how">How it works</a>
         <a href="#studio">Studio</a>
         <a href="#testing">Testing</a>
         <a href="#developers">Developers</a>
@@ -37,11 +38,11 @@
 
     <main id="main">
       <section class="hero">
-        <h1>Change your app’s onboarding without an app update</h1>
+        <h1>Launch new onboarding without an app update</h1>
         <div class="intro">
-        <p class="lead">Design the screens in your browser and publish. People see the new version the next time they open your app, on iOS and Android.</p>
+        <p class="lead">Every new user sees your onboarding, so it should be the easiest thing to improve. Design it in your browser, publish, and people get it the next time they open your app.</p>
         <p class="actions">
-          <a class="pill big" href="https://app.kopees.com/?signin=1">Start building</a>
+          <a class="pill big" href="https://app.kopees.com/?signin=1">Start for free</a>
           <a class="pill big dark" href="https://github.com/kopees-org/kopees">View the code</a>
         </p>
         </div>
@@ -64,19 +65,85 @@
         </div>
       </section>
 
+      <section class="why">
+        <p id="why">Your onboarding is the one part of the app that every new user sees. It is also the part you rarely get to change, because a better headline has to wait for the next release. Kopees takes onboarding out of the release, so you can improve it as often as you have a good idea.</p>
+      </section>
+
+      <section class="how" id="how">
+        <h2>Your app stays the same. The first five minutes get better.</h2>
+        <div class="how-row">
+          <div class="how-stage" aria-hidden="true">
+            <div class="stack">
+              <img src="/screens/nutrition-welcome.webp" alt="" width="626" height="1314" loading="lazy" />
+              <img src="/screens/nutrition-height.webp" alt="" width="626" height="1314" loading="lazy" />
+              <img src="/screens/nutrition-snap.webp" alt="" width="626" height="1314" loading="lazy" />
+              <img src="/screens/nutrition-ready.webp" alt="" width="626" height="1314" loading="lazy" />
+            </div>
+            <dl>
+              <div><dt>Your app</dt><dd>4.2.0</dd></div>
+              <div><dt>Your onboarding</dt><dd id="how-version">Version 1</dd></div>
+            </dl>
+          </div>
+          <ol class="how-steps">
+            <li data-step="0">
+              <img src="/screens/nutrition-welcome.webp" alt="A food diary’s welcome screen" width="626" height="1314" loading="lazy" />
+              <h3>Start from a finished flow</h3>
+              <p>Pick one of sixteen templates, or start with an empty screen. Every template already has its questions, its artwork and an ending.</p>
+            </li>
+            <li data-step="1">
+              <img src="/screens/nutrition-height.webp" alt="The same flow with a question about height" width="626" height="1314" loading="lazy" />
+              <h3>Make it yours</h3>
+              <p>Change the words, colors and pictures. Add a question where you’d like to know more, and send people down a different path for each answer.</p>
+            </li>
+            <li data-step="2">
+              <img src="/screens/nutrition-snap.webp" alt="The same flow with a screen about photos of meals" width="626" height="1314" loading="lazy" />
+              <h3>Publish when you’re happy</h3>
+              <p>One button, and a last look at what you’re about to change. There is no build to wait for and no release to plan.</p>
+            </li>
+            <li data-step="3">
+              <img src="/screens/nutrition-ready.webp" alt="The last screen of the same flow" width="626" height="1314" loading="lazy" />
+              <h3>Watch, learn, publish again</h3>
+              <p>See which screen loses people, fix that one, and publish again this afternoon.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
       <section class="studio" id="studio">
         <div class="split-head">
           <h2>Edit it like a design file</h2>
-          <p>Click anything on the phone to change it. Reorder screens, ask different questions depending on the last answer, and check light, dark, iOS and Android before you publish.</p>
+          <p>If you can use a design tool, you can use Studio. Click anything on the phone and change it, with no code and nobody to wait for.</p>
         </div>
-        <img class="shot" src="/studio.webp" alt="Kopees Studio with a dating app’s welcome screen open: screens on the left, the phone in the middle and style settings on the right" width="2200" height="1375" loading="lazy" />
+        <img class="shot" src="/studio.webp" alt="Kopees Studio with a language app’s welcome screen open: shapes to insert on the left, the phone in the middle and style settings on the right" width="2200" height="1376" loading="lazy" />
+        <dl class="facts">
+          <div><dt>Shapes and layers</dt><dd>Draw, resize and turn shapes right on the phone. Bring things to the front or send them back.</dd></div>
+          <div><dt>Your own artwork</dt><dd>Upload pictures and Lottie animations, or use the 3D icons, stickers and illustrations that come with it.</dd></div>
+          <div><dt>A path for each answer</dt><dd>Ask beginners one thing and experts another. The flow map shows where everybody goes.</dd></div>
+          <div><dt>Light and dark</dt><dd>Set your colors for both, and see them on iPhone and Android sizes before you publish.</dd></div>
+        </dl>
+      </section>
+
+      <section class="asks">
+        <div class="split-head">
+          <h2>Questions people enjoy answering</h2>
+          <p>A good question makes someone feel the app is for them. These are real Kopees screens, and your app gets every answer when the flow ends.</p>
+        </div>
+        <ul class="rail" tabindex="0" aria-label="Kinds of screens">
+          <li><img src="/screens/nutrition-height.webp" alt="A ruler to set your height" width="626" height="1314" loading="lazy" /><b>Set it on a ruler</b><span>Height, weight or distance, without a keyboard.</span></li>
+          <li><img src="/screens/sleep-hours.webp" alt="A slider for hours of sleep" width="626" height="1314" loading="lazy" /><b>Slide to an amount</b><span>Hours, budget, energy or days a week.</span></li>
+          <li><img src="/screens/reading-draws.webp" alt="Four picture cards to choose from" width="626" height="1314" loading="lazy" /><b>Choose a picture</b><span>One tap says more than a form.</span></li>
+          <li><img src="/screens/dating-likes.webp" alt="A set of interests to pick from" width="626" height="1314" loading="lazy" /><b>Pick a few</b><span>Interests, goals or anything with more than one answer.</span></li>
+          <li><img src="/screens/journal-first_line.webp" alt="A text field with a pencil next to it" width="626" height="1314" loading="lazy" /><b>Write something</b><span>A name, a first note. Use it again on the next screens.</span></li>
+          <li><img src="/screens/hiking-places.webp" alt="A row of forest photos to swipe" width="626" height="1314" loading="lazy" /><b>Show what’s inside</b><span>Photos to swipe and pictures that slowly pan.</span></li>
+          <li><img src="/screens/fitness-ready.webp" alt="A summary of a training plan" width="626" height="1314" loading="lazy" /><b>End with a plan</b><span>Close on something made from their answers.</span></li>
+        </ul>
       </section>
 
       <section class="testing" id="testing">
         <div class="test-copy">
           <h2>Find out which onboarding works</h2>
           <p>Run several flows at once and choose how many people see each one. iOS and Android can have their own split. Everyone keeps the flow they got.</p>
-          <p>You see starts, finishes and where people leave, for every flow. When there isn’t enough data to call a winner, Kopees says so.</p>
+          <p>When there isn’t enough data to call a winner, Kopees says so. You decide with numbers you can trust.</p>
         </div>
         <div class="test-demo">
           <div class="versions">
@@ -86,6 +153,40 @@
           <label for="share">Drag to split new users</label>
           <input id="share" type="range" min="0" max="100" step="5" value="50" />
           <div class="people" id="people" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="leaks">
+        <div class="leak-chart">
+          <ol id="funnel">
+            <li style="--share: 100%"><span>Welcome</span><i></i><b>100%</b></li>
+            <li style="--share: 91%"><span>Height</span><i></i><b>91%</b></li>
+            <li class="low" style="--share: 64%"><span>Weight</span><i></i><b>64%</b></li>
+            <li style="--share: 61%"><span>Photo of a meal</span><i></i><b>61%</b></li>
+            <li style="--share: 58%"><span>Ready</span><i></i><b>58%</b></li>
+          </ol>
+          <p>Example numbers</p>
+        </div>
+        <div>
+          <h2>See the screen that loses people</h2>
+          <p>Analytics shows starts, finishes and how many people are left on each screen, for every flow, by day and by platform. You can stop arguing about the whole onboarding and fix one screen.</p>
+        </div>
+      </section>
+
+      <section class="agent" id="agent">
+        <div>
+          <h2>Describe the change. Claude makes it.</h2>
+          <p>Studio has an AI agent that knows your flow. Ask for a new question, a shorter version or friendlier words, then accept or decline its work screen by screen. It never publishes without asking you.</p>
+          <p>Already using Claude Code, Cursor or Codex? Connect it, and it can build and edit your flows too. <a href="https://github.com/kopees-org/kopees#connect-an-ai-agent-mcp">How to connect</a></p>
+        </div>
+        <div class="agent-demo" id="agent-demo" role="img" aria-label="Example: someone asks for a question about sleep after the welcome screen, and the agent adds that screen">
+          <p class="ask">Add a question about how long people sleep, right after the welcome screen.</p>
+          <div class="trio">
+            <img src="/screens/sleep-welcome.webp" alt="" width="626" height="1314" loading="lazy" />
+            <div class="new"><img src="/screens/sleep-hours.webp" alt="" width="626" height="1314" loading="lazy" /></div>
+            <img src="/screens/sleep-sounds.webp" alt="" width="626" height="1314" loading="lazy" />
+          </div>
+          <p class="told">Added “How long do you sleep now?” with a slider. Want to keep it?</p>
         </div>
       </section>
 
@@ -103,8 +204,8 @@
         <div>
           <h2>One component in your app</h2>
           <p>There’s an SDK for React Native, Swift, Kotlin and Flutter. Each one draws the screens with that platform’s own views, not a web page, and hands your app the answers at the end.</p>
-          <p>Prefer to work with an AI agent? Connect Claude Code, Cursor or any other MCP client and ask it to build or change a flow.</p>
-          <p class="links"><a id="sdk-guide" href="https://github.com/kopees-org/kopees/blob/main/docs/QUICK_START.md">Setup guide</a><a href="https://github.com/kopees-org/kopees#connect-an-ai-agent-mcp">Connect an agent</a></p>
+          <p>Your developer adds it once. After that, the people who own onboarding can change it without opening a ticket.</p>
+          <p class="links"><a id="sdk-guide" href="https://github.com/kopees-org/kopees/blob/main/docs/QUICK_START.md">Setup guide</a><a href="https://github.com/kopees-org/kopees/blob/main/docs/BLOCKS.md">Everything a screen can have</a></p>
         </div>
         <div class="code">
           <div class="sdks" id="sdks" role="group" aria-label="Your app’s platform"></div>
@@ -122,19 +223,56 @@
         </div>
       </section>
 
+      <section class="versus">
+        <h2>What changes for your team</h2>
+        <table class="compare">
+          <thead><tr><td></td><th scope="col">Onboarding in the app’s code</th><th scope="col">Onboarding in Kopees</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Fixing a headline</th><td>A code change, a build and a release</td><td>Edit it and publish</td></tr>
+            <tr><th scope="row">Who gets the fix</th><td>People who update the app</td><td>Everyone, the next time they open it online</td></tr>
+            <tr><th scope="row">Trying two ideas</th><td>Build both and add a testing tool</td><td>Publish two flows and set the split</td></tr>
+            <tr><th scope="row">Finding the weak screen</th><td>Add tracking to every screen</td><td>Counted from the first day</td></tr>
+            <tr><th scope="row">Who can do it</th><td>Developers</td><td>Anyone you invite</td></tr>
+          </tbody>
+        </table>
+      </section>
+
       <section class="own">
         <h2>Use ours, or run your own</h2>
         <div class="choices">
           <article class="cloud">
             <h3>Hosted by us</h3>
             <p>Sign up, design a flow and connect your app. You choose whether your data is stored in the EU, the US or, where possible, Asia-Pacific.</p>
-            <a class="pill big" href="https://app.kopees.com/?signin=1">Start building</a>
+            <a class="pill big" href="https://app.kopees.com/?signin=1">Start for free</a>
           </article>
           <article class="self">
             <h3>On your server</h3>
             <p>All of Kopees is open source, Studio included. Run it with Node, Docker or your own Cloudflare account, without a kopees.com account.</p>
             <a class="pill big dark" href="https://github.com/kopees-org/kopees/blob/main/docs/SELF_HOSTING.md">Read the guide</a>
           </article>
+        </div>
+      </section>
+      <section class="answers" id="questions">
+        <h2>Good to know before you start</h2>
+        <div class="faq">
+          <details open><summary>Do people have to update my app to see a new flow?</summary><p>No. The app asks for the latest flow when onboarding opens. You only release an update to add the SDK the first time, or to get a newer version of it.</p></details>
+          <details><summary>Is this allowed in the App Store and on Google Play?</summary><p>What you publish is content: words, pictures and layout. No code is sent to the app. The SDK itself is reviewed as part of your app. What you show in it still has to follow each store’s rules, like everything else in your app.</p></details>
+          <details><summary>What happens when Kopees is down?</summary><p>Your app shows the last flow that phone received, or the one you built into the app. It waits at most 700 milliseconds before it does, unless you choose another time.</p></details>
+          <details><summary>Do I need to know how to code?</summary><p>Not to design, publish or test. A developer adds the SDK to your app once.</p></details>
+          <details><summary>Can I do something Kopees doesn’t have?</summary><p>In React Native you can put your own component inside a flow. It’s also open source, so you can add what’s missing.</p></details>
+          <details><summary>What does it cost to try?</summary><p>Nothing, and you don’t need a card. Running Kopees on your own server is free too.</p></details>
+        </div>
+      </section>
+
+      <section class="end">
+        <div class="wall" aria-hidden="true">
+          <div><img src="/screens/music-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/fitness-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/reading-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/sleep-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/news-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/finance-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/skincare-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/dating-welcome.webp" alt="" width="626" height="1314" loading="lazy" /></div>
+          <div><img src="/screens/smart_home-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/language-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/hiking-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/nutrition-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/saas-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/journal-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/recipes-welcome.webp" alt="" width="626" height="1314" loading="lazy" /><img src="/screens/habits-welcome.webp" alt="" width="626" height="1314" loading="lazy" /></div>
+        </div>
+        <div class="end-copy">
+          <h2>Your next user is about to open the app</h2>
+          <p>Give them an onboarding you’re proud of.</p>
+          <a class="pill big" href="https://app.kopees.com/?signin=1">Start for free</a>
         </div>
       </section>
     </main>

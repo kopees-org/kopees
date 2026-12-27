@@ -88,3 +88,20 @@ for (const sdk of SITE_SDKS) {
   picker.append(button);
 }
 show(SITE_SDKS[0]!);
+
+// The step in the middle of the window decides what the phone shows.
+const shots = [...document.querySelectorAll('.stack img')];
+function step(index: number): void {
+  shots.forEach((shot, i) => shot.classList.toggle('on', i === index));
+  find('#how-version').textContent = `Version ${index + 1}`;
+}
+const steps = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting) step(Number((target as HTMLElement).dataset.step));
+  },
+  { rootMargin: '-50% 0px -50% 0px' },
+);
+document.querySelectorAll('.how-steps li').forEach((li) => steps.observe(li));
+step(0);
+
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) void import('./motion.js').then(({ move }) => move());
