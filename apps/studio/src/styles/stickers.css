@@ -145,6 +145,8 @@
 .option-card-editor > input,
 .option-card-editor > textarea { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); color: var(--text); font: inherit; font-size: 12px; }
 .sticker-now { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 8px; background: none; cursor: pointer; }
+.photo-now { padding: 0; overflow: hidden; }
+.photo-now img { width: 100%; height: 100%; object-fit: cover; }
 .sticker-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; max-height: 190px; padding: 6px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
 .sticker-sheet button { display: grid; place-items: center; height: 38px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
 .sticker-sheet button:hover,

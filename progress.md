@@ -1644,3 +1644,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **SDKs:** answer tiles no longer put a white edge around a PNG. On iOS, a picture wider than the phone no longer pushes the other elements aside. Versions already released keep both.
 - **Landing page:** all sixteen templates in the picker.
 - **Checked:** the native demo apps in the iOS and Android simulators, Flutter in the iOS simulator and React Native in the Android emulator, on a sample of screens. Not on real phones, and not Flutter on Android or React Native on iOS.
+
+### Iteration 137: uploads for cards, stickers and profile pictures
+
+- **Studio:** the photo of a card, the picture next to a review and every sticker can be an uploaded file. Backgrounds already could, because they use the media picker.
+- **Plain http:** a sticker can only be an https picture, so Studio on a local or plain http server doesn't offer uploads for stickers. Photos and media do work there.
+- **Live since 2026-12-27:** uploads from iteration 132, with three R2 buckets. No database change.

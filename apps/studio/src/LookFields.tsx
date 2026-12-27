@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useId, useState } from 'react';
 import { STICKERS, STICKER_NAMES, type Block, type DecorItem, type NumberPicker, type ScreenDecor } from '@kopees/core';
 import { ColorPickerTrigger, type ColorPickerTriggerProps } from './shell/ColorPicker';
+import { FileLibrary } from './FileLibrary';
 import { IconPlus, IconTrash } from './icons';
 import { Sticker } from './StickerArt';
+import { fileUrl } from './uploads';
 
 /** The flow's colors and the saved ones, for every color picker below. */
 export const LookColors = createContext<Pick<ColorPickerTriggerProps, 'flowColors' | 'savedStyles' | 'onSaveStyle' | 'onDeleteStyle'>>({ flowColors: [], savedStyles: [] });
@@ -84,7 +86,7 @@ export function ColorField({ label, value, fallback, onChange }: { label: React.
   );
 }
 
-/** Choose a built-in sticker, or type an emoji or a picture's https address. */
+/** Choose a built-in sticker or an uploaded picture, or type an emoji or a picture's https address. */
 export function StickerField({ label, value, onChange }: { label: string; value: string | undefined; onChange: (sticker: string | undefined) => void }) {
   const [open, setOpen] = useState(false);
   const drawn = value !== undefined && Object.prototype.hasOwnProperty.call(STICKERS, value);
@@ -118,6 +120,44 @@ export function StickerField({ label, value, onChange }: { label: string; value:
           ))}
         </div>
       )}
+      {/* A sticker can only be an https picture, so a server on plain http has no uploads here. */}
+      {open && fileUrl('').startsWith('https://') && (
+        <FileLibrary kind="picture" current={value ?? ''} onPick={(url) => { onChange(url); setOpen(false); }} />
+      )}
+    </div>
+  );
+}
+
+/** An uploaded photo, or a photo's address. An address is only kept once it's complete. */
+export function PhotoField({ label, value, onChange }: { label: string; value: string | undefined; onChange: (photo: string | undefined) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="look-fields" style={{ gap: 6 }}>
+      <div className="sticker-field">
+        <button type="button" className="sticker-now photo-now" aria-label={`Choose ${label}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {value ? <img src={value} alt="" /> : <IconPlus size={12} />}
+        </button>
+        <input
+          key={value ?? ''}
+          type="url"
+          aria-label={`${label}: address`}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={600}
+          placeholder="Photo: https://…"
+          defaultValue={value ?? ''}
+          onBlur={(e) => {
+            const photo = e.target.value.trim() || undefined;
+            if (photo !== value && (!photo || /^https:\/\/[^\s/]+\.\S+$/.test(photo))) onChange(photo);
+          }}
+        />
+        {value && (
+          <button type="button" className="icon-btn danger" aria-label={`Remove ${label}`} onClick={() => onChange(undefined)}>
+            <IconTrash size={12} />
+          </button>
+        )}
+      </div>
+      {open && <FileLibrary kind="picture" current={value ?? ''} onPick={(url) => { onChange(url); setOpen(false); }} />}
     </div>
   );
 }
@@ -282,19 +322,7 @@ export function BlockLookFields({ block, onEdit, tag }: { block: Block; onEdit: 
             return (
               <div key={item.id} className="option-card-editor">
                 <StickerField label={`Sticker for ${item.title || `item ${i + 1}`}`} value={item.sticker} onChange={(sticker) => set({ sticker })} />
-                <input
-                  key={item.photo ?? ''}
-                  type="url"
-                  aria-label={`Photo address for ${item.title || `item ${i + 1}`}`}
-                  autoComplete="off"
-                  maxLength={600}
-                  placeholder="Photo: https://…"
-                  defaultValue={item.photo ?? ''}
-                  onBlur={(e) => {
-                    const photo = e.target.value.trim() || undefined;
-                    if (photo !== item.photo && (!photo || /^https:\/\/[^\s/]+\.\S+$/.test(photo))) set({ photo });
-                  }}
-                />
+                <PhotoField label={`Photo for ${item.title || `item ${i + 1}`}`} value={item.photo} onChange={(photo) => set({ photo })} />
                 <ColorField label={`Card color ${i + 1}`} value={item.color} fallback="#FFFFFF" onChange={(color) => set({ color })} />
               </div>
             );
