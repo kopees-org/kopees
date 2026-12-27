@@ -1594,3 +1594,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Signed in:** the address opens Studio. Studio's Worker can't see the session, which belongs to the API, so Studio leaves a cookie without any secret in it. Links with something after the address (invites, sign-in errors, pages) always go to Studio, and so does everything if the landing page has a problem.
 - **Self-hosting is unchanged:** the Worker and the cookie are only in the kopees.com build.
 - **Checked:** both Workers together, in a browser with a stand-in for the sign-in: landing page, sign in, return, session ended, and invite links signed in and out.
+
+### Iteration 129: who runs Kopees
+
+- **Decided by the maintainer:** a sole proprietor in Toronto, Ontario. The privacy, terms and data processing drafts now say so instead of naming a company in the United States.
+- **The drafts follow Canada:** Ontario law, the Privacy Commissioner of Canada, a named person responsible for privacy, and that data can be handled in the United States. What only a lawyer can confirm stays marked, so the pages stay offline.
+- **AI media:** people add their own Higgsfield API key, which uses their API balance.
