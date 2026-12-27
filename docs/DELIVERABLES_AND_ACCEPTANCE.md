@@ -265,11 +265,11 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 
 ## Deliverable 20: Pricing and payments (launch plan, Phase 9)
 
-- [ ] 9.1 Costs and market research; plans, prices and currency chosen by the maintainer.
-- [ ] 9.2 Where billing code lives, as an ADR. A fresh clone runs without Stripe.
-- [ ] 9.3 Plans and limits enforced on the server. A limit never stops onboarding in a live app.
+- [x] 9.1 Costs and market research; plans, prices and currency chosen by the maintainer.
+- [x] 9.2 Where billing code lives, as an ADR ([ADR 0003](adr/0003-billing.md)). A fresh clone runs without Stripe.
+- [x] 9.3 Plans and limits enforced on the server. A limit never stops onboarding in a live app.
 - [ ] 9.4 Checkout, customer portal and webhooks in test mode.
-- [ ] 9.5 Pricing page, Billing settings and limit messages.
+- [x] 9.5 Pricing page, Billing settings and limit messages.
 - [ ] 9.6 Taxes set up, confirmed by an accountant (owner: maintainer).
 - [ ] 9.7 One real purchase and refund (owner: maintainer).
 

@@ -15,6 +15,7 @@ import {
   DEFAULT_AGENT_DAILY_LIMIT,
   InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
+  monthStart,
   MAX_TOOL_RESULT_CHARS,
   SqlAgentMemoryStore,
   SqlAgentUsageStore,
@@ -521,15 +522,20 @@ describe('normalizeHistory', () => {
 describe('agent usage', () => {
   it('counts turns per workspace per day in SQL, refusing past the limit', async () => {
     const store = new SqlAgentUsageStore(await openMigratedNodeSqlite(':memory:'));
-    expect(await store.takeTurn('ws_a', '2026-12-21', 2)).toBe(1);
-    expect(await store.takeTurn('ws_a', '2026-12-21', 2)).toBe(2);
-    expect(await store.takeTurn('ws_a', '2026-12-21', 2)).toBeNull();
-    expect(await store.takeTurn('ws_b', '2026-12-21', 2)).toBe(1);
-    expect(await store.takeTurn('ws_a', '2026-12-22', 2)).toBe(1);
+    expect(await store.takeTurn('ws_a', '2026-12-21', 2)).toBe(true);
+    expect(await store.takeTurn('ws_a', '2026-12-21', 2)).toBe(true);
+    expect(await store.takeTurn('ws_a', '2026-12-21', 2)).toBe(false);
+    expect(await store.takeTurn('ws_b', '2026-12-21', 2)).toBe(true);
+    expect(await store.takeTurn('ws_a', '2026-12-22', 2)).toBe(true);
     await store.returnTurn('ws_a', '2026-12-21');
-    expect(await store.turnsUsed('ws_a', '2026-12-21')).toBe(1);
+    expect(await store.turnsUsed('ws_a', '2026-12-21')).toBe(2);
+    expect(await store.turnsUsed('ws_a', '2026-12-22')).toBe(1);
+    // A month's allowance counts every day since `from`.
+    expect(await store.takeTurn('ws_a', '2026-12-22', 2, monthStart('2026-12-22'))).toBe(false);
+    expect(await store.takeTurn('ws_a', '2026-12-22', 3, monthStart('2026-12-22'))).toBe(true);
+    expect(await store.takeTurn('ws_a', '2027-01-01', 3, monthStart('2027-01-01'))).toBe(true);
     await store.addTokens('ws_a', '2026-12-21', { inputTokens: 10, outputTokens: 5 });
-    expect(await store.takeTurn('ws_a', '2026-12-21', 0)).toBeNull();
+    expect(await store.takeTurn('ws_a', '2026-12-21', 0)).toBe(false);
   });
 
   it('reads the daily limit and turns the agent off without a key', () => {
@@ -606,14 +612,14 @@ describe('/v1/agent routes', () => {
     expect(workspace.flow.name).toBe('From chat');
 
     const status = (await (await app.request('/v1/agent/status', authed())).json()) as Record<string, unknown>;
-    expect(status).toMatchObject({ enabled: true, model: 'scripted-model', dailyLimit: 2, usedToday: 1, remainingToday: 1 });
+    expect(status).toMatchObject({ enabled: true, model: 'scripted-model', period: 'day', limit: 2, used: 1, remaining: 1 });
 
     expect((await readSse(await app.request('/v1/agent/chat', authed({ message: 'Again' })))).at(-1)).toMatchObject({
       type: 'done',
     });
     const over = await app.request('/v1/agent/chat', authed({ message: 'Third' }));
     expect(over.status).toBe(429);
-    expect(await over.json()).toMatchObject({ code: 'agent_quota', dailyLimit: 2 });
+    expect(await over.json()).toMatchObject({ code: 'agent_quota', limit: 2 });
   });
 
   it('gives the turn back when the model is never reached', async () => {
@@ -627,7 +633,7 @@ describe('/v1/agent routes', () => {
     const events = await readSse(await app.request('/v1/agent/chat', authed({ message: 'hi' })));
     expect(events.map((e) => e.type)).toEqual(['error', 'done']);
     const status = (await (await app.request('/v1/agent/status', authed())).json()) as Record<string, unknown>;
-    expect(status).toMatchObject({ usedToday: 0, remainingToday: 1 });
+    expect(status).toMatchObject({ used: 0, remaining: 1 });
   });
 
   it('runs one turn at a time per workspace', async () => {
@@ -677,7 +683,7 @@ describe('/v1/agent routes', () => {
     expect(await flowOf(b)).not.toBe('Only in A');
 
     expect((await app.request('/v1/agent/chat', as(a, { message: 'Again' }))).status).toBe(429);
-    expect(await (await app.request('/v1/agent/status', as(b))).json()).toMatchObject({ usedToday: 0, remainingToday: 1 });
+    expect(await (await app.request('/v1/agent/status', as(b))).json()).toMatchObject({ used: 0, remaining: 1 });
   });
 });
 

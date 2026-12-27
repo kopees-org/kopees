@@ -114,6 +114,24 @@ pre { margin: 0; padding: clamp(18px, 2vw, 28px); overflow-x: auto; border-radiu
 article { display: flex; flex-direction: column; align-items: flex-start; min-height: clamp(320px, 30vw, 420px); padding: clamp(24px, 3vw, 44px); border-radius: 36px; }
 article p { margin: 18px 0 32px; font-size: 18px; max-width: 29em; }
 article .pill { margin-top: auto; }
+.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: clamp(36px, 4vw, 60px); }
+.plans h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.05; letter-spacing: -0.035em; }
+.plans .price { margin: 14px 0 0; }
+.plans .price b { display: block; font: 560 clamp(64px, 7vw, 104px)/1 var(--display); letter-spacing: -0.06em; }
+.plans .self b { color: #fff; }
+.pro { background: var(--lime); color: #1a2100; }
+.pro p { color: inherit; }
+.tax { margin-top: 18px; font-size: 15px; }
+.compare { width: 100%; margin-top: clamp(28px, 4vw, 52px); border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { padding: 18px 12px 18px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.compare tr > :first-child { width: 34%; }
+.compare tbody th { color: var(--muted); font-weight: 400; }
+.compare thead th { font: 560 22px/1.1 var(--display); letter-spacing: -0.03em; }
+.answers dl { display: grid; grid-template-columns: 1fr 1fr; gap: 40px clamp(36px, 6vw, 100px); margin: clamp(28px, 4vw, 52px) 0 0; }
+.answers dt { font-weight: 550; font-size: 20px; }
+.answers dd { margin: 10px 0 0; color: var(--muted); max-width: 34em; }
+.answers dd a { color: #4db8ff; text-underline-offset: 4px; }
+
 .cloud { background: var(--pink); color: #24081a; }
 .cloud p { color: inherit; }
 .self { background: var(--surface); }
@@ -142,7 +160,10 @@ footer p { font-size: 14px; }
 @media (max-width: 860px) {
   .nav { grid-template-columns: 1fr auto; }
   .nav nav { display: none; }
-  .split-head, .testing, .developers, .choices { grid-template-columns: minmax(0, 1fr); }
+  .split-head, .testing, .developers, .choices, .plans, .answers dl { grid-template-columns: minmax(0, 1fr); }
+  .plans article { min-height: 0; }
+  .compare { font-size: 14px; }
+  .compare thead th { font-size: 17px; }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .steps li, .steps li + li, .steps li + li + li { border-radius: 24px; }
   .steps span { margin-top: 14px; }

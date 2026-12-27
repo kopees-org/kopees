@@ -18,6 +18,7 @@
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/server.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p worker/tsconfig.json",
+    "stripe:setup": "tsx --env-file-if-exists=../../.env.local src/stripeSetup.ts",
     "eval:agent": "tsx --env-file-if-exists=../../.env.local src/agent.eval.ts"
   },
   "dependencies": {

@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CHARTS, PLATFORMS, RANGES, addDays, unitOf, type DailyRow, type PlatformFilter, type Range } from './analytics';
-import { Select } from './AnalyticsPage';
+import { Select, rangeOptions } from './AnalyticsPage';
 import type { Campaign } from './campaigns';
 import { FlowThumb } from './FlowThumb';
 import { toFlowCards, type FlowCard } from './homeCards';
 import { IconCheck } from './icons';
 import { formatValue } from './LineChart';
 import { setupSteps, sparkline, summarize, type CampaignNumbers, type StepId, type Tile } from './overview';
+import { PlanNotice } from './PlanNotice';
 import { reasonOf, request } from './request';
 import { formatCount } from './results';
 import { PageTitle } from './shell/PageTitle';
@@ -36,6 +37,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
   const [failed, setFailed] = useState<{ what: 'page' | 'numbers'; reason: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [range, setRange] = useState<Range>(28);
+  const [historyDays, setHistoryDays] = useState<number | null>(null);
   const [platform, setPlatform] = useState<PlatformFilter>('all');
 
   useEffect(() => {
@@ -62,7 +64,9 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
         .filter((c) => c.flows.length > 0)
         .map(async ({ placement }) => {
           const body = await request(`/v1/studio/analytics/${encodeURIComponent(placement)}/daily?${query}`, 'GET');
-          return [placement, (body as { daily: DailyRow[] }).daily] as const;
+          const { daily, historyDays = null } = body as { daily: DailyRow[]; historyDays?: number | null };
+          if (active) setHistoryDays(historyDays);
+          return [placement, daily] as const;
         }),
     )
       .then((all) => active && setNumbers({ range, today, rows: new Map(all) }))
@@ -89,7 +93,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
           <PageTitle>Overview</PageTitle>
           {everStarted && (
             <div className="analytics-filters">
-              <Select label="Dates" value={String(range)} onChange={(v) => setRange(Number(v) as Range)} options={Object.entries(RANGES).map(([v, l]) => [v, `Last ${l}`])} />
+              <Select label="Dates" value={String(range)} onChange={(v) => setRange(Number(v) as Range)} options={rangeOptions(historyDays)} />
               <Select label="Platform" value={platform} onChange={(v) => setPlatform(v as PlatformFilter)} options={Object.entries(PLATFORMS)} />
             </div>
           )}
@@ -103,6 +107,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
           </div>
         )}
         {!loaded && !failed && <p className="home-note">Loading…</p>}
+        <PlanNotice />
         {steps && <Checklist steps={steps} onNavigate={onNavigate} />}
         {loaded && everStarted && failed?.what !== 'numbers' && (summary && numbers ? (
           <>
