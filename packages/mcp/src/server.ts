@@ -6,12 +6,12 @@ import {
   MCP_TOOL_DEFINITIONS,
   SCREEN_TEMPLATE_LIST,
   executeMcpTool,
-  generateReactNativeCode,
   LIBRARY_TOOL_NAMES,
   type FlowLibraryAdapter,
   type WorkspaceAdapter,
 } from './engine.js';
 import { MCP_SERVER_VERSION } from './version.js';
+import { generateSdkSetup } from './sdkCode.js';
 
 export interface CreateMcpServerOptions {
   adapter: WorkspaceAdapter;
@@ -41,7 +41,7 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
         prompts: {},
       },
       instructions:
-        'Kopees MCP Server gives AI agents full, safe control over mobile SDUI onboarding flows—Design, Prototype, Branching, Theme, Layers, Elements, Screens, Flow Map Sticky Notes, Live Studio Preview, Validation, Analytics, and React Native SDK Code. A workspace holds many flows: list_flows shows them, and tools work on the current one unless you pass a draftId. Every edit validates atomically against FlowSchema and pushes an Undo snapshot. Publishing OTA requires explicit confirm: true.',
+        'Kopees MCP Server gives AI agents full, safe control over mobile SDUI onboarding flows—Design, Prototype, Branching, Theme, Layers, Elements, Screens, Flow Map Sticky Notes, Live Studio Preview, Validation, Analytics, and setup code for React Native, iOS, Android and Flutter apps. A workspace holds many flows: list_flows shows them, and tools work on the current one unless you pass a draftId. Every edit validates atomically against FlowSchema and pushes an Undo snapshot. Publishing OTA requires explicit confirm: true.',
     },
   );
 
@@ -166,27 +166,27 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
     },
   );
 
-  server.registerResource(
-    'react-native-sdk-code',
-    'kopees://code/react-native',
-    {
-      title: 'React Native / Expo SDK Snippet',
-      description: 'Ready-to-paste <OnboardingFlow /> component wired to the active placement.',
-      mimeType: 'text/typescript',
-    },
-    async (uri) => {
-      const snap = await adapter.getSnapshot();
-      return {
-        contents: [
-          {
-            uri: uri.href,
-            mimeType: 'text/typescript',
-            text: generateReactNativeCode(snap.flow),
-          },
-        ],
-      };
-    },
-  );
+  const sdkCodeResources = [
+    ['react_native', 'react-native', 'React Native / Expo', 'text/typescript'],
+    ['ios', 'ios', 'iOS (Swift)', 'text/x-swift'],
+    ['android', 'android', 'Android (Kotlin)', 'text/x-kotlin'],
+    ['flutter', 'flutter', 'Flutter (Dart)', 'text/x-dart'],
+  ] as const;
+  for (const [platform, path, name, mimeType] of sdkCodeResources) {
+    server.registerResource(
+      `${path}-sdk-code`,
+      `kopees://code/${path}`,
+      {
+        title: `${name} SDK Snippet`,
+        description: 'Ready-to-paste onboarding component wired to the active placement.',
+        mimeType,
+      },
+      async (uri) => {
+        const snap = await adapter.getSnapshot();
+        return { contents: [{ uri: uri.href, mimeType, text: generateSdkSetup(platform, snap.flow).code }] };
+      },
+    );
+  }
 
   server.registerResource(
     'element-catalog',

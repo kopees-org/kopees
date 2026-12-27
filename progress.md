@@ -1572,3 +1572,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Checked:** a test compares the install steps with Studio's Connect app page. The page was tried in a browser at 1440 and 390 px: no sideways scrolling, no errors, and the section keeps its height when you switch.
 - **Going live without the legal pages:** the privacy policy, terms and data processing agreement still have facts to fill in, so the build leaves them and their links out until every one is filled in. The deploy checks the built site for them.
 - **Left:** the MCP code tool still writes only React Native code.
+
+### Iteration 126: the agent tools write setup code for every SDK
+
+- **`generate_sdk_code`:** new formats `ios`, `android` and `flutter`. `setup` has the install step, the command that saves the offline flow, the component and the guide. An optional publishable key goes into the code; secret keys are refused. The old formats and `reactNativeCode` stay.
+- **Fixed:** the React Native code always asked for two pictures that no app has, so it didn't build as pasted. It now lists only the pictures the flow uses.
+- **Resources:** `kopees://code/ios`, `kopees://code/android` and `kopees://code/flutter`.
+- **Checked:** the code for each platform compiles: iOS and Android against the published packages, React Native in the Expo demo, Flutter with `flutter analyze` in the demo.
+- **Released:** the Android SDK on Maven Central, Studio with its one-line Android step (#163), and the landing page at kopees.com without the unfinished legal pages (#164).

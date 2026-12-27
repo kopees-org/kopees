@@ -49,7 +49,6 @@ import {
   buildFlowTemplate,
   createMcpBlockByKind,
   createMcpScreenFromTemplate,
-  generateReactNativeCode,
   validateSafeMedia,
   type ElementBlockKind,
   type FlowTemplateKey,
@@ -72,6 +71,7 @@ import type {
   WorkspaceAdapter,
   WorkspaceSnapshot,
 } from './types.js';
+import { generateSdkSetup, SDK_CODE_PLATFORMS } from './sdkCode.js';
 
 export * from './types.js';
 export * from './catalog.js';
@@ -2046,24 +2046,26 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
 
   defineTool({
     name: 'generate_sdk_code',
-    title: 'Generate React Native SDK & JSON Code',
+    title: 'Generate SDK Setup & JSON Code',
     category: 'code',
     safetyLevel: 'read_only',
     description:
-      'Generate production-ready React Native / Expo <OnboardingFlow /> integration code and/or formatted SDUI Flow JSON for the active flow.',
+      'Generate setup code for the active flow in the app\'s own language: react_native (also Expo), ios (Swift, SwiftUI), android (Kotlin, Jetpack Compose) or flutter (Dart). `setup` has the install step, the command that saves the offline flow, the component and a link to the guide. Look at the project to pick the platform. json returns the flow; both returns React Native code and the flow. Pass publishableKey (kp_pub_…, from Connect app in Studio) for the hosted version. Never pass a secret workspace key.',
     inputSchema: z.object({
-      format: z.enum(['both', 'react_native', 'json']).default('both'),
+      format: z.enum(['both', ...SDK_CODE_PLATFORMS, 'json']).default('both'),
       apiUrl: z.string().url().optional().default('https://api.kopees.com'),
+      publishableKey: z
+        .string()
+        .regex(/^kp_pub_[A-Za-z0-9_-]+$/, 'Use a publishable key (kp_pub_…). Other keys must not be in an app.')
+        .optional(),
     }),
     exampleArgs: { format: 'react_native', apiUrl: 'https://api.kopees.com' },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     handler: async (args, adapter) => {
       assertSafeMediaUrl(args.apiUrl);
       const snap = await adapter.getSnapshot();
-      const reactNativeCode =
-        args.format === 'both' || args.format === 'react_native'
-          ? generateReactNativeCode(snap.flow, args.apiUrl)
-          : undefined;
+      const platform = args.format === 'both' ? 'react_native' : args.format === 'json' ? undefined : args.format;
+      const setup = platform && generateSdkSetup(platform, snap.flow, args.apiUrl, args.publishableKey);
       const flowJson =
         args.format === 'both' || args.format === 'json'
           ? JSON.stringify(snap.flow, null, 2)
@@ -2073,7 +2075,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         data: {
           placement: snap.flow.placement,
           version: snap.flow.version,
-          ...(reactNativeCode ? { reactNativeCode } : {}),
+          ...(setup ? { platform, setup } : {}),
+          // Clients from before the other SDKs read this field.
+          ...(setup && platform === 'react_native' ? { reactNativeCode: setup.code } : {}),
           ...(flowJson ? { flowJson } : {}),
         },
       };

@@ -737,32 +737,3 @@ export function validateSafeMedia(media: VisualMedia | undefined): void {
     assertSafeMediaUrl(media.url);
   }
 }
-
-export function generateReactNativeCode(
-  flow: Flow,
-  apiUrl = 'https://api.kopees.com',
-): string {
-  return `import { OnboardingFlow } from '@kopees/react-native';
-import fallbackFlow from './onboarding.fallback.json';
-
-export function OnboardingScreen({ currentUser, onFinished }: {
-  currentUser: { id: string };
-  onFinished: (answers: Record<string, unknown>) => void;
-}) {
-  return (
-    <OnboardingFlow
-      apiUrl="${apiUrl}"
-      placement="${flow.placement}"
-      userId={currentUser.id}
-      fallback={fallbackFlow}
-      colorScheme="system"
-      nextImageBaseUrl="https://your-app.vercel.app"
-      assetResolver={{
-        'assets/onboarding/hero.png': require('./assets/onboarding/hero.png'),
-        'assets/lottie/confetti.json': require('./assets/lottie/confetti.json'),
-      }}
-      onComplete={({ answers }) => onFinished(answers)}
-    />
-  );
-}`;
-}

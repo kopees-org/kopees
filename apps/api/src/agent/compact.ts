@@ -303,7 +303,7 @@ function compactData(tool: string, raw: unknown, flow: Flow | undefined, graphIs
 
     case 'generate_sdk_code': {
       const out: Record<string, unknown> = { placement: raw.placement, version: raw.version };
-      if (typeof raw.reactNativeCode === 'string') out.reactNativeCode = raw.reactNativeCode;
+      if (raw.setup) out.setup = raw.setup;
       if (typeof raw.flowJson === 'string') {
         out.flowJson =
           raw.flowJson.length <= 6_000
