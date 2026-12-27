@@ -1657,3 +1657,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** the photo of a card, the picture next to a review and every sticker can be an uploaded file. Backgrounds already could, because they use the media picker.
 - **Plain http:** a sticker can only be an https picture, so Studio on a local or plain http server doesn't offer uploads for stickers. Photos and media do work there.
 - **Live since 2026-12-27:** uploads from iteration 132, with three R2 buckets. No database change.
+
+### Iteration 138: paid plans tried with Stripe's test mode
+
+- **Tried in a browser on Stripe's own pages:** a declined card, paying for Pro, moving to Team (the unused part of Pro is taken off), canceling, and going back to Free when the subscription ends. Studio showed the right plan each time.
+- **Events:** the ones Stripe recorded, signed on the computer and sent to the webhook. Stripe hasn't sent any to a public server yet.
+- **Fixed:** Stripe showed the price in the visitor's own currency, with a conversion fee in it. It's in US dollars now, except with Managed Payments, which always converts.
+- **Tax:** Stripe accepts a payment page with Stripe Tax and with Managed Payments. No payment was made with either.

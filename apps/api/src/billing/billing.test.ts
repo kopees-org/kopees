@@ -137,6 +137,7 @@ describe('Plans', () => {
       customer: 'cus_1',
       'line_items[0][price]': 'price_for_kopees_pro_year',
       'line_items[0][quantity]': '1',
+      'adaptive_pricing[enabled]': 'false',
       success_url: `${STUDIO}/?page=settings&section=billing`,
       cancel_url: `${STUDIO}/?page=settings&section=billing`,
     });
@@ -254,11 +255,11 @@ describe('Plans', () => {
     const sentWith = async (STRIPE_TAX: string) => {
       const { person, stripe } = await setup({ STRIPE_TAX });
       await (await person('ada')).call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
-      return [...stripe.calls.at(-1)!.params.keys()].filter((k) => /tax|managed|customer_update/.test(k));
+      return [...stripe.calls.at(-1)!.params.keys()].filter((k) => /tax|managed|customer_update|adaptive/.test(k));
     };
-    expect(await sentWith('automatic')).toEqual(['automatic_tax[enabled]', 'tax_id_collection[enabled]', 'customer_update[address]', 'customer_update[name]']);
+    expect(await sentWith('automatic')).toEqual(['adaptive_pricing[enabled]', 'automatic_tax[enabled]', 'tax_id_collection[enabled]', 'customer_update[address]', 'customer_update[name]']);
     expect(await sentWith('managed')).toEqual(['managed_payments[enabled]']);
-    expect(await sentWith('')).toEqual([]);
+    expect(await sentWith('')).toEqual(['adaptive_pricing[enabled]']);
   });
 });
 
