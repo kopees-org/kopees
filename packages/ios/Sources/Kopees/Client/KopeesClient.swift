@@ -58,7 +58,7 @@ public struct KopeesSetupReport: Sendable {
 /// Loads flows and sends analytics. Never throws and never waits longer than the time limit:
 /// without the network it uses the saved flow, and then the one in your app.
 public final class KopeesClient: @unchecked Sendable {
-    public static let sdkVersion = "0.1.0"
+    public static let sdkVersion = "0.2.0"
 
     private static let batchSize = 50
     private static let maxUnsent = 200

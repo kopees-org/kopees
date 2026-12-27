@@ -1665,3 +1665,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Uploads:** MP4 with H.264, up to 5 MB. The place a phone filmed at and the sound track are emptied, and other formats are refused with a reason. Files can now be asked for in parts, which Apple's players need.
 - **Studio:** a Video tab in the media picker. It makes the still picture from the first frame. Thumbnails and the canvas stay still.
 - **Checked:** Studio with a connection of 60 kB a second: the still picture came first and the video took over 1.8 seconds later. With reduced motion, no video was loaded. The native Android and React Native demos in an emulator on a slow server gave the same result, also for a background, a missing video and a missing animation. iOS and Flutter are built and tested, but not yet seen playing on a phone.
+
+### Iteration 139: iOS, Android and Flutter SDKs 0.2.0, ready to release
+
+- **New in all three:** shapes and layers, and answer tiles without a white edge around a PNG. On iOS, a picture wider than the phone no longer pushes the other elements aside. Each package has a changelog.
+- **The order matters for Android:** Studio, the landing page and `generate_sdk_code` name an exact version, so they change to 0.2.0 in a pull request of their own, after Maven Central has it. The iOS and Flutter steps always get the newest version.
+- **Checked:** the tests of all three SDKs, and a trial run of each package without uploading it.
