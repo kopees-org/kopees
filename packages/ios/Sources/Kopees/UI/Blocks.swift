@@ -14,7 +14,6 @@ struct BlockView: View {
         let layout = block["layout"]
         let hug = slot == .header || layout?.text("widthMode") == "hug"
         let fixed = slot != .header && layout?.text("widthMode") == "fixed" ? layout?.num("widthPx").map { CGFloat($0) } : nil
-        let moved = layout?.num("offsetX") ?? 0 != 0 || layout?.num("offsetY") ?? 0 != 0
 
         BlockContent(block: block, slot: slot, context: context)
             .elementMotion(layout?["animation"])
@@ -25,7 +24,7 @@ struct BlockView: View {
             .modifier(Faded(opacity: (layout?.num("opacity") ?? 100) / 100))
             .offset(x: layout?.num("offsetX") ?? 0, y: layout?.num("offsetY") ?? 0)
             .frame(maxWidth: slot == .header ? nil : .infinity, alignment: Alignment(side: layout?.text("horizontalAlign") ?? "center"))
-            .zIndex(moved ? 2 : 0)
+            .zIndex(Shapes.layer(of: block))
     }
 }
 
@@ -79,9 +78,14 @@ private struct BlockContent: View {
         case "switch": toggle
         case "button": button
         case "spacer":
-            Rectangle().fill((own("dividerColor") ?? border).color)
-                .frame(height: 1).opacity(block.flag("showDivider") ? 1 : 0)
-                .stretch().frame(height: block.num("heightPx") ?? 16).accessibilityHidden(true)
+            if let shape = block["shape"] {
+                ShapeView(shape: shape, theme: theme)
+                    .frame(maxWidth: slot == .header ? nil : .infinity, alignment: Alignment(side: layout?.text("horizontalAlign") ?? "center"))
+            } else {
+                Rectangle().fill((own("dividerColor") ?? border).color)
+                    .frame(height: 1).opacity(block.flag("showDivider") ? 1 : 0)
+                    .stretch().frame(height: block.num("heightPx") ?? 16).accessibilityHidden(true)
+            }
         case "hero": hero
         case "quiz_single", "quiz_multi": quiz
         case "text_input": input

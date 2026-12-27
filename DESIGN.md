@@ -602,6 +602,10 @@ Everything above describes the brand: colours, type and the marketing voice. Thi
 | `V` / `H` | Canvas view: Move (select) / Hand tool; hold `Space` to pan temporarily |
 | `⌘Z` / `⇧⌘Z` | Undo / redo |
 | `⌘D` | Duplicate the selected layer, or the screen when the screen itself is selected |
+| `R` / `O` / `L` / `⇧L` | Draw a rectangle, circle, line or arrow on the phone |
+| `T` | Add a text |
+| `]` / `[` | Bring the selected element to the front, or send it to the back |
+| `⌘]` / `⌘[` | Bring it one step forward, or send it one step back |
 | `⌫` / `⌦` | Delete the selected layer; a selected screen asks first |
 | `↑ ↓ ← →` (`⇧` for 10px) | Nudge the selected layer |
 | `⌘+` / `⌘−` | Zoom in / out (Device view) |
@@ -644,7 +648,7 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
 ```
 
 - **Top bar (48px, `--shell-topbar-h`):**
-  - Left: "‹ Flows", a link back to the library, then the insert tools: screen, element, text.
+  - Left: "‹ Flows", a link back to the library, then the insert tools: screen, element (the insert panel), shape, text.
   - Centre: the flow name, then how many campaigns show it ("In 2 campaigns" with a green dot, or "Not in use"), which links to them, and the version.
   - Right: search (`⌘K`), the account, undo and redo, an issue count when the flow can't be published, Preview (`⌘↵`), Share (U.7) and Publish.
   - Publish is the only blue fill. It uses `#0074e0` rather than the brand `#0099ff`, because white text on `#0099ff` is only 3.0:1; `#0074e0` gives 4.6:1 (WCAG AA).
@@ -666,6 +670,17 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   - Agent (`agent/AgentPanel.tsx`) is hidden when no AI key is configured. It holds the daily quota ("12 of 50 today"), "New chat", the conversation (your messages right-aligned, the agent's tool steps as small check rows, then its answer), and a composer (Enter sends, Shift+Enter adds a line, Stop while it works). **Attach** (or paste, or drop on the panel) adds up to 4 images, PDFs or text files, shown as removable chips with thumbnails. **Memory** opens the notes the agent keeps for the workspace, each with "Forget", plus "Forget everything". After a reply that changed the flow: "Undo all" and "Publish…", which asks for confirmation inline. The chat is remembered per browser; a picker for older chats comes later. Screen readers hear one status line per reply instead of every streamed word.
 - **Floating view bar (44px, centred 18px above the bottom):** Device / Canvas, light/dark preview and, in Device view, the grid for moving elements and zoom. In Canvas view, select (`V`) and hand (`H`) stay in the flow map's own toolbar. A 14px radius, the elevated panel color, a 1px border and a soft shadow. It holds view controls only.
 
+### Adding elements
+
+- **Insert panel (`InsertPanel.tsx`):** opens over the left panel from `+`, and stays open so several elements can be added. Categories with a search on the left, picture cards on the right, drawn in the flow's own theme. A click adds the element, and a drag puts it where it's dropped: a line shows the place between two elements, and a shape lands under the pointer. `Esc` closes it.
+- **Shape tool:** the top bar's button draws the last used shape, and its arrow lists all eight. Drag on the phone to draw, or click for a standard size. `⇧` keeps it even (a square, a circle, a line at a multiple of 45°) and `⌥` draws from the middle. Then the tool is put away and the shape is selected.
+- **Handles:** a selected shape has one at each corner and one below to turn it. A line has one at each end. Other elements have one at each side for their width. One drag is one undo step.
+
+### Layers
+
+- `layout.layer` says which element lies in front, within the header, the page or the footer. Without it, pinned elements lie in front of moved ones, and those in front of the rest (`elementLayer` in core).
+- The same four moves are in the Style panel, in the right-click menu on the phone and in the Layers list, in the palette and on the keyboard. A move that changes nothing is off.
+
 ### Moving elements on the phone
 
 Dragging is the core editing gesture, so it has to feel immediate and calm.
@@ -681,7 +696,7 @@ Dragging is the core editing gesture, so it has to feel immediate and calm.
   - Equal distances to the neighbours snap too. I-shaped bars mark them, from one element's edge to the other's, with the distance in pixels beside each. The elements it measures to get a thin outline in the same color. Edges are what people see: the letters of a text, and a drawing or badge without the empty space around it.
   - An 8px grid shows on the phone during a drag, and catches the element only when no guide is near. The grid button in the view bar turns it off, and the browser remembers it.
   - `⇧` keeps the element on a straight line. `⌘` or `Ctrl` moves it freely, without snapping.
-  - Elements are clamped to the screen's safe area, clear of the status bar and the footer.
+  - Elements are clamped to the screen's safe area, clear of the status bar and the footer. Shapes may go over the edges, with 16px left to grab.
 - **Feedback:** a small accent label under the element shows `x  y` while dragging. The Style panel follows the selection and shows the same numbers live.
 - **Keyboard:** arrow keys nudge the focused element by 1px, or 10px with `⇧`. Elements are real `<button>`s with an `aria-label` ("Move Heading (arrow keys nudge)").
 - **Undo:** one drag, or one run of nudges, is one undo snapshot.

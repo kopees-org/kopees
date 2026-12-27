@@ -10,6 +10,7 @@ import '../flow_run.dart';
 import '../json.dart';
 import '../number_picker.dart';
 import '../options.dart';
+import '../shapes.dart';
 import 'cards.dart';
 import 'drawing.dart';
 import 'layout.dart';
@@ -54,7 +55,10 @@ class BlockView extends StatelessWidget {
     );
     if (opacity < 1) view = Opacity(opacity: opacity, child: view);
     if (!header) view = Align(alignment: placeOf(layout.text('horizontalAlign')), heightFactor: 1, child: view);
-    return Transform.translate(offset: Offset(layout.number('offsetX') ?? 0, layout.number('offsetY') ?? 0), child: view);
+    return Layered(
+      layer: Shapes.layerOf(block),
+      child: Transform.translate(offset: Offset(layout.number('offsetX') ?? 0, layout.number('offsetY') ?? 0), child: view),
+    );
   }
 }
 
@@ -140,6 +144,8 @@ class _Block {
         return _switch();
       case 'button':
         return _button();
+      case 'spacer' when block['shape'] != null:
+        return Stretch(child: ShapeView(block['shape'], placeOf(layout.text('horizontalAlign')), theme));
       case 'spacer':
         return Stretch(
           child: SizedBox(

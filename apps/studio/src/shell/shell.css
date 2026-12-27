@@ -2218,10 +2218,14 @@ body.is-resizing-panel {
   outline: 1.5px solid var(--accent);
 }
 
+/* `.select-box` outlines a selected element, over everything. */
+.block-zone.selectable-zone.zone-selected {
+  outline: none;
+}
+
 /* `.drag-box` outlines the moving element, exactly on its edges. */
 .selectable-zone[data-dragging] {
   outline: none;
-  z-index: 40 !important;
   cursor: grabbing;
   transition: none;
   will-change: transform;

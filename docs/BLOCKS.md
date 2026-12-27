@@ -66,8 +66,10 @@ Rules in `next` are checked in order and the first match wins. A rule without `w
 | `id` | Required. Unique on its screen |
 | `type` | Required. One of the names below |
 | `slot` | `header`, `body` or `footer`: which part of the screen it's in |
-| `layout` | Position, size, spacing, colors, effect and animation |
+| `layout` | Position, layer, size, spacing, colors, effect and animation |
 | `modes` | Different values in `light` or `dark` mode |
+
+`layout.layer` (-1000 to 1000) says which element lies in front, among those in the same part of the screen. Higher is nearer, and the main button is at 0. Without it, pinned elements are at 10, moved ones at 2 and the rest at 0. Older SDKs ignore it.
 
 Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. In the tables, **bold** fields are required.
 
@@ -151,6 +153,32 @@ A picture, title and text in one block, for a welcome screen.
 | `heightPx` | 4 to 120 | 16 |
 | `showDivider` | `true` draws a line | `false` |
 | `dividerColor` | Color | Theme |
+| `shape` | A shape to draw instead of the space, see below | |
+
+`shape` turns a spacer into a rectangle, circle, line or other simple shape. Older SDKs don't know it and leave `heightPx` of space instead, so set `heightPx` to 4 and pin the shape (`layout.verticalAlign`) unless it should push other elements away.
+
+| Field of the shape | Values | Default |
+|---|---|---|
+| **kind** | `rectangle`, `ellipse`, `triangle`, `diamond`, `hexagon`, `star`, `line`, `arrow` | |
+| width | 4 to 800 | 120 |
+| height | 4 to 900 | 120 |
+| rotate | -180 to 180 degrees | 0 |
+| radius | Round corners of a rectangle, 0 to 450 | 0 |
+| color | The inside, or the line itself. Always solid: use `layout.opacity` to see through it | Theme accent |
+| gradient | Like a screen's `backgroundFill`. For rectangles and ellipses | |
+| filled | `false` leaves the inside empty | `true` |
+| strokeColor | The outline's color | `color` |
+| strokeWidth | The outline, or how thick a line is, 0 to 40 | 0 (lines: 3) |
+
+```json
+{
+  "id": "sun",
+  "type": "spacer",
+  "heightPx": 4,
+  "shape": { "kind": "ellipse", "width": 220, "height": 220, "color": "#FFB454" },
+  "layout": { "verticalAlign": "top", "offsetY": 40, "layer": -1 }
+}
+```
 
 ## Questions
 
