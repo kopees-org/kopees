@@ -55,10 +55,7 @@ abstract final class Shapes {
         ];
       case 'diamond':
         final side = r * sqrt2;
-        return [
-          if (fill != null) DrawnRect(cx - side / 2, cy - side / 2, side, side, fill: fill, rotate: 45),
-          ...outline(around(4, r)),
-        ];
+        return [if (fill != null) DrawnRect(cx - side / 2, cy - side / 2, side, side, fill: fill, rotate: 45), ...outline(around(4, r))];
       case 'hexagon':
         // Three bars across each other cover it without a seam.
         final tall = r * sqrt(3);
