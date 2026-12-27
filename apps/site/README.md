@@ -6,6 +6,7 @@ The landing page. Self-hosters don't need it.
 npm run dev --workspace=@kopees/site   # http://localhost:5174
 ```
 
+- It's also what people see at app.kopees.com when they aren't signed in. A new file in `public/` needs its path in `apps/studio/wrangler.kopees.toml`; a test checks that.
 - `index.html` holds all the text. `src/main.ts` adds the template picker and the split slider.
 - `play.html` is one playable phone, drawn by Studio's own `PhonePreview`. The page opens it in a frame when someone taps **Tap through it**, so visitors who don't never download it.
 - `privacy.html` and `terms.html` are drafts. Facts to fill in are marked with `<mark>`. While any are left, the build leaves out these pages and the links to them, and `npm run deploy:site` checks that.

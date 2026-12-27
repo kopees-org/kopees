@@ -1580,3 +1580,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Resources:** `kopees://code/ios`, `kopees://code/android` and `kopees://code/flutter`.
 - **Checked:** the code for each platform compiles: iOS and Android against the published packages, React Native in the Expo demo, Flutter with `flutter analyze` in the demo.
 - **Released:** the Android SDK on Maven Central, Studio with its one-line Android step (#163), and the landing page at kopees.com without the unfinished legal pages (#164).
+
+### Iteration 128: the landing page at app.kopees.com
+
+- **Signed out:** the bare address shows the landing page. Its buttons open Studio's sign-in (`/?signin=1`).
+- **Signed in:** the address opens Studio. Studio's Worker can't see the session, which belongs to the API, so Studio leaves a cookie without any secret in it. Links with something after the address (invites, sign-in errors, pages) always go to Studio, and so does everything if the landing page has a problem.
+- **Self-hosting is unchanged:** the Worker and the cookie are only in the kopees.com build.
+- **Checked:** both Workers together, in a browser with a stand-in for the sign-in: landing page, sign in, return, session ended, and invite links signed in and out.
