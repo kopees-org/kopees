@@ -487,7 +487,7 @@ export function McpPage({
       args: { answers: { goal: 'calm', name: 'Maya' } },
     },
     {
-      label: 'Generate RN SDK Code',
+      label: 'Generate SDK Code',
       tool: 'generate_sdk_code',
       args: { format: 'react_native', apiUrl: PUBLIC_API_URL },
     },
@@ -523,7 +523,7 @@ export function McpPage({
               <p className="mcp-subtitle">
                 Give Claude, OpenAI Codex, Google Antigravity, Cursor, and Windsurf full safe
                 control over Design, Prototype branching, Theme tokens, Composable Layers, Screens,
-                Flow Map notes, and React Native SDK Code—with live Studio sync and instant{' '}
+                Flow Map notes, and SDK setup code—with live Studio sync and instant{' '}
                 <kbd>⌘Z</kbd> undo.
               </p>
 

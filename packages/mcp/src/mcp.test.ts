@@ -297,7 +297,7 @@ describe('@kopees/mcp safe action engine', () => {
       expect(firstContent.text).toContain('Emerald Aurora');
 
       const resources = await client.listResources();
-      expect(resources.resources.length).toBe(7);
+      expect(resources.resources.length).toBe(10);
 
       const flowRes = await client.readResource({ uri: 'kopees://flow/current' });
       const text = (flowRes.contents[0] as { text: string }).text;
