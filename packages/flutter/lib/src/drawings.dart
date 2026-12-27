@@ -219,6 +219,12 @@ abstract final class Drawings {
     return sticker.length > 16 || _name.hasMatch(sticker) ? StickerKind.unknown : StickerKind.emoji;
   }
 
+  static final _cutout = RegExp(r'^https://[^?#]+\.png([?#]|$)', caseSensitive: false);
+
+  /// A PNG by its address, so probably a cut-out with nothing behind it. Answer tiles leave out the
+  /// white edge that other pictures get.
+  static bool isCutout(String sticker) => _cutout.hasMatch(sticker);
+
   /// The shapes of a pattern behind a screen of this size, back to front.
   static List<DrawnShape> pattern(String name, double width, double height, String color) {
     if (width <= 0 || height <= 0) return const [];
