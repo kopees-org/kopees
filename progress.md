@@ -1594,3 +1594,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Signed in:** the address opens Studio. Studio's Worker can't see the session, which belongs to the API, so Studio leaves a cookie without any secret in it. Links with something after the address (invites, sign-in errors, pages) always go to Studio, and so does everything if the landing page has a problem.
 - **Self-hosting is unchanged:** the Worker and the cookie are only in the kopees.com build.
 - **Checked:** both Workers together, in a browser with a stand-in for the sign-in: landing page, sign in, return, session ended, and invite links signed in and out.
+
+### Iteration 129: paid plans, off by default
+
+- **Plans:** Free, Pro ($19 a month) and Team ($49), for a workspace. Prices and limits are in one list. A server without a Stripe key has no plans and no limits, so self-hosting is unchanged ([ADR 0003](docs/adr/0003-billing.md)).
+- **Paying:** an owner chooses a plan in Settings → Billing and pays on Stripe's page. Changing plan, cards, invoices and canceling are on Stripe's pages too. `npm run stripe:setup` creates the prices ([PAYMENTS.md](docs/PAYMENTS.md)).
+- **Reliable:** Stripe's events only say that something changed. The plan is always read from Stripe, so events may come twice, late or not at all.
+- **Limits so far:** AI replies a month, members with pending invites, and one free workspace each. Something with a running plan can't be deleted before the plan is canceled.
+- **Pricing page:** `apps/site/pricing.html`, left out of the built site until `PRICING=1`.
+- **Left:** limits for live flows, campaigns, audiences, analytics history and people a month; a run against Stripe's real test mode.

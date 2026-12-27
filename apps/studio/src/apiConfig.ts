@@ -84,6 +84,8 @@ export type Region = 'eu' | 'us' | 'apac';
 export interface SessionInfo {
   user: { id: string; email: string; name: string | null; avatarUrl: string | null };
   workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member'; onboarded?: boolean; region?: Region | null }>;
+  /** The server sells plans, so Settings has a Billing page. */
+  paidPlans?: boolean;
 }
 
 export const APP_PLATFORMS = ['react-native', 'expo', 'ios', 'android', 'flutter', 'web'] as const;
@@ -364,6 +366,66 @@ export function workspaceEventsUrl(draftId: string | null = null): string | null
 export function eventSourceInit(): EventSourceInit {
   return sessionWorkspace ? { withCredentials: true } : {};
 }
+
+/** A plan the server sells (`PLANS` in apps/api/src/billing/plans.ts). `null` means no limit. */
+export interface Plan {
+  id: 'free' | 'pro' | 'team';
+  name: string;
+  price: Record<BillingInterval, number>;
+  limits: {
+    people: number | null;
+    aiReplies: number | null;
+    liveFlows: number | null;
+    campaigns: number | null;
+    audiences: boolean;
+    historyDays: number | null;
+    members: number | null;
+  };
+}
+export type BillingInterval = 'month' | 'year';
+
+/** `GET /v1/billing` for the open workspace. */
+export interface BillingStatus {
+  enabled: true;
+  testMode: boolean;
+  seller: string | null;
+  plans: Plan[];
+  /** Null when the workspace has no plan and no limits. */
+  plan: Plan['id'] | null;
+  subscription: {
+    plan: 'pro' | 'team';
+    interval: BillingInterval | null;
+    /** Stripe's status, such as `active` or `past_due`. */
+    status: string;
+    periodEnd: string | null;
+    endsAt: string | null;
+  } | null;
+  canManage: boolean;
+  hasInvoices: boolean;
+}
+
+async function billingRequest<T extends object>(method: string, path: string, fallback: string, body?: unknown): Promise<ApiResult<T>> {
+  try {
+    const res = await apiFetch(`/v1/billing${path}`, {
+      method,
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+    if (res.ok) return { ...data, ok: true };
+    return { ok: false, error: data.error ?? `${fallback} (HTTP ${res.status})`, code: data.code };
+  } catch {
+    return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
+  }
+}
+
+export const fetchBilling = () => billingRequest<BillingStatus>('GET', '', "Couldn't load the plan");
+/** Asks Stripe for the plan again, after someone was on its pages. */
+export const refreshBilling = () => billingRequest<BillingStatus>('POST', '/refresh', "Couldn't load the plan");
+/** The address of Stripe's payment page for a plan. */
+export const startCheckout = (plan: Plan['id'], interval: BillingInterval) =>
+  billingRequest<{ url: string }>('POST', '/checkout', "Couldn't open the payment page", { plan, interval });
+/** The address of Stripe's page to change the plan or card, see invoices or cancel. */
+export const openBillingPortal = () => billingRequest<{ url: string }>('POST', '/portal', "Couldn't open the billing page");
 
 const memberPath = (workspaceId: string, userId: string) =>
   `/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`;

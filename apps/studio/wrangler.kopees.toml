@@ -14,7 +14,7 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 # The bare address shows the landing page to people who aren't signed in. The other paths are the
 # landing page's own files. Everything else is Studio, served without running the Worker.
-run_worker_first = ["/", "/site/*", "/screens/*", "/platforms/*", "/play", "/play.html", "/logo.svg", "/studio.webp", "/social.png"]
+run_worker_first = ["/", "/site/*", "/screens/*", "/platforms/*", "/pricing", "/play", "/play.html", "/logo.svg", "/studio.webp", "/social.png"]
 
 # apps/site has to be deployed first (npm run deploy:site).
 [[services]]

@@ -2,6 +2,7 @@ export const SETTINGS_SECTIONS = {
   account: 'Account',
   general: 'General',
   members: 'Members',
+  billing: 'Billing',
   keys: 'API keys',
   usage: 'Usage',
   danger: 'Danger zone',

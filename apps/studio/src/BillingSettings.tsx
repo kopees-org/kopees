@@ -1,0 +1,199 @@
+import React, { useEffect, useState } from 'react';
+import { fetchBilling, openBillingPortal, refreshBilling, startCheckout, type BillingInterval, type BillingStatus, type Plan } from './apiConfig';
+import { Row } from './SettingsRow';
+
+/** Kept while someone is on Stripe's pages: the plan they had. Then Studio knows to ask Stripe again. */
+const LEFT_WITH = 'kopees.billing.leftWith';
+
+const count = (n: number | null, unlimited = 'Unlimited') => (n === null ? unlimited : n.toLocaleString('en-US'));
+const history = (days: number | null) => (days === null ? 'All' : days === 365 ? '1 year' : `${days} days`);
+
+/** What plans differ in, in the order people compare them. */
+export const PLAN_ROWS: ReadonlyArray<[label: string, value: (limits: Plan['limits']) => string]> = [
+  ['People who see a flow, a month', (l) => count(l.people)],
+  ['Flows live at once', (l) => count(l.liveFlows)],
+  ['Campaigns running at once', (l) => count(l.campaigns)],
+  ['Who a campaign can be for', (l) => (l.audiences ? 'Any audience' : 'Everyone')],
+  ['AI replies a month', (l) => count(l.aiReplies)],
+  ['Analytics history', (l) => history(l.historyDays)],
+  ['Members', (l) => count(l.members)],
+];
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+/** The plan in one sentence, and what happens next. */
+export function planSummary({ subscription, plans, plan }: Pick<BillingStatus, 'subscription' | 'plans' | 'plan'>): { hint: string; problem: boolean } {
+  if (plan === null) return { hint: 'This workspace belongs to the server and has no limits.', problem: false };
+  if (!subscription) return { hint: 'Free for as long as you like. No card needed.', problem: false };
+  const { interval, status, periodEnd, endsAt } = subscription;
+  if (status === 'past_due') return { hint: 'The last payment didn’t go through. Check the card under “Manage plan” to keep this plan.', problem: true };
+  if (plan === 'free') return { hint: 'Payments stopped, so the limits of Free apply. Your flows stay live. Pay the open invoice under “Manage plan” to get your plan back.', problem: true };
+  if (endsAt) return { hint: `Canceled. You keep this plan until ${day(endsAt)}, then the workspace moves to Free. Nothing is deleted.`, problem: false };
+  const price = plans.find((p) => p.id === subscription.plan)?.price;
+  const cost = price && interval ? `$${price[interval]} a ${interval}, before tax.` : '';
+  return { hint: `${cost}${periodEnd ? ` Renews on ${day(periodEnd)}.` : ''}`.trim(), problem: false };
+}
+
+export function PlanTable({
+  billing,
+  interval,
+  busy,
+  onChoose,
+}: {
+  billing: BillingStatus;
+  interval: BillingInterval;
+  busy: boolean;
+  /** Absent when the viewer can't buy a plan here. */
+  onChoose?: (plan: Plan['id']) => void;
+}) {
+  return (
+    <table className="plan-table">
+      <caption className="sr-only">What each plan includes</caption>
+      <thead>
+        <tr>
+          <td />
+          {billing.plans.map((plan) => (
+            <th key={plan.id} scope="col" aria-current={plan.id === billing.plan ? 'true' : undefined}>
+              <span className="plan-name">{plan.name}</span>
+              <span className="plan-price">${plan.price[interval]}</span>
+              <span className="plan-per">{plan.price[interval] === 0 ? 'forever' : `a ${interval}`}</span>
+              {plan.id === billing.plan ? (
+                <span className="plan-current">Your plan</span>
+              ) : onChoose && plan.id !== 'free' ? (
+                <button type="button" className="primary-btn" aria-label={`Choose ${plan.name}`} disabled={busy} onClick={() => onChoose(plan.id)}>
+                  Choose
+                </button>
+              ) : null}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {PLAN_ROWS.map(([label, value]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            {billing.plans.map((plan) => (
+              <td key={plan.id}>{value(plan.limits)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function leftWith(): string | null {
+  try {
+    return sessionStorage.getItem(LEFT_WITH);
+  } catch {
+    return null;
+  }
+}
+
+export function BillingSettings() {
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [interval, setChosenInterval] = useState<BillingInterval>('month');
+  const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const before = leftWith();
+      const fresh = before === null ? null : await refreshBilling();
+      const result = fresh?.ok ? fresh : await fetchBilling();
+      if (!active) return;
+      if (!result.ok) return setProblem(result.error);
+      setBilling(result);
+      setChanged(before !== null && result.plan !== null && result.plan !== before);
+      if (fresh?.ok) sessionStorage.removeItem(LEFT_WITH);
+    };
+    void load();
+    // "Back" from Stripe can show this page as it was left, with its buttons off.
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setBusy(false);
+      void load();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      active = false;
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, []);
+
+  const goTo = async (page: ReturnType<typeof openBillingPortal>) => {
+    setBusy(true);
+    setProblem(null);
+    const result = await page;
+    if (!result.ok) {
+      setProblem(result.error);
+      setBusy(false);
+      return;
+    }
+    try {
+      sessionStorage.setItem(LEFT_WITH, billing?.plan ?? '');
+    } catch {
+      // Stripe's event still updates the plan.
+    }
+    window.location.assign(result.url);
+  };
+
+  if (!billing) {
+    return problem ? (
+      <p className="home-dialog-error" role="alert">
+        {problem}
+      </p>
+    ) : (
+      <p className="modal-sub">Loading your plan…</p>
+    );
+  }
+
+  const { plans, plan, subscription, canManage, hasInvoices, testMode, seller } = billing;
+  const name = plans.find((p) => p.id === (subscription?.plan ?? plan))?.name ?? 'No plan';
+  const summary = planSummary(billing);
+  return (
+    <>
+      {testMode && <p className="billing-note">Test mode. Only Stripe’s test cards work, and no money moves.</p>}
+      <p role="status" className="settings-status">
+        {changed && `This workspace is on ${name} now.`}
+      </p>
+      <Row label={name} hint={<span className={summary.problem ? 'billing-problem' : undefined}>{summary.hint}</span>}>
+        {canManage && (subscription || hasInvoices) && (
+          <button type="button" className="ghost-btn" disabled={busy} onClick={() => void goTo(openBillingPortal())}>
+            {subscription ? 'Manage plan' : 'Past invoices'}
+          </button>
+        )}
+      </Row>
+      {problem && (
+        <p className="home-dialog-error" role="alert">
+          {problem}
+        </p>
+      )}
+      {plan !== null && (
+        <>
+          <div className="plan-interval" role="group" aria-label="Pay by">
+            {(['month', 'year'] as const).map((choice) => (
+              <button key={choice} type="button" className={`seg-btn${interval === choice ? ' active' : ''}`} aria-pressed={interval === choice} onClick={() => setChosenInterval(choice)}>
+                {choice === 'month' ? 'Monthly' : 'Yearly, 2 months free'}
+              </button>
+            ))}
+          </div>
+          <PlanTable
+            billing={billing}
+            interval={interval}
+            busy={busy}
+            onChoose={canManage && !subscription ? (id) => void goTo(startCheckout(id, interval)) : undefined}
+          />
+          <p className="billing-small">
+            {subscription && canManage && 'To switch plans or cancel, use “Manage plan”. '}
+            {!canManage && 'Only an owner can change the plan. '}
+            Prices are in US dollars, for this workspace, before tax. {seller ? `You pay ${seller} through Stripe.` : 'Stripe handles the payment.'} You can
+            cancel at any time.
+          </p>
+        </>
+      )}
+    </>
+  );
+}

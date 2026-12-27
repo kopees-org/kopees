@@ -240,8 +240,8 @@ export function AgentPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const running = turns.some((t) => t.status === 'running');
-  const remaining = status.remainingToday ?? 0;
-  const outOfQuota = status.dailyLimit !== undefined && remaining <= 0;
+  const remaining = status.remaining ?? 0;
+  const outOfQuota = status.limit !== undefined && remaining <= 0;
 
   useEffect(() => saveTurns(turns), [turns]);
   useEffect(() => {
@@ -534,8 +534,8 @@ export function AgentPanel({
       onDrop={onDrop}
     >
       <div className="agent-head">
-        <span className="agent-quota" aria-label="Agent replies used today">
-          {status.dailyLimit !== undefined ? `${status.usedToday ?? 0} of ${status.dailyLimit} today` : ''}
+        <span className="agent-quota" aria-label="Agent replies used">
+          {status.limit !== undefined ? `${status.used ?? 0} of ${status.limit} ${status.period === 'month' ? 'this month' : 'today'}` : ''}
         </span>
         <span className="agent-head-actions">
           <button
@@ -826,7 +826,9 @@ export function AgentPanel({
         {!live && <p className="agent-note">Reconnecting to your workspace… The agent needs a live connection.</p>}
         {outOfQuota && (
           <p className="agent-note">
-            You've used today's {status.dailyLimit} agent replies. The limit resets at 00:00 UTC.
+            {status.period === 'month'
+              ? `This workspace has used its ${status.limit} agent replies for this month. An owner can choose a bigger plan in Settings → Billing.`
+              : `You've used today's ${status.limit} agent replies. The limit resets at 00:00 UTC.`}
           </p>
         )}
         {focusScreens.length > 0 && (

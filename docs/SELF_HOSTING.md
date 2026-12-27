@@ -210,6 +210,10 @@ Optional tuning:
 
 Safety defaults: the agent cannot publish live, split users or change campaigns (those tools are excluded), cannot create legacy `paywall_handoff` blocks, collapses each reply into one Studio Undo step, and lets you accept, decline, or request follow-up edits per screen. Workspace memory notes live under `/memories` in SQLite (`DATABASE_PATH`) or D1 and can be viewed or cleared in Studio's **Memory** panel.
 
+## Paid plans
+
+There are none on your server, and no limits from one. Only a server that sells plans itself needs [PAYMENTS.md](PAYMENTS.md).
+
 ## Check that your app is connected
 
 Open **Connect app** in Studio, then launch your app. Each app version shows up within a second of loading its flow, with a checklist:

@@ -36,12 +36,14 @@ import {
   AGENT_INPUT_LIMITS,
   parseAttachments,
   runAgentTurn,
+  monthStart,
   utcDay,
   workspaceMemoryTool,
   type AgentEvent,
   type AgentHistoryMessage,
   type AgentServices,
 } from './agent/index.js';
+import { PLANS, isInterval, isPaidPlan, isSubscribed, type Billing } from './billing/index.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { registerStudioSpeed } from './studioSpeed.js';
@@ -82,6 +84,8 @@ export interface ApiOptions {
    * Build it with `agentFromEnv` (needs ANTHROPIC_API_KEY).
    */
   agent?: AgentServices;
+  /** Paid plans and their limits. Off when absent, and then nothing is limited by a plan. */
+  billing?: Billing;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
    * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events,
@@ -117,11 +121,15 @@ export const MAX_EVENTS_BODY_BYTES = 256 * 1024;
 /** As in AnalyticsBatchSchema, but checked before validating. */
 const MAX_EVENTS_PER_BATCH = 100;
 
+/** Stripe signs its requests instead of sending a key. */
+const BILLING_WEBHOOK = '/v1/billing/webhook';
+
 function isPublicRoute(method: string, path: string): boolean {
   if (method === 'OPTIONS') return true;
   if (path === '/health') return true;
   if (method === 'GET' && path.startsWith('/v1/flows/')) return true;
   if (method === 'POST' && path === '/v1/events') return true;
+  if (method === 'POST' && path === BILLING_WEBHOOK) return true;
   if (isAuthRoute(path)) return true;
   return false;
 }
@@ -487,6 +495,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/keys', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
+  for (const path of ['checkout', 'portal', 'refresh']) app.use(`/v1/billing/${path}`, rateLimit(limiter, RATE_RULES.billing, callerKey));
   app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/folders/*', '/v1/studio/raw-events', '/v1/studio/people']) {
@@ -500,7 +509,7 @@ export function createApiApp(options: ApiOptions = {}) {
         await keys?.forgetWorkspace?.(id);
       }
     };
-    registerAuthRoutes(app, { onWorkspacesClosed, ...options.auth }, sessions);
+    registerAuthRoutes(app, { onWorkspacesClosed, billing: options.billing, ...options.auth }, sessions);
   }
 
   /** The draft a request works on: `?draft=<id>`, or the workspace's current flow. */
@@ -625,18 +634,28 @@ export function createApiApp(options: ApiOptions = {}) {
   // Studio AI agent (/v1/agent/*): Claude edits the live draft through the MCP tools
   // -------------------------------------------------------------------------
   const agent = options.agent;
+  const billing = options.billing;
+  /** A plan's allowance is for a month. Without plans the server's own limit is for a day. */
+  const agentAllowance = async (workspaceId: string, daily: number, day: string) => {
+    const monthly = (await billing?.limitsOf(workspaceId))?.aiReplies;
+    return monthly == null
+      ? { period: 'day' as const, limit: daily, from: day }
+      : { period: 'month' as const, limit: monthly, from: monthStart(day) };
+  };
   /** Workspaces with a turn in progress: one at a time, so two turns never interleave edits. */
   const agentBusy = new Set<string>();
 
   app.get('/v1/agent/status', async (c) => {
     if (!agent) return c.json({ enabled: false, reason: 'ANTHROPIC_API_KEY is not set on this server' });
-    const used = await agent.usage.turnsUsed(c.get('ws').id, utcDay());
+    const { period, limit, from } = await agentAllowance(c.get('ws').id, agent.dailyLimit, utcDay());
+    const used = await agent.usage.turnsUsed(c.get('ws').id, from);
     return c.json({
       enabled: true,
       model: agent.model.id,
-      dailyLimit: agent.dailyLimit,
-      usedToday: used,
-      remainingToday: Math.max(0, agent.dailyLimit - used),
+      period,
+      limit,
+      used,
+      remaining: Math.max(0, limit - used),
       busy: agentBusy.has(c.get('ws').id),
     });
   });
@@ -679,12 +698,13 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'The agent is already working on this workspace. Wait for it to finish.', code: 'agent_busy' }, 409);
     }
     const day = utcDay();
-    const used = await agent.usage.takeTurn(ws.id, day, agent.dailyLimit);
-    if (used === null) {
-      return c.json(
-        { error: `This workspace has used its ${agent.dailyLimit} agent replies for today. The limit resets at 00:00 UTC.`, code: 'agent_quota', dailyLimit: agent.dailyLimit },
-        429,
-      );
+    const { period, limit, from } = await agentAllowance(ws.id, agent.dailyLimit, day);
+    if (!(await agent.usage.takeTurn(ws.id, day, limit, from))) {
+      const error =
+        period === 'day'
+          ? `This workspace has used its ${limit} agent replies for today. The limit resets at 00:00 UTC.`
+          : `This workspace has used its plan's ${limit} agent replies for this month. An owner can choose a bigger plan in Settings → Billing.`;
+      return c.json({ error, code: 'agent_quota', period, limit }, 429);
     }
     agentBusy.add(ws.id);
     const draft = draftOf(c);
@@ -739,9 +759,93 @@ export function createApiApp(options: ApiOptions = {}) {
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
-        'X-Agent-Turns-Used': String(used),
       },
     });
+  });
+
+  // -------------------------------------------------------------------------
+  // Plans and payments (/v1/billing): only on a server with Stripe keys
+  // -------------------------------------------------------------------------
+  const billingStatus = async (c: Context<AppEnv>, on: Billing) => {
+    const { id } = c.get('ws');
+    const caller = c.get('caller');
+    const [plan, record, aiReplies] = await Promise.all([
+      on.planOf(id),
+      on.store.get(id),
+      agent ? agent.usage.turnsUsed(id, monthStart(utcDay())) : 0,
+    ]);
+    return {
+      enabled: true,
+      testMode: on.testMode,
+      seller: on.seller,
+      plans: PLANS,
+      /** Null for the server's own workspace: it has no plan and no limits. */
+      plan,
+      subscription:
+        record && isSubscribed(record)
+          ? { plan: record.plan, interval: record.interval, status: record.status, periodEnd: record.periodEnd, endsAt: record.endsAt }
+          : null,
+      canManage: plan !== null && caller.kind === 'session' && caller.role === 'owner',
+      hasInvoices: record !== null,
+      usage: { aiReplies },
+    };
+  };
+
+  app.get('/v1/billing', async (c) => c.json(billing ? await billingStatus(c, billing) : { enabled: false }));
+
+  /** Changes to a plan spend someone's money, so they take a signed-in owner. No key can make them. */
+  const asOwner = async (c: Context<AppEnv>, run: (on: Billing, billingPage: string) => Promise<Response>): Promise<Response> => {
+    if (!billing) return c.json({ error: 'This server has no paid plans' }, 404);
+    const caller = c.get('caller');
+    if (caller.kind !== 'session' || caller.role !== 'owner') return c.json({ error: 'Only an owner of the workspace can change its plan' }, 403);
+    if ((await billing.planOf(c.get('ws').id)) === null) return c.json({ error: 'This workspace has no plan to change' }, 409);
+    try {
+      // The origin was checked with the session: it is Studio's.
+      return await run(billing, `${c.req.header('Origin')}/?page=settings&section=billing`);
+    } catch (err) {
+      console.error('[kopees] billing failed:', err instanceof Error ? err.message : err);
+      return c.json({ error: "The payment page can't be opened right now. Nothing was charged. Try again in a few minutes." }, 502);
+    }
+  };
+
+  app.post('/v1/billing/checkout', (c) =>
+    asOwner(c, async (on, billingPage) => {
+      const body = (await c.req.json().catch(() => null)) as { plan?: unknown; interval?: unknown } | null;
+      const { plan, interval } = body ?? {};
+      if (!isPaidPlan(plan) || !isInterval(interval)) return c.json({ error: 'Send a "plan" (pro or team) and an "interval" (month or year)' }, 400);
+      const page = await on.checkout(c.get('ws').id, plan, interval, billingPage);
+      if (page === 'subscribed') {
+        return c.json({ error: 'This workspace already has a paid plan. Change it with “Manage plan”.', code: 'subscribed' }, 409);
+      }
+      return c.json(page);
+    }),
+  );
+
+  app.post('/v1/billing/portal', (c) =>
+    asOwner(c, async (on, billingPage) => {
+      const page = await on.portal(c.get('ws').id, billingPage);
+      return page ? c.json(page) : c.json({ error: 'This workspace never had a paid plan' }, 409);
+    }),
+  );
+
+  /** Asks Stripe for the plan now, for someone who just came back from its pages. */
+  app.post('/v1/billing/refresh', (c) =>
+    asOwner(c, async (on) => {
+      await on.refresh(c.get('ws').id);
+      return c.json(await billingStatus(c, on));
+    }),
+  );
+
+  app.post(BILLING_WEBHOOK, async (c) => {
+    if (!billing) return c.json({ error: 'This server has no paid plans' }, 404);
+    try {
+      const received = await billing.receive(await c.req.text(), c.req.header('Stripe-Signature'));
+      return received ? c.json({ received }) : c.json({ error: 'Invalid signature' }, 400);
+    } catch (err) {
+      // Stripe sends the event again later.
+      console.error('[kopees] billing event failed:', err instanceof Error ? err.message : err);
+      return c.json({ error: 'Try again later' }, 500);
+    }
   });
 
   // -------------------------------------------------------------------------

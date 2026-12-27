@@ -9,6 +9,7 @@ import {
   agentFromEnv,
 } from './agent/index.js';
 import { createApiApp } from './app.js';
+import { InMemoryBillingStore, SqlBillingStore, billingFromEnv } from './billing/index.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
 import { eraseDueWorkspaces } from './erase.js';
 import { InMemoryFlowRepository } from './store.js';
@@ -98,7 +99,10 @@ const agent = agentFromEnv(
     ? { usage: new SqlAgentUsageStore(db), memory: new SqlAgentMemoryStore(db) }
     : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
 );
+// Paid plans: only with STRIPE_SECRET_KEY. Self-hosted servers don't need them.
+const billing = billingFromEnv(process.env, db ? new SqlBillingStore(db) : new InMemoryBillingStore());
 const app = createApiApp({
+  billing,
   agent,
   router,
   keys,
@@ -119,4 +123,5 @@ serve({ fetch: app.fetch, port }, (info) => {
   const signIn = (Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]);
   console.log(signIn.length ? `Sign-in: ${signIn.join(', ')}` : 'Sign-in: off (set GITHUB_/GOOGLE_CLIENT_ID and _SECRET to enable)');
   console.log(agent ? `AI agent: ${agent.model.id}, ${agent.dailyLimit} replies per workspace per day` : 'AI agent: off (set ANTHROPIC_API_KEY to enable)');
+  if (billing) console.log(`Paid plans: on, Stripe ${billing.testMode ? 'test' : 'LIVE'} mode`);
 });

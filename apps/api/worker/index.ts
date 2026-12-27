@@ -33,6 +33,7 @@ import {
   agentFromEnv,
   type AgentEnv,
 } from '../src/agent/index.js';
+import { SqlBillingStore, billingFromEnv, type BillingEnv } from '../src/billing/index.js';
 import {
   MAX_EVENTS_BODY_BYTES,
   createApiApp,
@@ -83,8 +84,8 @@ import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/te
 import { eraseDueWorkspaces } from '../src/erase.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
 
-/** AgentEnv adds the Studio AI agent's settings: ANTHROPIC_API_KEY (secret), AGENT_MODEL, AGENT_EFFORT, AGENT_DAILY_LIMIT. */
-export interface Env extends AgentEnv {
+/** AgentEnv adds the Studio AI agent's settings: ANTHROPIC_API_KEY (secret), AGENT_MODEL, AGENT_EFFORT, AGENT_DAILY_LIMIT. BillingEnv adds Stripe's. */
+export interface Env extends AgentEnv, BillingEnv {
   HUB: DurableObjectNamespace<KopeesHub>;
   FLOWS: KVNamespace;
   /**
@@ -545,6 +546,8 @@ export class KopeesHub extends DurableObject<Env> {
       // Through the KV cache, so revoking a key here also clears it at the edge.
       keys: this.keys,
       auth: authOptionsFor(this.env),
+      // Off without the STRIPE_SECRET_KEY secret.
+      billing: this.env.DB ? billingFromEnv(this.env, new SqlBillingStore(asSqlDatabase(this.env.DB))) : undefined,
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.

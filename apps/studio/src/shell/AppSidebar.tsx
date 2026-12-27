@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { StudioPage } from '@kopees/mcp';
 import { AccountMenu } from '../AccountMenu';
+import { useAuth } from '../AuthGate';
 import { CHARTS, type ChartId } from '../analytics';
 import { IconMoon, IconSun } from '../icons';
 import { SETTINGS_SECTIONS, type SettingsSection } from '../settingsSections';
@@ -87,6 +88,8 @@ export interface AppSidebarProps {
 
 /** Every page except the editor has it: where you are, and one click to anywhere else. */
 export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme, onOpenPalette, compact = false }: AppSidebarProps) {
+  const auth = useAuth();
+  const paidPlans = auth.mode === 'session' && auth.paidPlans;
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSED_KEY) === '1';
@@ -194,7 +197,7 @@ export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme
                   )}
                   {showChildren && (
                     <ul className="side-children">
-                      {item.children!.map((child) => (
+                      {item.children!.filter((c) => c.route.section !== 'billing' || paidPlans).map((child) => (
                         <li key={child.label}>{link(child, child.label, 'side-item side-child', hrefOf(child.route) === here ? 'page' : undefined)}</li>
                       ))}
                     </ul>

@@ -65,6 +65,8 @@ export const RATE_RULES = {
   publish: { name: 'publish', limit: 30, windowSeconds: 60 },
   /** Studio AI agent messages, per caller (the daily quota is separate: see agent/). */
   agent: { name: 'agent', limit: 10, windowSeconds: 60 },
+  /** Opening Stripe's pages, per caller. */
+  billing: { name: 'billing', limit: 10, windowSeconds: 60 },
   /** Draft edits, MCP calls and other writes, per caller (AI agents can be chatty). */
   writes: { name: 'writes', limit: 600, windowSeconds: 60 },
 } satisfies Record<string, RateRule>;

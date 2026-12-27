@@ -1,0 +1,373 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApiApp } from '../app.js';
+import { InMemoryAgentUsageStore, utcDay, type AgentModel } from '../agent/index.js';
+import { OWNED_WORKSPACES_LIMIT } from '../auth.js';
+import { hashKey } from '../keys.js';
+import { InMemoryFlowRepository } from '../store.js';
+import { inMemoryWorkspaceRepo } from '../tenancy.js';
+import { openMigratedNodeSqlite } from '../db/nodeSqlite.js';
+import { SqlAuthStore } from '../db/sqlAuthStore.js';
+import { SqlKeyStore } from '../db/sqlKeyStore.js';
+import { FakeStripe } from './fakeStripe.js';
+import { InMemoryBillingStore, PLANS, SqlBillingStore, billingFromEnv, planById, type BillingEnv, type BillingStore } from './index.js';
+import { StripeClient, encodeForm, isSignedByStripe, signPayload } from './stripe.js';
+import { setUpStripe } from '../stripeSetup.js';
+
+const STUDIO = 'http://studio.test';
+const API = 'http://api.test';
+const SECRET = 'whsec_test';
+
+afterEach(() => void vi.restoreAllMocks());
+
+async function setup(env: Partial<BillingEnv> = {}) {
+  const db = await openMigratedNodeSqlite(':memory:');
+  const stripe = new FakeStripe();
+  const store = new SqlBillingStore(db);
+  const billing = billingFromEnv({ STRIPE_SECRET_KEY: 'sk_test_1', STRIPE_WEBHOOK_SECRET: SECRET, BILLING_SELLER: 'Kopees', ...env }, store, stripe.fetch);
+  const auth = new SqlAuthStore(db);
+  const usage = new InMemoryAgentUsageStore();
+  const app = createApiApp({
+    repo: new InMemoryFlowRepository(),
+    openWorkspaceRepo: inMemoryWorkspaceRepo,
+    keys: new SqlKeyStore(db),
+    studioApiKey: 'legacy',
+    requireAuth: true,
+    auth: { store: auth, providers: {}, baseUrl: API, studioUrl: STUDIO },
+    agent: { model: { id: 'none' } as AgentModel, usage, dailyLimit: 5 },
+    billing,
+  });
+  const person = async (name: string, token = name) => {
+    const email = `${name}@example.com`;
+    const { user } = await auth.signIn({ provider: 'github', providerUserId: name, email, name, avatarUrl: null });
+    await auth.createSession(user.id, await hashKey(token), new Date(Date.now() + 60_000).toISOString());
+    const call = async (method: string, path: string, body?: unknown, workspace?: string) => {
+      const res = await app.request(`${API}${path}`, {
+        method,
+        headers: {
+          Cookie: `kopees_session=${token}`,
+          Origin: STUDIO,
+          'Content-Type': 'application/json',
+          ...(workspace ? { 'X-Kopees-Workspace': workspace } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    const { workspaces } = (await call('GET', '/v1/auth/me')).body as { workspaces: Array<{ id: string; name: string }> };
+    return { user, email, call, workspace: workspaces[0]! };
+  };
+  const webhook = async (payload: string, signature?: string) =>
+    app.request(`${API}/v1/billing/webhook`, { method: 'POST', body: payload, headers: { 'Stripe-Signature': signature ?? (await signPayload(payload, SECRET)) } });
+  return { app, stripe, store, billing: billing!, auth, usage, person, webhook, db };
+}
+
+describe('Stripe requests', () => {
+  it('encodes nested values the way Stripe reads them', () => {
+    expect(encodeForm({ a: 1, b: { c: true, d: undefined }, e: [{ f: 'x' }, 'y'] }).toString()).toBe('a=1&b%5Bc%5D=true&e%5B0%5D%5Bf%5D=x&e%5B1%5D=y');
+  });
+
+  it('accepts only recent requests that Stripe signed', async () => {
+    const now = Date.now();
+    const signed = await signPayload('{}', SECRET, now);
+    expect(await isSignedByStripe('{}', signed, SECRET, now)).toBe(true);
+    expect(await isSignedByStripe('{ }', signed, SECRET, now)).toBe(false);
+    expect(await isSignedByStripe('{}', signed, 'whsec_other', now)).toBe(false);
+    expect(await isSignedByStripe('{}', signed, SECRET, now + 301_000)).toBe(false);
+    // While a secret is being replaced there are two signatures.
+    expect(await isSignedByStripe('{}', signed.replace(',v1=', ',v1=0000,v1='), SECRET, now)).toBe(true);
+    for (const bad of [undefined, '', 't=1', 'v1=x', `t=abc,v1=${'0'.repeat(64)}`]) expect(await isSignedByStripe('{}', bad, SECRET, now)).toBe(false);
+  });
+});
+
+describe.each<[string, () => Promise<BillingStore>]>([
+  ['in memory', async () => new InMemoryBillingStore()],
+  [
+    'SQL',
+    async () => {
+      const db = await openMigratedNodeSqlite(':memory:');
+      await db.exec("INSERT INTO workspaces (id, name, slug) VALUES ('ws_1', 'A', 'a')");
+      return new SqlBillingStore(db);
+    },
+  ],
+])('Billing store: %s', (_name, create) => {
+  it('keeps the first customer, and never lets an older answer win', async () => {
+    const store = await create();
+    await store.addCustomer('ws_1', 'cus_1');
+    await store.addCustomer('ws_1', 'cus_2');
+    expect(await store.byCustomer('cus_2')).toBeNull();
+    const state = { subscriptionId: 'sub_1', plan: 'pro' as const, interval: 'year' as const, status: 'active', periodEnd: null, endsAt: null };
+    await store.save('cus_1', state, 200);
+    await store.save('cus_1', { ...state, status: 'canceled' }, 100);
+    expect(await store.get('ws_1')).toMatchObject({ workspaceId: 'ws_1', customerId: 'cus_1', ...state });
+  });
+});
+
+describe('Plans', () => {
+  it('are off without a Stripe key: no plans, no limits, no payment pages', async () => {
+    const { person, webhook, billing } = await setup({ STRIPE_SECRET_KEY: ' ' });
+    expect(billing).toBeUndefined();
+    const ada = await person('ada');
+    expect((await ada.call('GET', '/v1/billing')).body).toEqual({ enabled: false });
+    expect((await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' })).status).toBe(404);
+    expect((await webhook('{}')).status).toBe(404);
+    expect((await ada.call('GET', '/v1/agent/status')).body).toMatchObject({ period: 'day', limit: 5 });
+    for (const name of ['b', 'c', 'd']) {
+      expect((await ada.call('POST', `/v1/auth/workspaces/${ada.workspace.id}/invites`, { email: `${name}@example.com`, role: 'member' })).status).toBe(201);
+      expect((await ada.call('POST', '/v1/auth/workspaces', { name })).status).toBe(201);
+    }
+  });
+
+  it('start at Free, and a payment turns the plan on, however often Stripe says so', async () => {
+    const { person, stripe, webhook } = await setup();
+    const ada = await person('ada');
+    expect((await ada.call('GET', '/v1/billing')).body).toMatchObject({ enabled: true, testMode: true, seller: 'Kopees', plan: 'free', subscription: null, canManage: true, hasInvoices: false });
+
+    const page = await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'year' });
+    expect(page).toEqual({ status: 200, body: { url: 'https://checkout.stripe.test/cs_1' } });
+    const sent = stripe.calls.find((c) => c.method === 'POST' && c.path === 'checkout/sessions')!.params;
+    expect(Object.fromEntries(sent)).toEqual({
+      mode: 'subscription',
+      customer: 'cus_1',
+      'line_items[0][price]': 'price_for_kopees_pro_year',
+      'line_items[0][quantity]': '1',
+      success_url: `${STUDIO}/?page=settings&section=billing`,
+      cancel_url: `${STUDIO}/?page=settings&section=billing`,
+    });
+    // Opening the page isn't paying.
+    expect((await ada.call('GET', '/v1/billing')).body.plan).toBe('free');
+
+    stripe.subscribe('cus_1', 'pro');
+    for (let i = 0; i < 2; i++) expect((await webhook(stripe.event('cus_1', 'checkout.session.completed'))).status).toBe(200);
+    expect((await ada.call('GET', '/v1/billing')).body).toMatchObject({
+      plan: 'pro',
+      subscription: { plan: 'pro', interval: 'month', status: 'active', periodEnd: '2027-01-27T00:00:00.000Z', endsAt: null },
+    });
+    expect(await ada.call('POST', '/v1/billing/checkout', { plan: 'team', interval: 'month' })).toMatchObject({ status: 409, body: { code: 'subscribed' } });
+  });
+
+  it('follow Stripe through a change, a failed payment, a cancellation and the end', async () => {
+    const { person, stripe, webhook, store } = await setup();
+    const ada = await person('ada');
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+    const sub = stripe.subscribe('cus_1', 'pro');
+    const plan = async () => {
+      await webhook(stripe.event('cus_1'));
+      return (await ada.call('GET', '/v1/billing')).body;
+    };
+    expect((await plan()).plan).toBe('pro');
+    sub.items.data[0]!.price.metadata.kopees_plan = 'team';
+    expect((await plan()).plan).toBe('team');
+    // Stripe is still trying to charge the card: nothing is taken away yet.
+    sub.status = 'past_due';
+    expect(await plan()).toMatchObject({ plan: 'team', subscription: { status: 'past_due' } });
+    // It gave up, but the subscription can still be saved, so no second one is sold.
+    sub.status = 'unpaid';
+    expect(await plan()).toMatchObject({ plan: 'free', subscription: { status: 'unpaid' } });
+    expect((await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' })).status).toBe(409);
+    sub.status = 'active';
+    sub.cancel_at_period_end = true;
+    expect(await plan()).toMatchObject({ plan: 'team', subscription: { endsAt: '2027-01-27T00:00:00.000Z' } });
+    sub.status = 'canceled';
+    expect(await plan()).toMatchObject({ plan: 'free', subscription: null, hasInvoices: true });
+    // A new one can start, with the same customer.
+    expect((await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' })).status).toBe(200);
+    stripe.subscribe('cus_1', 'pro');
+    expect((await plan()).plan).toBe('pro');
+    expect((await store.get(ada.workspace.id))!.subscriptionId).toBe('sub_2');
+  });
+
+  it('refuse events that Stripe did not sign, ignore strangers, and ask again after a failure', async () => {
+    const { person, stripe, webhook } = await setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ada = await person('ada');
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+    const sub = stripe.subscribe('cus_1', 'pro');
+    expect((await webhook(stripe.event('cus_1'), 't=1,v1=forged')).status).toBe(400);
+    expect((await webhook(stripe.event('cus_unknown'))).status).toBe(200);
+    expect((await webhook(stripe.event('cus_1', 'invoice.paid'))).status).toBe(200);
+    stripe.down = true;
+    expect((await webhook(stripe.event('cus_1'))).status).toBe(500);
+    stripe.down = false;
+    expect((await ada.call('GET', '/v1/billing')).body.plan).toBe('free');
+    await webhook(stripe.event('cus_1'));
+    // A price that says nothing about its plan must not take the plan away.
+    sub.items.data[0]!.price.metadata = {};
+    expect((await webhook(stripe.event('cus_1'))).status).toBe(500);
+    expect((await ada.call('GET', '/v1/billing')).body.plan).toBe('pro');
+  });
+
+  it('are up to date when someone comes back from Stripe, before any event arrives', async () => {
+    const { person, stripe } = await setup();
+    const ada = await person('ada');
+    expect((await ada.call('POST', '/v1/billing/portal')).status).toBe(409);
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'team', interval: 'month' });
+    stripe.subscribe('cus_1', 'team');
+    expect((await ada.call('POST', '/v1/billing/refresh')).body).toMatchObject({ plan: 'team' });
+    expect((await ada.call('POST', '/v1/billing/portal')).body).toEqual({ url: 'https://billing.stripe.test/bpc_kopees' });
+  });
+
+  it('leave only the newest payment page open, for one customer', async () => {
+    const { person, stripe } = await setup();
+    const ada = await person('ada');
+    const open = (plan: string) => ada.call('POST', '/v1/billing/checkout', { plan, interval: 'month' });
+    await Promise.all([open('pro'), open('team')]);
+    await open('team');
+    expect(new Set(stripe.sessions.map((s) => s.customer))).toEqual(new Set(['cus_1']));
+    expect(stripe.sessions.filter((s) => s.status === 'open')).toHaveLength(1);
+  });
+
+  it('can only be changed by a signed-in owner, on Studio', async () => {
+    const { app, person, auth, stripe } = await setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const [ada, bob] = [await person('ada'), await person('bob')];
+    const pay = { plan: 'pro', interval: 'month' };
+    expect((await bob.call('POST', '/v1/billing/checkout', pay, ada.workspace.id)).status).toBe(403);
+    await auth.createInvite(ada.user.id, ada.workspace.id, { email: bob.email, role: 'admin', tokenHash: 'x' });
+    await auth.acceptInvite(bob.user.id, 'x');
+    // A new session, since the first one is cached without this workspace.
+    const admin = await person('bob', 'bob2');
+    for (const path of ['checkout', 'portal', 'refresh']) {
+      expect((await admin.call('POST', `/v1/billing/${path}`, pay, ada.workspace.id)).status).toBe(403);
+    }
+    expect((await admin.call('GET', '/v1/billing', undefined, ada.workspace.id)).body).toMatchObject({ plan: 'free', canManage: false });
+    for (const headers of [{ 'X-API-Key': 'legacy' }, { Cookie: 'kopees_session=ada', Origin: 'https://evil.test' }] as Array<Record<string, string>>) {
+      expect((await app.request(`${API}/v1/billing/checkout`, { method: 'POST', headers, body: JSON.stringify(pay) })).status).toBe(403);
+    }
+    expect((await app.request(`${API}/v1/billing`)).status).toBe(401);
+    for (const bad of [{ plan: 'free', interval: 'month' }, { plan: 'pro', interval: 'week' }, {}]) {
+      expect((await ada.call('POST', '/v1/billing/checkout', bad)).status).toBe(400);
+    }
+    stripe.down = true;
+    const failed = await ada.call('POST', '/v1/billing/checkout', pay);
+    expect(failed.status).toBe(502);
+    expect(failed.body.error).toContain('Nothing was charged');
+  });
+
+  it('send the tax settings the server chose', async () => {
+    const sentWith = async (STRIPE_TAX: string) => {
+      const { person, stripe } = await setup({ STRIPE_TAX });
+      await (await person('ada')).call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+      return [...stripe.calls.at(-1)!.params.keys()].filter((k) => /tax|managed|customer_update/.test(k));
+    };
+    expect(await sentWith('automatic')).toEqual(['automatic_tax[enabled]', 'tax_id_collection[enabled]', 'customer_update[address]', 'customer_update[name]']);
+    expect(await sentWith('managed')).toEqual(['managed_payments[enabled]']);
+    expect(await sentWith('')).toEqual([]);
+  });
+});
+
+describe('Plan limits', () => {
+  it('count AI replies by the month', async () => {
+    const { person, usage, stripe, billing } = await setup();
+    const ada = await person('ada');
+    const { aiReplies } = planById('free').limits;
+    const today = utcDay();
+    for (let i = 0; i < aiReplies!; i++) await usage.takeTurn(ada.workspace.id, today, 99);
+    expect((await ada.call('GET', '/v1/agent/status')).body).toMatchObject({ period: 'month', limit: aiReplies, used: aiReplies, remaining: 0 });
+    const refused = await ada.call('POST', '/v1/agent/chat', { message: 'hi' });
+    expect(refused).toMatchObject({ status: 429, body: { code: 'agent_quota', period: 'month', limit: aiReplies } });
+
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+    stripe.subscribe('cus_1', 'pro');
+    await billing.refresh(ada.workspace.id);
+    expect((await ada.call('GET', '/v1/agent/status')).body).toMatchObject({ limit: 60, used: aiReplies, remaining: 60 - aiReplies! });
+  });
+
+  it('count members with pending invites, and allow sending one again', async () => {
+    const { person } = await setup();
+    const ada = await person('ada');
+    const invite = (email: string) => ada.call('POST', `/v1/auth/workspaces/${ada.workspace.id}/invites`, { email, role: 'member' });
+    expect((await invite('bob@example.com')).status).toBe(201);
+    expect(await invite('eve@example.com')).toMatchObject({ status: 403, body: { code: 'plan_limit' } });
+    expect((await invite('bob@example.com')).status).toBe(201);
+    expect((await invite(ada.email)).status).toBe(409);
+  });
+
+  it('allow one free workspace each, also with requests at the same time', async () => {
+    const { person, stripe, billing } = await setup();
+    const ada = await person('ada');
+    const add = (name: string) => ada.call('POST', '/v1/auth/workspaces', { name });
+    expect(await add('Second')).toMatchObject({ status: 403, body: { code: 'plan_limit' } });
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+    stripe.subscribe('cus_1', 'pro');
+    await billing.refresh(ada.workspace.id);
+    const results = await Promise.all([add('Second'), add('Third'), add('Fourth')]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 403, 403]);
+    expect(OWNED_WORKSPACES_LIMIT).toBeGreaterThan(2);
+  });
+
+  it("don't apply to the server's own workspace", async () => {
+    const { app, billing } = await setup();
+    expect(await billing.limitsOf('default')).toBeNull();
+    const res = await app.request(`${API}/v1/billing`, { headers: { 'X-API-Key': 'legacy' } });
+    expect(await res.json()).toMatchObject({ plan: null, canManage: false });
+  });
+});
+
+describe('Deleting something that is still paid for', () => {
+  it('waits until the plan is canceled', async () => {
+    const { person, stripe, billing } = await setup();
+    const ada = await person('ada');
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+    const sub = stripe.subscribe('cus_1', 'pro');
+    await billing.refresh(ada.workspace.id);
+    await ada.call('POST', '/v1/auth/workspaces', { name: 'Second' });
+    const remove = () => ada.call('DELETE', `/v1/auth/workspaces/${ada.workspace.id}`, { confirm: ada.workspace.name });
+    expect(await remove()).toMatchObject({ status: 409, body: { code: 'subscribed' } });
+    expect(await ada.call('DELETE', '/v1/auth/account', { confirm: ada.email })).toMatchObject({ status: 409, body: { code: 'subscribed' } });
+    sub.cancel_at = sub.items.data[0]!.current_period_end;
+    await billing.refresh(ada.workspace.id);
+    expect((await remove()).status).toBe(200);
+  });
+});
+
+it('gives more on every bigger plan, and two months free by the year', () => {
+  const size = (n: number | null) => n ?? Infinity;
+  for (const [i, plan] of PLANS.entries()) {
+    expect(plan.price.year).toBe(plan.price.month * 10);
+    const before = PLANS[i - 1]?.limits;
+    if (!before) continue;
+    for (const key of ['people', 'aiReplies', 'liveFlows', 'campaigns', 'historyDays', 'members'] as const) {
+      expect(size(plan.limits[key])).toBeGreaterThanOrEqual(size(before[key]));
+    }
+  }
+});
+
+describe('npm run stripe:setup', () => {
+  it('creates each price once, and a new one when the price changed', async () => {
+    const objects = new Map<string, Record<string, string>>();
+    const created: string[] = [];
+    const fetchFn = async (input: string, init: RequestInit): Promise<Response> => {
+      const url = new URL(input);
+      const path = url.pathname.replace('/v1/', '');
+      const body = Object.fromEntries(new URLSearchParams(String(init.body ?? '')));
+      if (init.method === 'POST') {
+        const id = path.split('/')[1 + Number(path.startsWith('billing_portal'))] ?? body.id ?? `new_${objects.size}`;
+        if (!objects.has(id)) created.push(body.lookup_key ?? id);
+        for (const o of objects.values()) if (body.lookup_key && o.lookup_key === body.lookup_key) o.lookup_key = '';
+        objects.set(id, { ...body, id, path });
+        return Response.json({ id });
+      }
+      const wanted = url.searchParams.get('lookup_keys[0]');
+      if (wanted) {
+        const found = [...objects.values()].filter((o) => o.lookup_key === wanted);
+        return Response.json({ data: found.map((o) => ({ ...o, unit_amount: Number(o.unit_amount) })) });
+      }
+      if (path === 'billing_portal/configurations') {
+        return Response.json({ data: [...objects.values()].filter((o) => o.path!.startsWith(path)).map((o) => ({ id: o.id, metadata: { kopees_portal: '1' } })) });
+      }
+      const id = path.split('/')[1]!;
+      return objects.has(id) ? Response.json({ id }) : Response.json({ error: { code: 'resource_missing' } }, { status: 404 });
+    };
+    const run = () => setUpStripe(new StripeClient('sk_test_1', fetchFn), () => {});
+    await run();
+    expect(created.filter((c) => c.startsWith('kopees_'))).toEqual(['kopees_pro', 'kopees_pro_month', 'kopees_pro_year', 'kopees_team', 'kopees_team_month', 'kopees_team_year']);
+    const before = created.length;
+    await run();
+    expect(created).toHaveLength(before);
+    [...objects.values()].find((o) => o.lookup_key === 'kopees_pro_month')!.unit_amount = '1500';
+    await run();
+    expect(created.slice(before)).toEqual(['kopees_pro_month']);
+    const portal = [...objects.values()].find((o) => o.path!.startsWith('billing_portal'))!;
+    expect(portal['features[subscription_update][products][1][product]']).toBe('kopees_team');
+  });
+});

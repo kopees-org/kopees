@@ -28,7 +28,7 @@ Kopees follows an **open core** model, like Supabase. Everything you need to run
 - Studio, and
 - self-hosting.
 
-Features that exist only to run the hosted service at scale, such as billing and multi-tenant operations, may live outside this repository.
+Paid plans are in this repository too, and off unless a server has its own Stripe key ([ADR 0003](docs/adr/0003-billing.md)). Self-hosted servers have no plans and no limits from one. Other features that exist only to run the hosted service at scale may live outside this repository.
 
 ## Trademark
 

@@ -738,7 +738,8 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
   - The card opens the editor. Everything else is in its "⋯" menu (`shell/MenuButton.tsx`): Add to a campaign, Results, Rename, Move to a folder, Duplicate, Archive. Add to a campaign continues on the campaign's page, with the flow ready in the split.
   - Results adds up the flow's campaigns, and says that someone in two of them counts twice.
 - **Settings:**
-  - Account; General (name, what the AI agent remembers; a logo later); Members; API keys; Usage; Danger zone (leave; delete later).
+  - Account; General (name, what the AI agent remembers; a logo later); Members; Billing (only where plans are sold); API keys; Usage; Danger zone (leave; delete later).
+  - Billing: the plan in one sentence with "Manage plan", then one table that compares the plans. The buttons are in its header. Paying, cards and invoices are on Stripe's pages.
   - Controls someone's role doesn't allow are left out, not disabled. Removing a person, clearing memory and leaving ask first.
   - Grouped rows, with the label and description on the left and the control on the right.
 
