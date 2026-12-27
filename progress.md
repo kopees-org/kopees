@@ -1610,7 +1610,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Pricing page:** `apps/site/pricing.html`, left out of the built site until `PRICING=1`.
 - **Left:** a run against Stripe's real test mode.
 
-### Iteration 130: the limits on what is live
+### Iteration 131: the limits on what is live
 
 - **One place for all of them:** Studio, the API and AI agents save through the same repository, so `billing/limits.ts` checks there. A change is refused only when it adds a flow, campaign or audience the plan has no room for.
 - **Never in the way of a live app:** nothing is checked when an app loads a flow. After moving to a smaller plan, everything keeps running and can still be edited, stopped or published again.
