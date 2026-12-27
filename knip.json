@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
-    ".": { "entry": ["scripts/*.mjs", "scripts/template-art/*.{js,mjs}"], "ignoreBinaries": ["wrangler"] },
+    ".": { "entry": ["scripts/*.mjs", "scripts/template-art/*.{js,mjs}"], "ignoreDependencies": ["sharp"], "ignoreBinaries": ["wrangler"] },
     "packages/*": {},
     "apps/api": { "ignoreDependencies": ["wrangler"] },
     "apps/site": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["cwebp"] },
