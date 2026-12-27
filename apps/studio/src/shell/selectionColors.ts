@@ -1,4 +1,4 @@
-import type { Block, Screen, Theme } from '@kopees/core';
+import { hasGradient, type Block, type Screen, type Theme } from '@kopees/core';
 import type { SelectionTarget } from '../PhonePreview';
 import { normalizeHexInput } from './colorMath';
 
@@ -74,7 +74,14 @@ function collectBlockColors(block: Block, theme: Theme, map: Map<string, { count
       if (block.borderColor) addUsage(map, block.borderColor, 'Button border');
       break;
     case 'spacer':
-      if (block.showDivider) addUsage(map, block.dividerColor ?? theme.border, 'Divider');
+      if (block.shape) {
+        const { shape } = block;
+        const line = shape.kind === 'line' || shape.kind === 'arrow';
+        if (shape.gradient && hasGradient(shape)) {
+          for (const stop of shape.gradient.kind === 'solid' ? [shape.gradient] : shape.gradient.stops) addUsage(map, stop.color, 'Shape gradient');
+        } else if (shape.filled || line) addUsage(map, shape.color ?? theme.accent, 'Shape');
+        if (shape.strokeWidth > 0 && !line) addUsage(map, shape.strokeColor ?? shape.color ?? theme.accent, 'Shape outline');
+      } else if (block.showDivider) addUsage(map, block.dividerColor ?? theme.border, 'Divider');
       break;
     default:
       break;
@@ -196,7 +203,20 @@ function replaceBlockColor(block: Block, theme: Theme, oldNorm: string, newHex: 
       break;
     }
     case 'spacer': {
-      if (next.showDivider && sameColor(next.dividerColor ?? theme.border, oldNorm)) {
+      if (next.shape) {
+        let shape = next.shape;
+        if (sameColor(shape.color ?? theme.accent, oldNorm)) {
+          // The outline follows the color until it has its own.
+          shape = { ...shape, color: newHex };
+        }
+        if (sameColor(shape.strokeColor, oldNorm)) shape = { ...shape, strokeColor: newHex };
+        const { gradient } = shape;
+        if (gradient?.kind === 'solid' && sameColor(gradient.color, oldNorm)) shape = { ...shape, gradient: { ...gradient, color: newHex } };
+        else if (gradient && gradient.kind !== 'solid') {
+          shape = { ...shape, gradient: { ...gradient, stops: gradient.stops.map((stop) => (sameColor(stop.color, oldNorm) ? { ...stop, color: newHex } : stop)) } };
+        }
+        next = { ...next, shape };
+      } else if (next.showDivider && sameColor(next.dividerColor ?? theme.border, oldNorm)) {
         next = { ...next, dividerColor: newHex };
       }
       break;

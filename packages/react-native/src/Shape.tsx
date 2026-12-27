@@ -1,6 +1,15 @@
 import React, { memo } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
-import { darkerAccent, type IllustrationShape, type Theme } from '@kopees/core';
+import {
+  backgroundFillCss,
+  darkerAccent,
+  getBackgroundFillFallbackHex,
+  hasGradient,
+  shapePieces,
+  type IllustrationShape,
+  type Shape as ShapeSpec,
+  type Theme,
+} from '@kopees/core';
 
 /**
  * A CSS gradient, for React Native 0.76 or later with the New Architecture. Others ignore it, so
@@ -121,3 +130,39 @@ export const Shape = memo(function Shape({ shape, scale: s, theme }: { shape: Il
     />
   );
 });
+
+/** A shape of the flow. Wider than the screen's content is fine: it keeps its size. */
+export const ShapeView = memo(function ShapeView({ shape, align, theme }: { shape: ShapeSpec; align: 'flex-start' | 'center' | 'flex-end'; theme: Theme }) {
+  const { width, height } = shape;
+  const gradient = hasGradient(shape) ? shape.gradient! : null;
+  const box: ViewStyle = { width, height, flexShrink: 0, transform: [{ rotate: `${shape.rotate}deg` }] };
+  const round = shape.kind === 'ellipse';
+  return (
+    <View style={{ alignItems: align }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {shape.kind === 'rectangle' || round ? (
+        // One view: a stretched circle would stretch its outline and gradient too.
+        <View
+          style={[
+            box,
+            {
+              // Older React Natives can't take a percentage. They round the ends instead.
+              borderRadius: round ? (canDrawGradients ? '50%' : Math.min(width, height) / 2) : Math.min(shape.radius, width / 2, height / 2),
+              backgroundColor: !shape.filled ? undefined : opaque(gradient ? getBackgroundFillFallbackHex(gradient, theme.accent) : shape.color ?? theme.accent),
+              borderWidth: Math.min(shape.strokeWidth, width / 2, height / 2),
+              borderColor: opaque(shape.strokeColor ?? shape.color ?? theme.accent),
+            },
+            gradient && canDrawGradients && gradient.kind !== 'solid' ? { backgroundColor: undefined, ...gradientStyle(backgroundFillCss(gradient)) } : null,
+          ]}
+        />
+      ) : (
+        <View style={box}>
+          {shapePieces(shape).map((piece, i) => (
+            <Shape key={i} shape={piece} scale={1} theme={theme} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+});
+
+const opaque = (hex: string) => (hex.length === 9 ? hex.slice(0, 7) : hex);

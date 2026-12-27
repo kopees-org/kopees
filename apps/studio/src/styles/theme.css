@@ -37,6 +37,8 @@
   --accent-tint: rgba(0, 153, 255, 0.14);
   --accent-ring: rgba(0, 153, 255, 0.22);
   --accent-text: #ffffff;
+  /* Behind small white text, which needs 4.5:1. */
+  --accent-strong: #0070d9;
 
   /* Semantic & Signature Gradient Tokens */
   --ok: #22c55e;

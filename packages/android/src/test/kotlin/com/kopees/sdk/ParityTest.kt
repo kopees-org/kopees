@@ -139,6 +139,16 @@ class ParityTest {
             assertClose(test["first"]?.let(DrawnShape::of), shapes.firstOrNull())
             assertClose(test["last"]?.let(DrawnShape::of), shapes.lastOrNull())
         }
+        for (test in cases.list("shapes")) {
+            val shape = test["shape"]!!
+            val expected = test.list("result")
+            val pieces = Shapes.pieces(shape)
+            assertEquals(expected.size, pieces.size)
+            expected.forEachIndexed { i, piece -> assertClose(DrawnShape.of(piece), pieces[i]) }
+            val gradient = KopeesValue.parse("""{"kind":"solid","color":"#FFFFFF"}""")
+            assertEquals(test.flag("gradient"), Shapes.hasGradient(KopeesValue.Fields(shape.map!! + ("gradient" to gradient))))
+        }
+        for (test in cases.list("layers")) assertEquals(test.num("result")!!, Shapes.layerOf(test["block"]!!), 0.0)
         for (test in cases.list("paths")) {
             val item = test["item"]!!
             val path = StickerPath.of(item.num("y")!!, item.num("size")!!, test.num("index")!!.toInt(), test.text("motion")!!, test.num("speed")!!)

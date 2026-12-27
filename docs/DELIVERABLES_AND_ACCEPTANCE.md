@@ -251,9 +251,9 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 
 ## Deliverable 18: Editor like a design tool (launch plan, Phase 7)
 
-- [ ] 7.1 Layer order (front, forward, backward, back), the same in Studio and every SDK.
-- [ ] 7.2 Simple shapes in Studio, every SDK and MCP.
-- [ ] 7.3 Add shapes and text directly on the phone.
+- [x] 7.1 Layer order (front, forward, backward, back), the same in Studio and every SDK.
+- [x] 7.2 Simple shapes in Studio, every SDK and MCP.
+- [x] 7.3 Add shapes and text directly on the phone.
 - [ ] 7.4 The everyday improvements from the reference screenshots, approved by the maintainer.
 
 ## Deliverable 19: New template styles (launch plan, Phase 8)

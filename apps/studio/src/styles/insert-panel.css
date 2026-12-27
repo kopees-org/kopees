@@ -1,0 +1,274 @@
+/* The Insert panel: categories on the left, picture cards on the right (InsertPanel.tsx) */
+.insert-panel {
+  position: absolute;
+  z-index: 40;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: 172px 288px;
+  max-width: 100%;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow-modal);
+}
+
+.insert-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border-soft);
+}
+
+.insert-cats {
+  flex: 1;
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.insert-cats button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insert-cats button:hover {
+  background: var(--panel-hover);
+}
+
+.insert-cats button[aria-current] {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+.insert-cats button:focus-visible,
+.insert-hit:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.insert-cat-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--panel-hover);
+  color: var(--text-secondary);
+}
+
+.insert-cats button[aria-current] .insert-cat-icon {
+  background: var(--accent-strong);
+  color: var(--accent-text);
+}
+
+.insert-chevron {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.insert-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.insert-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+  padding: 0 8px 0 14px;
+}
+
+.insert-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.insert-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.insert-grid.is-small {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.insert-card {
+  position: relative;
+  color: var(--text-secondary);
+}
+
+.insert-hit {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.insert-picture {
+  position: relative;
+  display: grid;
+  height: 96px;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 120ms var(--ui-ease);
+}
+
+.is-small .insert-picture {
+  height: 72px;
+}
+
+.insert-card:hover .insert-picture {
+  border-color: var(--accent);
+}
+
+.insert-name {
+  display: block;
+  padding: 6px 2px 2px;
+  overflow: hidden;
+  font-size: 12px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insert-card:hover .insert-name {
+  color: var(--text);
+}
+
+/* In the middle, however large it is before it's scaled. */
+.block-picture {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  text-align: left;
+  pointer-events: none;
+}
+
+.insert-where {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.insert-where span {
+  flex-shrink: 0;
+}
+
+.insert-where select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What a dragged card shows: itself under the pointer, and where it lands. */
+.insert-ghost {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: 180px;
+  height: 130px;
+  opacity: 0.85;
+  place-items: center;
+  pointer-events: none;
+}
+
+.insert-mark {
+  position: fixed;
+  z-index: 59;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.insert-mark.is-area {
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-tint);
+}
+
+/* The shape tool in the top bar: the last shape used, and a menu with all of them */
+.shape-tool {
+  display: flex;
+}
+
+.shape-tool-more {
+  display: grid;
+  width: 16px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.shape-tool-more:hover,
+.shape-tool-more[aria-expanded='true'] {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.shape-tool-more:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.insert-tools .icon-btn.is-on {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+.layer-moves.align-group {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.align-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .insert-panel {
+    grid-template-columns: 132px minmax(0, 1fr);
+    right: 0;
+  }
+}

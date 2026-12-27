@@ -3,7 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../color_modes.dart';
 import '../drawings.dart';
+import '../json.dart';
+import '../shapes.dart';
 import 'look.dart';
 import 'media.dart';
 
@@ -144,6 +147,55 @@ class _DrawingPainter extends CustomPainter {
       !identical(old.look.theme, look.theme) ||
       old.look.scale != look.scale ||
       old.look.outline != look.outline;
+}
+
+/// A shape of the flow. It may be wider than the screen's content, and keeps its size.
+class ShapeView extends StatelessWidget {
+  const ShapeView(this.shape, this.side, this.theme, {super.key});
+
+  final Object? shape;
+  final AlignmentGeometry side;
+  final FlowTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = shape.number('width') ?? 120, height = shape.number('height') ?? 120;
+    final Widget view;
+    if (Shapes.hasGradient(shape)) {
+      final line = shape.number('strokeWidth') ?? 0;
+      final edge = line > 0 ? BorderSide(color: theme.drawn(Shapes.strokeColor(shape)).color, width: line) : BorderSide.none;
+      final ShapeBorder border = shape.text('kind') == 'ellipse'
+          ? OvalBorder(side: edge)
+          : RoundedRectangleBorder(
+              side: edge,
+              borderRadius: BorderRadius.circular(min(shape.number('radius') ?? 0, min(width, height) / 2)),
+            );
+      view = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(shape: border),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: border),
+          child: FillView(shape['gradient'], Rgba.of('#00000000')),
+        ),
+      );
+    } else {
+      view = DrawingView(Shapes.pieces(shape), scale: 1, theme: theme);
+    }
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: OverflowBox(
+            alignment: side,
+            minWidth: width,
+            maxWidth: width,
+            child: Transform.rotate(angle: (shape.number('rotate') ?? 0) * pi / 180, child: view),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class IllustrationView extends StatelessWidget {
