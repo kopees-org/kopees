@@ -4,7 +4,7 @@ import {
   DEMO_FLOW,
   FlowSchema,
 } from '@kopees/core';
-import { createBlockByKind, ELEMENT_CATALOG } from './AddElementModal';
+import { createBlockByKind, ELEMENT_CATALOG } from './elementCatalog';
 import { createScreenFromTemplate, SCREEN_TEMPLATES } from './AddScreenModal';
 
 describe('@kopees/studio templates & composable elements', () => {

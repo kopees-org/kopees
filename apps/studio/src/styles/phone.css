@@ -250,11 +250,20 @@
   position: relative;
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+/* As tall as the page's content. Elements moved over its edges are cut off, like on a phone. */
+.phone-body-content {
+  position: relative;
+  flex: 1 0 auto;
+  overflow: clip;
   padding: 26px 22px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 
 .phone-footer {
@@ -506,4 +515,102 @@
   padding: 12px;
   border-radius: 10px;
   font-size: 12px;
+}
+
+/* The selected element's outline and handles, over the phone (SelectionBox.tsx) */
+.select-box {
+  position: absolute;
+  z-index: 2;
+  outline: 1.5px solid var(--accent);
+}
+
+/* A line's ends say enough. */
+.select-box.is-line {
+  outline: none;
+}
+
+.phone-stage-box:has(.is-phone-dragging) .select-box,
+.phone-stage-box:has(.is-settling) .select-box {
+  opacity: 0;
+}
+
+.select-move {
+  position: absolute;
+  inset: -3px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.select-move:active {
+  cursor: grabbing;
+}
+
+.select-handle,
+.select-turn {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-text);
+  touch-action: none;
+}
+
+/* A larger place to grab than what shows. */
+.select-handle::after,
+.select-turn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.select-side {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.select-side.is-wide {
+  width: 100%;
+  height: 10px;
+}
+
+.select-side.is-tall {
+  width: 10px;
+  height: 100%;
+}
+
+.select-turn {
+  left: 50%;
+  top: calc(100% + 18px);
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.select-label {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 5px);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent-strong);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.select-label span {
+  opacity: 0.8;
+}
+
+.draw-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+  touch-action: none;
 }

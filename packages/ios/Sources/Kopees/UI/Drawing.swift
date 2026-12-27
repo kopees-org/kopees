@@ -115,6 +115,35 @@ struct IllustrationView: View {
     }
 }
 
+/// A shape of the flow. It may be wider than the screen's content, and keeps its size.
+struct ShapeView: View {
+    let shape: KopeesValue
+    let theme: FlowTheme
+
+    var body: some View {
+        let width = shape.num("width") ?? 120, height = shape.num("height") ?? 120
+        Group {
+            if !Shapes.hasGradient(shape) {
+                DrawingView(shapes: Shapes.pieces(of: shape), scale: 1, theme: theme)
+            } else if shape.text("kind") == "ellipse" {
+                gradient(in: Ellipse())
+            } else {
+                gradient(in: RoundedRectangle(cornerRadius: min(shape.num("radius") ?? 0, width / 2, height / 2), style: .circular))
+            }
+        }
+        .frame(width: width, height: height)
+        .rotationEffect(.degrees(shape.num("rotate") ?? 0))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func gradient(in outline: some InsettableShape) -> some View {
+        FillView(fill: shape["gradient"], base: RGBA(hex: "#00000000"))
+            .clipShape(outline)
+            .overlay(outline.strokeBorder(theme.drawn(Shapes.strokeColor(of: shape)).color, lineWidth: shape.num("strokeWidth") ?? 0))
+    }
+}
+
 /// A built-in sticker, an emoji or a picture. Nothing for a name this version doesn't know.
 struct StickerView: View {
     let sticker: String

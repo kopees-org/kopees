@@ -1601,7 +1601,17 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The drafts follow Canada:** Ontario law, the Privacy Commissioner of Canada, a named person responsible for privacy, and that data can be handled in the United States. What only a lawyer can confirm stays marked, so the pages stay offline.
 - **AI media:** people add their own Higgsfield API key, which uses their API balance.
 
-### Iteration 130: six template styles that aren't playful
+### Iteration 130: shapes, layers and an insert panel
+
+- **Flow format:** a `spacer` block can have a `shape`: rectangle, circle, triangle, diamond, hexagon, star, line or arrow, with a color, gradient, outline, size and turn. `layout.layer` says which element lies in front. Both are optional. It's part of `spacer` because published SDKs refuse a flow with a block type they don't know; they skip an unknown field and leave 4px of space.
+- **SDKs:** React Native, iOS, Android and Flutter draw them, from the same pieces as the 3D icons, so no new dependency.
+- **Studio:** a shape tool that draws on the phone, handles to resize and turn, an insert panel with search, categories and picture cards to click or drag, and bring to front, forward, backward and to back. It replaces the "Add element" window.
+- **MCP and the AI agent** can add shapes and set layers.
+- **Found and fixed in the self-review:** the star was filled as a pentagon (a test now compares every fill with its outline); a shape on Android always sat at the left; insert cards had a button inside a button.
+- **Limits:** layers work within the header, the page or the footer, so a shape can't cover all three. `layout.effect` (shadows, glass) still shows only in Studio, in no SDK.
+- **Checked:** one screen with every shape on an iPhone simulator (native and React Native), an Android emulator and a Flutter test picture, next to Studio. In the browser: drawing, resizing, turning, layers, undo, dragging cards, both interface themes. Editor size: 229 kB of 250 kB.
+
+### Iteration 131: six template styles that aren't playful
 
 - **Templates:** `smart_home` (3D), `music` (glass), `hiking` (depth), `reading` (classical), `skincare` (aesthetic) and `news` (modern) join the first ten: 46 screens, each in light and dark. They need nothing new in the flow format, so the SDK versions already out can run them.
 - **Pictures:** 20 files in `packages/mcp/art`, drawn by our own renderer in `scripts/template-art`, so anyone may use them in their app. Apps load them from the repository through jsDelivr, so a template's pictures show only once its files are on `main`. Don't rename or remove a file there: flows made from the templates use its address.

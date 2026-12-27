@@ -142,6 +142,19 @@ export function logicCases(flows) {
     const shapes = near(core.patternShapes(pattern, 393, 852, '#ABCDEF'));
     return { pattern, count: shapes.length, first: shapes[0] ?? null, last: shapes.at(-1) ?? null };
   });
+  const looks = [{}, { width: 200, height: 90, radius: 24, strokeWidth: 6, strokeColor: '#112233', color: '#ABCDEF80' }, { filled: false, strokeWidth: 3 }, { width: 12, height: 300, strokeWidth: 40 }];
+  const shapes = [...core.SHAPE_KINDS, 'unheard_of'].flatMap((kind) =>
+    looks.map((look) => {
+      const shape = core.ShapeSchema.parse({ kind, ...look });
+      return { shape, result: near(core.shapePieces(shape)), gradient: core.hasGradient({ ...shape, gradient: { kind: 'solid', color: '#FFFFFF' } }) };
+    }),
+  );
+  const layers = [undefined, 'header', 'body', 'footer'].flatMap((slot) =>
+    [undefined, {}, { offsetX: 4 }, { verticalAlign: 'top' }, { verticalAlign: 'center', offsetY: -3 }, { verticalAlign: 'bottom', layer: -7 }, { layer: 0, offsetX: 1 }].map((layout) => {
+      const block = core.BlockSchema.parse({ id: 'a', type: 'spacer', ...(slot && { slot }), ...(layout && { layout }) });
+      return { block, result: core.elementLayer(block) };
+    }),
+  );
   const paths = [0, 1, 2, 7].flatMap((index) =>
     ['float', 'fall', 'rise'].map((motion) => {
       const item = { y: 12 * index, size: 40 + index * 20 };
@@ -156,6 +169,8 @@ export function logicCases(flows) {
     conditions,
     pickers,
     patterns,
+    shapes,
+    layers,
     paths,
     readable: colors.map((color) => ({ color, result: core.readableOn(color) })),
     kinds: ['avocado', 'nope', '🔥', '👨‍👩‍👧‍👦', 'https://example.com/a.png', 'http://example.com/a.png', 'https://example.com/A.PNG?w=2', 'https://example.com/a.jpg#b.png', 'toString', '7', ''].map((sticker) => ({ sticker, result: core.stickerKind(sticker, core.STICKERS), cutout: core.isCutout(sticker) })),

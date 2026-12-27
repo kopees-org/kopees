@@ -1,6 +1,8 @@
 import {
   CURRENT_SCHEMA_VERSION,
   DEMO_FLOW,
+  ElementLayoutSchema,
+  ShapeSchema,
   type Block,
   type CtaStyle,
   type ElementLayout,
@@ -224,6 +226,7 @@ export type ElementBlockKind =
   | 'switch'
   | 'button'
   | 'spacer'
+  | 'shape'
   | 'quiz_single'
   | 'quiz_multi'
   | 'text_input'
@@ -263,6 +266,7 @@ export const ELEMENT_CATALOG_LIST: Array<{
   { kind: 'subtext', title: 'Subtext / Body Copy', category: 'Typography & Layout', description: 'Supporting paragraph with {{answers.key}} interpolation. For a quiz answer, {{answers.key.label}} shows the words of the option instead of its id.' },
   { kind: 'badge', title: 'Eyebrow Badge', category: 'Typography & Layout', description: 'Compact pill tag with custom textColor & bgColor.' },
   { kind: 'spacer', title: 'Spacer / Divider', category: 'Typography & Layout', description: 'Vertical spacing gap or optional hairline divider.' },
+  { kind: 'shape', title: 'Shape', category: 'Typography & Layout', description: 'Rectangle, ellipse, triangle, diamond, hexagon, star, line or arrow: props.shape {kind, width, height, rotate, radius, color, gradient, filled, strokeColor, strokeWidth}. Pinned to the top and moved with layout.offsetX / offsetY; layout.layer puts it in front of or behind other elements (below 0 is behind). It is saved as a spacer block with a shape.' },
   { kind: 'media', title: 'Visual Media', category: 'Visual Media & Actions', description: '3D icon, vector illustration, emoji, cached URL, device asset, or Lottie. sticker (with stickerSize) shows a drawn sticker instead; frame "phone" puts it on a drawn phone.' },
   { kind: 'icon', title: 'Icon / Icon Button', category: 'Visual Media & Actions', description: 'Crisp vector icon button for Header, Page, or Footer with theme toggle, skip, next, back, permission, or URL action.' },
   { kind: 'switch', title: 'Toggle Switch', category: 'Visual Media & Actions', description: 'Native iOS/Android toggle switch for Dark/Light Mode switching, preference capture, or permission opt-in.' },
@@ -356,6 +360,15 @@ export function createMcpBlockByKind(kind: ElementBlockKind, customId?: string):
         type: 'spacer',
         heightPx: 20,
         showDivider: false,
+      };
+    case 'shape':
+      return {
+        id,
+        type: 'spacer',
+        heightPx: 4,
+        showDivider: false,
+        shape: ShapeSchema.parse({ kind: 'rectangle' }),
+        layout: ElementLayoutSchema.parse({ verticalAlign: 'top' }),
       };
     case 'quiz_single':
       return {

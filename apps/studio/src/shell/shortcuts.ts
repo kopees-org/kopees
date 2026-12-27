@@ -39,6 +39,8 @@ function keyMatches(part: string, e: KeyLike): boolean {
   if (part === 'escape') return e.key === 'Escape';
   if (part === 'backspace') return e.key === 'Backspace';
   if (part === 'delete') return e.key === 'Delete';
+  if (part === '[') return e.key === '[' || e.code === 'BracketLeft';
+  if (part === ']') return e.key === ']' || e.code === 'BracketRight';
   if (part === 'slash') return e.key === '/' || e.code === 'Slash';
   return e.key.toLowerCase() === part;
 }

@@ -132,6 +132,18 @@ final class ParityTests: XCTestCase {
             assertClose(shapes.first, test["first"].flatMap(DrawnShape.init))
             assertClose(shapes.last, test["last"].flatMap(DrawnShape.init))
         }
+        for test in cases.list("shapes") {
+            let pieces = Shapes.pieces(of: test["shape"]!)
+            let expected = test.list("result").compactMap(DrawnShape.init)
+            XCTAssertEqual(pieces.count, expected.count)
+            for (piece, other) in zip(pieces, expected) { assertClose(piece, other) }
+            var shape = test["shape"]!.object!
+            shape["gradient"] = .object(["kind": "solid", "color": "#FFFFFF"])
+            XCTAssertEqual(Shapes.hasGradient(.object(shape)), test.flag("gradient"))
+        }
+        for test in cases.list("layers") {
+            XCTAssertEqual(Shapes.layer(of: test["block"]!), test.num("result"))
+        }
         for test in cases.list("paths") {
             let path = StickerPath(y: test["item"]!.num("y")!, size: test["item"]!.num("size")!, index: Int(test.num("index")!), motion: test.text("motion")!, speed: test.num("speed")!)
             let expected = test["result"]!

@@ -37,6 +37,8 @@ Kopees reference:
   - switch: label, subtitle, compact, action ('toggle_theme'|'set_answer'|'permission'), answerKey, defaultChecked, permissionType
   - button: label, variant ('primary'|'secondary'|'ghost'), size ('sm'|'md'|'lg'), align, action ('none'|'next'|'back'|'skip'|'complete'|'permission'|'toggle_theme'|'set_light_mode'|'set_dark_mode'|'open_url'), permissionType, url, bgColor, textColor, borderColor
   - spacer: heightPx (4-120), showDivider, dividerColor
+  - shape (saved as a spacer, so update_element.updates takes the whole shape): shape {kind:'rectangle'|'ellipse'|'triangle'|'diamond'|'hexagon'|'star'|'line'|'arrow', width, height, rotate, radius, color, gradient (like backgroundFill, rectangle and ellipse only), filled, strokeColor, strokeWidth}. Place it with layout {verticalAlign:'top', offsetX, offsetY}
+  - any element: layout.layer (-1000 to 1000) for what lies in front, in the same part of the screen. Below 0 is behind the text
   - quiz_single: answerKey, required, autoAdvance, options [{id, label, subtitle?, emoji?, sticker?}] (2-8), display ('list'|'tiles'|'chips')
   - quiz_multi: answerKey, minSelect (0-8), maxSelect (1-8), options [{id, label, subtitle?, emoji?, sticker?}] (2-10), display ('list'|'tiles'|'chips')
   - text_input: answerKey, label, subtitle, placeholder, required, picker (asks for a number such as height, weight or days: {style:'ruler'|'tall_ruler'|'slider', min, max, step, initial, unit, altUnit:'none'|'ft_in'|'lb', stickers?, minLabel?, maxLabel?})

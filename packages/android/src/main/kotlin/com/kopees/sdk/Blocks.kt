@@ -75,7 +75,7 @@ internal fun BlockView(block: KopeesValue, slot: BlockSlot, context: FlowContext
     val x = layout?.num("offsetX") ?: 0.0
     val y = layout?.num("offsetY") ?: 0.0
     val opacity = (layout?.num("opacity") ?: 100.0) / 100
-    Box((if (header) Modifier else Modifier.fillMaxWidth()).zIndex(if (x != 0.0 || y != 0.0) 2f else 0f), placeOf(layout?.text("horizontalAlign"))) {
+    Box((if (header) Modifier else Modifier.fillMaxWidth()).zIndex(Shapes.layerOf(block).toFloat()), placeOf(layout?.text("horizontalAlign"))) {
         Box(
             Modifier.absoluteOffset(x.dp, y.dp)
                 // Fades as one picture, so what lies on a card isn't faded twice.
@@ -138,7 +138,10 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
             "icon" -> Icon()
             "switch" -> Toggle()
             "button" -> Button()
-            "spacer" -> Box(Modifier.stretch().height((block.num("heightPx") ?: 16.0).dp), Alignment.Center) {
+            "spacer" -> if (block["shape"] != null) {
+                val side = placeOf(layout?.text("horizontalAlign"))
+                Box(Modifier.stretch(), side) { ShapeView(block["shape"]!!, side, theme) }
+            } else Box(Modifier.stretch().height((block.num("heightPx") ?: 16.0).dp), Alignment.Center) {
                 if (block.flag("showDivider")) Box(Modifier.stretch().height(1.dp).background((own("dividerColor") ?: border).color))
             }
             "hero" -> {
