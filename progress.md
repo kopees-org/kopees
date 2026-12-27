@@ -1635,3 +1635,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **People a month:** each person counts once, over all flows. Studio warns from 80%. Publishing pauses only in the second month in a row over the limit.
 - **Studio:** Billing shows what is used, Overview warns about people, and Analytics marks the periods a bigger plan shows.
 - **Checked:** tests for each limit through Studio's API and through an agent tool, a downgrade with four published flows, and serving a flow while publishing is paused.
+
+### Iteration 137: uploads for cards, stickers and profile pictures
+
+- **Studio:** the photo of a card, the picture next to a review and every sticker can be an uploaded file. Backgrounds already could, because they use the media picker.
+- **Plain http:** a sticker can only be an https picture, so Studio on a local or plain http server doesn't offer uploads for stickers. Photos and media do work there.
+- **Live since 2026-12-27:** uploads from iteration 132, with three R2 buckets. No database change.
