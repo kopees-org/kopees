@@ -68,14 +68,15 @@ abstract final class Shapes {
           ...outline(around(6, r, 30)),
         ];
       case 'star':
-        // Five long triangles, one from each tip to the two tips across.
+        // Five triangles, one from each tip to the two dents past the middle.
         final tips = around(5, r);
         const tenth = pi / 5;
-        final dents = around(5, r * cos(2 * tenth) / cos(tenth), 36);
+        final inner = r * cos(2 * tenth) / cos(tenth);
+        final dents = around(5, inner, 36);
         return [
           if (fill != null)
             for (final (i, tip) in tips.indexed)
-              DrawnTriangle(tip.x, tip.y, r * (1 + cos(tenth)), 2 * r * sin(tenth), fill: fill, rotate: i * 72),
+              DrawnTriangle(tip.x, tip.y, r + inner * cos(2 * tenth), 2 * inner * sin(2 * tenth), fill: fill, rotate: i * 72),
           ...outline([
             for (final (i, tip) in tips.indexed) ...[tip, dents[i]],
           ]),

@@ -58,13 +58,13 @@ export function shapePieces(shape: Shape): IllustrationShape[] {
       ];
     }
     case 'star': {
-      // Five long triangles, one from each tip to the two tips across.
+      // Five triangles, one from each tip to the two dents past the middle.
       const tips = around(5, r);
       const tenth = Math.PI / 5;
       const inner = (r * Math.cos(2 * tenth)) / Math.cos(tenth);
       const dents = around(5, inner, 36);
       return [
-        ...(fill ? tips.map(([x, y], i) => ({ kind: 'triangle', x, y, length: r * (1 + Math.cos(tenth)), base: 2 * r * Math.sin(tenth), rotate: i * 72, fill }) as const) : []),
+        ...(fill ? tips.map(([x, y], i) => ({ kind: 'triangle', x, y, length: r + inner * Math.cos(2 * tenth), base: 2 * inner * Math.sin(2 * tenth), rotate: i * 72, fill }) as const) : []),
         ...outline(tips.flatMap((tip, i) => [tip, dents[i]!])),
       ];
     }

@@ -61,12 +61,12 @@ enum Shapes {
                 [0, 60, 120].map { DrawnShape(.rect(x: cx - r / 2, y: cy - tall / 2, width: r, height: tall, corners: [0, 0, 0, 0]), fill: color, rotate: $0) }
             } ?? []) + outline(around(6, r, from: 30))
         case "star":
-            // Five long triangles, one from each tip to the two tips across.
+            // Five triangles, one from each tip to the two dents past the middle.
             let tips = around(5, r), tenth = Double.pi / 5
-            let dents = around(5, r * cos(2 * tenth) / cos(tenth), from: 36)
+            let inner = r * cos(2 * tenth) / cos(tenth), dents = around(5, inner, from: 36)
             return (fill.map { color in
                 tips.enumerated().map { i, tip in
-                    DrawnShape(.triangle(x: tip.x, y: tip.y, length: r * (1 + cos(tenth)), base: 2 * r * sin(tenth)), fill: color, rotate: Double(i) * 72)
+                    DrawnShape(.triangle(x: tip.x, y: tip.y, length: r + inner * cos(2 * tenth), base: 2 * inner * sin(2 * tenth)), fill: color, rotate: Double(i) * 72)
                 }
             } ?? []) + outline(zip(tips, dents).flatMap { [$0, $1] })
         case "line", "arrow":

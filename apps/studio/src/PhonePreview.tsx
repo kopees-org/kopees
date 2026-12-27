@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   advanceSession,
   backgroundFillCss,
   createFlowSession,
+  elementLayer,
   getFlowProgress,
   getScreenById,
   goBackSession,
@@ -27,6 +28,8 @@ import {
   type Flow,
   type QuizOption,
   type FlowSessionState,
+  type Shape,
+  type ShapeKind,
   type Theme,
 } from '@kopees/core';
 import type { DevicePreset } from './devices';
@@ -42,6 +45,9 @@ import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer 
 import { VectorIcon } from './VectorIcons';
 import { DecorLayer, FONT_STACKS, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
 import { MediaRenderer } from './VisualAssets';
+import { ShapeArt } from './ShapeArt';
+import { DrawSurface, SelectionBox, withChange, type ElementChange } from './SelectionBox';
+import { shapeLabel } from './shell/shapeTools';
 
 export type SelectionTarget =
   | { kind: 'frame' }
@@ -73,6 +79,7 @@ const BLOCK_ACCESSIBLE_LABELS: Record<Block['type'], string> = {
 };
 
 export function getDragAccessibleLabel(block: Block): string {
+  if (block.type === 'spacer' && block.shape) return shapeLabel(block.shape.kind);
   return BLOCK_ACCESSIBLE_LABELS[block.type] ?? block.type;
 }
 
@@ -187,6 +194,13 @@ interface PhonePreviewProps {
   dragPositionBus?: DragPositionBus;
   /** Show a grid while an element moves, and snap to it. */
   showGrid?: boolean;
+  /** The shape tool that's on: the next drag on the phone draws one. */
+  shapeTool?: ShapeKind | null;
+  onDrawShape?: (shape: Shape, at: { offsetX: number; offsetY: number }) => void;
+  /** One of the selected element's handles was dragged. */
+  onChangeElement?: (blockId: string, change: ElementChange) => void;
+  /** A right click on an element. */
+  onElementMenu?: (blockId: string, at: { x: number; y: number }) => void;
   onSelectScreen?: (screenId: string) => void;
 }
 
@@ -215,6 +229,8 @@ interface ActiveDragState {
   /** The phone's real screen: its border takes a few pixels of the device's size. */
   screen: { width: number; height: number };
   siblings: RectBox[];
+  /** Shapes may stick out of the screen. */
+  bleed: boolean;
   marginX: number;
   guides: GuideLayer | null;
   centerXPin: boolean;
@@ -247,13 +263,19 @@ export function PhonePreview({
   onNudgeTarget,
   dragPositionBus,
   showGrid = false,
+  shapeTool = null,
+  onDrawShape,
+  onChangeElement,
+  onElementMenu,
   onSelectScreen,
 }: PhonePreviewProps) {
   const [session, setSession] = useState<FlowSessionState>(() => createFlowSession(flow));
+  const [resizing, setResizing] = useState<{ blockId: string; change: ElementChange } | null>(null);
   const [uncontrolledColorMode, setUncontrolledColorMode] = useState<ColorMode | null>(null);
   const phoneScreenRef = useRef<HTMLDivElement>(null);
   const statusBarRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   const bottomBarRef = useRef<HTMLDivElement>(null);
   const guidesRef = useRef<HTMLDivElement>(null);
@@ -380,9 +402,13 @@ export function PhonePreview({
     }
   };
 
-  const headerBlocks = screen.blocks.filter((b) => b.slot === 'header');
-  const bodyBlocks = screen.blocks.filter((b) => !b.slot || b.slot === 'body');
-  const footerBlocks = screen.blocks.filter((b) => b.slot === 'footer');
+  // While a handle is dragged, the element shows its new size without a new version of the flow.
+  const blocks = resizing
+    ? screen.blocks.map((b) => (b.id === resizing.blockId ? withChange(b, resizing.change) : b))
+    : screen.blocks;
+  const headerBlocks = blocks.filter((b) => b.slot === 'header');
+  const bodyBlocks = blocks.filter((b) => !b.slot || b.slot === 'body');
+  const footerBlocks = blocks.filter((b) => b.slot === 'footer');
 
   const headerLeftBlocks = headerBlocks.filter((b) => getBlockHeaderZone(b) === 'left');
   const headerCenterBlocks = headerBlocks.filter((b) => getBlockHeaderZone(b) === 'center');
@@ -408,6 +434,26 @@ export function PhonePreview({
     onSelectTarget?.(target);
   };
 
+  const selectedBlock = canDirectSelect && selection.kind === 'block' ? blocks.find((b) => b.id === selection.blockId) : undefined;
+
+  /** The element in front at a point of the window. */
+  const elementAt = (x: number, y: number): string | undefined =>
+    document
+      .elementsFromPoint(x, y)
+      .filter((el) => phoneScreenRef.current?.contains(el))
+      .map((el) => el.closest<HTMLElement>('[data-drag-id]')?.dataset.dragId)
+      .find(Boolean);
+
+  const openMenu = (e: React.MouseEvent) => {
+    if (!canDirectSelect || !onElementMenu) return;
+    const onBox = (e.target as Element).closest('.select-box');
+    const id = onBox && selectedBlock ? selectedBlock.id : elementAt(e.clientX, e.clientY);
+    if (!id || id === 'cta') return;
+    e.preventDefault();
+    if (id !== selectedBlock?.id) onSelectTarget?.({ kind: 'block', blockId: id });
+    onElementMenu(id, { x: e.clientX, y: e.clientY });
+  };
+
   const hideDragOverlays = () => {
     clearGuides(guidesRef.current);
     if (coordReadoutRef.current) coordReadoutRef.current.style.opacity = '0';
@@ -424,6 +470,7 @@ export function PhonePreview({
       screen: drag.screen,
       marginX: drag.marginX,
       siblings: drag.siblings,
+      bleed: drag.bleed,
       scale,
       grid: showGrid,
       snap: !pointer.free,
@@ -481,8 +528,11 @@ export function PhonePreview({
     e.stopPropagation();
 
     const triggerEl = e.currentTarget as HTMLElement;
-    const zoneEl = triggerEl.closest<HTMLElement>('[data-drag-id]');
     const screenEl = phoneScreenRef.current;
+    // The selection's box lies over the phone, not in the element.
+    const zoneEl =
+      triggerEl.closest<HTMLElement>('[data-drag-id]') ??
+      (target.kind === 'block' ? screenEl?.querySelector<HTMLElement>(`[data-drag-id="${CSS.escape(target.blockId)}"]`) : null);
     if (!zoneEl || !screenEl) return;
 
     // Clear any in-flight settle transition before measuring true resting bounds
@@ -549,7 +599,8 @@ export function PhonePreview({
       safeArea,
       screen: screenSize,
       siblings,
-      marginX: bodyRef.current ? parseFloat(getComputedStyle(bodyRef.current).paddingLeft) || 0 : 0,
+      bleed: Boolean(zoneEl.dataset.bleed),
+      marginX: contentRef.current ? parseFloat(getComputedStyle(contentRef.current).paddingLeft) || 0 : 0,
       guides: guidesRef.current && placeGuideLayer(guidesRef.current, screenRect, scale, device.screenRadius),
       centerXPin: zoneEl.dataset.centerXPin === '1',
       centerYPin: zoneEl.dataset.centerYPin === '1',
@@ -692,6 +743,7 @@ export function PhonePreview({
   return (
     <div
       className="phone-stage-box"
+      onContextMenu={openMenu}
       style={{
         width: Math.round(outerWidth * scale),
         height: Math.round(outerHeight * scale),
@@ -860,7 +912,6 @@ export function PhonePreview({
                         selection.kind === 'block' &&
                         selection.blockId === block.id
                       }
-                      modePillPrefix={modePillPrefix}
                       onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
                       onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                       onStartDrag={(e) =>
@@ -903,7 +954,6 @@ export function PhonePreview({
                           selection.kind === 'block' &&
                           selection.blockId === block.id
                         }
-                        modePillPrefix={modePillPrefix}
                         onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
                         onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                         onStartDrag={(e) =>
@@ -964,7 +1014,6 @@ export function PhonePreview({
                         selection.kind === 'block' &&
                         selection.blockId === block.id
                       }
-                      modePillPrefix={modePillPrefix}
                       onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
                       onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                       onStartDrag={(e) =>
@@ -1012,12 +1061,11 @@ export function PhonePreview({
                 data-slot="body"
                 className={`phone-body ${animClass}`}
                 style={{
-                  justifyContent,
-                  gap: `${screen.contentGap ?? 12}px`,
                   animationDuration: animDuration,
                   animationTimingFunction: animEasing,
                 }}
               >
+                <div ref={contentRef} className="phone-body-content" style={{ justifyContent, gap: `${screen.contentGap ?? 12}px` }}>
                 {bodyBlocks.map((block) => {
                   const isBlockSelected =
                     canDirectSelect && selection.kind === 'block' && selection.blockId === block.id;
@@ -1034,7 +1082,6 @@ export function PhonePreview({
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={isBlockSelected}
-                      modePillPrefix={modePillPrefix}
                       onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
                       onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                       onStartDrag={(e) =>
@@ -1057,6 +1104,7 @@ export function PhonePreview({
                     />
                   );
                 })}
+                </div>
               </div>
 
               {/* Selectable & Draggable Footer Dock (Custom Footer Blocks + Built-In CTA) */}
@@ -1078,7 +1126,6 @@ export function PhonePreview({
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
                         isSelected={isBlockSelected}
-                        modePillPrefix={modePillPrefix}
                         onSelect={(e) => selectZone(e, { kind: 'block', blockId: block.id })}
                         onFocusSelect={() => onSelectTarget?.({ kind: 'block', blockId: block.id })}
                         onStartDrag={(e) =>
@@ -1103,7 +1150,7 @@ export function PhonePreview({
                   })}
 
                   {!screen.hideCta && (
-                    <div className="phone-footer-cta-row" style={{ justifyContent: ctaJustify }}>
+                    <div className="phone-footer-cta-row" style={{ justifyContent: ctaJustify, position: 'relative', zIndex: 0 }}>
                       <div
                         data-drag-id="cta"
                         className={`cta-wrap ${canDirectSelect ? 'selectable-zone' : ''} ${
@@ -1221,7 +1268,39 @@ export function PhonePreview({
           </div>
         </div>
       </div>
+      {selectedBlock && !shapeTool && (
+        <SelectionBox
+          key={selectedBlock.id}
+          block={selectedBlock}
+          screenRef={phoneScreenRef}
+          scale={scale}
+          label={`${modePillPrefix}${getDragAccessibleLabel(selectedBlock)}`}
+          onStartDrag={(e) =>
+            startDrag(
+              e,
+              { kind: 'block', blockId: selectedBlock.id },
+              selectedBlock.layout?.offsetX ?? 0,
+              selectedBlock.layout?.offsetY ?? 0,
+              selectedBlock.slot ?? 'body',
+            )
+          }
+          onMoveDrag={moveDrag}
+          onEndDrag={endDrag}
+          onCancelDrag={cancelDrag}
+          onPick={(e) => {
+            e.stopPropagation();
+            if (suppressClickRef.current) return;
+            const id = elementAt(e.clientX, e.clientY);
+            if (id && id !== selectedBlock.id) onSelectTarget?.(id === 'cta' ? { kind: 'cta' } : { kind: 'block', blockId: id });
+          }}
+          onChange={(change) => setResizing(change && { blockId: selectedBlock.id, change })}
+          onCommit={(change) => onChangeElement?.(selectedBlock.id, change)}
+        />
+      )}
       {canDirectSelect && <div ref={guidesRef} className="drag-guides" aria-hidden="true" />}
+      {canDirectSelect && shapeTool && onDrawShape && (
+        <DrawSurface key={shapeTool} kind={shapeTool} contentRef={contentRef} scale={scale} theme={theme} onDraw={onDrawShape} />
+      )}
     </div>
   );
 }
@@ -1237,7 +1316,6 @@ function PreviewBlock({
   interactive,
   canDirectSelect,
   isSelected,
-  modePillPrefix,
   onSelect,
   onFocusSelect,
   onStartDrag,
@@ -1261,7 +1339,6 @@ function PreviewBlock({
   interactive: boolean;
   canDirectSelect: boolean;
   isSelected: boolean;
-  modePillPrefix: string;
   onSelect: (e: React.MouseEvent) => void;
   onFocusSelect: () => void;
   onStartDrag: (e: React.PointerEvent) => void;
@@ -1298,13 +1375,17 @@ function PreviewBlock({
   const oy = layout?.offsetY ?? 0;
   const vAlign = layout?.verticalAlign ?? 'flow';
   const isPinned = slot === 'body' && vAlign !== 'flow';
+  const shape = block.type === 'spacer' ? block.shape : undefined;
+  // A shape has its own size, whatever the layout says.
+  const widthMode = shape ? 'fixed' : layout?.widthMode;
+  const widthPx = shape ? shape.width + 2 * (layout?.paddingX ?? 0) : layout?.widthPx;
   const inHeader = slot === 'header';
 
   const horizontalPinPos: React.CSSProperties = isPinned
-    ? layout?.widthMode === 'fixed' || layout?.widthMode === 'hug'
-      ? layout.horizontalAlign === 'left'
+    ? widthMode === 'fixed' || widthMode === 'hug'
+      ? layout?.horizontalAlign === 'left'
         ? { left: 22 }
-        : layout.horizontalAlign === 'right'
+        : layout?.horizontalAlign === 'right'
           ? { right: 22 }
           : { left: '50%' }
       : { left: 22, right: 22 }
@@ -1312,7 +1393,7 @@ function PreviewBlock({
 
   const isHorizCenteredPin =
     isPinned &&
-    (layout?.widthMode === 'fixed' || layout?.widthMode === 'hug') &&
+    (widthMode === 'fixed' || widthMode === 'hug') &&
     layout?.horizontalAlign === 'center';
   const isVertCenteredPin = isPinned && vAlign === 'center';
 
@@ -1320,34 +1401,35 @@ function PreviewBlock({
     opacity: layout ? layout.opacity / 100 : 1,
     paddingInline: layout?.paddingX ?? 0,
     paddingBlock: layout?.paddingY ?? 0,
+    zIndex: elementLayer(block),
+    ...(shape ? { flexShrink: 0 } : {}),
+    // Shapes and spaces never take the taps of what's under them.
+    ...(block.type === 'spacer' && !canDirectSelect ? { pointerEvents: 'none' } : {}),
     ...(inHeader
       ? {
           width:
-            layout?.widthMode === 'fixed' && layout.widthPx
-              ? `${layout.widthPx}px`
+            widthMode === 'fixed' && widthPx
+              ? `${widthPx}px`
               : 'fit-content',
           flexShrink: 0,
-          ...(isSelected ? { zIndex: 20 } : ox !== 0 || oy !== 0 ? { zIndex: 4 } : {}),
         }
       : isPinned
         ? {
             position: 'absolute',
-            zIndex: isSelected ? 20 : 8,
             ...(vAlign === 'top' ? { top: 26 } : vAlign === 'bottom' ? { bottom: 18 } : { top: '50%' }),
             ...horizontalPinPos,
             width:
-              layout?.widthMode === 'fixed' && layout.widthPx
-                ? `${layout.widthPx}px`
-                : layout?.widthMode === 'hug'
+              widthMode === 'fixed' && widthPx
+                ? `${widthPx}px`
+                : widthMode === 'hug'
                   ? 'fit-content'
                   : 'auto',
           }
         : {
-            ...(isSelected ? { zIndex: 20 } : ox !== 0 || oy !== 0 ? { zIndex: 4 } : {}),
-            width:
-              layout?.widthMode === 'fixed' && layout.widthPx
-                ? `${layout.widthPx}px`
-                : layout?.widthMode === 'hug'
+              width:
+              widthMode === 'fixed' && widthPx
+                ? `${widthPx}px`
+                : widthMode === 'hug'
                   ? 'fit-content'
                   : '100%',
             alignSelf:
@@ -1761,6 +1843,7 @@ function PreviewBlock({
       }
 
       case 'spacer':
+        if (shape) return <ShapeArt shape={shape} theme={theme} />;
         return (
           <div
             style={{
@@ -2352,6 +2435,7 @@ function PreviewBlock({
       data-drag-id={block.id}
       data-center-x-pin={isHorizCenteredPin ? '1' : undefined}
       data-center-y-pin={isVertCenteredPin ? '1' : undefined}
+      data-bleed={shape ? '1' : undefined}
       className={`block-zone ${canDirectSelect ? 'selectable-zone' : ''} ${
         isSelected ? 'zone-selected' : ''
       }`}
@@ -2372,23 +2456,6 @@ function PreviewBlock({
           onPointerCancel={onCancelDrag}
         />
       )}
-      {isSelected && (
-        <div className={`zone-pill-bar ${inHeader ? 'zone-pill-below' : ''}`}>
-          <span
-            className="zone-drag-handle"
-            title={`Drag to move ${accessibleName}`}
-            onPointerDown={onStartDrag}
-            onPointerMove={onMoveDrag}
-            onPointerUp={onEndDrag}
-            onPointerCancel={onCancelDrag}
-            translate="no"
-          >
-            ⋮⋮ {modePillPrefix}
-            {block.type}
-            {ox !== 0 || oy !== 0 ? ` (${ox}, ${oy})` : ''}
-          </span>
-        </div>
-      )}
       <div
         className={canDirectSelect ? 'zone-preview-inert' : undefined}
         inert={canDirectSelect ? true : undefined}
@@ -2400,6 +2467,54 @@ function PreviewBlock({
           {inner}
         </ElementMotionShell>
       </div>
+    </div>
+  );
+}
+
+const nothing = () => {};
+
+/** An element as small as fits its frame, for the Insert panel. */
+export function BlockPicture({ block, theme }: { block: Block; theme: Theme }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<number | null>(null);
+  const shape = block.type === 'spacer' ? block.shape : undefined;
+  useLayoutEffect(() => {
+    const el = box.current;
+    const frame = el?.parentElement;
+    if (!el || !frame) return;
+    setFit(Math.min(1, (frame.clientWidth - 24) / el.offsetWidth, (frame.clientHeight - 24) / el.offsetHeight));
+  }, [block]);
+  // Elements that fill the page's width are shown narrower than on a phone, so their text can be read.
+  const fills = !shape && !['icon', 'badge', 'media', 'button'].includes(block.type);
+  const flat = { ...block, slot: 'body', ...(block.layout ? { layout: { ...block.layout, verticalAlign: 'flow', offsetX: 0, offsetY: 0 } } : {}) } as Block;
+  return (
+    <div ref={box} className="block-picture" inert style={{ width: fills ? 240 : 'max-content', transform: fit ? `scale(${fit})` : undefined, visibility: fit ? undefined : 'hidden', color: theme.textPrimary }}>
+      {shape ? (
+        <ShapeArt shape={shape} theme={theme} />
+      ) : (
+        <PreviewBlock
+          block={flat}
+          slot="body"
+          screenReplayBase=""
+          colorMode={inferThemeMode(theme)}
+          theme={theme}
+          answers={{}}
+          interactive={false}
+          canDirectSelect={false}
+          isSelected={false}
+          onSelect={nothing}
+          onFocusSelect={nothing}
+          onStartDrag={nothing}
+          onMoveDrag={nothing}
+          onEndDrag={nothing}
+          onCancelDrag={nothing}
+          onKeyDown={nothing}
+          t={(s) => s}
+          onSetAnswer={nothing}
+          onNext={nothing}
+          onTriggerAction={nothing}
+        />
+      )}
     </div>
   );
 }

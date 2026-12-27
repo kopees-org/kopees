@@ -29,6 +29,34 @@ describe('shapes', () => {
     expect(hasGradient(ShapeSchema.parse({ kind: 'ellipse', gradient, filled: false }))).toBe(false);
     expect(hasGradient(ShapeSchema.parse({ kind: 'star', gradient }))).toBe(false);
   });
+
+  it('fills exactly what the outline goes around', () => {
+    const inside = (points: Array<[number, number]>, x: number, y: number) =>
+      points.reduce((odd, [x1, y1], i) => {
+        const [x2, y2] = points[(i + 1) % points.length]!;
+        return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !odd : odd;
+      }, false);
+    for (const kind of ['triangle', 'diamond', 'hexagon', 'star']) {
+      const fill = shapePieces(ShapeSchema.parse({ kind, width: 100, height: 100 }));
+      // An outline so thin that it is the shape's edge.
+      const edge = shapePieces(ShapeSchema.parse({ kind, width: 100, height: 100, filled: false, strokeWidth: 0.001 }))[0]!;
+      if (edge.kind !== 'line') throw new Error('No outline');
+      let wrong = 0;
+      for (let x = 0.5; x < 100; x++) {
+        for (let y = 0.3; y < 100; y++) {
+          const painted = fill.some((p) => {
+            const [cx, cy] = p.kind === 'triangle' ? [p.x, p.y] : p.kind === 'rect' ? [p.x + p.width / 2, p.y + p.height / 2] : [0, 0];
+            const a = (-(('rotate' in p && p.rotate) || 0) * Math.PI) / 180;
+            const [u, v] = [(x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)];
+            if (p.kind === 'triangle') return v >= 0 && v <= p.length && Math.abs(u) <= (p.base / 2) * (v / p.length);
+            return p.kind === 'rect' && Math.abs(u) <= p.width / 2 && Math.abs(v) <= p.height / 2;
+          });
+          if (painted !== inside(edge.points, x, y)) wrong++;
+        }
+      }
+      expect(wrong, kind).toBeLessThan(5);
+    }
+  });
 });
 
 describe('layer order', () => {

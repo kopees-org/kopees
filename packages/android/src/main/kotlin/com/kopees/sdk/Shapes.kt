@@ -79,11 +79,12 @@ internal object Shapes {
                 listOf(0.0, 60.0, 120.0).flatMap { filled(DrawnShape.Kind.Rect(cx - r / 2, cy - tall / 2, r, tall, square), it) } + outline(around(6, r, 30.0))
             }
             "star" -> {
-                // Five long triangles, one from each tip to the two tips across.
+                // Five triangles, one from each tip to the two dents past the middle.
                 val tips = around(5, r)
                 val tenth = PI / 5
-                val dents = around(5, r * cos(2 * tenth) / cos(tenth), 36.0)
-                tips.flatMapIndexed { i, tip -> filled(DrawnShape.Kind.Triangle(tip.x, tip.y, r * (1 + cos(tenth)), 2 * r * sin(tenth)), i * 72.0) } +
+                val inner = r * cos(2 * tenth) / cos(tenth)
+                val dents = around(5, inner, 36.0)
+                tips.flatMapIndexed { i, tip -> filled(DrawnShape.Kind.Triangle(tip.x, tip.y, r + inner * cos(2 * tenth), 2 * inner * sin(2 * tenth)), i * 72.0) } +
                     outline(tips.zip(dents).flatMap { (tip, dent) -> listOf(tip, dent) })
             }
             "line", "arrow" -> {

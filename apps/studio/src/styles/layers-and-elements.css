@@ -215,62 +215,6 @@
   font-size: 12px;
 }
 
-/* Add Element Modal */
-.element-modal {
-  width: min(820px, 100%);
-}
-
-.element-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.element-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--panel-elevated);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
-}
-
-.element-card:hover {
-  border-color: var(--accent);
-  background: var(--panel-hover);
-  box-shadow: 0 0 0 1px var(--accent-ring);
-  transform: translateY(-2px);
-}
-
-.element-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.element-card-text strong {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.element-card-text span {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-@media (max-width: 720px) {
-  .element-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .card-editor-top {
   display: flex;
   align-items: center;
@@ -303,26 +247,6 @@
 .qe-btn.active {
   border-color: var(--accent-bright);
   background: var(--accent-tint);
-}
-
-/* Custom Illustrative Element Icons */
-.element-icon-box {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
-  background: var(--canvas-bg);
-  border: 1px solid var(--border);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: var(--text-secondary);
-  transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.element-card:hover .element-icon-box {
-  border-color: var(--accent-bright);
-  background: var(--panel);
-  color: var(--text);
 }
 
 .layer-icon-wrap {

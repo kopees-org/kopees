@@ -7,6 +7,8 @@ export const SNAP_PX = 4;
 export const SNAP_GRID_PX = 2;
 export const GRID_PX = 8;
 export const DRAG_ACTIVATION_PX = 3;
+/** How much of a shape stays on the page when it's moved over the edge. */
+const BLEED_KEEP = 16;
 export const NUDGE_RUN_IDLE_MS = 650;
 
 export interface RectBox {
@@ -34,6 +36,8 @@ export interface DragComputeInput {
   screen: { width: number; height: number };
   /** Space the screen keeps free on its left and right. */
   marginX: number;
+  /** Shapes may stick out of the safe area, as long as a piece stays in it. */
+  bleed?: boolean;
   /** Every other element on the screen. */
   siblings: RectBox[];
   /** How far the phone is zoomed, so snapping feels the same at every zoom. */
@@ -210,8 +214,10 @@ function ownLines(me: Span, guides: number[]): number[] {
  */
 export function computeDragPosition(input: DragComputeInput): DragComputeResult {
   const { baseRect: base, safeArea, screen, marginX, scale = 1, grid = false, snap = true } = input;
-  const boundsX = computeAxisBounds(base.left, base.width, safeArea.left, safeArea.right, ELEMENT_OFFSET_X_LIMIT);
-  const boundsY = computeAxisBounds(base.top, base.height, safeArea.top, safeArea.bottom, ELEMENT_OFFSET_Y_LIMIT);
+  const outX = input.bleed ? Math.max(0, base.width - BLEED_KEEP) : 0;
+  const outY = input.bleed ? Math.max(0, base.height - BLEED_KEEP) : 0;
+  const boundsX = computeAxisBounds(base.left, base.width, safeArea.left - outX, safeArea.right + outX, ELEMENT_OFFSET_X_LIMIT);
+  const boundsY = computeAxisBounds(base.top, base.height, safeArea.top - outY, safeArea.bottom + outY, ELEMENT_OFFSET_Y_LIMIT);
 
   const sideways = Math.abs(input.rawDeltaX) >= Math.abs(input.rawDeltaY);
   const movesX = !input.straight || sideways;
