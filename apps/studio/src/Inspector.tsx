@@ -3,6 +3,10 @@ import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
 import type { SavedColorStyle } from './shell/colorMath';
 import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
 import { FigSection } from './shell/FigSection';
+import { ShapeFields } from './ShapeFields';
+import { LAYER_MOVES, layerRoom, type LayerMove } from './shell/layerOrder';
+import { shapeLabel } from './shell/shapeTools';
+import { formatShortcut } from './shell/shortcuts';
 import { BlockLookFields, DecorFields, LookColors } from './LookFields';
 import { collectColorAssets } from './shell/flowAssets';
 import { collectSelectionColors, replaceSelectionColor } from './shell/selectionColors';
@@ -38,7 +42,7 @@ import {
   type TransitionRule,
   type VectorIconName,
 } from '@kopees/core';
-import { getBlockDisplayName, type ElementPlacementPreset } from './AddElementModal';
+import { getBlockDisplayName, type ElementPlacementPreset } from './elementCatalog';
 import { VECTOR_ICON_CATALOG, VectorIcon } from './VectorIcons';
 import {
   IconAlignBottom,
@@ -51,6 +55,7 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconCopy,
+  IconLayer,
   IconMoon,
   IconPlay,
   IconPlus,
@@ -85,6 +90,7 @@ interface InspectorProps {
   onUpdateTheme: (updater: (t: Theme) => Theme) => void;
   onAutoDeriveOppositeTheme: (targetMode: ColorMode) => void;
   onMoveBlock: (blockId: string, dir: -1 | 1) => void;
+  onMoveLayer?: (blockId: string, move: LayerMove) => void;
   onDuplicateBlock: (blockId: string) => void;
   onDeleteBlock: (blockId: string) => void;
   onOpenAddElement: (placement?: ElementPlacementPreset) => void;
@@ -574,6 +580,7 @@ export function Inspector({
   onUpdateTheme,
   onAutoDeriveOppositeTheme,
   onMoveBlock,
+  onMoveLayer,
   onDuplicateBlock,
   onDeleteBlock,
   onOpenAddElement,
@@ -710,6 +717,8 @@ export function Inspector({
       </span>
     );
   };
+
+  const selectedShape = selectedBlock?.type === 'spacer' ? selectedBlock.shape : undefined;
 
   const updateSelectedBlock = (updater: (b: Block) => Block) => {
     if (!selectedBlock) return;
@@ -1251,7 +1260,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 </strong>
                 <span className="selection-tip">
                   {selectedBlock || selection.kind === 'cta'
-                    ? 'Drag ⋮⋮ handle on phone or use arrow keys to nudge'
+                    ? 'Drag it on the phone, or use the arrow keys'
                     : 'Tap any layer on the phone to edit individually'}
                 </span>
               </div>
@@ -2095,6 +2104,30 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                     )}
                   </div>
 
+                  {selectedBlock && onMoveLayer && (
+                    <div className="field">
+                      <label>Layer {renderModeTag('layout.layer')}</label>
+                      <div className="align-group layer-moves" role="group" aria-label="Layer order">
+                        {LAYER_MOVES.map(({ move, label, shortcut }) => {
+                          const room = layerRoom(screen, selectedBlock.id);
+                          return (
+                            <button
+                              key={move}
+                              type="button"
+                              className="align-btn"
+                              aria-label={label}
+                              title={`${label} (${formatShortcut(shortcut)})`}
+                              disabled={move === 'front' || move === 'forward' ? !room.forward : !room.backward}
+                              onClick={() => onMoveLayer(selectedBlock.id, move)}
+                            >
+                              <IconLayer move={move} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <LiveOffsetFields
                     bus={dragPositionBus}
                     screenId={screen.id}
@@ -2119,6 +2152,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   id="layout-and-appearance"
                   title={<>Layout &amp; Appearance</>}
                 >
+                  {!selectedShape && (
                   <div className="fig-grid-2">
                     <div className="field">
                       <label htmlFor="dim-w-mode">
@@ -2182,9 +2216,10 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       </label>
                     )}
                   </div>
+                  )}
 
                   {((selection.kind === 'cta' && activeCta.widthMode === 'fixed') ||
-                    (selectedBlock && activeLayout.widthMode === 'fixed')) && (
+                    (selectedBlock && !selectedShape && activeLayout.widthMode === 'fixed')) && (
                     <label className="fig-num-input">
                       <span>
                         W {renderModeTag(selection.kind === 'cta' ? 'ctaStyle.widthPx' : 'layout.widthPx')}
@@ -2224,6 +2259,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                         }}
                       />
                     </label>
+                    {!selectedShape && (
                     <label className="fig-num-input">
                       <span>Rad {renderModeTag(selection.kind === 'cta' ? 'ctaStyle.cornerRadius' : 'layout.cornerRadius')}</span>
                       <input
@@ -2243,8 +2279,10 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                         }}
                       />
                     </label>
+                    )}
                   </div>
 
+                  {!selectedShape && (
                   <div className="field">
                     <label htmlFor="elem-fx">
                       Effect {renderModeTag(selection.kind === 'cta' ? 'ctaStyle.effect' : 'layout.effect')}
@@ -2265,6 +2303,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       <option value="background_blur">Background Blur</option>
                     </select>
                   </div>
+                  )}
 
                   {/* ELEMENT SURFACE & COLOR OVERRIDES (For Compound / Card Blocks) */}
                   {selectedBlock && COMPOUND_COLOR_TYPES.has(selectedBlock.type) && (
@@ -2407,7 +2446,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
             {selectedBlock && (
               <FigSection
                 id="element"
-                title={<>Element · <span className="code-badge" translate="no">{selectedBlock.type}</span></>}
+                title={<>Element · <span className="code-badge" translate="no">{selectedShape ? shapeLabel(selectedShape.kind) : selectedBlock.type}</span></>}
               >
 
                 {/* HEADING / SUBTEXT TYPOGRAPHY & TEXT */}
@@ -3535,7 +3574,15 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 )}
 
                 {/* SPACER / DIVIDER */}
-                {selectedBlock.type === 'spacer' && (
+                {selectedBlock.type === 'spacer' && selectedBlock.shape && (
+                  <ShapeFields
+                    shape={selectedBlock.shape}
+                    theme={activeTheme}
+                    tag={renderModeTag('shape')}
+                    onChange={(change) => updateSelectedBlock((b) => (b.type === 'spacer' && b.shape ? { ...b, shape: { ...b.shape, ...change } } : b))}
+                  />
+                )}
+                {selectedBlock.type === 'spacer' && !selectedBlock.shape && (
                   <>
                     <div className="field">
                       <label htmlFor="sp-h">

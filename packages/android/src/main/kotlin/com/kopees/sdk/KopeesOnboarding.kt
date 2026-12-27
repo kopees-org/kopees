@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.util.UUID
 import kotlin.math.min
+import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -397,28 +399,34 @@ private fun BackMark(theme: FlowTheme, ink: Rgba?, quiet: Rgba) {
 @Composable
 private fun ColumnScope.Content(screen: KopeesValue, body: List<KopeesValue>, visit: Int, context: FlowContext) = BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
     val room = maxHeight
-    val places = body.groupBy { it["layout"]?.text("verticalAlign") ?: "flow" }
+    val gap = (screen.num("contentGap") ?: 12.0).dp
+    val align = screen.text("contentAlign")
     // A new one for each screen, so every screen starts at the top.
     key(visit) {
-        Box(
+        // One layout for all, so an element's layer counts for pinned ones too.
+        Layout(
+            { Blocks(body, BlockSlot.Body, context) },
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenEntrance(screen["animation"])
-                .heightIn(min = room).padding(FlowContext.SIDE.dp, 20.dp),
-            when (screen.text("contentAlign")) {
-                "top" -> Alignment.TopCenter
-                "bottom" -> Alignment.BottomCenter
-                else -> Alignment.Center
-            },
-        ) {
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy((screen.num("contentGap") ?: 12.0).dp)) { Blocks(places["flow"].orEmpty(), BlockSlot.Body, context) }
-            // Pinned elements lie on top, and don't push the others away.
-            for ((place, top) in listOf("top" to 0f, "bottom" to null, "center" to 0.45f)) {
-                val pinned = places[place] ?: continue
-                Box(
-                    Modifier.matchParentSize().layout { content, given ->
-                        val all = content.measure(given)
-                        layout(all.width, all.height) { all.place(0, (all.height * (top ?: 0f)).toInt()) }
-                    }.wrapContentHeight(if (top == null) Alignment.Bottom else Alignment.Top, unbounded = true),
-                ) { Blocks(pinned, BlockSlot.Body, context) }
+                .heightIn(min = room).padding(FlowContext.SIDE.dp, 20.dp).fillMaxWidth(),
+        ) { elements, given ->
+            val placed = elements.map { it.measure(given.copy(minWidth = 0, minHeight = 0)) }
+            val places = body.map { it["layout"]?.text("verticalAlign") ?: "flow" }
+            val flow = placed.filterIndexed { i, _ -> places[i] == "flow" }
+            val between = gap.roundToPx()
+            val needed = flow.sumOf { it.height } + max(0, flow.size - 1) * between
+            val height = max(needed, given.minHeight)
+            layout(given.maxWidth, height) {
+                var y = if (align == "top") 0 else if (align == "bottom") height - needed else (height - needed) / 2
+                placed.forEachIndexed { i, element ->
+                    // Pinned elements lie on top, and don't push the others away.
+                    val top = when (places[i]) {
+                        "top" -> 0
+                        "center" -> (height * 0.45f).toInt()
+                        "bottom" -> height - element.height
+                        else -> y.also { y += element.height + between }
+                    }
+                    element.place((given.maxWidth - element.width) / 2, top)
+                }
             }
         }
     }

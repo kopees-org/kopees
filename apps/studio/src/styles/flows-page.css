@@ -186,7 +186,9 @@ a.home-card-open {
 }
 
 .menu-list button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   min-height: 34px;
   padding: 0 10px;
@@ -203,6 +205,41 @@ a.home-card-open {
 .menu-list button:hover,
 .menu-list button:focus {
   background: var(--panel-hover);
+}
+
+.menu-list button:disabled {
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+
+.menu-list button.is-separated {
+  position: relative;
+  margin-top: 9px;
+}
+
+.menu-list button.is-separated::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 5px;
+  left: 5px;
+  height: 1px;
+  background: var(--border);
+}
+
+.menu-list kbd {
+  margin-left: auto;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.menu-icon {
+  display: grid;
+  width: 16px;
+  place-items: center;
 }
 
 .choose-campaign {

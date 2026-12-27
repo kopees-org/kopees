@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
@@ -12,6 +13,8 @@ import { createApiApp } from './app.js';
 import { InMemoryBillingStore, SqlBillingStore, billingFromEnv } from './billing/index.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
 import { eraseDueWorkspaces } from './erase.js';
+import { MemoryFileStore } from './files.js';
+import { FolderFileStore } from './folderFiles.js';
 import { InMemoryFlowRepository } from './store.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
@@ -104,18 +107,25 @@ const agent = agentFromEnv(
     ? { usage: new SqlAgentUsageStore(db), memory: new SqlAgentMemoryStore(db) }
     : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
 );
+// Uploaded pictures and animations: in FILES_PATH, or a `files` folder next to the database.
+const filesPath = process.env.FILES_PATH?.trim() || (databasePath && path.join(path.dirname(databasePath), 'files'));
+const files = filesPath ? new FolderFileStore(filesPath) : new MemoryFileStore();
 const app = createApiApp({
   billing,
   agent,
+  files,
   router,
   keys,
   clientIp,
   auth: authOptions(accounts),
 });
 
-// Deleted workspaces are erased after a week. Everything they have is in the one database.
+// Deleted workspaces are erased after a week. Everything else they have is in the one database.
 const erase = () =>
-  eraseDueWorkspaces(accounts, async (id) => router.forget(id)).catch((err: unknown) => console.error('Erasing deleted workspaces failed', err));
+  eraseDueWorkspaces(accounts, async (id) => {
+    router.forget(id);
+    await files.removeAll(id);
+  }).catch((err: unknown) => console.error('Erasing deleted workspaces failed', err));
 void erase();
 setInterval(erase, 60 * 60_000).unref();
 
@@ -123,6 +133,7 @@ serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Kopees Edge API running at http://localhost:${info.port}`);
   console.log(`Kopees MCP HTTP Server ready at http://localhost:${info.port}/mcp`);
   console.log(databasePath ? `Storage: SQLite at ${databasePath}` : 'Storage: in memory (set DATABASE_PATH to persist)');
+  console.log(filesPath ? `Uploads: in ${filesPath}` : 'Uploads: in memory (set DATABASE_PATH or FILES_PATH to persist)');
   const signIn = (Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]);
   console.log(signIn.length ? `Sign-in: ${signIn.join(', ')}` : 'Sign-in: off (set GITHUB_/GOOGLE_CLIENT_ID and _SECRET to enable)');
   console.log(agent ? `AI agent: ${agent.model.id}, ${agent.dailyLimit} replies per workspace per day` : 'AI agent: off (set ANTHROPIC_API_KEY to enable)');

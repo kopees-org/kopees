@@ -58,6 +58,41 @@ mixin _OpenHits on RenderBox {
   }
 }
 
+/// How near an element is to the person, among those next to it. See [OpenFlex] and [ContentLayout].
+class Layered extends SingleChildRenderObjectWidget {
+  const Layered({super.key, required this.layer, super.child});
+
+  final double layer;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLayered(layer);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _RenderLayered).near = layer;
+}
+
+class _RenderLayered extends RenderProxyBox with _OpenHits {
+  _RenderLayered(this._near);
+
+  double _near;
+  set near(double value) {
+    if (value == _near) return;
+    _near = value;
+    parent?.markNeedsPaint();
+  }
+}
+
+/// Back to front. Equal ones stay in their order.
+List<RenderBox> _byLayer(List<RenderBox> children) {
+  double layer(RenderBox child) => child is _RenderLayered ? child._near : 0;
+  final order = [for (final (i, child) in children.indexed) (i, child)];
+  order.sort((a, b) {
+    final apart = layer(a.$2).compareTo(layer(b.$2));
+    return apart != 0 ? apart : a.$1 - b.$1;
+  });
+  return [for (final (_, child) in order) child];
+}
+
 class _RenderOpenFlex extends RenderFlex with _OpenHits {
   _RenderOpenFlex({
     super.direction,
@@ -67,6 +102,22 @@ class _RenderOpenFlex extends RenderFlex with _OpenHits {
     super.textDirection,
     super.spacing,
   });
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final child in _byLayer(getChildrenAsList())) {
+      context.paintChild(child, (child.parentData! as FlexParentData).offset + offset);
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => _byLayer(getChildrenAsList()).reversed.any(
+    (child) => result.addWithPaintOffset(
+      offset: (child.parentData! as FlexParentData).offset,
+      position: position,
+      hitTest: (result, position) => child.hitTest(result, position: position),
+    ),
+  );
 }
 
 /// A row or column whose elements can be tapped outside of it.
@@ -303,20 +354,15 @@ enum ContentPlace {
 
 /// Puts an element in its place in a [ContentLayout].
 class ContentItem extends ParentDataWidget<_ContentData> {
-  const ContentItem({super.key, required this.place, required this.raised, required super.child});
+  const ContentItem({super.key, required this.place, required super.child});
 
   final ContentPlace place;
-
-  /// A moved element lies in front of the others.
-  final bool raised;
 
   @override
   void applyParentData(RenderObject renderObject) {
     final data = renderObject.parentData! as _ContentData;
-    if (data.place == place && data.raised == raised) return;
-    data
-      ..place = place
-      ..raised = raised;
+    if (data.place == place) return;
+    data.place = place;
     renderObject.parent?.markNeedsLayout();
   }
 
@@ -344,7 +390,6 @@ class ContentLayout extends MultiChildRenderObjectWidget {
 
 class _ContentData extends ContainerBoxParentData<RenderBox> {
   ContentPlace place = ContentPlace.flow;
-  bool raised = false;
 }
 
 class _RenderContent extends RenderBox
@@ -397,12 +442,7 @@ class _RenderContent extends RenderBox
     }
   }
 
-  /// Back to front.
-  List<RenderBox> get _layers {
-    final children = getChildrenAsList();
-    int layer(RenderBox child) => (_of(child).raised ? 2 : 0) + (_of(child).place == ContentPlace.flow ? 0 : 1);
-    return [for (var i = 0; i < 4; i++) ...children.where((child) => layer(child) == i)];
-  }
+  List<RenderBox> get _layers => _byLayer(getChildrenAsList());
 
   @override
   void paint(PaintingContext context, Offset offset) {

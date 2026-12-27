@@ -3,12 +3,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BlockSchema, DEMO_FLOW, type Flow } from '@kopees/core';
 import {
-  AddElementModal,
   ELEMENT_QUICK_PRESETS,
   PLACEMENT_PRESETS,
   createBlockByKind,
   createPresetBlock,
-} from './AddElementModal';
+  findInsertItems,
+  INSERT_CATEGORIES,
+  INSERT_ITEMS,
+} from './elementCatalog';
+import { InsertPanel } from './InsertPanel';
+import { newShape, shapeBlock } from './shell/shapeTools';
 import { getDevicePreset } from './devices';
 import { Inspector } from './Inspector';
 import { PhonePreview } from './PhonePreview';
@@ -45,31 +49,32 @@ describe('@kopees/studio composable interactive controls & screen region slots',
     }
   });
 
-  it('renders the placement region selector, Dummy Phone preview with highlighted target zone, quick controls, Icon Button, and Toggle Switch in AddElementModal', () => {
+  it('shows the Insert panel with its categories, a card for every shape and where a click adds to', () => {
     const html = renderToStaticMarkup(
-      <AddElementModal
-        open={true}
-        defaultPlacement="body_center"
-        onClose={() => {}}
-        onSelect={() => {}}
-      />,
+      <InsertPanel theme={DEMO_FLOW.theme} category="Shapes" onCategory={() => {}} placement="body_center" onPlacement={() => {}} onInsert={() => {}} onClose={() => {}} />,
     );
+    for (const category of INSERT_CATEGORIES) expect(html).toContain(category);
+    expect(html.match(/class="insert-hit"/g)).toHaveLength(8);
+    expect(html).toContain('Circle');
+    expect(html).toContain('<option value="body_center" selected="">');
+  });
 
-    expect(html).toContain('Insert Region');
-    expect(html).toContain('Placement Preview');
-    expect(html).toContain('dummy-phone-bezel');
-    expect(html).toContain('data-preview-zone="header"');
-    expect(html).toContain('data-preview-zone="body_top"');
-    expect(html).toContain('data-preview-zone="body_flow"');
-    expect(html).toContain('data-preview-zone="body_center" aria-pressed="true"');
-    expect(html).toContain('dummy-center-crosshair');
-    expect(html).toContain('data-preview-zone="body_bottom"');
-    expect(html).toContain('data-preview-zone="footer"');
-    expect(html).toContain('Theme Toggle Icon');
-    expect(html).toContain('Dark / Light Switch');
-    expect(html).toContain('Skip Button');
-    expect(html).toContain('Icon Button');
-    expect(html).toContain('Toggle Switch');
+  it('makes a valid block from every card, in every place, and finds cards by other words', () => {
+    for (const item of INSERT_ITEMS) {
+      for (const place of PLACEMENT_PRESETS) expect(BlockSchema.safeParse(item.create(place.id)).success, `${item.id} ${place.id}`).toBe(true);
+    }
+    expect(new Set(INSERT_ITEMS.map((i) => i.id)).size).toBe(INSERT_ITEMS.length);
+    expect(findInsertItems('oval').map((i) => i.id)).toEqual(['shape-ellipse']);
+    expect(findInsertItems('quiz').length).toBeGreaterThan(1);
+  });
+
+  it('draws shapes in their layer, and leaves taps to what is under them', () => {
+    const shape = shapeBlock({ ...newShape('ellipse'), color: '#FF0000' }, { offsetX: 5, offsetY: 9 });
+    const flow: Flow = { ...structuredClone(DEMO_FLOW), screens: [{ ...structuredClone(DEMO_FLOW.screens[0]!), blocks: [{ ...shape, layout: { ...shape.layout!, layer: -3 } }] }] };
+    const html = renderToStaticMarkup(<PhonePreview flow={flow} device={getDevicePreset('iphone-16')} scale={1} selectedScreenId={flow.screens[0]!.id} interactive resetSignal={0} />);
+    expect(html).toContain('<ellipse');
+    expect(html).toContain('z-index:-3');
+    expect(html).toContain('pointer-events:none');
   });
 
   it('renders header, body, and footer slot blocks into their respective PhonePreview DOM regions (even when hideCta is true)', () => {

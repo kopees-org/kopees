@@ -1601,7 +1601,25 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The drafts follow Canada:** Ontario law, the Privacy Commissioner of Canada, a named person responsible for privacy, and that data can be handled in the United States. What only a lawyer can confirm stays marked, so the pages stay offline.
 - **AI media:** people add their own Higgsfield API key, which uses their API balance.
 
-### Iteration 130: paid plans, off by default
+### Iteration 130: shapes, layers and an insert panel
+
+- **Flow format:** a `spacer` block can have a `shape`: rectangle, circle, triangle, diamond, hexagon, star, line or arrow, with a color, gradient, outline, size and turn. `layout.layer` says which element lies in front. Both are optional. It's part of `spacer` because published SDKs refuse a flow with a block type they don't know; they skip an unknown field and leave 4px of space.
+- **SDKs:** React Native, iOS, Android and Flutter draw them, from the same pieces as the 3D icons, so no new dependency.
+- **Studio:** a shape tool that draws on the phone, handles to resize and turn, an insert panel with search, categories and picture cards to click or drag, and bring to front, forward, backward and to back. It replaces the "Add element" window.
+- **MCP and the AI agent** can add shapes and set layers.
+- **Found and fixed in the self-review:** the star was filled as a pentagon (a test now compares every fill with its outline); a shape on Android always sat at the left; insert cards had a button inside a button.
+- **Limits:** layers work within the header, the page or the footer, so a shape can't cover all three. `layout.effect` (shadows, glass) still shows only in Studio, in no SDK.
+- **Checked:** one screen with every shape on an iPhone simulator (native and React Native), an Android emulator and a Flutter test picture, next to Studio. In the browser: drawing, resizing, turning, layers, undo, dragging cards, both interface themes. Editor size: 229 kB of 250 kB.
+
+### Iteration 132: upload your own pictures and animations
+
+- **Studio:** the Image and Lottie tabs of the picker have an upload button (or drop a file on it) and show the workspace's files. A picture keeps its shape when it's placed. SVG becomes a picture, large photos get smaller, and the place saved in a photo is removed.
+- **API:** `POST`, `GET` and `DELETE /v1/files`, and a public address for each file that apps can keep forever. 5 MB a picture, 1 MB an animation, 100 MB and 500 files a workspace. A file in a live flow can't be deleted.
+- **Storage:** R2 on Cloudflare, in the workspace's region; a folder next to the database on Node. Deleted with the workspace.
+- **Checked:** 17 API tests (in memory and in a folder), the Worker on Cloudflare's local runtime with a bucket, and Studio in a browser with its security headers: upload, pick, delete, undo, a broken file and the wrong kind of file.
+- **Open:** Studio shows a card in place of a Lottie animation, as before.
+
+### Iteration 133: paid plans, off by default
 
 - **Plans:** Free, Pro ($19 a month) and Team ($49), for a workspace. Prices and limits are in one list. A server without a Stripe key has no plans and no limits, so self-hosting is unchanged ([ADR 0003](docs/adr/0003-billing.md)).
 - **Paying:** an owner chooses a plan in Settings → Billing and pays on Stripe's page. Changing plan, cards, invoices and canceling are on Stripe's pages too. `npm run stripe:setup` creates the prices ([PAYMENTS.md](docs/PAYMENTS.md)).
@@ -1610,7 +1628,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Pricing page:** `apps/site/pricing.html`, left out of the built site until `PRICING=1`.
 - **Left:** a run against Stripe's real test mode.
 
-### Iteration 131: the limits on what is live
+### Iteration 134: the limits on what is live
 
 - **One place for all of them:** Studio, the API and AI agents save through the same repository, so `billing/limits.ts` checks there. A change is refused only when it adds a flow, campaign or audience the plan has no room for.
 - **Never in the way of a live app:** nothing is checked when an app loads a flow. After moving to a smaller plan, everything keeps running and can still be edited, stopped or published again.

@@ -61,6 +61,10 @@ max_retries = 100
 binding = "ARCHIVE"
 bucket_name = "kopees-events"
 
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "kopees-files"
+
 # Counts batches in failed-events/ again, deletes old raw events and erases deleted workspaces.
 [triggers]
 crons = ["17 * * * *"]
@@ -93,6 +97,11 @@ binding = "ARCHIVE_EU"
 bucket_name = "kopees-events-eu"
 jurisdiction = "eu"
 
+[[r2_buckets]]
+binding = "FILES_EU"
+bucket_name = "kopees-files-eu"
+jurisdiction = "eu"
+
 [[kv_namespaces]]
 binding = "FLOWS_US"
 id = "07578ed5835d461fbc483a42d97f0d29"
@@ -119,6 +128,11 @@ binding = "ARCHIVE_US"
 bucket_name = "kopees-events-us"
 jurisdiction = "us"
 
+[[r2_buckets]]
+binding = "FILES_US"
+bucket_name = "kopees-files-us"
+jurisdiction = "us"
+
 # Invite emails (Cloudflare Email Service). Off until the account is on Workers Paid and
 # kopees.com is onboarded as a sending domain; until then Studio shows a link to copy.
 # To turn it on, uncomment this and EMAIL_FROM below, then deploy.
@@ -129,6 +143,8 @@ jurisdiction = "us"
 [vars]
 # Days to keep raw analytics events in the archive. Older days are deleted for good.
 EVENT_RETENTION_DAYS = "365"
+# AI chat replies per workspace per UTC day. Each one costs us money (the code's default is 50).
+AGENT_DAILY_LIMIT = "5"
 REGIONS = "eu,us,apac"
 # EMAIL_FROM = "team@kopees.com"
 STUDIO_URL = "https://app.kopees.com"

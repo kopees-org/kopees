@@ -104,6 +104,7 @@ const ElementKindEnum = z.enum([
   'switch',
   'button',
   'spacer',
+  'shape',
   'quiz_single',
   'quiz_multi',
   'text_input',
@@ -1147,7 +1148,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'layers',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Add any composable element (heading, subtext, badge, media, icon, switch, button, spacer, quiz_single, quiz_multi, text_input, feature_list, social_proof, comparison, loader, permission) onto any screen with optional custom properties & insertion index.',
+      'Add any composable element (heading, subtext, badge, media, icon, switch, button, spacer, shape, quiz_single, quiz_multi, text_input, feature_list, social_proof, comparison, loader, permission) onto any screen with optional custom properties & insertion index.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('Target screen ID'),
       kind: ElementKindEnum.describe('Element block type to add'),
@@ -1174,7 +1175,15 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       }
 
       const base = createMcpBlockByKind(args.kind as ElementBlockKind);
-      const merged = { ...base, ...(args.props ?? {}), type: base.type, id: (args.props?.id as string) ?? base.id };
+      const props = args.props ?? {};
+      const merged = {
+        ...base,
+        ...props,
+        // A shape keeps its box and place when only some of them are given.
+        ...(args.kind === 'shape' && base.type === 'spacer'
+          ? { shape: { ...base.shape, ...(props.shape as object | undefined) }, layout: { ...base.layout, ...(props.layout as object | undefined) } }
+          : {}),
+        type: base.type, id: (args.props?.id as string) ?? base.id };
       const parsedBlock = BlockSchema.safeParse(merged);
       if (!parsedBlock.success) {
         throw new Error(`Invalid element props for "${args.kind}": ${formatZodError(parsedBlock.error)}`);
@@ -1286,7 +1295,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'layers',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Update independent per-layer layout & motion controls: horizontalAlign, verticalAlign (flow/top/center/bottom), offsetX, offsetY, widthMode, widthPx, heightPx, paddingX, paddingY, opacity, cornerRadius, effect, element colors, per-element animation (entrance, durationMs, delayMs, easing, loop, tapEffect), or resetPosition. Pass optional colorMode ("light" or "dark") to target Light/Dark Mode.',
+      'Update independent per-layer layout & motion controls: horizontalAlign, verticalAlign (flow/top/center/bottom), offsetX, offsetY, layer (which element lies in front: higher is nearer, below 0 is behind the rest), widthMode, widthPx, heightPx, paddingX, paddingY, opacity, cornerRadius, effect, element colors, per-element animation (entrance, durationMs, delayMs, easing, loop, tapEffect), or resetPosition. Pass optional colorMode ("light" or "dark") to target Light/Dark Mode.',
     inputSchema: z.object({
       screenId: z.string().min(1),
       blockId: z.string().min(1),

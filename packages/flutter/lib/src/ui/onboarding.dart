@@ -487,7 +487,6 @@ class _Content extends StatelessWidget {
                 ContentItem(
                   key: ValueKey(block.text('id')),
                   place: ContentPlace.values.asNameMap()[block['layout'].text('verticalAlign')] ?? ContentPlace.flow,
-                  raised: (block['layout'].number('offsetX') ?? 0) != 0 || (block['layout'].number('offsetY') ?? 0) != 0,
                   child: BlockView(block, BlockSlot.body, flow),
                 ),
             ],

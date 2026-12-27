@@ -44,6 +44,7 @@ import {
   type AgentServices,
 } from './agent/index.js';
 import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
+import { FILE_LIMITS, FileError, filePath, isFileName, respondWithFile, saveFile, type FileStore } from './files.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { registerStudioSpeed } from './studioSpeed.js';
@@ -86,6 +87,8 @@ export interface ApiOptions {
   agent?: AgentServices;
   /** Paid plans and their limits. Off when absent, and then nothing is limited by a plan. */
   billing?: Billing;
+  /** Uploaded pictures and animations (/v1/files). Off when absent. */
+  files?: FileStore;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
    * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events,
@@ -365,6 +368,10 @@ export function createApiApp(options: ApiOptions = {}) {
 
   const app = new Hono<AppEnv>();
 
+  // Phones load these without a key, and Studio from another address. So this comes before the
+  // caller is looked up, and before the headers that keep other answers to their own address.
+  app.get('/v1/files/:workspace/:file', (c) => respondWithFile(c, options.files));
+
   app.use('*', secureHeaders());
   app.use(
     '*',
@@ -409,7 +416,14 @@ export function createApiApp(options: ApiOptions = {}) {
     maxSize: MAX_BODY_BYTES,
     onError: (c) => c.json({ error: `Request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB` }, 413),
   });
-  app.use('*', (c, next) => (c.req.path === '/v1/agent/chat' ? next() : generalBodyLimit(c, next)));
+  app.use('*', (c, next) => (c.req.path === '/v1/agent/chat' || c.req.path === '/v1/files' ? next() : generalBodyLimit(c, next)));
+  app.use(
+    '/v1/files',
+    bodyLimit({
+      maxSize: FILE_LIMITS.pictureBytes,
+      onError: (c) => c.json({ error: `Files can be up to ${FILE_LIMITS.pictureBytes / 1024 / 1024} MB` }, 413),
+    }),
+  );
 
   app.onError((err, c) => {
     if (err instanceof PlanLimitError) return c.json({ error: err.message, code: 'plan_limit' }, 403);
@@ -476,7 +490,7 @@ export function createApiApp(options: ApiOptions = {}) {
   // Callers are known by now. A list entry takes at least 2 bytes, so small bodies always pass.
   app.use('*', async (c, next) => {
     const size = Number(c.req.header('Content-Length') ?? Infinity);
-    if (SAFE_METHODS.has(c.req.method) || c.req.path === '/v1/events' || size < MAX_LIST_ENTRIES * 2) return next();
+    if (SAFE_METHODS.has(c.req.method) || c.req.path === '/v1/events' || c.req.path === '/v1/files' || size < MAX_LIST_ENTRIES * 2) return next();
     // A copy, so routes (and the MCP transport) can still read the body.
     const body: unknown = await c.req.raw.clone().json().catch(() => null);
     if (hasTooManyEntries(body)) return c.json({ error: `The lists in a request can hold ${MAX_LIST_ENTRIES} entries in total` }, 413);
@@ -500,6 +514,7 @@ export function createApiApp(options: ApiOptions = {}) {
   app.use('/v1/events', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.events, clientIp)));
   app.use('/v1/keys', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
   app.use('/v1/keys/*', onlyMethods(['DELETE'], rateLimit(limiter, RATE_RULES.keys, callerKey)));
+  app.use('/v1/files', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.files, callerKey)));
   app.use('/v1/agent/chat', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.agent, callerKey)));
   for (const path of ['checkout', 'portal', 'refresh']) app.use(`/v1/billing/${path}`, rateLimit(limiter, RATE_RULES.billing, callerKey));
   app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
@@ -1132,6 +1147,55 @@ export function createApiApp(options: ApiOptions = {}) {
     const result = await c.get('ws').repo.deletePerson(parsed.data.userId);
     console.log("A person's data deleted", { workspace: caller.workspaceId, by: actorOf(caller) });
     return c.json(result);
+  });
+
+  // -------------------------------------------------------------------------
+  // Uploaded pictures and animations (/v1/files)
+  // -------------------------------------------------------------------------
+
+  const filesOff = (c: Context) => c.json({ error: 'Uploads aren’t set up on this server' }, 501);
+
+  /** The workspace's files, newest first, with the flows that use each one. */
+  app.get('/v1/files', async (c) => {
+    if (!options.files) return filesOff(c);
+    const { id, repo, flows } = c.get('ws');
+    const [files, placements, drafts] = await Promise.all([options.files.list(id), repo.listPlacements(), flows.listWithFlows()]);
+    const live = JSON.stringify(placements);
+    const texts = drafts.map((d) => ({ name: d.name, text: JSON.stringify(d.flow) }));
+    return c.json({
+      limits: FILE_LIMITS,
+      files: files
+        .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
+        .map((f) => {
+          const path = filePath(id, f.file);
+          return { ...f, path, live: live.includes(path), usedIn: texts.filter((d) => d.text.includes(path)).map((d) => d.name) };
+        }),
+    });
+  });
+
+  /** The body is the file itself; `?name=` is what to call it. */
+  app.post('/v1/files', async (c) => {
+    if (!options.files) return filesOff(c);
+    const { id } = c.get('ws');
+    try {
+      const stored = await saveFile(options.files, id, new Uint8Array(await c.req.arrayBuffer()), c.req.query('name') ?? '');
+      return c.json({ file: { ...stored, path: filePath(id, stored.file) } }, 201);
+    } catch (err) {
+      if (err instanceof FileError) return c.json({ error: err.message }, err.status);
+      throw err;
+    }
+  });
+
+  app.delete('/v1/files/:file', async (c) => {
+    if (!options.files) return filesOff(c);
+    const file = c.req.param('file');
+    if (!isFileName(file)) return c.json({ error: 'File not found' }, 404);
+    const { id, repo } = c.get('ws');
+    if (JSON.stringify(await repo.listPlacements()).includes(filePath(id, file))) {
+      return c.json({ error: 'A live flow uses this file. Publish the flow without it first.' }, 409);
+    }
+    await options.files.remove(id, file);
+    return c.body(null, 204);
   });
 
   // -------------------------------------------------------------------------

@@ -69,15 +69,23 @@ import {
   type Screen,
   type StickyNote,
   type Theme,
+  type Shape,
+  type ShapeKind,
 } from '@kopees/core';
 import {
-  AddElementModal,
   createBlockByKind,
   getBlockDisplayName,
   getPlacementLabel,
   type ElementPlacementPreset,
-} from './AddElementModal';
+  type InsertCategory,
+} from './elementCatalog';
 import { ElementIcon } from './ElementIcons';
+import { InsertPanel } from './InsertPanel';
+import { ShapeIcon } from './ShapeArt';
+import { withChange, type ElementChange } from './SelectionBox';
+import { ContextMenu, MenuButton, type MenuItem } from './shell/MenuButton';
+import { LAYER_MOVES, layerRoom, moveLayer, type LayerMove } from './shell/layerOrder';
+import { SHAPE_TOOLS, shapeBlock, shapeLabel } from './shell/shapeTools';
 import {
   AddScreenModal,
   createScreenFromTemplate,
@@ -109,7 +117,6 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconCopy,
-  IconInsertElement,
   IconInsertScreen,
   IconInsertText,
   IconPlay,
@@ -308,8 +315,15 @@ export function App() {
 
   const [addScreenModalOpen, setAddScreenModalOpen] = useState<boolean>(false);
   const [pendingInsertEdge, setPendingInsertEdge] = useState<FlowMapEdgeContext | null>(null);
-  const [addElementModalOpen, setAddElementModalOpen] = useState<boolean>(false);
-  const [addElementDefaultPlacement, setAddElementDefaultPlacement] =
+  /** Read out by screen readers. */
+  const [added, setAdded] = useState('');
+  const [insertOpen, setInsertOpen] = useState<boolean>(false);
+  const [insertCategory, setInsertCategory] = useState<InsertCategory>('Shapes');
+  /** The shape tool that's on, and the last one used. */
+  const [shapeTool, setShapeTool] = useState<ShapeKind | null>(null);
+  const [lastShape, setLastShape] = useState<ShapeKind>('rectangle');
+  const [elementMenu, setElementMenu] = useState<{ blockId: string; x: number; y: number } | null>(null);
+  const [insertPlacement, setInsertPlacement] =
     useState<ElementPlacementPreset>('body_flow');
   const [pendingDelete, setPendingDelete] = useState<Screen | null>(null);
   const [publishErrorOpen, setPublishErrorOpen] = useState<boolean>(false);
@@ -1714,49 +1728,90 @@ export function App() {
     setTab('design');
   };
 
-  const openAddElementModal = useCallback(
+  const openInsertPanel = useCallback(
     (explicitPlacement?: ElementPlacementPreset) => {
       if (explicitPlacement) {
-        setAddElementDefaultPlacement(explicitPlacement);
+        setInsertPlacement(explicitPlacement);
       } else if (selection.kind === 'header') {
-        setAddElementDefaultPlacement('header');
+        setInsertPlacement('header');
       } else if (selection.kind === 'cta') {
-        setAddElementDefaultPlacement('footer');
+        setInsertPlacement('footer');
       } else if (selection.kind === 'block') {
         const currentBlock = selectedScreen.blocks.find((b) => b.id === selection.blockId);
         if (currentBlock?.slot === 'header') {
-          setAddElementDefaultPlacement('header');
+          setInsertPlacement('header');
         } else if (currentBlock?.slot === 'footer') {
-          setAddElementDefaultPlacement('footer');
+          setInsertPlacement('footer');
         } else if (currentBlock?.layout?.verticalAlign === 'top') {
-          setAddElementDefaultPlacement('body_top');
+          setInsertPlacement('body_top');
         } else if (currentBlock?.layout?.verticalAlign === 'center') {
-          setAddElementDefaultPlacement('body_center');
+          setInsertPlacement('body_center');
         } else if (currentBlock?.layout?.verticalAlign === 'bottom') {
-          setAddElementDefaultPlacement('body_bottom');
+          setInsertPlacement('body_bottom');
         } else {
-          setAddElementDefaultPlacement('body_flow');
+          setInsertPlacement('body_flow');
         }
       } else {
-        setAddElementDefaultPlacement('body_flow');
+        setInsertPlacement('body_flow');
       }
-      setAddElementModalOpen(true);
+      setInsertOpen(true);
     },
     [selection, selectedScreen.blocks],
   );
 
-  const handleAddElement = (newBlock: Block, placement: ElementPlacementPreset) => {
-    updateRawSelectedScreen((s) => ({
-      ...s,
-      blocks: [...s.blocks, newBlock],
-    }));
+  /** Adds an element at the end, or before another one. */
+  const handleAddElement = (newBlock: Block, placement: ElementPlacementPreset, beforeId?: string) => {
+    updateRawSelectedScreen((s) => {
+      const at = beforeId ? s.blocks.findIndex((b) => b.id === beforeId) : -1;
+      return { ...s, blocks: at < 0 ? [...s.blocks, newBlock] : [...s.blocks.slice(0, at), newBlock, ...s.blocks.slice(at)] };
+    });
     setSelection({ kind: 'block', blockId: newBlock.id });
     setTab('design');
     setInteractive(false);
-    setToast({
-      kind: 'ok',
-      msg: `Added “${getBlockDisplayName(newBlock)}” to ${getPlacementLabel(placement)} on ${selectedScreen.name}.`,
-    });
+    // It shows as selected on the phone. A message would push the canvas down between two inserts.
+    setAdded(`Added “${getBlockDisplayName(newBlock)}” to ${getPlacementLabel(placement)} on ${selectedScreen.name}.`);
+  };
+
+  /** The screen as it's edited: its shared look, or the one of a mode. */
+  const layerScreen = editModeScope === 'both' ? selectedScreen : resolveScreenForMode(selectedScreen, editModeScope);
+
+  const startShapeTool = (kind: ShapeKind) => {
+    goToEditor('single');
+    setInteractive(false);
+    setLastShape(kind);
+    setShapeTool(kind);
+  };
+
+  const handleDrawShape = (shape: Shape, at: { offsetX: number; offsetY: number }) => {
+    setShapeTool(null);
+    handleAddElement(shapeBlock(shape, at), 'body_top');
+  };
+
+  const handleChangeElement = (blockId: string, change: ElementChange) => {
+    updateSelectedScreen((s) => ({
+      ...s,
+      blocks: s.blocks.map((b) => (b.id === blockId ? withChange(b, change) : b)),
+    }));
+  };
+
+  /** Brings an element forward or sends it back, among those in its part of the screen. */
+  const handleMoveLayer = (blockId: string, move: LayerMove) => {
+    if (moveLayer(layerScreen, blockId, move) === layerScreen) return;
+    updateSelectedScreen((s) => moveLayer(s, blockId, move));
+  };
+
+  const menuFor = (blockId: string): MenuItem[] => {
+    const room = layerRoom(layerScreen, blockId);
+    return [
+      ...LAYER_MOVES.map(({ move, label, shortcut }) => ({
+        label,
+        shortcut: formatShortcut(shortcut),
+        disabled: move === 'front' || move === 'forward' ? !room.forward : !room.backward,
+        onSelect: () => handleMoveLayer(blockId, move),
+      })),
+      { label: 'Duplicate', shortcut: formatShortcut('mod+d'), separated: true, onSelect: () => duplicateBlock(blockId) },
+      { label: 'Delete', shortcut: formatShortcut('backspace'), disabled: selectedScreen.blocks.length <= 1, onSelect: () => deleteBlock(blockId) },
+    ];
   };
 
   const moveBlock = (blockId: string, dir: -1 | 1) => {
@@ -1934,7 +1989,21 @@ export function App() {
       disabled: selection.kind === 'block' ? selectedScreen.blocks.length <= 1 : selection.kind !== 'frame' || flow.screens.length <= 1,
       run: deleteSelection,
     },
-    { id: 'add-element', title: 'Add element…', group: 'Edit', keywords: 'insert block text image button', run: () => { goToEditor(); openAddElementModal(); } },
+    ...LAYER_MOVES.map(
+      ({ move, label, shortcut }): Command => ({
+        id: `layer-${move}`,
+        title: label,
+        group: 'Edit',
+        shortcut,
+        keywords: 'layer order z index arrange',
+        disabled: selection.kind !== 'block' || !layerRoom(layerScreen, selection.blockId)[move === 'front' || move === 'forward' ? 'forward' : 'backward'],
+        run: () => selection.kind === 'block' && handleMoveLayer(selection.blockId, move),
+      }),
+    ),
+    ...SHAPE_TOOLS.map(
+      ({ kind, label, shortcut }): Command => ({ id: `shape-${kind}`, title: `Draw: ${label.toLowerCase()}`, group: 'Edit', shortcut, keywords: 'shape add insert', run: () => startShapeTool(kind) }),
+    ),
+    { id: 'add-element', title: 'Add element…', group: 'Edit', keywords: 'insert block text image button', run: () => { goToEditor(); openInsertPanel(); } },
     { id: 'add-screen', title: 'Add screen…', group: 'Edit', keywords: 'new page insert', run: () => { goToEditor(); setAddScreenModalOpen(true); } },
     { id: 'view-device', title: 'Device view', group: 'View', keywords: 'single phone', disabled: page === 'studio' && canvasView === 'single', run: () => goToEditor('single') },
     { id: 'view-canvas', title: 'Canvas view', group: 'View', keywords: 'flow map artboards', disabled: page === 'studio' && canvasView === 'map', run: () => goToEditor('map') },
@@ -1974,8 +2043,13 @@ export function App() {
   ];
 
   // Latest actions for the window listener, without re-subscribing on every render.
-  const shortcutActions = useRef({ duplicateSelection, deleteSelection, togglePreview, zoomBy });
-  shortcutActions.current = { duplicateSelection, deleteSelection, togglePreview, zoomBy };
+  const addText = () => {
+    goToEditor('single');
+    handleAddElement(createBlockByKind('heading'), 'body_flow');
+  };
+
+  const shortcutActions = useRef({ duplicateSelection, deleteSelection, togglePreview, zoomBy, startShapeTool, handleMoveLayer, addText });
+  shortcutActions.current = { duplicateSelection, deleteSelection, togglePreview, zoomBy, startShapeTool, handleMoveLayer, addText };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -2010,7 +2084,19 @@ export function App() {
         return;
       }
       if (isTypingTarget(e.target) || document.querySelector('[aria-modal="true"]')) return;
-      if (matchShortcut(e, 'mod+d')) {
+      const tool = !interactive && canvasView === 'single' ? SHAPE_TOOLS.find((t) => t.shortcut && matchShortcut(e, t.shortcut)) : undefined;
+      const layerMove = !interactive && selection.kind === 'block' ? LAYER_MOVES.find((m) => matchShortcut(e, m.shortcut)) : undefined;
+      if (tool) {
+        actions.startShapeTool(tool.kind);
+      } else if (layerMove && selection.kind === 'block') {
+        // ⌘[ is also the browser's Back.
+        e.preventDefault();
+        actions.handleMoveLayer(selection.blockId, layerMove.move);
+      } else if (!interactive && canvasView === 'single' && matchShortcut(e, 't')) {
+        actions.addText();
+      } else if (matchShortcut(e, 'escape') && shapeTool) {
+        setShapeTool(null);
+      } else if (matchShortcut(e, 'mod+d')) {
         e.preventDefault();
         if (!interactive) actions.duplicateSelection();
       } else if ((matchShortcut(e, 'backspace') || matchShortcut(e, 'delete')) && !interactive) {
@@ -2032,7 +2118,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [paletteOpen, page, canvasView, interactive, selection.kind]);
+  }, [paletteOpen, page, canvasView, interactive, selection, shapeTool]);
 
   /** Publishes the draft OTA. Callers confirm first (invariant 6). Resolves true on success. */
   const publishOta = async (): Promise<boolean> => {
@@ -2138,27 +2224,44 @@ export function App() {
               </button>
               <button
                 type="button"
-                className="icon-btn"
-                aria-label="Add element"
-                title="Add element"
+                className={`icon-btn${insertOpen ? ' is-on' : ''}`}
+                aria-label="Insert"
+                aria-expanded={insertOpen}
+                title="Insert"
                 onClick={() => {
+                  if (insertOpen) return setInsertOpen(false);
                   goToEditor('single');
                   setInteractive(false);
-                  openAddElementModal();
+                  openInsertPanel();
                 }}
               >
-                <IconInsertElement />
+                <IconPlus />
               </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Add text"
-                title="Add text"
-                onClick={() => {
-                  goToEditor('single');
-                  handleAddElement(createBlockByKind('heading'), 'body_flow');
-                }}
-              >
+              <div className="shape-tool">
+                <button
+                  type="button"
+                  className={`icon-btn${shapeTool ? ' is-on' : ''}`}
+                  aria-label={`Draw a shape: ${shapeLabel(lastShape).toLowerCase()}`}
+                  aria-pressed={shapeTool !== null}
+                  title={`${shapeLabel(lastShape)}: drag on the phone to draw`}
+                  onClick={() => (shapeTool ? setShapeTool(null) : startShapeTool(lastShape))}
+                >
+                  <ShapeIcon kind={lastShape} />
+                </button>
+                <MenuButton
+                  label="Choose a shape"
+                  className="shape-tool-more"
+                  items={SHAPE_TOOLS.map(({ kind, label, shortcut }) => ({
+                    label,
+                    icon: <ShapeIcon kind={kind} />,
+                    shortcut: shortcut && formatShortcut(shortcut),
+                    onSelect: () => startShapeTool(kind),
+                  }))}
+                >
+                  <IconChevronDown size={10} />
+                </MenuButton>
+              </div>
+              <button type="button" className="icon-btn" aria-label="Add text" title={`Text (${formatShortcut('t')})`} onClick={addText}>
                 <IconInsertText />
               </button>
             </div>
@@ -2597,7 +2700,7 @@ export function App() {
               <button
                 type="button"
                 className="add-header-btn accent"
-                onClick={() => openAddElementModal()}
+                onClick={() => openInsertPanel()}
               >
                 <IconPlus size={12} />
                 <span>Element</span>
@@ -2628,14 +2731,22 @@ export function App() {
                     ? block.layout.verticalAlign
                     : null;
                 return (
-                  <li key={block.id} className={`layer-row ${isSelected ? 'selected' : ''}`}>
+                  <li
+                    key={block.id}
+                    className={`layer-row ${isSelected ? 'selected' : ''}`}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      handleSelectTarget({ kind: 'block', blockId: block.id });
+                      setElementMenu({ blockId: block.id, x: e.clientX, y: e.clientY });
+                    }}
+                  >
                     <button
                       type="button"
                       className="layer-item"
                       onClick={() => handleSelectTarget({ kind: 'block', blockId: block.id })}
                     >
                       <span className="layer-icon-wrap">
-                        <ElementIcon kind={block.type} size={18} />
+                        {block.type === 'spacer' && block.shape ? <ShapeIcon kind={block.shape.kind} /> : <ElementIcon kind={block.type} size={18} />}
                       </span>
                       <span className="layer-label">{getBlockDisplayName(block)}</span>
                       {pinTag && (
@@ -2697,7 +2808,7 @@ export function App() {
                       className="layer-region-add-btn"
                       title="Add element to Header Bar"
                       aria-label="Add element to Header"
-                      onClick={() => openAddElementModal('header')}
+                      onClick={() => openInsertPanel('header')}
                     >
                       <IconPlus size={11} />
                     </button>
@@ -2726,7 +2837,7 @@ export function App() {
                       className="layer-region-add-btn"
                       title="Add element to Page Content"
                       aria-label="Add element to Page Content"
-                      onClick={() => openAddElementModal('body_flow')}
+                      onClick={() => openInsertPanel('body_flow')}
                     >
                       <IconPlus size={11} />
                     </button>
@@ -2741,7 +2852,7 @@ export function App() {
                       className="layer-region-add-btn"
                       title="Add element to Footer Dock"
                       aria-label="Add element to Footer"
-                      onClick={() => openAddElementModal('footer')}
+                      onClick={() => openInsertPanel('footer')}
                     >
                       <IconPlus size={11} />
                     </button>
@@ -2769,7 +2880,7 @@ export function App() {
               <button
                 type="button"
                 className="add-gallery-cta"
-                onClick={() => openAddElementModal()}
+                onClick={() => openInsertPanel()}
               >
                 <IconPlus size={13} />
                 <span>Add Element to Screen…</span>
@@ -2805,6 +2916,18 @@ export function App() {
           )}
           </div>
         </nav>
+
+        {insertOpen && canvasView === 'single' && !interactive && (
+          <InsertPanel
+            theme={resolveFlowTheme(flow, previewColorMode)}
+            category={insertCategory}
+            onCategory={setInsertCategory}
+            placement={insertPlacement}
+            onPlacement={setInsertPlacement}
+            onInsert={handleAddElement}
+            onClose={() => setInsertOpen(false)}
+          />
+        )}
 
         {/* Center Pane */}
         <section className="center-column" aria-label="Interactive Canvas">
@@ -2896,7 +3019,7 @@ export function App() {
                   }}
                   onAddElement={() => {
                     setInteractive(false);
-                    openAddElementModal();
+                    openInsertPanel();
                   }}
                 />
                 <PhonePreview
@@ -2918,6 +3041,10 @@ export function App() {
                   onNudgeTarget={handleNudgeTarget}
                   dragPositionBus={dragPositionBusRef.current}
                   showGrid={showGrid}
+                  shapeTool={shapeTool}
+                  onDrawShape={handleDrawShape}
+                  onChangeElement={handleChangeElement}
+                  onElementMenu={(blockId, at) => setElementMenu({ blockId, ...at })}
                   onSelectScreen={setSelectedScreenId}
                 />
               </div>
@@ -2949,7 +3076,7 @@ export function App() {
                 setSelectedScreenId(id);
                 setCanvasView('single');
                 setInteractive(false);
-                openAddElementModal();
+                openInsertPanel();
               }}
               onMoveNodesStart={pushHistorySnapshot}
               onMoveScreenNodes={handleMoveFlowNodes}
@@ -3021,9 +3148,10 @@ export function App() {
           onUpdateTheme={handleUpdateTheme}
           onAutoDeriveOppositeTheme={handleAutoDeriveOppositeTheme}
           onMoveBlock={moveBlock}
+          onMoveLayer={handleMoveLayer}
           onDuplicateBlock={duplicateBlock}
           onDeleteBlock={deleteBlock}
-          onOpenAddElement={openAddElementModal}
+          onOpenAddElement={openInsertPanel}
           onReplayAnimations={() => setAnimationReplayKey((n) => n + 1)}
           savedColorStyles={savedColorStyles}
           onSaveColorStyle={handleSaveColorStyle}
@@ -3054,13 +3182,10 @@ export function App() {
         onSelect={handleAddScreen}
       />
 
-      <AddElementModal
-        open={addElementModalOpen}
-        defaultPlacement={addElementDefaultPlacement}
-        onClose={() => setAddElementModalOpen(false)}
-        onSelect={handleAddElement}
-      />
-
+      <div className="sr-only" role="status">{added}</div>
+      {elementMenu && (
+        <ContextMenu label="Element" at={elementMenu} items={menuFor(elementMenu.blockId)} onClose={() => setElementMenu(null)} />
+      )}
       <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
       <ConfirmDeleteModal
         screen={pendingDelete}

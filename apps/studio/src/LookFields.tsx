@@ -11,7 +11,7 @@ export const LookColors = createContext<Pick<ColorPickerTriggerProps, 'flowColor
 
 const wordsOf = (name: string) => name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-function Choice<T extends string>({ label, value, options, onChange }: { label: React.ReactNode; value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
+export function Choice<T extends string>({ label, value, options, onChange }: { label: React.ReactNode; value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
   const id = useId();
   return (
     <div className="field">
@@ -23,7 +23,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function Amount({ label, value, min, max, step = 1, unit = '', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (value: number) => void }) {
+export function Amount({ label, value, min, max, step = 1, unit = '', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (value: number) => void }) {
   const id = useId();
   return (
     <div className="field">
@@ -33,7 +33,7 @@ function Amount({ label, value, min, max, step = 1, unit = '', onChange }: { lab
   );
 }
 
-function NumberField({ label, value, step = 1, onChange }: { label: string; value: number; step?: number; onChange: (value: number) => void }) {
+export function NumberField({ label, value, step = 1, onChange }: { label: string; value: number; step?: number; onChange: (value: number) => void }) {
   return (
     <label className="fig-num-input">
       <span>{label}</span>
@@ -61,7 +61,7 @@ function TextField({ label, value, placeholder, maxLength, onChange }: { label: 
   );
 }
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="checkbox-chip">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -70,7 +70,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
-function ColorField({ label, value, fallback, onChange }: { label: React.ReactNode; value: string | undefined; fallback: string; onChange: (hex: string | undefined) => void }) {
+export function ColorField({ label, value, fallback, onChange }: { label: React.ReactNode; value: string | undefined; fallback: string; onChange: (hex: string | undefined) => void }) {
   return (
     <div className="color-field">
       <span className="color-field-label">

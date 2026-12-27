@@ -251,9 +251,9 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 
 ## Deliverable 18: Editor like a design tool (launch plan, Phase 7)
 
-- [ ] 7.1 Layer order (front, forward, backward, back), the same in Studio and every SDK.
-- [ ] 7.2 Simple shapes in Studio, every SDK and MCP.
-- [ ] 7.3 Add shapes and text directly on the phone.
+- [x] 7.1 Layer order (front, forward, backward, back), the same in Studio and every SDK.
+- [x] 7.2 Simple shapes in Studio, every SDK and MCP.
+- [x] 7.3 Add shapes and text directly on the phone.
 - [ ] 7.4 The everyday improvements from the reference screenshots, approved by the maintainer.
 
 ## Deliverable 19: New template styles (launch plan, Phase 8)
@@ -275,7 +275,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 
 ## Deliverable 21: Media and AI generation (launch plan, Phase 10)
 
-- [ ] 10.1 Uploads per workspace, in its region, deleted with it.
+- [x] 10.1 Uploads per workspace, in its region, deleted with it.
 - [ ] 10.2 Higgsfield's API and developer terms checked for people adding their own API key.
 - [ ] 10.3 Generate pictures and motion in Studio with the workspace's own Higgsfield API key; the key stored encrypted and deleted when removed; results kept in the workspace's files.
 - [ ] 10.4 Video and Lottie in flows without slowing the first screen.

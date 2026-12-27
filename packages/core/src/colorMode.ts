@@ -45,6 +45,7 @@ const LAYOUT_KEYS: Array<keyof ElementLayout> = [
   'paddingX',
   'paddingY',
   'opacity',
+  'layer',
   'cornerRadius',
   'effect',
   'backgroundColor',
@@ -57,6 +58,7 @@ const LAYOUT_KEYS: Array<keyof ElementLayout> = [
 const NULLABLE_LAYOUT_KEYS = new Set<keyof ElementLayout>([
   'widthPx',
   'heightPx',
+  'layer',
   'cornerRadius',
   'backgroundColor',
   'borderColor',

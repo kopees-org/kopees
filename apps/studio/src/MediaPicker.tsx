@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { VisualMedia } from '@kopees/core';
+import { FileLibrary } from './FileLibrary';
+import { fitPicture } from './uploads';
 import {
   ICON_3D_CATALOG,
   ILLUSTRATION_CATALOG,
@@ -127,7 +129,7 @@ export function MediaPicker({
             ['icon3d', '3D Icons'],
             ['illustration', 'Art'],
             ['emoji', 'Emoji'],
-            ['image_url', 'URL'],
+            ['image_url', 'Image'],
             ['device_asset', 'Device'],
             ['lottie', 'Lottie'],
           ] as const
@@ -261,6 +263,19 @@ export function MediaPicker({
 
       {mode === 'image_url' && value?.kind === 'image_url' && (
         <div className="mp-body">
+          <FileLibrary
+            kind="picture"
+            current={value.url}
+            onPick={(url, name, natural) =>
+              onChange({
+                ...value,
+                url,
+                alt: name.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' '),
+                cacheWithNextImage: false,
+                ...(natural && fitPicture(natural, value.width)),
+              })
+            }
+          />
           <div className="field">
             <label htmlFor="media-img-url">Image URL</label>
             <input
@@ -386,6 +401,10 @@ export function MediaPicker({
               Device Bundle
             </button>
           </div>
+
+          {value.kind === 'lottie_url' && (
+            <FileLibrary kind="lottie" current={value.url} onPick={(url) => onChange({ ...value, url })} />
+          )}
 
           {value.kind === 'lottie_url' ? (
             <div className="field">

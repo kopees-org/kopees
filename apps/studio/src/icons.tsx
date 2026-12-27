@@ -248,12 +248,6 @@ export const IconInsertScreen = ({ size = 15, className }: IconProps) => (
   </svg>
 );
 
-export const IconInsertElement = ({ size = 15, className }: IconProps) => (
-  <svg {...baseProps(size, className)}>
-    <rect x="4" y="4" width="16" height="16" rx="3" />
-  </svg>
-);
-
 export const IconInsertText = ({ size = 15, className }: IconProps) => (
   <svg {...baseProps(size, className)}>
     <line x1="5" y1="5" x2="19" y2="5" />
@@ -268,3 +262,15 @@ export const IconEyedropper = ({ size = 14, className }: IconProps) => (
     <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
   </svg>
 );
+
+/** The four ways to change an element's layer: arrows through a stack, to its end or by one. */
+export const IconLayer = ({ move, size = 14, className }: IconProps & { move: 'front' | 'forward' | 'backward' | 'back' }) => {
+  const up = move === 'front' || move === 'forward';
+  return (
+    <svg {...baseProps(size, className)}>
+      <g transform={up ? undefined : 'rotate(180 12 12)'}>
+        {move === 'front' || move === 'back' ? <path d="M5 4h14M12 21V9M7 14l5-5 5 5" /> : <path d="M12 21V5M6 11l6-6 6 6" />}
+      </g>
+    </svg>
+  );
+};
