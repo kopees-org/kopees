@@ -1644,3 +1644,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **SDKs:** answer tiles no longer put a white edge around a PNG. On iOS, a picture wider than the phone no longer pushes the other elements aside. Versions already released keep both.
 - **Landing page:** all sixteen templates in the picker.
 - **Checked:** the native demo apps in the iOS and Android simulators, Flutter in the iOS simulator and React Native in the Android emulator, on a sample of screens. Not on real phones, and not Flutter on Android or React Native on iOS.
+
+### Iteration 136: a landing page that says more, and moves
+
+- **New on the page:** why onboarding should be easy to change, four steps with a phone that stays in place while its screens change, what Studio can do, kinds of questions, where people leave, the AI agent, a comparison with onboarding in the app's code, and answers to common questions. The Studio picture shows the new editor.
+- **Motion:** [Motion](https://motion.dev) (formerly Framer Motion, MIT). It loads after the page and not at all for people who asked for less motion. The page is complete without it.
+- **Only true things:** the numbers in the chart are marked as an example, and there are no made-up customers or quotes. Paid plans aren't mentioned, because they aren't sold yet.
+- **Checked:** computer, tablet and phone widths, with and without reduced motion, with the site's security headers.
