@@ -139,7 +139,8 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
             "switch" -> Toggle()
             "button" -> Button()
             "spacer" -> if (block["shape"] != null) {
-                Box(Modifier.stretch()) { ShapeView(block["shape"]!!, placeOf(layout?.text("horizontalAlign")), theme) }
+                val side = placeOf(layout?.text("horizontalAlign"))
+                Box(Modifier.stretch(), side) { ShapeView(block["shape"]!!, side, theme) }
             } else Box(Modifier.stretch().height((block.num("heightPx") ?: 16.0).dp), Alignment.Center) {
                 if (block.flag("showDivider")) Box(Modifier.stretch().height(1.dp).background((own("dividerColor") ?: border).color))
             }
