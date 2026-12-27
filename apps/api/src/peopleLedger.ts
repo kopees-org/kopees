@@ -8,6 +8,8 @@
 export interface PeopleLedger {
   /** Notes that a person reached a step. True the first time. `day` is `2026-12-22`. */
   add(step: string, userId: string, day: string): boolean;
+  /** How many people reached a step. */
+  count(step: string): number;
   /** Forgets one person. True if they were known. */
   remove(userId: string): boolean;
   /** Forgets everyone. */
@@ -26,6 +28,12 @@ export class MemoryPeopleLedger implements PeopleLedger {
     // Sets keep insertion order, so the first entry is the oldest.
     if (this.seen.size > this.max) this.seen.delete(this.seen.values().next().value!);
     return true;
+  }
+
+  count(step: string): number {
+    let people = 0;
+    for (const mark of this.seen) if ((JSON.parse(mark) as [string, string])[0] === step) people += 1;
+    return people;
   }
 
   remove(userId: string): boolean {
@@ -83,6 +91,10 @@ export class SqlitePeopleLedger implements PeopleLedger {
       this.sql.exec('UPDATE people SET day = ? WHERE step_id = ? AND user_id = ?', today, id, userId);
     }
     return today - last > PEOPLE_RETENTION_DAYS;
+  }
+
+  count(step: string): number {
+    return Number(this.sql.exec('SELECT COUNT(*) AS n FROM people WHERE step_id = ?', this.idOf(step)).toArray()[0]!.n);
   }
 
   /**

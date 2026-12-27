@@ -29,7 +29,7 @@ const frame = (event: AgentStreamEvent) => `event: ${event.type}\ndata: ${JSON.s
 
 describe('Agent panel', () => {
   it('shows the daily quota, suggestions and a labelled composer', () => {
-    const html = render({ enabled: true, dailyLimit: 50, usedToday: 12, remainingToday: 38 });
+    const html = render({ enabled: true, period: 'day', limit: 50, used: 12, remaining: 38 });
     expect(html).toContain('12 of 50 today');
     expect(html).toContain('role="tabpanel"');
     expect(html).toContain('Message the agent');
@@ -38,13 +38,13 @@ describe('Agent panel', () => {
   });
 
   it('turns input off at the daily limit and says when it resets', () => {
-    const html = render({ enabled: true, dailyLimit: 5, usedToday: 5, remainingToday: 0 });
+    const html = render({ enabled: true, period: 'day', limit: 5, used: 5, remaining: 0 });
     expect(html).toContain('used today&#x27;s 5 agent replies');
     expect(html).toMatch(/<textarea[^>]*disabled/);
   });
 
   it('needs the live workspace connection', () => {
-    const html = render({ enabled: true, dailyLimit: 50, usedToday: 0, remainingToday: 50 }, false);
+    const html = render({ enabled: true, period: 'day', limit: 50, used: 0, remaining: 50 }, false);
     expect(html).toContain('needs a live connection');
     expect(html).toMatch(/<textarea[^>]*disabled/);
   });
@@ -186,7 +186,7 @@ describe('agent attachments', () => {
   });
 
   it('shows Attach, This screen, and Memory controls', () => {
-    const html = render({ enabled: true, dailyLimit: 50, usedToday: 0, remainingToday: 50 });
+    const html = render({ enabled: true, period: 'day', limit: 50, used: 0, remaining: 50 });
     expect(html).toContain('Attach images, PDFs or text files');
     expect(html).toMatch(/aria-expanded="false"[^>]*>Memory/);
   });

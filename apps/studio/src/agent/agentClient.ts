@@ -10,9 +10,11 @@ import { apiFetch } from '../apiConfig';
 export interface AgentStatus {
   enabled: boolean;
   model?: string;
-  dailyLimit?: number;
-  usedToday?: number;
-  remainingToday?: number;
+  /** Replies allowed in each `period`, which starts at midnight UTC. */
+  period?: 'day' | 'month';
+  limit?: number;
+  used?: number;
+  remaining?: number;
   busy?: boolean;
   reason?: string;
 }

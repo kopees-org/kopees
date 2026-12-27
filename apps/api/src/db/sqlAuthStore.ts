@@ -151,7 +151,7 @@ export class SqlAuthStore implements AuthStore {
     await this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
   }
 
-  async createWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord | 'limit'> {
+  async createWorkspace(userId: string, name: string, region?: Region | null, max = OWNED_WORKSPACES_LIMIT): Promise<MembershipRecord | 'limit'> {
     const id = newWorkspaceId(region);
     // One transaction, with the limit checked in the write, so requests at once can't pass it.
     // The later statements add nothing when the workspace wasn't created.
@@ -161,7 +161,7 @@ export class SqlAuthStore implements AuthStore {
           `INSERT INTO workspaces (id, name, slug) SELECT ?, ?, ?
             WHERE (SELECT COUNT(*) FROM memberships WHERE user_id = ? AND role = 'owner') < ?`,
         )
-        .bind(id, name, slugify(name), userId, OWNED_WORKSPACES_LIMIT),
+        .bind(id, name, slugify(name), userId, Math.min(max, OWNED_WORKSPACES_LIMIT)),
       this.db
         .prepare("INSERT INTO memberships (workspace_id, user_id, role) SELECT id, ?, 'owner' FROM workspaces WHERE id = ?")
         .bind(userId, id),
@@ -190,9 +190,10 @@ export class SqlAuthStore implements AuthStore {
             WHERE EXISTS (SELECT 1 FROM workspaces WHERE id = ? AND onboarded_at IS NULL)
               AND (SELECT COUNT(*) FROM memberships WHERE workspace_id = ?) = 1
               AND NOT EXISTS (SELECT 1 FROM api_keys WHERE workspace_id = ?)
-              AND NOT EXISTS (SELECT 1 FROM invites WHERE workspace_id = ?)`,
+              AND NOT EXISTS (SELECT 1 FROM invites WHERE workspace_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM billing WHERE workspace_id = ?)`,
         )
-        .bind(id, current.name, slugify(current.name), workspaceId, workspaceId, workspaceId, workspaceId),
+        .bind(id, current.name, slugify(current.name), workspaceId, workspaceId, workspaceId, workspaceId, workspaceId),
       this.db.prepare(`UPDATE memberships SET workspace_id = ? WHERE workspace_id = ? AND ${moved}`).bind(id, workspaceId, id),
       this.db.prepare(`UPDATE audit_log SET workspace_id = ? WHERE workspace_id = ? AND ${moved}`).bind(id, workspaceId, id),
       this.db.prepare(`DELETE FROM workspaces WHERE id = ? AND ${moved}`).bind(workspaceId, id),

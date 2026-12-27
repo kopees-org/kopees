@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { REGION_LABELS } from './RegionChoice';
 import { useAuth, type AuthContextValue } from './AuthGate';
+import { BillingSettings } from './BillingSettings';
 import { fetchAgentMemory, fetchAgentStatus, forgetAgentMemory, type AgentStatus } from './agent/agentClient';
 import {
   API_REQUIRES_KEY,
@@ -24,6 +25,7 @@ import { HomeDialog } from './HomeDialogs';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { PageTitle } from './shell/PageTitle';
 import { InvitePeople } from './shell/InvitePeople';
+import { Row } from './SettingsRow';
 import { SETTINGS_SECTIONS, assignableRoles, type SettingsSection } from './settingsSections';
 import './styles/home-page.css';
 import './styles/settings-page.css';
@@ -36,19 +38,6 @@ interface SettingsPageProps {
   section: SettingsSection;
   /** Apps that contacted the API lately. */
   installs: SdkInstallReport[];
-}
-
-/** One setting: what it is on the left, its control on the right (DESIGN.md → Settings). */
-function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div className="settings-row">
-      <div>
-        <h3>{label}</h3>
-        {hint && <p>{hint}</p>}
-      </div>
-      {children && <div className="settings-control">{children}</div>}
-    </div>
-  );
 }
 
 const NoSignIn = ({ what }: { what: string }) => (
@@ -82,6 +71,12 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
               <Members key={workspace.id} session={session} role={workspace.role} />
             ) : (
               <NoSignIn what="there are no members to manage" />
+            ))}
+          {section === 'billing' &&
+            (session?.paidPlans ? (
+              <BillingSettings key={session.workspaceId} />
+            ) : (
+              <Row label="No paid plans on this server" hint="Everything is included, without limits from a plan." />
             ))}
           {section === 'keys' && <KeysPanel />}
           {section === 'usage' && <Usage installs={installs} />}
@@ -421,16 +416,17 @@ function Usage({ installs }: { installs: SdkInstallReport[] }) {
 }
 
 export function AgentUsage({ status }: { status: AgentStatus | null | 'loading' }) {
-  const label = 'AI agent messages today';
+  const monthly = status !== 'loading' && status?.period === 'month';
+  const label = `AI agent replies ${monthly ? 'this month' : 'today'}`;
   if (status === 'loading') return <Row label={label} hint="Loading…" />;
   if (!status) return <Row label={label} hint="Couldn’t load the usage. Open this page again to retry." />;
   if (!status.enabled) return <Row label={label} hint="The AI agent is off on this server." />;
-  const { usedToday = 0, dailyLimit = 0 } = status;
+  const { used = 0, limit = 0 } = status;
   return (
-    <Row label={label} hint="Shared by everyone in the workspace. The count starts over at midnight UTC.">
-      <meter min={0} max={dailyLimit} value={usedToday} aria-label={label} />
+    <Row label={label} hint={`Shared by everyone in the workspace. ${monthly ? 'The count starts over on the first of the month.' : 'The count starts over at midnight UTC.'}`}>
+      <meter min={0} max={limit} value={used} aria-label={label} />
       <span className="settings-number">
-        {usedToday} of {dailyLimit}
+        {used} of {limit}
       </span>
     </Row>
   );

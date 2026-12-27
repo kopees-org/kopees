@@ -40,6 +40,7 @@ import {
 import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
 import { isRegion, regionOf, type Region } from './regions.js';
 import type { Mailer } from './mailer.js';
+import { isSubscribed, type Billing } from './billing/index.js';
 
 export type OAuthProvider = 'github' | 'google';
 export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
@@ -224,8 +225,8 @@ export interface AuthStore extends ErasableWorkspaces {
   /** Null when the session is unknown or expired. */
   getSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
-  /** Creates a workspace owned by the user; `limit` when they already own `OWNED_WORKSPACES_LIMIT`. */
-  createWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord | 'limit'>;
+  /** Creates a workspace owned by the user; `limit` when they already own `max` (at most `OWNED_WORKSPACES_LIMIT`). */
+  createWorkspace(userId: string, name: string, region?: Region | null, max?: number): Promise<MembershipRecord | 'limit'>;
   /**
    * Gives a workspace that isn't set up yet a region. The first workspace is created at sign-in,
    * before anyone can choose. The region is in the id, so this replaces the empty workspace.
@@ -325,9 +326,9 @@ export class InMemoryAuthStore implements AuthStore {
     return { workspaceId: ws.id };
   }
 
-  async createWorkspace(userId: string, name: string, region?: Region | null): Promise<MembershipRecord | 'limit'> {
+  async createWorkspace(userId: string, name: string, region?: Region | null, max = OWNED_WORKSPACES_LIMIT): Promise<MembershipRecord | 'limit'> {
     const owned = this.memberships.filter((m) => m.userId === userId && m.role === 'owner').length;
-    return owned >= OWNED_WORKSPACES_LIMIT ? 'limit' : this.addWorkspace(userId, name, region);
+    return owned >= Math.min(max, OWNED_WORKSPACES_LIMIT) ? 'limit' : this.addWorkspace(userId, name, region);
   }
 
   async createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
@@ -790,6 +791,8 @@ export interface AuthOptions {
   onWorkspacesClosed?: (workspaceIds: string[]) => Promise<void>;
   /** Sends invite emails. Without one, creating an invite returns a link to share instead. */
   mailer?: Mailer;
+  /** Paid plans, which limit members and free workspaces. Without them there are no such limits. */
+  billing?: Billing;
   /** For tests. */
   fetch?: FetchLike;
 }
@@ -860,6 +863,14 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     reason === 'not_found'
       ? c.json({ error: 'Workspace not found' }, 404)
       : c.json({ error: 'Only owners and admins can manage invites' }, 403);
+
+  const { billing } = options;
+  /** Someone's workspaces that still have a paid plan running. They'd go on paying for a deleted one. */
+  const stillPaying = async (workspaceIds: string[]): Promise<string[]> => {
+    if (!billing) return [];
+    const records = await Promise.all(workspaceIds.map((id) => billing.store.get(id)));
+    return records.filter((r) => isSubscribed(r) && !r.endsAt).map((r) => r!.workspaceId);
+  };
 
   const regions = options.regions ?? [];
   const offered = (region: unknown): region is Region => (regions as readonly unknown[]).includes(region);
@@ -942,6 +953,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
         region: regionOf(m.workspaceId),
       })),
       expiresAt: session.expiresAt,
+      paidPlans: Boolean(billing),
     });
   });
 
@@ -955,7 +967,17 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (!name) return c.json({ error: 'name must be a non-empty string' }, 400);
     const region = body?.region ?? null;
     if (region !== null && !offered(region)) return c.json({ error: UNKNOWN_REGION }, 400);
-    const created = await options.store.createWorkspace(session.user.id, name, region);
+    // With paid plans, one free workspace each. The write itself checks the number.
+    let max = OWNED_WORKSPACES_LIMIT;
+    if (billing) {
+      const owned = session.memberships.filter((m) => m.role === 'owner');
+      const plans = await Promise.all(owned.map((m) => billing.planOf(m.workspaceId)));
+      max = Math.min(max, plans.filter((plan) => plan !== 'free').length + 1);
+    }
+    const created = await options.store.createWorkspace(session.user.id, name, region, max);
+    if (created === 'limit' && max < OWNED_WORKSPACES_LIMIT) {
+      return c.json({ code: 'plan_limit', error: 'You can have one free workspace. Choose a paid plan for it in Settings → Billing, then you can add another.' }, 403);
+    }
     if (created === 'limit') {
       return c.json({ code: 'workspace_limit', error: `You can own up to ${OWNED_WORKSPACES_LIMIT} workspaces.` }, 403);
     }
@@ -1047,6 +1069,21 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (typeof input === 'string') return c.json({ error: input }, 400);
 
     const workspaceId = c.req.param('id');
+    const maxMembers = (await billing?.limitsOf(workspaceId))?.members;
+    if (maxMembers != null) {
+      const [members, pending] = await Promise.all([
+        options.store.listMembers(session.user.id, workspaceId),
+        options.store.listInvites(session.user.id, workspaceId),
+      ]);
+      // A new invite to the same address replaces the old one.
+      const others = typeof pending === 'string' ? 0 : pending.filter((i) => i.email !== input.email).length;
+      if (typeof members !== 'string' && members.length + others >= maxMembers && !members.some((m) => m.email === input.email)) {
+        return c.json(
+          { code: 'plan_limit', error: `This workspace's plan is for ${maxMembers} people, including pending invites. An owner can choose a bigger plan in Settings → Billing.` },
+          403,
+        );
+      }
+    }
     const token = randomString(43); // ≈ 256 bits
     const invite = await options.store.createInvite(session.user.id, workspaceId, { ...input, tokenHash: await hashKey(token) });
     if (invite === 'already_member') return c.json({ error: `${input.email} is already in this workspace` }, 409);
@@ -1118,6 +1155,10 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (!session) return c.json({ error: 'Not signed in' }, 401);
     if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
     const id = c.req.param('id');
+    const owns = session.memberships.some((m) => m.workspaceId === id && m.role === 'owner');
+    if (owns && (await stillPaying([id])).length > 0) {
+      return c.json({ code: 'subscribed', error: 'This workspace has a paid plan. Cancel it in Settings → Billing first, so you’re not charged again.' }, 409);
+    }
     const result = await options.store.closeWorkspace(session.user.id, id, await confirmation(c));
     if (result === 'not_found') return c.json({ error: 'Workspace not found' }, 404);
     if (result === 'forbidden') return c.json({ error: 'Only an owner can delete this workspace' }, 403);
@@ -1157,6 +1198,12 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     const session = await sessions.session(token);
     if (!session) return c.json({ error: 'Not signed in' }, 401);
     if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const { deletes } = await options.store.accountDeletionPlan(session.user.id);
+    const paying = await stillPaying(deletes.map((w) => w.id));
+    if (paying.length > 0) {
+      const names = deletes.filter((w) => paying.includes(w.id)).map((w) => `“${w.name}”`).join(', ');
+      return c.json({ code: 'subscribed', error: `${names} still has a paid plan. Cancel it in Settings → Billing first, so you’re not charged again.` }, 409);
+    }
     const result = await options.store.deleteAccount(session.user.id, await confirmation(c));
     if (result === 'not_found') return c.json({ error: 'Not signed in' }, 401);
     if (result === 'wrong_email') return c.json({ code: result, error: "That isn't your account's email." }, 400);

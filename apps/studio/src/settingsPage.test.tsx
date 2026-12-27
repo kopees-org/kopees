@@ -2,7 +2,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from './AuthGate';
-import type { WorkspaceMember } from './apiConfig';
+import { PLANS } from '../../api/src/billing/plans';
+import type { BillingStatus, Plan, WorkspaceMember } from './apiConfig';
+import { PlanTable, peopleNotice, planSummary, usageRows } from './BillingSettings';
 import { AccountPlan, deleteWorkspaceWarning, untilLabel } from './DeleteDialogs';
 import { AgentUsage, MemberList, SettingsPage, deletedPersonMessage } from './SettingsPage';
 import { assignableRoles, toSettingsSection, type SettingsSection } from './settingsSections';
@@ -100,7 +102,7 @@ describe('Settings', () => {
   });
 
   it('shows the agent’s daily quota', () => {
-    const html = renderToStaticMarkup(<AgentUsage status={{ enabled: true, usedToday: 12, dailyLimit: 50 }} />);
+    const html = renderToStaticMarkup(<AgentUsage status={{ enabled: true, used: 12, period: 'day', limit: 50 }} />);
     expect(html).toContain('12 of 50');
     expect(renderToStaticMarkup(<AgentUsage status={{ enabled: false }} />)).toContain('off on this server');
   });
@@ -121,5 +123,54 @@ describe('Member list', () => {
     expect(removable(list('admin'))).toEqual(['member']);
     expect(removable(list('member'))).toEqual([]);
     expect(list('member')).not.toContain('<select');
+  });
+});
+
+describe('Billing', () => {
+  const billing = (over: Partial<BillingStatus> = {}): BillingStatus => ({
+    enabled: true,
+    testMode: false,
+    seller: null,
+    plans: PLANS as unknown as Plan[],
+    plan: 'free',
+    subscription: null,
+    canManage: true,
+    hasInvoices: false,
+    usage: { people: 0, aiReplies: 0, liveFlows: 0, campaigns: 0 },
+    publishingPaused: false,
+    ...over,
+  });
+  const pro = { plan: 'pro', interval: 'year', status: 'active', periodEnd: '2027-06-15T12:00:00Z', endsAt: null } as const;
+
+  it('exists only where plans are sold', () => {
+    expect(page('billing', session('owner'))).toContain('No paid plans on this server');
+    expect(page('billing', { ...session('owner'), paidPlans: true } as AuthContextValue)).toContain('Loading your plan');
+  });
+
+  it('says what the workspace pays, and what happens next', () => {
+    expect(planSummary(billing()).hint).toContain('No card needed');
+    expect(planSummary(billing({ plan: 'pro', subscription: pro }))).toEqual({ hint: '$190 a year, before tax. Renews on June 15, 2027.', problem: false });
+    expect(planSummary(billing({ plan: 'pro', subscription: { ...pro, endsAt: pro.periodEnd } })).hint).toContain('until June 15, 2027');
+    expect(planSummary(billing({ plan: 'pro', subscription: { ...pro, status: 'past_due' } })).problem).toBe(true);
+    expect(planSummary(billing({ plan: 'free', subscription: { ...pro, status: 'unpaid' } })).hint).toContain('Your flows stay live');
+  });
+
+  it('shows what is used of the limits, and warns before people run out', () => {
+    const used = (people: number, over: Partial<BillingStatus> = {}) => billing({ usage: { people, aiReplies: 3, liveFlows: 1, campaigns: 1 }, ...over });
+    expect(usageRows(used(1200)).map((r) => [r.used, r.limit])).toEqual([[1200, 5000], [3, 10], [1, 2], [1, 1]]);
+    // Pro has no limit on flows and campaigns.
+    expect(usageRows(used(1200, { plan: 'pro' }))).toHaveLength(2);
+    expect(usageRows(used(1200, { plan: null }))).toEqual([]);
+    expect(peopleNotice(used(3999))).toBeNull();
+    expect(peopleNotice(used(4000))).toContain('4,000 people opened your flows this month. Your plan is for 5,000.');
+    expect(peopleNotice(used(5001))).toContain('If next month goes over too, publishing pauses');
+    expect(peopleNotice(used(5001, { publishingPaused: true }))).toContain('publishing is paused. Your live flows keep working.');
+  });
+
+  it('offers the paid plans only to someone who can buy them', () => {
+    const table = (onChoose?: () => void) => renderToStaticMarkup(<PlanTable billing={billing()} interval="year" busy={false} onChoose={onChoose} />);
+    expect(table(() => {}).match(/aria-label="Choose \w+"/g)).toEqual(['aria-label="Choose Pro"', 'aria-label="Choose Team"']);
+    expect(table()).not.toContain('<button');
+    expect(table()).toContain('$490');
   });
 });

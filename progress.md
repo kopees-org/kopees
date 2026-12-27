@@ -1611,7 +1611,32 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Limits:** layers work within the header, the page or the footer, so a shape can't cover all three. `layout.effect` (shadows, glass) still shows only in Studio, in no SDK.
 - **Checked:** one screen with every shape on an iPhone simulator (native and React Native), an Android emulator and a Flutter test picture, next to Studio. In the browser: drawing, resizing, turning, layers, undo, dragging cards, both interface themes. Editor size: 229 kB of 250 kB.
 
-### Iteration 131: six template styles that aren't playful
+### Iteration 132: upload your own pictures and animations
+
+- **Studio:** the Image and Lottie tabs of the picker have an upload button (or drop a file on it) and show the workspace's files. A picture keeps its shape when it's placed. SVG becomes a picture, large photos get smaller, and the place saved in a photo is removed.
+- **API:** `POST`, `GET` and `DELETE /v1/files`, and a public address for each file that apps can keep forever. 5 MB a picture, 1 MB an animation, 100 MB and 500 files a workspace. A file in a live flow can't be deleted.
+- **Storage:** R2 on Cloudflare, in the workspace's region; a folder next to the database on Node. Deleted with the workspace.
+- **Checked:** 17 API tests (in memory and in a folder), the Worker on Cloudflare's local runtime with a bucket, and Studio in a browser with its security headers: upload, pick, delete, undo, a broken file and the wrong kind of file.
+- **Open:** Studio shows a card in place of a Lottie animation, as before.
+
+### Iteration 133: paid plans, off by default
+
+- **Plans:** Free, Pro ($19 a month) and Team ($49), for a workspace. Prices and limits are in one list. A server without a Stripe key has no plans and no limits, so self-hosting is unchanged ([ADR 0003](docs/adr/0003-billing.md)).
+- **Paying:** an owner chooses a plan in Settings → Billing and pays on Stripe's page. Changing plan, cards, invoices and canceling are on Stripe's pages too. `npm run stripe:setup` creates the prices ([PAYMENTS.md](docs/PAYMENTS.md)).
+- **Reliable:** Stripe's events only say that something changed. The plan is always read from Stripe, so events may come twice, late or not at all.
+- **Limits so far:** AI replies a month, members with pending invites, and one free workspace each. Something with a running plan can't be deleted before the plan is canceled.
+- **Pricing page:** `apps/site/pricing.html`, left out of the built site until `PRICING=1`.
+- **Left:** a run against Stripe's real test mode.
+
+### Iteration 134: the limits on what is live
+
+- **One place for all of them:** Studio, the API and AI agents save through the same repository, so `billing/limits.ts` checks there. A change is refused only when it adds a flow, campaign or audience the plan has no room for.
+- **Never in the way of a live app:** nothing is checked when an app loads a flow. After moving to a smaller plan, everything keeps running and can still be edited, stopped or published again.
+- **People a month:** each person counts once, over all flows. Studio warns from 80%. Publishing pauses only in the second month in a row over the limit.
+- **Studio:** Billing shows what is used, Overview warns about people, and Analytics marks the periods a bigger plan shows.
+- **Checked:** tests for each limit through Studio's API and through an agent tool, a downgrade with four published flows, and serving a flow while publishing is paused.
+
+### Iteration 135: six template styles that aren't playful
 
 - **Templates:** `smart_home` (3D), `music` (glass), `hiking` (depth), `reading` (classical), `skincare` (aesthetic) and `news` (modern) join the first ten: 46 screens, each in light and dark. They need nothing new in the flow format, so the SDK versions already out can run them.
 - **Pictures:** 20 files in `packages/mcp/art`, drawn by our own renderer in `scripts/template-art`, so anyone may use them in their app. Apps load them from the repository through jsDelivr, so a template's pictures show only once its files are on `main`. Don't rename or remove a file there: flows made from the templates use its address.

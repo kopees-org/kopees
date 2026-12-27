@@ -80,5 +80,5 @@ describe('SqlitePeopleLedger', () => {
     await repo.recordEvents([start('first')]);
     expect((await repo.getFunnel(DEMO_FLOW.placement))[0]?.starts).toBe(110_001);
     expect(repo.exportState().events).toEqual([]);
-  });
+  }, 30_000); // 110,000 people take over 5 seconds on a busy machine.
 });

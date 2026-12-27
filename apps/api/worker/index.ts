@@ -33,6 +33,7 @@ import {
   agentFromEnv,
   type AgentEnv,
 } from '../src/agent/index.js';
+import { SqlBillingStore, billingFromEnv, type BillingEnv } from '../src/billing/index.js';
 import {
   MAX_EVENTS_BODY_BYTES,
   createApiApp,
@@ -68,6 +69,8 @@ import {
   type OAuthClient,
 } from '../src/auth.js';
 import { SqlitePeopleLedger } from '../src/peopleLedger.js';
+import { respondWithFile, type FileStore } from '../src/files.js';
+import { R2FileStore } from './r2Files.js';
 import { isRegion, regionOf, type Region } from '../src/regions.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit } from '../src/rateLimit.js';
 import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
@@ -77,14 +80,14 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
+import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { eraseDueWorkspaces } from '../src/erase.js';
 import { LiveWorkspaceService, type LiveWorkspaceState } from '../src/workspace.js';
 
-/** AgentEnv adds the Studio AI agent's settings: ANTHROPIC_API_KEY (secret), AGENT_MODEL, AGENT_EFFORT, AGENT_DAILY_LIMIT. */
-export interface Env extends AgentEnv {
+/** AgentEnv adds the Studio AI agent's settings: ANTHROPIC_API_KEY (secret), AGENT_MODEL, AGENT_EFFORT, AGENT_DAILY_LIMIT. BillingEnv adds Stripe's. */
+export interface Env extends AgentEnv, BillingEnv {
   HUB: DurableObjectNamespace<KopeesHub>;
   FLOWS: KVNamespace;
   /**
@@ -98,6 +101,10 @@ export interface Env extends AgentEnv {
   EVENTS_US?: Queue<QueuedBatch>;
   ARCHIVE_EU?: R2Bucket;
   ARCHIVE_US?: R2Bucket;
+  /** Uploaded pictures and animations. Optional: without the bucket for a workspace's region, uploads are off there. */
+  FILES?: R2Bucket;
+  FILES_EU?: R2Bucket;
+  FILES_US?: R2Bucket;
   /** Analytics queue and raw event archive. Optional, but only together. */
   EVENTS?: Queue<QueuedBatch>;
   ARCHIVE?: R2Bucket;
@@ -147,6 +154,13 @@ function storesFor(env: Env, workspaceId: string): Stores {
   const stores = regionalStores(env, region);
   if (!stores) throw new Error(`The bindings for region "${region}" are missing`);
   return stores;
+}
+
+/** Where a workspace's uploads go. Never the shared bucket for a workspace that has a region of its own. */
+function filesFor(env: Env, workspaceId: string): FileStore | undefined {
+  const region = regionOf(workspaceId);
+  const bucket = region === 'eu' ? env.FILES_EU : region === 'us' ? env.FILES_US : env.FILES;
+  return bucket && new R2FileStore(bucket);
 }
 
 /** The regions in REGIONS that have all their bindings. */
@@ -528,15 +542,19 @@ export class KopeesHub extends DurableObject<Env> {
 
     // The first draft keeps the key it had when a workspace held a single one.
     const draftKey = (id: string) => (id === MAIN_DRAFT_ID ? 'workspace' : `draft:${id}`);
-    const main = new LiveWorkspaceService(repo, undefined, readJson<LiveWorkspaceState>(draftKey(MAIN_DRAFT_ID)));
-    const flows = new FlowLibrary(repo, main, {
+    // Off without the STRIPE_SECRET_KEY secret.
+    const billing = this.env.DB ? billingFromEnv(this.env, new SqlBillingStore(asSqlDatabase(this.env.DB))) : undefined;
+    // Everything people and agents do goes through this one. Counting events doesn't.
+    const planned: FlowRepository = billing?.limited(workspaceId, repo) ?? repo;
+    const main = new LiveWorkspaceService(planned, undefined, readJson<LiveWorkspaceState>(draftKey(MAIN_DRAFT_ID)));
+    const flows = new FlowLibrary(planned, main, {
       readIndex: () => readJson<FlowLibraryIndex>('drafts'),
       writeIndex: (index) => writeJson('drafts', index),
       readDraft: (id) => readJson<LiveWorkspaceState>(draftKey(id)),
       writeDraft: (id, state) => writeJson(draftKey(id), { ...state, past: state.past.slice(-PERSISTED_HISTORY) }),
     });
 
-    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: repo, defaultFlows: flows });
+    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: planned, defaultFlows: flows });
     this.keys = this.env.DB ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(this.env.DB)), this.env.FLOWS) : undefined;
     this.app = createApiApp({
       router: this.router,
@@ -545,8 +563,10 @@ export class KopeesHub extends DurableObject<Env> {
       // Through the KV cache, so revoking a key here also clears it at the edge.
       keys: this.keys,
       auth: authOptionsFor(this.env),
+      billing,
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
+      files: filesFor(this.env, workspaceId),
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.
       agent: agentFromEnv(
         this.env,
@@ -826,6 +846,29 @@ edge.get('/v1/flows/:placement', async (c, next) => {
   return response;
 });
 
+/** How long a Cloudflare location may keep a file: that long after it's deleted, it can still open there. */
+const FILE_EDGE_SECONDS = 86_400;
+
+// Uploaded pictures, from the cache of the nearest location or straight from the bucket.
+edge.get('/v1/files/:workspace/:file', async (c) => {
+  const { origin, pathname } = new URL(c.req.url);
+  const key = new Request(origin + pathname);
+  const cached = c.req.method === 'GET' ? await caches.default.match(key) : undefined;
+  if (cached) {
+    const response = new Response(cached.body, cached);
+    response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return response;
+  }
+  const response = await respondWithFile(c, filesFor(c.env, c.req.param('workspace')));
+  if (response.status === 200 && c.req.method === 'GET') {
+    const copy = response.clone();
+    const kept = new Response(copy.body, copy);
+    kept.headers.set('Cache-Control', `public, max-age=${FILE_EDGE_SECONDS}`);
+    c.executionCtx.waitUntil(caches.default.put(key, kept));
+  }
+  return response;
+});
+
 /** What the queue consumer does with a batch. */
 function pipelineSteps(env: Env): PipelineSteps {
   return {
@@ -991,6 +1034,7 @@ export default {
         ...(await Promise.allSettled([
           eraseDueWorkspaces(new SqlAuthStore(db), async (id) => {
             await keys.forgetWorkspace(id);
+            await filesFor(env, id)?.removeAll(id);
             await hubFor(env, id).erase(id);
           }).then(({ erased, failed }) => {
             if (erased > 0) console.log('Erased deleted workspaces', { erased });
