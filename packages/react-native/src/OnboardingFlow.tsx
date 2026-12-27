@@ -23,6 +23,7 @@ import {
   advanceSession,
   backgroundFillCss,
   createFlowSession,
+  elementLayer,
   getBackgroundFillFallbackHex,
   getFlowProgress,
   getScreenById,
@@ -58,7 +59,7 @@ import { Illustration } from './Illustration.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
 import type { ScreenInsets } from './androidInsets.js';
-import { canDrawGradients, gradientStyle } from './Shape.js';
+import { ShapeView, canDrawGradients, gradientStyle } from './Shape.js';
 import { DecorLayer, Sticker } from './Stickers.js';
 import { answerEventProperties, type AnswerInput } from './answerEvents.js';
 import { askPermission, attempt } from './hostCallbacks.js';
@@ -648,6 +649,7 @@ export function OnboardingFlow({
           <Animated.View
             style={{
               flex: 1,
+              zIndex: 0,
               justifyContent,
               opacity: fadeAnim,
               transform: [{ translateX }, { translateY }, { scale: scaleAnim }],
@@ -1012,9 +1014,10 @@ function BlockRenderer({
 
   const vAlign = inSlot === 'body' ? layout?.verticalAlign ?? 'flow' : 'flow';
   const isPinned = vAlign !== 'flow';
-  const hasOffset = Boolean(layout && (layout.offsetX !== 0 || layout.offsetY !== 0));
+  const layer = elementLayer(block);
 
   const wrapperStyle = {
+    ...(layer !== 0 ? { zIndex: layer } : {}),
     opacity: layout ? layout.opacity / 100 : 1,
     paddingHorizontal: layout?.paddingX ?? 0,
     paddingVertical: layout?.paddingY ?? 0,
@@ -1023,7 +1026,6 @@ function BlockRenderer({
           position: 'absolute' as const,
           left: 0,
           right: 0,
-          zIndex: 10,
           ...(vAlign === 'top'
             ? { top: 0 }
             : vAlign === 'bottom'
@@ -1033,11 +1035,9 @@ function BlockRenderer({
       : inSlot === 'header'
         ? {
             alignSelf: 'center' as const,
-            ...(hasOffset ? { zIndex: 2 } : {}),
           }
         : {
             alignSelf,
-            ...(hasOffset ? { zIndex: 2 } : {}),
             width:
               layout?.widthMode === 'fixed' && layout.widthPx
                 ? layout.widthPx
@@ -1365,6 +1365,7 @@ function BlockRenderer({
       }
 
       case 'spacer':
+        if (block.shape) return <ShapeView shape={block.shape} align={alignSelf} theme={theme} />;
         return (
           <View style={{ height: block.heightPx, justifyContent: 'center' }}>
             {block.showDivider && (
@@ -1883,7 +1884,7 @@ function BlockRenderer({
   })();
 
   return (
-    <View style={wrapperStyle}>
+    <View style={wrapperStyle} pointerEvents={block.type === 'spacer' ? 'none' : 'auto'}>
       <AnimatedElementWrapper animation={layout?.animation} triggerKey={block.id}>
         {content}
       </AnimatedElementWrapper>
@@ -2116,12 +2117,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 10,
   },
+  // A zIndex on each part keeps layers below 0 inside it, in front of the screen's background.
   topZone: {
+    zIndex: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   topCenterZone: {
+    zIndex: 0,
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2185,7 +2189,7 @@ const styles = StyleSheet.create({
   testimonialCard: { padding: 16, borderWidth: 1, gap: 8 },
   quoteText: { fontSize: 15, lineHeight: 22 },
   authorText: { fontSize: 13, fontWeight: '500' },
-  footer: { paddingHorizontal: 22, paddingBottom: 18, paddingTop: 10 },
+  footer: { zIndex: 0, paddingHorizontal: 22, paddingBottom: 18, paddingTop: 10 },
   ctaButton: { height: 52, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontSize: 16, fontWeight: '700' },
 });

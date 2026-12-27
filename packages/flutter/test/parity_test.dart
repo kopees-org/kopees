@@ -8,6 +8,7 @@ import 'package:kopees/src/flow_engine.dart';
 import 'package:kopees/src/flow_images.dart';
 import 'package:kopees/src/json.dart';
 import 'package:kopees/src/number_picker.dart';
+import 'package:kopees/src/shapes.dart';
 
 import 'fixtures.dart';
 
@@ -146,6 +147,22 @@ void main() {
       if (shapes.isEmpty) continue;
       expect(near(shapes.first, DrawnShape.of(each['first'])!), isTrue);
       expect(near(shapes.last, DrawnShape.of(each['last'])!), isTrue);
+    }
+    for (final each in cases.list('shapes')) {
+      final pieces = Shapes.pieces(each['shape']);
+      final expected = [for (final piece in each.list('result')) DrawnShape.of(piece)!];
+      expect(pieces.length, expected.length);
+      for (final (i, piece) in pieces.indexed) {
+        expect(near(piece, expected[i]), isTrue, reason: '${each['shape']}');
+      }
+      final shape = {
+        ...each['shape'].fields,
+        'gradient': {'kind': 'solid', 'color': '#FFFFFF'},
+      };
+      expect(Shapes.hasGradient(shape), each['gradient']);
+    }
+    for (final each in cases.list('layers')) {
+      expect(Shapes.layerOf(each['block']), each.number('result'));
     }
     for (final each in cases.list('paths')) {
       final item = each['item'];

@@ -6,3 +6,4 @@ export * from './visuals.js';
 export * from './stickers.js';
 export * from './decor.js';
 export * from './picker.js';
+export * from './shapes.js';

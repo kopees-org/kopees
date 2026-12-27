@@ -336,22 +336,18 @@ private struct ScreenView: View {
     // MARK: Content
 
     private var content: some View {
-        let gap = screen.num("contentGap") ?? 12
-        let align = screen.text("contentAlign") ?? "center"
-        let place = { (block: KopeesValue) in block["layout"]?.text("verticalAlign") ?? "flow" }
-        let body = blocks("body")
-        let pinned = { (at: String) in body.filter { place($0) == at } }
+        let align = screen.text("contentAlign")
 
         return GeometryReader { room in
             ScrollView {
-                VStack(spacing: gap) {
-                    ForEach(body.filter { place($0) == "flow" }, id: \.blockId) { BlockView(block: $0, slot: .body, context: base) }
+                // One layout for all, so an element's layer counts for pinned ones too.
+                ContentLayout(room: max(0, room.size.height - 40), align: align, gap: screen.num("contentGap") ?? 12) {
+                    ForEach(blocks("body"), id: \.blockId) { block in
+                        BlockView(block: block, slot: .body, context: base)
+                            .layoutValue(key: ContentPlace.self, value: block["layout"]?.text("verticalAlign") ?? "flow")
+                    }
                 }
-                .frame(maxWidth: .infinity, minHeight: max(0, room.size.height - 40), alignment: align == "top" ? .top : align == "bottom" ? .bottom : .center)
-                // Pinned elements lie on top, and don't push the others away.
-                .overlay(alignment: .top) { stack(pinned("top")) }
-                .overlay(alignment: .bottom) { stack(pinned("bottom")) }
-                .overlay { GeometryReader { all in stack(pinned("center")).offset(y: all.size.height * 0.45) } }
+                .frame(maxWidth: .infinity)
                 .screenEntrance(screen["animation"])
                 .padding(.horizontal, FlowContext.side)
                 .padding(.vertical, 20)
@@ -363,13 +359,6 @@ private struct ScreenView: View {
         // Before the id, so it runs again for every screen.
         .onAppear(perform: appeared)
         .id(visit)
-    }
-
-    private func stack(_ blocks: [KopeesValue]) -> some View {
-        ZStack(alignment: .top) {
-            ForEach(blocks, id: \.blockId) { BlockView(block: $0, slot: .body, context: base) }
-        }
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: Main button
@@ -411,5 +400,50 @@ private extension View {
 
 private extension KopeesValue {
     var blockId: String { text("id") ?? "" }
+}
+/// Where an element of a screen's content is: `flow`, or pinned to the `top`, `center` or `bottom`.
+private struct ContentPlace: LayoutValueKey {
+    static let defaultValue = "flow"
+}
+
+/// The elements between the top bar and the button. At least `room` high, and as high as they need.
+private struct ContentLayout: Layout {
+    let room: Double
+    let align: String?
+    let gap: Double
+
+    private func sizes(_ proposal: ProposedViewSize, _ views: Subviews) -> [CGSize] {
+        views.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+    }
+
+    private func needed(_ views: Subviews, _ sizes: [CGSize]) -> Double {
+        let flow = zip(views, sizes).filter { $0.0[ContentPlace.self] == "flow" }
+        return flow.isEmpty ? 0 : flow.reduce(-gap) { $0 + $1.1.height + gap }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = sizes(proposal, subviews)
+        return CGSize(width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: max(room, needed(subviews, sizes)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = ProposedViewSize(width: bounds.width, height: nil)
+        let sizes = sizes(width, subviews)
+        let free = bounds.height - needed(subviews, sizes)
+        var y = align == "top" ? 0 : align == "bottom" ? free : free / 2
+        for (view, size) in zip(subviews, sizes) {
+            let top: Double
+            // Pinned elements lie on top, and don't push the others away.
+            switch view[ContentPlace.self] {
+            case "top": top = 0
+            case "center": top = bounds.height * 0.45
+            case "bottom": top = bounds.height - size.height
+            default:
+                top = y
+                y += size.height + gap
+            }
+            view.place(at: CGPoint(x: bounds.midX, y: bounds.minY + top), anchor: .top, proposal: width)
+        }
+    }
 }
 #endif

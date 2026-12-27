@@ -143,6 +143,7 @@ export type ElementAnimation = z.infer<typeof ElementAnimationSchema>;
 
 export const ELEMENT_OFFSET_X_LIMIT = 480;
 export const ELEMENT_OFFSET_Y_LIMIT = 800;
+export const ELEMENT_LAYER_LIMIT = 1000;
 
 export const ElementLayoutSchema = z.object({
   horizontalAlign: z.enum(['left', 'center', 'right']).default('center'),
@@ -155,6 +156,8 @@ export const ElementLayoutSchema = z.object({
   paddingX: z.number().min(0).max(48).default(0),
   paddingY: z.number().min(0).max(48).default(0),
   opacity: z.number().min(0).max(100).default(100),
+  /** Which element lies in front, in the same part of the screen. Higher is nearer. See `elementLayer`. */
+  layer: z.number().int().min(-ELEMENT_LAYER_LIMIT).max(ELEMENT_LAYER_LIMIT).optional(),
   cornerRadius: z.number().min(0).max(40).optional(),
   effect: EffectKindSchema.default('none'),
   backgroundColor: HexColorSchema.optional(),
@@ -177,6 +180,7 @@ export const ElementLayoutOverrideSchema = z.object({
   paddingX: z.number().min(0).max(48).optional(),
   paddingY: z.number().min(0).max(48).optional(),
   opacity: z.number().min(0).max(100).optional(),
+  layer: z.number().int().min(-ELEMENT_LAYER_LIMIT).max(ELEMENT_LAYER_LIMIT).nullable().optional(),
   cornerRadius: z.number().min(0).max(40).nullable().optional(),
   effect: EffectKindSchema.optional(),
   backgroundColor: HexColorSchema.nullable().optional(),
@@ -578,6 +582,30 @@ export const ButtonBlockSchema = z.object({
   }),
 });
 
+export const SHAPE_KINDS = ['rectangle', 'ellipse', 'triangle', 'diamond', 'hexagon', 'star', 'line', 'arrow'] as const;
+export type ShapeKind = (typeof SHAPE_KINDS)[number];
+
+/** A simple shape, drawn inside a box of `width` by `height`. */
+export const ShapeSchema = z.object({
+  /** One of `SHAPE_KINDS`. A plain string, so an SDK that doesn't know a newer one skips it instead of refusing the flow. */
+  kind: z.string().min(1).max(40),
+  width: z.number().min(4).max(800).default(120),
+  height: z.number().min(4).max(900).default(120),
+  rotate: z.number().min(-180).max(180).default(0),
+  /** Round corners of a rectangle. */
+  radius: z.number().min(0).max(450).default(0),
+  /** The inside, or the line itself. The theme's accent when not set. */
+  color: HexColorSchema.optional(),
+  /** Instead of `color`, on rectangles and ellipses. */
+  gradient: BackgroundFillSchema.optional(),
+  /** `false` leaves the inside empty, for an outline only. */
+  filled: z.boolean().default(true),
+  strokeColor: HexColorSchema.optional(),
+  /** The outline, or how thick a line is. */
+  strokeWidth: z.number().min(0).max(40).default(0),
+});
+export type Shape = z.infer<typeof ShapeSchema>;
+
 export const SpacerBlockSchema = z.object({
   id: z.string().min(1),
   type: z.literal('spacer'),
@@ -585,11 +613,17 @@ export const SpacerBlockSchema = z.object({
   heightPx: z.number().min(4).max(120).default(16),
   showDivider: z.boolean().default(false),
   dividerColor: HexColorSchema.optional(),
+  /**
+   * Draws a shape instead of the empty space. It's here and not a block of its own because SDKs
+   * refuse a flow with a block they don't know: older ones leave `heightPx` of space instead.
+   */
+  shape: ShapeSchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     heightPx: z.number().min(4).max(120).optional(),
     showDivider: z.boolean().optional(),
     dividerColor: HexColorSchema.nullable().optional(),
+    shape: ShapeSchema.nullable().optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
