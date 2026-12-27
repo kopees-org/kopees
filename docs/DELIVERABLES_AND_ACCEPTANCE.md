@@ -276,8 +276,8 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 ## Deliverable 21: Media and AI generation (launch plan, Phase 10)
 
 - [ ] 10.1 Uploads per workspace, in its region, deleted with it.
-- [ ] 10.2 Provider comparison and the maintainer's choice.
-- [ ] 10.3 Generate pictures and motion in Studio, with the cost shown and limits per plan.
+- [ ] 10.2 Connecting a person's own Higgsfield account checked against its docs and developer terms.
+- [ ] 10.3 Generate pictures and motion in Studio with the connected account; access stored encrypted and deleted on disconnect; results kept in the workspace's files.
 - [ ] 10.4 Video and Lottie in flows without slowing the first screen.
 
 ## Deliverable 22: Company, legal pages and go-live (launch plan, Phase 11)

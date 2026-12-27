@@ -42,7 +42,7 @@ What depends on what:
 
 - **Schema changes go one at a time.** Phases 7, 8 and 10 can all add to the flow format. Each change reaches core, React Native, iOS, Android, Flutter, Studio and MCP in one pull request (`sdui-block-change`), so two at once would collide. Phase 7 goes first.
 - **Add elements before launch, not after.** An SDK that meets an element it doesn't know refuses the whole flow and shows the saved or bundled one. Today only 0.1.0 of the native SDKs is out and no one depends on it, so this is the cheapest moment. After the last change, all SDKs get a new release, and `CURRENT_SCHEMA_VERSION` is decided then.
-- **AI generation needs plans first.** Every picture or clip costs money, so it needs limits per plan (Phase 9) and a place to keep files (step 10.1).
+- **AI generation needs uploads first.** People use their own Higgsfield credits, so it doesn't wait for paid plans, but the results need a place to stay (step 10.1).
 - **Legal pages need the company's details,** and paid plans need the legal pages. So Phase 11's first step can start now.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
@@ -127,6 +127,7 @@ Working notes for a new session:
 | 2026-12-24 | Native iOS and Android SDKs come **before launch**, iOS first. They live in this repository, so a format change reaches every SDK in one pull request; a copy is published where each package manager needs it ([ADR 0002](adr/0002-native-sdks.md)). |
 | 2026-12-27 | **Payments, a stronger editor, new template styles and AI media join the launch plan** (Phases 7 to 10). This replaces "not in launch scope: billing" and "media after launch". |
 | 2026-12-27 | Payments run on **Stripe**, on the maintainer's Canadian account. Subscriptions should cost little, and the free plan should be good enough that people stay, without giving away what costs us money for each use. |
+| 2026-12-27 | **AI media uses people's own Higgsfield account,** connected to their workspace, with their own credits. Kopees doesn't buy or resell credits. It still depends on Higgsfield's terms and API (step 10.2). |
 | 2026-12-27 | kopees.com stays the home page, and people who aren't signed in see the same page at app.kopees.com. Signed-in people go straight to Studio. |
 
 ---
@@ -396,7 +397,7 @@ The hosted version gets paid plans. Self-hosting stays free, complete and withou
 
 | Step | What | Done when |
 |---|---|---|
-| 9.1 | **Research and proposal:** what each thing costs us (AI replies, events and their storage, flow requests, media), what comparable products charge and give for free, and two or three plans with prices and limits | The maintainer has chosen the plans, prices and currency. **Nothing is built on prices before that.** |
+| 9.1 | **Research and proposal:** what each thing costs us (AI replies, events and their storage, flow requests, uploaded files), what comparable products charge and give for free, and two or three plans with prices and limits | The maintainer has chosen the plans, prices and currency. **Nothing is built on prices before that.** |
 | 9.2 | **Where billing code lives.** `GOVERNANCE.md` says it may live outside this repository. | Decided and written down as an ADR. A fresh clone still runs with no Stripe account. |
 | 9.3 | **Plans and limits in the API:** each workspace has a plan, usage is counted, and limits are enforced on the server | Tests for every limit. Reaching one never breaks onboarding in a live app. |
 | 9.4 | **Stripe, in test mode:** checkout, the customer portal (change card, cancel, invoices), webhooks that check their signature and can arrive twice or out of order | A test subscription can be bought, changed, cancelled, and fail to renew, and the plan follows each time. |
@@ -407,7 +408,7 @@ The hosted version gets paid plans. Self-hosting stays free, complete and withou
 What the free plan has to get right:
 
 - **Generous where it costs us little** and makes people stay: designing, templates, several flows, every SDK, publishing, and working together.
-- **Limited where each use costs money:** AI replies (today up to 50 per workspace a day on our key, and one person can own 20 workspaces, so this needs a limit per person too), AI media, stored events and stored files.
+- **Limited where each use costs us money:** AI replies (today up to 50 per workspace a day on our key, and one person can own 20 workspaces, so this needs a limit per person too), stored events and stored files. AI media runs on people's own accounts.
 - **A live app is never held hostage.** Over a limit, flows keep loading. We tell the owner and stop the extras, not the onboarding.
 
 Who does what: Claude never types in keys or card details. The maintainer creates products and keys in Stripe, saves the keys as Wrangler secrets, and approves the change to live mode.
@@ -417,17 +418,17 @@ Who does what: Claude never types in keys or card details. The maintainer create
 | Step | What | Done when |
 |---|---|---|
 | 10.1 | **Uploads:** pictures, vector art and animations, kept per workspace (Cloudflare R2, or a folder when self-hosting) and served with long caching | Works in Studio and all SDKs, in the workspace's region, with size limits. Deleting a workspace deletes its files. Vector files can't run scripts. |
-| 10.2 | **Provider research** for AI pictures and motion graphics, such as Higgsfield: quality, price for each picture or clip, API, commercial rights, where data goes | A short comparison, and the maintainer's choice. No account or paid use before that. |
-| 10.3 | **Generate in Studio:** pictures first, then short motion clips. With our key and credits per plan, or the workspace's own key. | The cost is shown before generating, limits hold, and results land in the workspace's files. |
+| 10.2 | **Check that people can connect their own Higgsfield account:** how connecting works (sign-in or a key), whether its developer terms allow a product like ours to do it, commercial rights to the results, limits, and where data goes | Written down with links to the sources. If it isn't allowed or possible, the maintainer chooses another way. |
+| 10.3 | **Generate in Studio with the connected account:** connect and disconnect in workspace settings, then pictures and short motion clips from the media picker | It uses the person's own credits and says so before generating. Their access is stored encrypted, is never shown again or sent to a phone, and is deleted on disconnect. Results are copied into the workspace's files, so flows keep working after disconnecting. |
 | 10.4 | **Motion in flows:** video and Lottie that load without slowing the first screen, with a still picture as a fallback | Checked on a slow network and with reduced motion on. |
 | 10.5 | **The Studio agent can make artwork** with a consistent character, using 10.3 | After launch. |
 
-**Recommendation:** launch with 10.1, and add 10.3 soon after. People need their own pictures from the first day. AI generation is the part with open costs, rights and providers, and it can arrive without an SDK update if 10.4 is in the launch release.
+**Recommendation:** launch with 10.1, and add 10.3 soon after. People need their own pictures from the first day. Generation depends on another company's terms and API, and it can arrive without an SDK update if 10.4 is in the launch release.
 
 ## Phase 11: Company, legal pages and go-live
 
 1. **Settle who runs Kopees.** The drafts name "Kopees Inc." with a US address. The maintainer now says it's an individual proprietorship with a Canadian GST/HST Stripe account, and asked about names for a US LLC. Needed: the legal name (for a proprietorship usually the person's own, with any registered business name), the address, and the province or state whose law applies. The name on the legal pages, in Stripe and on invoices has to be the same.
-2. **Update the legal drafts** with those facts, and with payments: prices, renewal, cancelling, refunds and taxes, and Stripe and any AI media provider as companies that handle data. A lawyer checks them. The build adds them to the site once every marked fact is filled in.
+2. **Update the legal drafts** with those facts, and with payments: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data, and what connecting a Higgsfield account shares. A lawyer checks them. The build adds them to the site once every marked fact is filled in.
 3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
 4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
 5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.
