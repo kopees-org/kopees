@@ -39,10 +39,14 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [ ] Analytics storage for large event volumes
 - [ ] Richer campaigns: audiences by app version, country and custom attributes; more goals
 - [x] Native SDKs: Swift (iOS, [published](https://github.com/kopees-org/kopees-ios)), Kotlin (Android, [published](https://central.sonatype.com/artifact/com.kopees/kopees-android)), Flutter ([published](https://pub.dev/packages/kopees))
+- [ ] Layer order, simple shapes and easier adding in the editor
+- [ ] Templates in new styles: 3D, depth, classic, aesthetic and modern
+- [ ] Upload pictures and animations, then make them with AI
+- [ ] Paid plans for the hosted version. Self-hosting stays free and complete
 - [ ] Web SDK
 - [ ] Localization of flow copy
 - [ ] Plugin points for custom blocks published as npm packages
 
 ## Not planned
 
-- Paywalls, pricing, trials or billing. Kopees is onboarding only: a flow ends with `onComplete(answers)` and your app decides what comes next. The legacy `paywall_handoff` (trial timeline) block still renders in older flows, but Studio and MCP no longer offer it.
+- Paywalls, pricing, trials or billing **in flows**. Kopees is onboarding only: a flow ends with `onComplete(answers)` and your app decides what comes next. The legacy `paywall_handoff` (trial timeline) block still renders in older flows, but Studio and MCP no longer offer it.

@@ -16,6 +16,8 @@ export default defineConfig({
     },
   },
   build: {
+    // Not `assets`: app.kopees.com serves this page next to Studio, which has its own.
+    assetsDir: 'site',
     // `play` is the playable phone that the landing page opens in a frame.
     rollupOptions: { input: ['index', 'play', ...(legal ? LEGAL_PAGES : [])].map((page) => path.resolve(here, `${page}.html`)) },
   },
