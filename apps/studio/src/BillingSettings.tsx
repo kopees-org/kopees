@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { fetchBilling, openBillingPortal, refreshBilling, startCheckout, type BillingInterval, type BillingStatus, type Plan } from './apiConfig';
 import { Row } from './SettingsRow';
 
-/** Kept while someone is on Stripe's pages: the plan they had. Then Studio knows to ask Stripe again. */
-const LEFT_WITH = 'kopees.billing.leftWith';
+/** Set while someone is on Stripe's pages, so Studio knows to ask Stripe for the plan when they come back. */
+const AT_STRIPE = 'kopees.billing.atStripe';
 
 const count = (n: number | null, unlimited = 'Unlimited') => (n === null ? unlimited : n.toLocaleString('en-US'));
 const history = (days: number | null) => (days === null ? 'All' : days === 365 ? '1 year' : `${days} days`);
@@ -82,11 +82,11 @@ export function PlanTable({
   );
 }
 
-function leftWith(): string | null {
+function wentToStripe(): boolean {
   try {
-    return sessionStorage.getItem(LEFT_WITH);
+    return sessionStorage.getItem(AT_STRIPE) !== null;
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -95,19 +95,19 @@ export function BillingSettings() {
   const [problem, setProblem] = useState<string | null>(null);
   const [interval, setChosenInterval] = useState<BillingInterval>('month');
   const [busy, setBusy] = useState(false);
-  const [changed, setChanged] = useState(false);
+  const [isBack, setIsBack] = useState(false);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const before = leftWith();
-      const fresh = before === null ? null : await refreshBilling();
+      const fresh = wentToStripe() ? await refreshBilling() : null;
       const result = fresh?.ok ? fresh : await fetchBilling();
       if (!active) return;
       if (!result.ok) return setProblem(result.error);
       setBilling(result);
-      setChanged(before !== null && result.plan !== null && result.plan !== before);
-      if (fresh?.ok) sessionStorage.removeItem(LEFT_WITH);
+      if (!fresh?.ok) return;
+      setIsBack(true);
+      sessionStorage.removeItem(AT_STRIPE);
     };
     void load();
     // "Back" from Stripe can show this page as it was left, with its buttons off.
@@ -133,7 +133,7 @@ export function BillingSettings() {
       return;
     }
     try {
-      sessionStorage.setItem(LEFT_WITH, billing?.plan ?? '');
+      sessionStorage.setItem(AT_STRIPE, '1');
     } catch {
       // Stripe's event still updates the plan.
     }
@@ -157,7 +157,7 @@ export function BillingSettings() {
     <>
       {testMode && <p className="billing-note">Test mode. Only Stripe’s test cards work, and no money moves.</p>}
       <p role="status" className="settings-status">
-        {changed && `This workspace is on ${name} now.`}
+        {isBack && `This workspace is on ${name}.`}
       </p>
       <Row label={name} hint={<span className={summary.problem ? 'billing-problem' : undefined}>{summary.hint}</span>}>
         {canManage && (subscription || hasInvoices) && (
