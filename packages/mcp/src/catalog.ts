@@ -749,4 +749,8 @@ export function validateSafeMedia(media: VisualMedia | undefined): void {
   if (media.kind === 'image_url' || media.kind === 'lottie_url') {
     assertSafeMediaUrl(media.url);
   }
+  if (media.kind === 'image_url' && media.video) assertSafeMediaUrl(media.video.url);
+  if ((media.kind === 'lottie_url' || media.kind === 'lottie_asset') && media.stillUrl) {
+    assertSafeMediaUrl(media.stillUrl);
+  }
 }

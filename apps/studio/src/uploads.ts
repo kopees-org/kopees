@@ -15,11 +15,13 @@ export interface WorkspaceFile {
 
 export const ACCEPTED_PICTURES = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml';
 export const ACCEPTED_LOTTIE = 'application/json,.json';
+export const ACCEPTED_VIDEOS = 'video/mp4,.mp4';
 
 /** Sharp on the largest phones, without making anyone download more. */
 const MAX_SIDE = 2048;
 
-export const isLottieFile = (file: { file: string }): boolean => file.file.endsWith('.json');
+export type FileKind = 'picture' | 'video' | 'lottie';
+export const kindOf = (name: string): FileKind => (/\.json$/i.test(name) ? 'lottie' : /\.(mp4|m4v|mov)$/i.test(name) ? 'video' : 'picture');
 
 /** The address apps load the file from. Flows need the whole address. */
 export const fileUrl = (path: string): string => `${PUBLIC_API_URL}${path}`;
@@ -72,6 +74,38 @@ async function preparePicture(file: File): Promise<Blob> {
   }
 }
 
+/** The first frame of a video as a picture, so the video can take over without a jump. Fails when the browser can't play it. */
+export async function firstFrame(src: string, name: string): Promise<File> {
+  const video = document.createElement('video');
+  video.crossOrigin = 'anonymous';
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  try {
+    await new Promise<void>((done, failed) => {
+      const late = setTimeout(failed, 15_000);
+      video.onloadeddata = () => {
+        clearTimeout(late);
+        done();
+      };
+      video.onerror = failed;
+      video.src = src;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d')!.drawImage(video, 0, 0);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.92));
+    if (!blob) throw new Error();
+    return new File([blob], `${name.replace(/\.[a-z0-9]+$/i, '')} still.jpg`, { type: 'image/jpeg' });
+  } catch {
+    throw new Error(`Studio can’t play “${name}”. Save it as MP4 with H.264.`);
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
 async function answerOf(res: Response): Promise<unknown> {
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? `The request failed (${res.status}).`);
@@ -83,8 +117,7 @@ const unreachable = (): never => {
 };
 
 export async function uploadFile(file: File): Promise<WorkspaceFile> {
-  const lottie = file.type === 'application/json' || file.name.endsWith('.json');
-  const body = lottie ? file : await preparePicture(file);
+  const body = file.type === 'application/json' || kindOf(file.name) !== 'picture' ? file : await preparePicture(file);
   const res = await apiFetch(`/v1/files?name=${encodeURIComponent(file.name)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },

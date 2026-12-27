@@ -65,7 +65,10 @@ import { DecorLayer, Sticker } from './Stickers.js';
 import { answerEventProperties, type AnswerInput } from './answerEvents.js';
 import { askPermission, attempt } from './hostCallbacks.js';
 import { BACKGROUND_IMAGE_WIDTH, buildImageUri, upcomingImages } from './images.js';
+import { Animation, VideoContext, VideoLayer, type VideoRenderProps } from './MotionMedia.js';
 import { EASING_CURVES, ReduceMotionContext, screenStart } from './motion.js';
+
+export type { VideoRenderProps } from './MotionMedia.js';
 
 export type PermissionResult = 'granted' | 'denied';
 
@@ -111,6 +114,8 @@ export interface OnboardingFlowProps {
   nextImageBaseUrl?: string;
   assetResolver?: Record<string, ImageSourcePropType | unknown>;
   renderLottie?: (props: LottieRenderProps) => React.ReactNode;
+  /** Draws a video with the player your app uses, without sound. Without it, people see the video's still picture. */
+  renderVideo?: (props: VideoRenderProps) => React.ReactNode;
   userAttributes?: Record<string, string | number | boolean>;
   customScreens?: Record<string, React.ComponentType<CustomScreenProps>>;
   onRequestPermission?: (type: 'push' | 'att' | 'location') => Promise<PermissionResult>;
@@ -174,6 +179,7 @@ export function OnboardingFlow({
   nextImageBaseUrl,
   assetResolver = NO_ASSETS,
   renderLottie,
+  renderVideo,
   userAttributes = NO_ATTRIBUTES,
   customScreens = NO_SCREENS,
   onRequestPermission,
@@ -513,23 +519,17 @@ export function OnboardingFlow({
 
   return (
     <ReduceMotionContext.Provider value={reduceMotion}>
+    <VideoContext.Provider value={renderVideo}>
     <SafeArea insets={androidInsets} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
       {/* Optional Full-Screen Background Media Layer */}
       {resolvedScreen.backgroundMedia && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {resolvedScreen.backgroundMedia.media.kind === 'image_url' && (
-            <Image
-              source={{
-                uri: buildImageUri(
-                  resolvedScreen.backgroundMedia.media.url,
-                  resolvedScreen.backgroundMedia.media.cacheWithNextImage,
-                  nextImageBaseUrl,
-                  BACKGROUND_IMAGE_WIDTH,
-                ),
-              }}
-              blurRadius={resolvedScreen.backgroundMedia.blurPx}
-              resizeMode="cover"
-              style={StyleSheet.absoluteFill}
+            <BackgroundPicture
+              key={resolvedScreen.id}
+              media={resolvedScreen.backgroundMedia.media}
+              blurPx={resolvedScreen.backgroundMedia.blurPx}
+              nextImageBaseUrl={nextImageBaseUrl}
             />
           )}
           {resolvedScreen.backgroundMedia.media.kind === 'device_asset' &&
@@ -716,6 +716,7 @@ export function OnboardingFlow({
       </KeyboardAvoidingView>
       {decor?.playful ? <DecorLayer key={`decor-${resolvedScreen.id}`} part="stickers" decor={decor} theme={theme} onTouch={decorTouched} /> : null}
     </SafeArea>
+    </VideoContext.Provider>
     </ReduceMotionContext.Provider>
   );
 }
@@ -748,6 +749,45 @@ const ICON3D_FALLBACK_EMOJI: Record<string, string> = {
   lock: '🔒',
 };
 
+type PictureMedia = Extract<VisualMedia, { kind: 'image_url' }>;
+
+/** A picture that fills the screen. A blurred one keeps still: a video can't be blurred here. */
+function BackgroundPicture({ media, blurPx, nextImageBaseUrl }: { media: PictureMedia; blurPx: number; nextImageBaseUrl?: string }) {
+  const [settled, setSettled] = useState(false);
+  return (
+    <>
+      <Image
+        source={{ uri: buildImageUri(media.url, media.cacheWithNextImage, nextImageBaseUrl, BACKGROUND_IMAGE_WIDTH) }}
+        blurRadius={blurPx}
+        resizeMode="cover"
+        style={StyleSheet.absoluteFill}
+        onLoadEnd={() => setSettled(true)}
+      />
+      <VideoLayer video={blurPx > 0 ? undefined : media.video} settled={settled} fit="cover" />
+    </>
+  );
+}
+
+function Picture({ media, theme, nextImageBaseUrl }: { media: PictureMedia; theme: Theme; nextImageBaseUrl?: string }) {
+  const [settled, setSettled] = useState(false);
+  const image = (
+    <Image
+      source={{ uri: buildImageUri(media.url, media.cacheWithNextImage, nextImageBaseUrl, media.width * 2) }}
+      accessibilityLabel={media.alt}
+      resizeMode={media.fit}
+      style={{ width: media.width, height: media.height, borderRadius: theme.radius }}
+      onLoadEnd={media.video && (() => setSettled(true))}
+    />
+  );
+  if (!media.video) return image;
+  return (
+    <View style={{ width: media.width, height: media.height }}>
+      {image}
+      <VideoLayer video={media.video} settled={settled} fit={media.fit} radius={theme.radius} />
+    </View>
+  );
+}
+
 function NativeMediaView({
   media,
   theme,
@@ -761,6 +801,7 @@ function NativeMediaView({
   assetResolver: Record<string, ImageSourcePropType | unknown>;
   renderLottie?: (props: LottieRenderProps) => React.ReactNode;
 }) {
+  const reduceMotion = useContext(ReduceMotionContext);
   if (!media) return null;
 
   switch (media.kind) {
@@ -792,25 +833,7 @@ function NativeMediaView({
       return <Illustration name={media.name} height={media.height} theme={theme} />;
 
     case 'image_url':
-      return (
-        <Image
-          source={{
-            uri: buildImageUri(
-              media.url,
-              media.cacheWithNextImage,
-              nextImageBaseUrl,
-              media.width * 2,
-            ),
-          }}
-          accessibilityLabel={media.alt}
-          resizeMode={media.fit}
-          style={{
-            width: media.width,
-            height: media.height,
-            borderRadius: theme.radius,
-          }}
-        />
-      );
+      return <Picture media={media} theme={theme} nextImageBaseUrl={nextImageBaseUrl} />;
 
     case 'device_asset': {
       const localSource = assetResolver[media.assetKey] as ImageSourcePropType | undefined;
@@ -830,29 +853,13 @@ function NativeMediaView({
     }
 
     case 'lottie_url':
-      return renderLottie ? (
-        <>
-          {renderLottie({
-            source: { uri: media.url },
-            loop: media.loop,
-            speed: media.speed,
-            height: media.height,
-          })}
-        </>
-      ) : null;
-
     case 'lottie_asset': {
-      const localLottie = assetResolver[media.assetKey];
-      return renderLottie && localLottie ? (
-        <>
-          {renderLottie({
-            source: localLottie,
-            loop: media.loop,
-            speed: media.speed,
-            height: media.height,
-          })}
-        </>
-      ) : null;
+      const source = media.kind === 'lottie_url' ? { uri: media.url } : assetResolver[media.assetKey];
+      return (
+        <Animation url={media.kind === 'lottie_url' ? media.url : null} stillUrl={media.stillUrl} height={media.height}>
+          {renderLottie && source ? renderLottie({ source, loop: media.loop && !reduceMotion, speed: media.speed, height: media.height }) : null}
+        </Animation>
+      );
     }
   }
 }

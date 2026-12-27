@@ -2,11 +2,12 @@ import React from 'react';
 import { Platform } from 'react-native';
 import LottieView from 'lottie-react-native';
 import * as Haptics from 'expo-haptics';
-import type { LottieRenderProps, PermissionResult } from '@kopees/react-native';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import type { LottieRenderProps, PermissionResult, VideoRenderProps } from '@kopees/react-native';
 
 export type Logger = (kind: 'info' | 'ok' | 'warn' | 'error', message: string) => void;
 
-/** The SDK has no native deps: the host app injects Lottie, haptics and permissions. */
+/** The SDK has no native deps: the host app injects Lottie, video, haptics and permissions. */
 export function renderLottie({ source, loop, speed, height }: LottieRenderProps) {
   return (
     <LottieView
@@ -18,6 +19,29 @@ export function renderLottie({ source, loop, speed, height }: LottieRenderProps)
     />
   );
 }
+
+function Video({ source, loop, fit, onReady }: VideoRenderProps) {
+  // Without the cache, each loop loads the file again.
+  const player = useVideoPlayer({ ...source, useCaching: true }, (p) => {
+    p.loop = loop;
+    p.muted = true;
+    // Music the person is listening to goes on.
+    p.audioMixingMode = 'mixWithOthers';
+    p.play();
+  });
+  return (
+    <VideoView
+      player={player}
+      nativeControls={false}
+      contentFit={fit}
+      surfaceType="textureView"
+      onFirstFrameRender={onReady}
+      style={{ width: '100%', height: '100%' }}
+    />
+  );
+}
+
+export const renderVideo = (props: VideoRenderProps) => <Video {...props} />;
 
 export function createHapticHandler(log: Logger) {
   return (kind: 'selection' | 'impact') => {

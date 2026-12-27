@@ -1657,3 +1657,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** the photo of a card, the picture next to a review and every sticker can be an uploaded file. Backgrounds already could, because they use the media picker.
 - **Plain http:** a sticker can only be an https picture, so Studio on a local or plain http server doesn't offer uploads for stickers. Photos and media do work there.
 - **Live since 2026-12-27:** uploads from iteration 132, with three R2 buckets. No database change.
+
+### Iteration 138: video and Lottie that don't slow the first screen (launch plan 10.4)
+
+- **Format:** a picture can have a `video`, and a Lottie animation a `stillUrl`. Both are optional fields, not a new kind of media, because published SDKs refuse a whole flow with a kind they don't know. They skip the new fields and show the picture.
+- **SDKs:** the picture loads first, and only then the video. It takes over with its first frame. Reduced motion never loads a video. iOS and Android play videos themselves from a file they keep, so a loop doesn't load it again. React Native and Flutter stay without native modules: the app passes a player.
+- **Uploads:** MP4 with H.264, up to 5 MB. The place a phone filmed at and the sound track are emptied, and other formats are refused with a reason. Files can now be asked for in parts, which Apple's players need.
+- **Studio:** a Video tab in the media picker. It makes the still picture from the first frame. Thumbnails and the canvas stay still.
+- **Checked:** Studio with a connection of 60 kB a second: the still picture came first and the video took over 1.8 seconds later. With reduced motion, no video was loaded. The native Android and React Native demos in an emulator on a slow server gave the same result, also for a background, a missing video and a missing animation. iOS and Flutter are built and tested, but not yet seen playing on a phone.

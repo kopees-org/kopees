@@ -29,6 +29,14 @@ describe('upcomingImages', () => {
     expect(names('dark', 'missing')).toEqual([]);
   });
 
+  it('has the still pictures, and never a video or an animation', () => {
+    const video = { ...image('still'), video: { url: 'https://x.test/clip.mp4' } };
+    const wave = { kind: 'lottie_url', url: 'https://x.test/wave.json', stillUrl: 'https://x.test/wave.png' };
+    const blocks = [video, wave].map((media, i) => ({ id: `m${i}`, type: 'media', media }));
+    const next = FlowSchema.parse({ ...DEMO_FLOW, entryScreenId: 'a', screens: [screen('a'), screen('b', { blocks })] });
+    expect(upcomingImages(next, 'a', 'dark').sort()).toEqual(['https://x.test/still.png', 'https://x.test/wave.png']);
+  });
+
   it('asks for the same addresses as the renderer', () => {
     const uris = upcomingImages(flow, 'a', 'dark', 'https://img.test/');
     expect(uris).toContain('https://img.test/_next/image?url=https%3A%2F%2Fx.test%2Fhero.png&w=600&q=80');

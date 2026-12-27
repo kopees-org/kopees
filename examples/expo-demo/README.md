@@ -56,6 +56,7 @@ The SDK has no native dependencies, so the host app injects these through props 
 | `onHaptic` | `expo-haptics` |
 | `onRequestPermission` | `expo-notifications` (push), `expo-location`, and `expo-tracking-transparency` (ATT, iOS). Each module is loaded lazily, and failures resolve to `denied`. |
 | `renderLottie` | `lottie-react-native` |
+| `renderVideo` | `expo-video` |
 | `customScreens` | `NativePromo` (`src/CustomWelcome.tsx`). In Studio, add a **Custom** element with componentName `NativePromo`. |
 | `fallback` | `DEMO_FLOW` from `@kopees/core` |
 

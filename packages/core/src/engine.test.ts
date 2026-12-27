@@ -668,6 +668,27 @@ describe('@kopees/core', () => {
   });
 });
 
+describe('motion in media', () => {
+  const parse = (media: object) => {
+    const flow = { ...DEMO_FLOW, entryScreenId: 'a', screens: [{ id: 'a', name: 'A', blocks: [{ id: 'm', type: 'media', media }] }] };
+    const result = FlowSchema.safeParse(flow);
+    const block = result.data?.screens[0]!.blocks[0]!;
+    return block?.type === 'media' ? block.media : undefined;
+  };
+  const picture = { kind: 'image_url', url: 'https://x.test/a.png' };
+
+  it('is optional, so older flows stay as they were', () => {
+    expect(parse(picture)).not.toHaveProperty('video');
+    expect(parse({ kind: 'lottie_url', url: 'https://x.test/a.json' })).not.toHaveProperty('stillUrl');
+  });
+
+  it('keeps a video and a still picture', () => {
+    expect(parse({ ...picture, video: { url: 'https://x.test/a.mp4' } })).toMatchObject({ video: { url: 'https://x.test/a.mp4', loop: true } });
+    expect(parse({ kind: 'lottie_asset', assetKey: 'a', stillUrl: 'https://x.test/a.png' })).toMatchObject({ stillUrl: 'https://x.test/a.png' });
+    expect(parse({ ...picture, video: { url: 'a.mp4' } })).toBeUndefined();
+  });
+});
+
 describe('chooseVariant', () => {
   const config = {
     placement: 'main',

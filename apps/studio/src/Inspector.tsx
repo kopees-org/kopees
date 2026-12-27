@@ -787,6 +787,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
       renderLottie={({ source, loop, speed, height }) => (
         <LottieView source={source} autoPlay loop={loop} speed={speed} style={{ height }} />
       )}
+      renderVideo={(video) => <YourVideoPlayer {...video} />} // muted; call video.onReady() on the first frame
       onComplete={() => onFinished()}
     />
   );

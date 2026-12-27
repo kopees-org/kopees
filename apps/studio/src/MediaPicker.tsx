@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import type { VisualMedia } from '@kopees/core';
-import { FileLibrary } from './FileLibrary';
-import { fitPicture } from './uploads';
+import { FileLibrary, naturalSize } from './FileLibrary';
+import { PhotoField } from './LookFields';
+import { fileUrl, firstFrame, fitPicture, previewUrl, uploadFile } from './uploads';
 import {
   ICON_3D_CATALOG,
   ILLUSTRATION_CATALOG,
@@ -58,10 +59,11 @@ const EMOJI_CATEGORIES: Array<{ label: string; items: Array<{ emoji: string; tag
   },
 ];
 
-type PickerMode = 'icon3d' | 'illustration' | 'emoji' | 'image_url' | 'device_asset' | 'lottie';
+type PickerMode = 'icon3d' | 'illustration' | 'emoji' | 'image_url' | 'video' | 'device_asset' | 'lottie';
 
 function modeFromMedia(media?: VisualMedia): PickerMode {
   if (!media) return 'icon3d';
+  if (media.kind === 'image_url' && media.video) return 'video';
   if (media.kind === 'lottie_url' || media.kind === 'lottie_asset') return 'lottie';
   return media.kind;
 }
@@ -92,7 +94,9 @@ export function MediaPicker({
       onChange({ kind: 'illustration', name: 'focus_orbit', height: 148 });
     } else if (nextMode === 'emoji' && value?.kind !== 'emoji') {
       onChange({ kind: 'emoji', value: '🚀' });
-    } else if (nextMode === 'image_url' && value?.kind !== 'image_url') {
+    } else if (nextMode === 'image_url' && value?.kind === 'image_url' && value.video) {
+      onChange({ ...value, video: undefined });
+    } else if ((nextMode === 'image_url' || nextMode === 'video') && value?.kind !== 'image_url') {
       onChange({
         kind: 'image_url',
         url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&q=80',
@@ -126,10 +130,11 @@ export function MediaPicker({
       <div className="media-picker-tabs" role="tablist" aria-label="Visual Asset Type">
         {(
           [
-            ['icon3d', '3D Icons'],
+            ['icon3d', '3D'],
             ['illustration', 'Art'],
             ['emoji', 'Emoji'],
             ['image_url', 'Image'],
+            ['video', 'Video'],
             ['device_asset', 'Device'],
             ['lottie', 'Lottie'],
           ] as const
@@ -323,6 +328,58 @@ export function MediaPicker({
         </div>
       )}
 
+      {mode === 'video' && value?.kind === 'image_url' && (
+        <div className="mp-body">
+          <FileLibrary
+            kind="video"
+            current={value.video?.url ?? ''}
+            onPick={async (url, name) => {
+              const file = await firstFrame(previewUrl(new URL(url).pathname), name);
+              const still = await uploadFile(file);
+              const size = await naturalSize(previewUrl(still.path));
+              onChange({
+                ...value,
+                url: fileUrl(still.path),
+                alt: name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' '),
+                cacheWithNextImage: false,
+                ...(size && fitPicture(size, value.width)),
+                video: { url, loop: value.video?.loop ?? true },
+              });
+            }}
+          />
+          <div className="field">
+            <label htmlFor="media-video-url">Video URL (MP4)</label>
+            <input
+              id="media-video-url"
+              type="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://cdn.example.com/hero.mp4…"
+              value={value.video?.url ?? ''}
+              onChange={(e) => onChange({ ...value, video: e.target.value ? { url: e.target.value, loop: value.video?.loop ?? true } : undefined })}
+            />
+          </div>
+          <div className="field">
+            <span className="color-field-label">Still picture</span>
+            <PhotoField label="Still picture" value={value.url} onChange={(url) => url && onChange({ ...value, url, cacheWithNextImage: false })} />
+          </div>
+          {value.video && (
+            <label className="checkbox-chip">
+              <input
+                type="checkbox"
+                checked={value.video.loop}
+                onChange={(e) => value.video && onChange({ ...value, video: { ...value.video, loop: e.target.checked } })}
+              />
+              <span>Loop</span>
+            </label>
+          )}
+          <p className="helper-copy">
+            People see the still picture first. The video takes over when it has loaded, and never with “reduce motion” on. In
+            React Native and Flutter, your app passes a video player.
+          </p>
+        </div>
+      )}
+
       {mode === 'device_asset' && value?.kind === 'device_asset' && (
         <div className="mp-body">
           <div className="field">
@@ -380,6 +437,7 @@ export function MediaPicker({
                   loop: value.loop,
                   speed: value.speed,
                   height: value.height,
+                  stillUrl: value.stillUrl,
                 })
               }
             >
@@ -395,6 +453,7 @@ export function MediaPicker({
                   loop: value.loop,
                   speed: value.speed,
                   height: value.height,
+                  stillUrl: value.stillUrl,
                 })
               }
             >
@@ -457,6 +516,16 @@ export function MediaPicker({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {mode === 'lottie' && (value?.kind === 'lottie_url' || value?.kind === 'lottie_asset') && (
+        <div className="mp-body">
+          <div className="field">
+            <span className="color-field-label">Still picture (optional)</span>
+            <PhotoField label="Still picture" value={value.stillUrl} onChange={(stillUrl) => onChange({ ...value, stillUrl })} />
+          </div>
+          <p className="helper-copy">Shown until the animation has loaded, and in its place with “reduce motion” on.</p>
         </div>
       )}
 
