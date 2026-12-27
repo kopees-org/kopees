@@ -276,13 +276,15 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 ## Deliverable 21: Media and AI generation (launch plan, Phase 10)
 
 - [ ] 10.1 Uploads per workspace, in its region, deleted with it.
-- [ ] 10.2 Connecting a person's own Higgsfield account checked against its docs and developer terms.
-- [ ] 10.3 Generate pictures and motion in Studio with the connected account; access stored encrypted and deleted on disconnect; results kept in the workspace's files.
+- [ ] 10.2 Higgsfield's API and developer terms checked for people adding their own API key.
+- [ ] 10.3 Generate pictures and motion in Studio with the workspace's own Higgsfield API key; the key stored encrypted and deleted when removed; results kept in the workspace's files.
 - [ ] 10.4 Video and Lottie in flows without slowing the first screen.
 
 ## Deliverable 22: Company, legal pages and go-live (launch plan, Phase 11)
 
-- [ ] Legal name, address and governing law settled, the same in Stripe and on the legal pages (owner: maintainer).
+- [x] Legal name, address and governing law chosen: a sole proprietor in Toronto, Ontario (owner: maintainer).
+- [x] "Kopees Inc." removed from Stripe (owner: maintainer).
+- [ ] "Kopees" registered as a business name in Ontario (owner: maintainer; put off on 2026-12-27).
 - [ ] Legal pages updated for payments, checked by a lawyer, and live.
 - [ ] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.

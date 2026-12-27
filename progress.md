@@ -1595,7 +1595,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Self-hosting is unchanged:** the Worker and the cookie are only in the kopees.com build.
 - **Checked:** both Workers together, in a browser with a stand-in for the sign-in: landing page, sign in, return, session ended, and invite links signed in and out.
 
-### Iteration 129: paid plans, off by default
+### Iteration 129: who runs Kopees
+
+- **Decided by the maintainer:** a sole proprietor in Toronto, Ontario. The privacy, terms and data processing drafts now say so instead of naming a company in the United States.
+- **The drafts follow Canada:** Ontario law, the Privacy Commissioner of Canada, a named person responsible for privacy, and that data can be handled in the United States. What only a lawyer can confirm stays marked, so the pages stay offline.
+- **AI media:** people add their own Higgsfield API key, which uses their API balance.
+
+### Iteration 130: paid plans, off by default
 
 - **Plans:** Free, Pro ($19 a month) and Team ($49), for a workspace. Prices and limits are in one list. A server without a Stripe key has no plans and no limits, so self-hosting is unchanged ([ADR 0003](docs/adr/0003-billing.md)).
 - **Paying:** an owner chooses a plan in Settings → Billing and pays on Stripe's page. Changing plan, cards, invoices and canceling are on Stripe's pages too. `npm run stripe:setup` creates the prices ([PAYMENTS.md](docs/PAYMENTS.md)).
