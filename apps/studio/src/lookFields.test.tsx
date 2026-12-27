@@ -60,3 +60,11 @@ describe('templates in the Studio', () => {
     expect(inspect('nutrition', (b) => b.type === 'social_proof')).toMatch(/made.up|sample/i);
   });
 });
+
+describe('Card photos', () => {
+  it('can be chosen or typed', () => {
+    const html = inspect('nutrition', (b) => b.type === 'feature_list' && b.display === 'grid');
+    expect(html).toContain('aria-label="Choose Photo for Snap a meal"');
+    expect(html).toContain('aria-label="Photo for Snap a meal: address"');
+  });
+});

@@ -1651,3 +1651,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Motion:** [Motion](https://motion.dev) (formerly Framer Motion, MIT). It loads after the page and not at all for people who asked for less motion. The page is complete without it.
 - **Only true things:** the numbers in the chart are marked as an example, and there are no made-up customers or quotes. Paid plans aren't mentioned, because they aren't sold yet.
 - **Checked:** computer, tablet and phone widths, with and without reduced motion, with the site's security headers.
+
+### Iteration 137: uploads for cards, stickers and profile pictures
+
+- **Studio:** the photo of a card, the picture next to a review and every sticker can be an uploaded file. Backgrounds already could, because they use the media picker.
+- **Plain http:** a sticker can only be an https picture, so Studio on a local or plain http server doesn't offer uploads for stickers. Photos and media do work there.
+- **Live since 2026-12-27:** uploads from iteration 132, with three R2 buckets. No database change.
