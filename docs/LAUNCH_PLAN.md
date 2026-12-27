@@ -11,24 +11,43 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 | `DESIGN.md` | Visual and interaction spec, including "Studio UX v2" |
 
 **How we work:**
-- One phase at a time, one PR per step.
+- One PR per step. Phases 7 to 10 run at the same time, except for schema changes, which go one at a time.
 - Every PR passes the 7 required CI checks and the `verify-and-log` skill (build, typecheck, tests, self-review, `progress.md`, deliverables). Schema changes also follow the `sdui-block-change` parity checklist.
 - Each phase ends with a review by the maintainer before the next phase starts.
 - Production deploys, OTA publishes, `wrangler secret` changes and npm releases (the "version packages" PR) wait for the maintainer's explicit OK.
 
-**Scope:** Kopees is **onboarding only**. It has no paywalls, prices, trials or billing, and no wording about them in Studio, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next.
+**Scope:** Kopees is **onboarding only**. The flows people build have no paywalls, prices, trials or billing, and there is no wording about them in the editor, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next. What kopees.com itself costs (Phase 9) is a separate thing: it's on the pricing page and in the workspace's billing settings only.
 
-Last updated: 2026-12-23 (handoff: see "Next up").
+Last updated: 2026-12-27 (see "Next up").
 
 ---
 
 ## Next up (pick up here)
 
-State on 2026-12-24: production runs everything up to #153, with D1 migrations up to `0016_daily_app_version.sql`. What's left of Phase 6 waits on the maintainer, so work continues on the native SDKs (Phase 6b): iOS (#151) and Android (#152) are merged, and Flutter is built.
+State on 2026-12-27: production runs everything up to #165, with D1 migrations up to `0016_daily_app_version.sql`. The iOS, Android and Flutter SDKs are published at 0.1.0. [kopees.com](https://kopees.com) is live.
+
+### The road to launch
+
+The maintainer added payments, a stronger editor, new templates and AI media on 2026-12-27. Several of these are built at the same time, each in its own thread and git worktree. Only one thread edits this file.
+
+| Order | Phase | What | Before launch? |
+|---|---|---|---|
+| 1 | [7](#phase-7-an-editor-that-feels-like-a-design-tool) | Editor: layer order, simple shapes, easier adding | **Yes.** New elements need an SDK that knows them |
+| 2 | [8](#phase-8-new-template-styles) | Templates in new styles: 3D, depth, classic, aesthetic, modern | **Yes** |
+| 3 | [9](#phase-9-pricing-and-payments) | Plans, limits, pricing page and Stripe payments | **Yes** |
+| 4 | [10](#phase-10-media-and-ai-generation) | Media: uploads first, then AI pictures and motion | Uploads **yes**. AI generation can follow (recommended, below) |
+| 5 | [11](#phase-11-company-legal-pages-and-go-live) | Company details, legal pages, last checks | **Yes** |
+
+What depends on what:
+
+- **Schema changes go one at a time.** Phases 7, 8 and 10 can all add to the flow format. Each change reaches core, React Native, iOS, Android, Flutter, Studio and MCP in one pull request (`sdui-block-change`), so two at once would collide. Phase 7 goes first.
+- **Add elements before launch, not after.** An SDK that meets an element it doesn't know refuses the whole flow and shows the saved or bundled one. Today only 0.1.0 of the native SDKs is out and no one depends on it, so this is the cheapest moment. After the last change, all SDKs get a new release, and `CURRENT_SCHEMA_VERSION` is decided then.
+- **AI generation needs plans first.** Every picture or clip costs money, so it needs limits per plan (Phase 9) and a place to keep files (step 10.1).
+- **Legal pages need the company's details,** and paid plans need the legal pages. So Phase 11's first step can start now.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
-What's next, in order:
+Still open from earlier phases:
 
 1. **Phase 4 device check:** the iPhone simulator part passes (2026-12-23, results in `examples/expo-demo/device-check/README.md`). The maintainer also tried the demo app on an Android phone and an iPhone 16 (2026-12-24, both fine). Left: VoiceOver and TalkBack, and a low-end Android.
 2. **Phase 6:** the steps that wait on the maintainer (below).
@@ -36,7 +55,7 @@ What's next, in order:
 
 4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). iOS 0.1.0 is published ([`kopees-ios`](https://github.com/kopees-org/kopees-ios), released with `scripts/release-ios.sh`). Flutter 0.1.0 is on [pub.dev](https://pub.dev/packages/kopees). Android 0.1.0 is on [Maven Central](https://central.sonatype.com/artifact/com.kopees/kopees-android), released with the "Release Android SDK" workflow. Every release still needs the maintainer's OK.
 
-Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
+Waiting on the maintainer (details below): the company's details (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -56,9 +75,13 @@ Working notes for a new session:
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
 | 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
 | 5b | Analytics storage at scale | ✅ Done and deployed (#110 to #114, [ADR 0001](adr/0001-analytics-store.md)) |
-| 6 | Launch hardening and checklist | Planned |
+| 6 | Launch hardening and checklist | 🟡 Mostly done; the rest is in Phase 11 |
 | **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **✅ Built and published, with Flutter too** |
-| — | Mascots, workspace media hosting (R2) & motion graphics (live Lottie in Studio, AI artwork generation) | Later (after launch) |
+| **7** | **An editor that feels like a design tool** | **🟡 Started 2026-12-27** |
+| **8** | **New template styles** | **🟡 Started 2026-12-27** |
+| **9** | **Pricing and payments** | **🟡 Started 2026-12-27** |
+| **10** | **Media and AI generation** | **🟡 Started 2026-12-27** |
+| **11** | **Company, legal pages and go-live** | **Waiting for the company's details** |
 
 ### Open items waiting on the maintainer
 
@@ -66,12 +89,12 @@ Working notes for a new session:
   - confirm the agent's daily limit per workspace (default **50 requests a day**, configurable by `AGENT_DAILY_LIMIT`);
   - ~~add `ANTHROPIC_API_KEY` as a Wrangler secret~~ done (2026-12-22); the agent is on in production;
   - try a real chat at app.kopees.com. The first attempt returned a `400`; Studio now shows the API's own reason, so check the message (often a low credit balance on the key's Console organization).
-- **Release:** approve or hold PR #59 "version packages" (all three packages to 0.5.0). It carries the campaign and traffic support, and the SDK's speed work.
+- **Release:** approve or hold PR #149 "version packages": `@kopees/mcp` 0.11.0, with setup code for every SDK.
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
 - **U.7b invites:** sending to any address through Cloudflare Email Service needs the **Workers Paid** plan on the kopees.com account (Free only sends to verified addresses), plus onboarding kopees.com as a sending domain. Until then Studio shows an invite link to copy. When both are done, uncomment `EMAIL` and `EMAIL_FROM` in `wrangler.kopees.toml` and deploy the API.
 - **Phase 3.5 sign-off:** the maintainer will sign off later.
-- **Privacy policy and terms:** the company is Kopees Inc., CA 92376, United States (2026-12-23). Still open: the facts marked in `apps/site/privacy.html` and `terms.html` (`node apps/site/scripts/check-legal.mjs` lists them), and a lawyer's check.
+- **Company details (blocks the legal pages and paid plans):** see [Phase 11](#phase-11-company-legal-pages-and-go-live). The drafts say "Kopees Inc., CA 92376, United States", but on 2026-12-27 the maintainer said the business is an individual proprietorship with a Canadian GST/HST Stripe account. Only one can be right.
 - **Typed answers in analytics:** a draft PR stops the SDK from sending typed text. It needs the maintainer's OK, then a release. Apps on 0.6 or older keep sending it until they update.
 - **Status page (decide later, 2026-12-23):** a hosted service, so it stays up when Kopees is down. Recommended: Instatus's free plan (15 checks, every 2 minutes, 200 subscribers; an own address costs $20 a month). UptimeRobot is cheaper with an own address ($10 a month), but its free checks run every 5 minutes. Better Stack's free plan is for personal projects only. Prices as of 2026-12-23. The maintainer creates the account.
 - **Request traces:** 1% of requests, or not at all. They count toward Cloudflare usage.
@@ -102,6 +125,9 @@ Working notes for a new session:
 | 2026-12-23 | **Flows go live only through campaigns,** and any flow can be used in any campaign. A campaign is one placement with several ordered **audiences**, each with its own flows and split; "Everyone else" is the placement's normal split. This replaces several campaigns per placement: they become audiences, in the same order. Studio gets one sidebar with an Overview. |
 | 2026-12-21 | **Onboarding only.** No paywall features or copy. The legacy `paywall_handoff` block keeps rendering for old flows but isn't offered anymore. |
 | 2026-12-24 | Native iOS and Android SDKs come **before launch**, iOS first. They live in this repository, so a format change reaches every SDK in one pull request; a copy is published where each package manager needs it ([ADR 0002](adr/0002-native-sdks.md)). |
+| 2026-12-27 | **Payments, a stronger editor, new template styles and AI media join the launch plan** (Phases 7 to 10). This replaces "not in launch scope: billing" and "media after launch". |
+| 2026-12-27 | Payments run on **Stripe**, on the maintainer's Canadian account. Subscriptions should cost little, and the free plan should be good enough that people stay, without giving away what costs us money for each use. |
+| 2026-12-27 | kopees.com stays the home page, and people who aren't signed in see the same page at app.kopees.com. Signed-in people go straight to Studio. |
 
 ---
 
@@ -336,14 +362,76 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
 - **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
-- **Not in launch scope:** billing, and custom workspace media hosting / AI mascot artwork generation / live Studio Lottie playback (deferred to post-launch).
+- Billing and media used to be out of launch scope. Since 2026-12-27 they are Phases 9 and 10.
 
-## Later (after launch): Mascots, media hosting & motion graphics
+## Phase 7: An editor that feels like a design tool
 
-Deferred so it doesn't delay the core launch path:
-- **Workspace asset hosting (R2 + local fallback):** upload PNG/WebP/SVG/Lottie JSON in Studio (or save agent-attached images directly into flows) served via `/v1/assets/:id` with immutable caching.
-- **AI mascot & illustration generation for the Studio agent:** an artwork tool that keeps character consistency across screen reactions (using attached references or the first mascot) and stores outputs in workspace R2.
-- **Live motion graphics in Studio & SDK:** lazy-loaded `lottie-web` preview in Studio (replacing the dashed Lottie placeholder card), richer native-driver reaction choreography, and curated built-in mascot & Lottie packs.
+Asked for on 2026-12-27. The maintainer's new reference screenshots are in their "framer sample" folder: use them for how things work, and don't name or copy other products in the repo.
+
+| Step | What | Done when |
+|---|---|---|
+| 7.1 | **Layer order:** bring to front, bring forward, send backward, send to back. From a right-click menu, the Layers panel (by dragging too) and shortcuts. | The order is the same in Studio and in all four SDKs, and undo works. Old flows look as before. |
+| 7.2 | **Simple shapes:** rectangle, circle, line, triangle and similar, with fill, border, corners, size and rotation | Drawn the same in Studio and in every SDK, editable in the inspector, and available to agents (MCP). |
+| 7.3 | **Easier adding:** pick a shape or text from the toolbar and draw it where it belongs, instead of going through a dialog. The full element list stays. | A new person can add a circle and place it without help. |
+| 7.4 | **Everyday ease:** the gaps the reference screenshots show, such as selecting several elements, duplicating by dragging, aligning and grouping. The thread lists them with a proposal first. | The maintainer has tried it and is happy with it. |
+
+7.1 and 7.2 change what flows contain, so they follow the parity checklist. Free placement must stay safe on small phones and with large text.
+
+## Phase 8: New template styles
+
+The current ten feel playful. The new ones should feel different from them and from each other.
+
+| Step | What | Done when |
+|---|---|---|
+| 8.1 | **Directions:** one sample screen for each style: 3D, depth (layers that move at different speeds), classic, aesthetic, modern | The maintainer has picked the ones to build. |
+| 8.2 | **What the format lacks** for them, such as depth on scroll or tilt. As few new properties as possible, after Phase 7's change. | Works in all SDKs, and stays still when someone has reduced motion on. |
+| 8.3 | **The templates,** each a complete onboarding | Pictures of every screen reviewed in light and dark, on a small phone too. |
+| 8.4 | Browse templates **by style** in Studio, and show some on the landing page | Live. |
+
+Rules that stay: original designs, onboarding only, pictures with a license that allows it, made-up reviews can't be published, calm motion.
+
+## Phase 9: Pricing and payments
+
+The hosted version gets paid plans. Self-hosting stays free, complete and without any billing.
+
+| Step | What | Done when |
+|---|---|---|
+| 9.1 | **Research and proposal:** what each thing costs us (AI replies, events and their storage, flow requests, media), what comparable products charge and give for free, and two or three plans with prices and limits | The maintainer has chosen the plans, prices and currency. **Nothing is built on prices before that.** |
+| 9.2 | **Where billing code lives.** `GOVERNANCE.md` says it may live outside this repository. | Decided and written down as an ADR. A fresh clone still runs with no Stripe account. |
+| 9.3 | **Plans and limits in the API:** each workspace has a plan, usage is counted, and limits are enforced on the server | Tests for every limit. Reaching one never breaks onboarding in a live app. |
+| 9.4 | **Stripe, in test mode:** checkout, the customer portal (change card, cancel, invoices), webhooks that check their signature and can arrive twice or out of order | A test subscription can be bought, changed, cancelled, and fail to renew, and the plan follows each time. |
+| 9.5 | **Pages:** pricing on the landing page, Billing in workspace settings for owners, and a clear message when a limit is near | Tried in a browser on a computer and a phone. |
+| 9.6 | **Taxes:** GST/HST and sales tax for customers elsewhere | Set up in Stripe by the maintainer, after an accountant has confirmed what has to be collected where. |
+| 9.7 | **Real payments** | One real purchase and refund by the maintainer. |
+
+What the free plan has to get right:
+
+- **Generous where it costs us little** and makes people stay: designing, templates, several flows, every SDK, publishing, and working together.
+- **Limited where each use costs money:** AI replies (today up to 50 per workspace a day on our key, and one person can own 20 workspaces, so this needs a limit per person too), AI media, stored events and stored files.
+- **A live app is never held hostage.** Over a limit, flows keep loading. We tell the owner and stop the extras, not the onboarding.
+
+Who does what: Claude never types in keys or card details. The maintainer creates products and keys in Stripe, saves the keys as Wrangler secrets, and approves the change to live mode.
+
+## Phase 10: Media and AI generation
+
+| Step | What | Done when |
+|---|---|---|
+| 10.1 | **Uploads:** pictures, vector art and animations, kept per workspace (Cloudflare R2, or a folder when self-hosting) and served with long caching | Works in Studio and all SDKs, in the workspace's region, with size limits. Deleting a workspace deletes its files. Vector files can't run scripts. |
+| 10.2 | **Provider research** for AI pictures and motion graphics, such as Higgsfield: quality, price for each picture or clip, API, commercial rights, where data goes | A short comparison, and the maintainer's choice. No account or paid use before that. |
+| 10.3 | **Generate in Studio:** pictures first, then short motion clips. With our key and credits per plan, or the workspace's own key. | The cost is shown before generating, limits hold, and results land in the workspace's files. |
+| 10.4 | **Motion in flows:** video and Lottie that load without slowing the first screen, with a still picture as a fallback | Checked on a slow network and with reduced motion on. |
+| 10.5 | **The Studio agent can make artwork** with a consistent character, using 10.3 | After launch. |
+
+**Recommendation:** launch with 10.1, and add 10.3 soon after. People need their own pictures from the first day. AI generation is the part with open costs, rights and providers, and it can arrive without an SDK update if 10.4 is in the launch release.
+
+## Phase 11: Company, legal pages and go-live
+
+1. **Settle who runs Kopees.** The drafts name "Kopees Inc." with a US address. The maintainer now says it's an individual proprietorship with a Canadian GST/HST Stripe account, and asked about names for a US LLC. Needed: the legal name (for a proprietorship usually the person's own, with any registered business name), the address, and the province or state whose law applies. The name on the legal pages, in Stripe and on invoices has to be the same.
+2. **Update the legal drafts** with those facts, and with payments: prices, renewal, cancelling, refunds and taxes, and Stripe and any AI media provider as companies that handle data. A lawyer checks them. The build adds them to the site once every marked fact is filled in.
+3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
+4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
+5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.
+6. **Go:** the maintainer's final yes.
 
 ---
 
