@@ -204,6 +204,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Theme presets without third-party names; MCP still accepts the old ids.
 - [x] Ten different looks: stickers and patterns behind screens (`screen.decor`), poster headings, picture tiles and chips, sliding cards and reviews, and pickers for numbers. All of it works in the SDK, Studio, MCP and the agent.
 - [x] A flow with sample reviews can't be published until they are replaced or removed.
+- [x] Six more, led by a picture or by type instead of stickers: 3D, glass, depth, classical, aesthetic and modern. The 3D pictures and landscapes are drawn by `scripts/template-art`, so they are ours to license, and each has a day and a night version.
 - [x] `packages/mcp/src/templates.test.ts` checks validity, contrast, every path and every repeated answer.
 - [x] Design review by the maintainer (2026-12-23, #109).
 

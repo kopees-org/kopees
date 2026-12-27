@@ -496,7 +496,7 @@ class _Block {
             spacing: 12,
             children: [
               if (option.text('sticker') ?? option.text('emoji') case final sticker?)
-                StickerView(sticker, 92, theme, outline: option.text('sticker') != null),
+                StickerView(sticker, 92, theme, outline: option.text('sticker') != null && !Drawings.isCutout(sticker)),
               _column(gap: 8, align: CrossAxisAlignment.center, [
                 FlowText(t(option.text('label')), 16, cardText, weight: '600', align: 'center'),
                 if (subtitle.isNotEmpty) FlowText(t(subtitle), 13, theme.textSecondary, align: 'center'),

@@ -80,6 +80,14 @@ export function stickerKind(sticker: string, known: Record<string, unknown>): 'd
   return /[a-z_:/]/i.test(sticker) || sticker.length > 16 ? 'none' : 'emoji';
 }
 
+/**
+ * A PNG by its address, so probably a cut-out with nothing behind it. Answer tiles leave out the
+ * white edge that other pictures get.
+ */
+export function isCutout(sticker: string): boolean {
+  return /^https:\/\/[^?#]+\.png([?#]|$)/i.test(sticker);
+}
+
 /** Dark or light text, whichever is easier to read on a color. */
 export function readableOn(hex: string): '#17181A' | '#FFFFFF' {
   const full = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);

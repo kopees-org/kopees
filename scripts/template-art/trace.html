@@ -1,0 +1,26 @@
+<!doctype html><canvas id=c></canvas><script type=module>
+import {SCENES,LIB} from './scenes.js';
+const q=new URLSearchParams(location.search),S=SCENES[q.get('s')],k=+(q.get('k')??1),spp=+(q.get('n')??32);
+const W=Math.round(S.w*k),H=Math.round(S.h*k),c=document.getElementById('c');c.width=W;c.height=H;
+const gl=c.getContext('webgl2',{alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true});
+gl.getExtension('EXT_color_buffer_float');gl.getExtension('EXT_float_blend');
+const V='#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
+function prog(f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,V],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)){document.title='ERR '+gl.getShaderInfoLog(h).slice(0,900);throw 1}gl.attachShader(p,h)}gl.linkProgram(p);return p}
+const P=prog(LIB+S.glsl+S.main);
+const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,W,H);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t};
+const T=tex(),F=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,F);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,T,0);
+gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(P);const u=n=>gl.getUniformLocation(P,n);
+gl.uniform2f(u('R'),W,H);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.enable(gl.SCISSOR_TEST);
+const B=256;const px=new Float32Array(4);
+for(let n=0;n<spp;n++){gl.uniform1i(u('N'),n);for(let y=0;y<H;y+=B)for(let x=0;x<W;x+=B){gl.scissor(x,y,B,B);gl.drawArrays(gl.TRIANGLES,0,3)}gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);document.title='at '+n;if(n%4==3)await new Promise(r=>setTimeout(r))}
+gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);
+const D=prog(`#version 300 es
+precision highp float;uniform sampler2D T;uniform float N,X,E;out vec4 o;
+vec3 tm(vec3 x){x*=E;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec4 g(ivec2 p){vec4 v=texelFetch(T,clamp(p,ivec2(0),textureSize(T,0)-1),0)/N;float a=clamp(v.a,0.,1.);return vec4(tm(v.rgb/max(a,1e-4)),a);}
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=g(p);vec3 s=vec3(0);float w=0.;
+for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++){vec4 q=g(p+ivec2(x,y));vec3 m=(q.rgb+g(p+ivec2(x+1,y)).rgb+g(p+ivec2(x,y+1)).rgb)/3.;vec3 n=(c.rgb+g(p+ivec2(1,0)).rgb+g(p+ivec2(0,1)).rgb)/3.;vec3 d=m-n;float k=exp(-float(x*x+y*y)/10.-dot(d,d)*X)*q.a+1e-6;s+=q.rgb*k;w+=k;}
+vec3 r=pow(s/w,vec3(1./2.2));float h=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);o=vec4(r+(h-.5)/255.,c.a);}`);
+gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(D);gl.uniform1f(gl.getUniformLocation(D,'N'),spp);gl.uniform1f(gl.getUniformLocation(D,'X'),+(q.get('x')??500));gl.uniform1f(gl.getUniformLocation(D,'E'),S.exposure??1);gl.drawArrays(gl.TRIANGLES,0,3);
+window.PNG=c.toDataURL('image/png');document.title='DONE';
+</script>

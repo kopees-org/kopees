@@ -106,6 +106,12 @@ enum Drawings {
         return isName || sticker.utf16.count > 16 ? .none : .emoji
     }
 
+    /// A PNG by its address, so probably a cut-out with nothing behind it. Answer tiles leave out the
+    /// white edge that other pictures get.
+    static func isCutout(_ sticker: String) -> Bool {
+        sticker.range(of: #"^https://[^?#]+\.png([?#]|$)"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// The shapes of a pattern behind a screen of this size, back to front.
     static func pattern(_ name: String, width: Double, height: Double, color: String) -> [DrawnShape] {
         let oval = { (cx: Double, cy: Double, rx: Double, ry: Double, opacity: Double) in

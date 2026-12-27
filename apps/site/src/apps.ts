@@ -21,4 +21,10 @@ export const STAGE_APPS: StageApp[] = [
   { key: 'journal', name: 'Pagefern', kind: 'Journal', color: '#b89bf5', ink: '#1d0f38', around: ['mood', 'first_line', 'prompts', 'ready'] },
   { key: 'habits', name: 'Steadfern', kind: 'Habits', color: '#e08a57', ink: '#2a1004', around: ['minutes', 'habits', 'moment', 'ready'] },
   { key: 'saas', name: 'Crewlane', kind: 'Team work', color: '#2f49f0', ink: '#ffffff', around: ['size', 'tour', 'people', 'ready'] },
+  { key: 'smart_home', name: 'Lumenhall', kind: 'Smart home', color: '#e39a63', ink: '#2a1008', around: ['first', 'warmth', 'evening', 'ready'] },
+  { key: 'music', name: 'Halcyra', kind: 'Music', color: '#3b1f8f', ink: '#ffffff', around: ['when', 'sounds', 'energy', 'ready'] },
+  { key: 'hiking', name: 'Farlight', kind: 'Hiking', color: '#a8624f', ink: '#ffffff', around: ['walk', 'distance', 'places', 'ready'] },
+  { key: 'reading', name: 'Marblepage', kind: 'Classic books', color: '#1e3a31', ink: '#f5ebd6', around: ['draws', 'time', 'evening', 'ready'] },
+  { key: 'skincare', name: 'Dewlily', kind: 'Skincare', color: '#cf9ec4', ink: '#331a37', around: ['feel', 'time', 'when', 'ready'] },
+  { key: 'news', name: 'Tenfold', kind: 'Daily news', color: '#ff4a26', ink: '#111111', around: ['topics', 'promise', 'depth', 'ready'] },
 ];

@@ -111,6 +111,14 @@ internal object Drawings {
         else -> StickerKind.Emoji
     }
 
+    private val cutout = Regex("^https://[^?#]+\\.png([?#]|$)", RegexOption.IGNORE_CASE)
+
+    /**
+     * A PNG by its address, so probably a cut-out with nothing behind it. Answer tiles leave out the
+     * white edge that other pictures get.
+     */
+    fun isCutout(sticker: String): Boolean = cutout.containsMatchIn(sticker)
+
     /** The shapes of a pattern behind a screen of this size, back to front. */
     fun pattern(name: String, width: Double, height: Double, color: String): List<DrawnShape> {
         if (width <= 0 || height <= 0) return emptyList()
