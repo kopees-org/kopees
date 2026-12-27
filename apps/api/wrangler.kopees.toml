@@ -129,6 +129,8 @@ jurisdiction = "us"
 [vars]
 # Days to keep raw analytics events in the archive. Older days are deleted for good.
 EVENT_RETENTION_DAYS = "365"
+# AI chat replies per workspace per UTC day. Each one costs us money (the code's default is 50).
+AGENT_DAILY_LIMIT = "5"
 REGIONS = "eu,us,apac"
 # EMAIL_FROM = "team@kopees.com"
 STUDIO_URL = "https://app.kopees.com"
