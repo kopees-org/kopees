@@ -9,10 +9,13 @@
 import { DEFAULT_WORKSPACE_ID } from '../tenancy.js';
 import { PLAN_METADATA, isInterval, isPaidPlan, lookupKey, planById, type Interval, type PaidPlanId, type PlanId, type PlanLimits } from './plans.js';
 import { StripeClient, isSignedByStripe, type StripeFetch, type StripeList, type StripeParams, type StripePrice, type StripeSubscription } from './stripe.js';
+import type { FlowRepository } from '../store.js';
+import { withPlanLimits } from './limits.js';
 import type { BillingRecord, BillingStore, SubscriptionState } from './store.js';
 
 export * from './plans.js';
 export * from './store.js';
+export * from './limits.js';
 
 export interface BillingEnv {
   /** Turns plans and payments on. Never commit it: `wrangler secret put STRIPE_SECRET_KEY`, or .env.local. */
@@ -93,6 +96,11 @@ export class Billing {
   async limitsOf(workspaceId: string): Promise<PlanLimits | null> {
     const plan = await this.planOf(workspaceId);
     return plan && planById(plan).limits;
+  }
+
+  /** The workspace's flows, held to its plan (see limits.ts). */
+  limited<T extends FlowRepository>(workspaceId: string, repo: T): T {
+    return withPlanLimits(repo, () => this.limitsOf(workspaceId));
   }
 
   /** Reads the customer's subscriptions from Stripe and saves the one that counts. */

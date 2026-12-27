@@ -1,6 +1,6 @@
 /**
  * What each plan costs and includes. The only place that says so: the API enforces it, Studio
- * gets it from `GET /v1/billing`, `scripts/stripe-setup.ts` creates the prices in Stripe from it,
+ * gets it from `GET /v1/billing`, `stripeSetup.ts` creates the prices in Stripe from it,
  * and a test compares the pricing page with it.
  *
  * Plans exist only on a server with Stripe keys. Without them nothing here applies.

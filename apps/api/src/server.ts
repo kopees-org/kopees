@@ -88,9 +88,14 @@ const accounts = db
       (name, region) => memoryKeys.createWorkspace(name, 'signup', region),
       (id, open) => memoryKeys.setOpen(id, open),
     );
+// Paid plans: only with STRIPE_SECRET_KEY. Self-hosted servers don't need them.
+const billing = billingFromEnv(process.env, db ? new SqlBillingStore(db) : new InMemoryBillingStore());
 const router = new WorkspaceRouter({
   defaultRepo: db ? await SqlFlowRepository.open(db, 'default', { seedDemo: true, actor: 'studio', eventRetentionDays }) : new InMemoryFlowRepository(),
-  openRepo: db ? (id) => SqlFlowRepository.open(db, id, { actor: 'studio', eventRetentionDays }) : inMemoryWorkspaceRepo,
+  openRepo: async (id) => {
+    const repo = db ? await SqlFlowRepository.open(db, id, { actor: 'studio', eventRetentionDays }) : await inMemoryWorkspaceRepo();
+    return billing?.limited(id, repo) ?? repo;
+  },
 });
 // Studio AI agent: on when ANTHROPIC_API_KEY is set (e.g. in .env.local). See docs/SELF_HOSTING.md.
 const agent = agentFromEnv(
@@ -99,8 +104,6 @@ const agent = agentFromEnv(
     ? { usage: new SqlAgentUsageStore(db), memory: new SqlAgentMemoryStore(db) }
     : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
 );
-// Paid plans: only with STRIPE_SECRET_KEY. Self-hosted servers don't need them.
-const billing = billingFromEnv(process.env, db ? new SqlBillingStore(db) : new InMemoryBillingStore());
 const app = createApiApp({
   billing,
   agent,

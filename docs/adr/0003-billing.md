@@ -17,7 +17,7 @@ The hosted version needs paid plans. GOVERNANCE.md allows billing code to live o
 
 **4. Stripe hosts the pages with card details.** Paying, changing plan, cards, invoices and canceling all happen there. Card numbers never reach Kopees.
 
-**5. An app never breaks over a bill.** Published flows are served without looking at the plan. Limits only stop new things in Studio, and moving to Free deletes nothing.
+**5. An app never breaks over a bill.** Published flows are served without looking at the plan. Limits only refuse a change that adds something the plan has no room for. After moving to a smaller plan, everything that was live stays live and can still be changed or published again.
 
 **6. Nobody pays for something they deleted.** A workspace with a running plan can't be deleted, and neither can the account that owns it, until the plan is canceled.
 
@@ -26,12 +26,20 @@ The hosted version needs paid plans. GOVERNANCE.md allows billing code to live o
 | Part | Where |
 |---|---|
 | Prices and limits, in one list | `apps/api/src/billing/plans.ts` |
+| Limits on what is live, for Studio, the API and AI agents at once | `apps/api/src/billing/limits.ts` |
 | Calls to Stripe, with plain `fetch` | `apps/api/src/billing/stripe.ts` |
 | The saved plan of each workspace | table `billing` (migration 0017) |
 | Routes | `/v1/billing`, `/v1/billing/checkout`, `/portal`, `/refresh`, `/webhook` |
 | Products, prices and billing page in Stripe | `npm run stripe:setup` |
 
 A price in Stripe says which plan it buys in its metadata. When a price changes, people who already subscribed keep the old one.
+
+## How things are counted
+
+- **People:** everyone who opened a flow in a calendar month (UTC), each once. Over the limit for one month, Studio only says so. Over it for a second month in a row, publishing pauses until a bigger plan or the next month.
+- **Live flows:** flows that get people, from a campaign's split or one of its audiences. A flow in two campaigns is one flow.
+- **Campaigns:** the ones somebody opened in the last 30 days, and the one being changed. A placement made by mistake doesn't use up the plan.
+- **Analytics history:** charts reach as far back as the plan says. The numbers themselves are kept, so they're there after choosing a bigger plan.
 
 ## What we give up
 

@@ -34,6 +34,28 @@ export function planSummary({ subscription, plans, plan }: Pick<BillingStatus, '
   return { hint: `${cost}${periodEnd ? ` Renews on ${day(periodEnd)}.` : ''}`.trim(), problem: false };
 }
 
+/** What the workspace has used of its plan. Only what the plan limits. */
+export function usageRows({ plans, plan, usage }: Pick<BillingStatus, 'plans' | 'plan' | 'usage'>): Array<{ label: string; used: number; limit: number }> {
+  const limits = plans.find((p) => p.id === plan)?.limits;
+  if (!limits) return [];
+  return [
+    { label: 'People this month', used: usage.people, limit: limits.people },
+    { label: 'AI replies this month', used: usage.aiReplies, limit: limits.aiReplies },
+    { label: 'Flows live now', used: usage.liveFlows, limit: limits.liveFlows },
+    { label: 'Campaigns people opened in the last 30 days', used: usage.campaigns, limit: limits.campaigns },
+  ].flatMap(({ limit, ...row }) => (limit === null ? [] : [{ ...row, limit }]));
+}
+
+/** A warning about the people limit, or null while there's room. */
+export function peopleNotice({ plans, plan, usage, publishingPaused }: Pick<BillingStatus, 'plans' | 'plan' | 'usage' | 'publishingPaused'>): string | null {
+  const limit = plans.find((p) => p.id === plan)?.limits.people;
+  if (limit == null || usage.people < limit * 0.8) return null;
+  const used = `${usage.people.toLocaleString('en-US')} people opened your flows this month. Your plan is for ${limit.toLocaleString('en-US')}.`;
+  if (publishingPaused) return `${used} Last month was over too, so publishing is paused. Your live flows keep working.`;
+  if (usage.people > limit) return `${used} Your live flows keep working. If next month goes over too, publishing pauses until you choose a bigger plan.`;
+  return used;
+}
+
 export function PlanTable({
   billing,
   interval,
@@ -153,6 +175,7 @@ export function BillingSettings() {
   const { plans, plan, subscription, canManage, hasInvoices, testMode, seller } = billing;
   const name = plans.find((p) => p.id === (subscription?.plan ?? plan))?.name ?? 'No plan';
   const summary = planSummary(billing);
+  const notice = peopleNotice(billing);
   return (
     <>
       {testMode && <p className="billing-note">Test mode. Only Stripe’s test cards work, and no money moves.</p>}
@@ -171,6 +194,15 @@ export function BillingSettings() {
           {problem}
         </p>
       )}
+      {notice && <p className={`billing-note${billing.publishingPaused ? ' billing-problem' : ''}`}>{notice}</p>}
+      {usageRows(billing).map(({ label, used, limit }) => (
+        <Row key={label} label={label}>
+          <meter min={0} max={limit} value={used} aria-label={label} />
+          <span className="settings-number">
+            {used.toLocaleString('en-US')} of {limit.toLocaleString('en-US')}
+          </span>
+        </Row>
+      ))}
       {plan !== null && (
         <>
           <div className="plan-interval" role="group" aria-label="Pay by">

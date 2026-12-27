@@ -43,13 +43,13 @@ import {
   type AgentHistoryMessage,
   type AgentServices,
 } from './agent/index.js';
-import { PLANS, isInterval, isPaidPlan, isSubscribed, type Billing } from './billing/index.js';
+import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { registerStudioSpeed } from './studioSpeed.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
-import { toFunnelPlatform, type FunnelPlatform } from './funnel.js';
+import { dayOf, toFunnelPlatform, type FunnelPlatform } from './funnel.js';
 import { appVersionOf, identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
 import { MAX_LIST_ENTRIES, hasTooManyEntries } from './jsonLimits.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
@@ -411,6 +411,12 @@ export function createApiApp(options: ApiOptions = {}) {
   });
   app.use('*', (c, next) => (c.req.path === '/v1/agent/chat' ? next() : generalBodyLimit(c, next)));
 
+  app.onError((err, c) => {
+    if (err instanceof PlanLimitError) return c.json({ error: err.message, code: 'plan_limit' }, 403);
+    console.error(err);
+    return c.text('Internal Server Error', 500);
+  });
+
   const limiter = options.rateLimiter ?? new MemoryRateLimiter();
   const clientIp = options.clientIp ?? defaultClientIp;
   registerStudioSpeed(app, limiter, clientIp);
@@ -767,13 +773,15 @@ export function createApiApp(options: ApiOptions = {}) {
   // Plans and payments (/v1/billing): only on a server with Stripe keys
   // -------------------------------------------------------------------------
   const billingStatus = async (c: Context<AppEnv>, on: Billing) => {
-    const { id } = c.get('ws');
+    const { id, repo } = c.get('ws');
     const caller = c.get('caller');
-    const [plan, record, aiReplies] = await Promise.all([
+    const [plan, record, aiReplies, live] = await Promise.all([
       on.planOf(id),
       on.store.get(id),
       agent ? agent.usage.turnsUsed(id, monthStart(utcDay())) : 0,
+      liveUse(repo),
     ]);
+    const { people, publishingPaused } = await peopleUse(repo, plan && planById(plan).limits.people);
     return {
       enabled: true,
       testMode: on.testMode,
@@ -787,7 +795,9 @@ export function createApiApp(options: ApiOptions = {}) {
           : null,
       canManage: plan !== null && caller.kind === 'session' && caller.role === 'owner',
       hasInvoices: record !== null,
-      usage: { aiReplies },
+      /** This calendar month (UTC), and what is live now. */
+      usage: { aiReplies, people, ...live },
+      publishingPaused,
     };
   };
 
@@ -1030,15 +1040,19 @@ export function createApiApp(options: ApiOptions = {}) {
     const query = DailyQuery.safeParse({ from: c.req.query('from'), to: c.req.query('to') });
     if (!query.success) return c.json({ error: `Send "from" and "to" as YYYY-MM-DD, at most ${MAX_DAILY_DAYS} days apart` }, 400);
     const placement = c.req.param('placement');
-    const { repo } = c.get('ws');
-    const [daily, changes] = await Promise.all([
-      repo.getDaily(placement, query.data.from, query.data.to),
-      repo.listChanges(placement, query.data.from, query.data.to),
-    ]);
+    const { id, repo } = c.get('ws');
+    const { to } = query.data;
+    // Twice the plan's days, because charts compare a period with the one before it.
+    const historyDays = (await billing?.limitsOf(id))?.historyDays ?? null;
+    const oldest = historyDays === null ? '' : dayOf(Date.now() - 2 * historyDays * 86_400_000);
+    const from = query.data.from > oldest ? query.data.from : oldest;
+    const [daily, changes] = await Promise.all([repo.getDaily(placement, from, to), repo.listChanges(placement, from, to)]);
     return c.json({
       placement,
       daily: daily.map(({ placement: _same, ...count }) => count),
       changes: changes.map(({ placement: _same, by: _by, ...change }) => change),
+      /** How many days the plan shows, or null for all. */
+      historyDays,
     });
   });
 
