@@ -23,7 +23,7 @@ internal object FlowImages {
                 found.add(address(url, value.flag("cacheWithNextImage"), base, width))
                 return
             }
-            value.text("photo")?.let(found::add)
+            for (own in listOf("photo", "stillUrl")) value.text(own)?.let(found::add)
             for ((key, child) in fields) if (key != "modes") collect(child, background || key == "backgroundMedia")
         }
         for (target in FlowEngine.targets(flow, screen)) flow.screen(target)?.let { collect(ColorModes.resolve(it, mode), false) }

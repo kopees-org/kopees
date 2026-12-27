@@ -76,7 +76,8 @@ All of them are optional, in `KopeesOptions`:
 | `openUrl` | Opens a link of a flow. Pass `launchUrl` from `url_launcher`. Without it, links do nothing. |
 | `customScreens` | Your own widgets, by the name used in the flow. |
 | `image` | A picture in your app, by name. By default the name is an asset's, such as `assets/hero.png`. |
-| `lottie` | Draws Lottie animations with the player your app uses. Without it, they are left out. |
+| `lottie` | Draws Lottie animations with the player your app uses. Without it, people see the animation's still picture, if it has one. |
+| `video` | Draws videos with the player your app uses, such as `video_player`, without sound. Call `video.onReady()` when the first frame is there. Without it, people see the video's still picture. |
 | `haptics` | Small vibrations when something is picked. On by default. |
 | `loading` | Shown while the flow loads, for the time limit at most. |
 | `onDismiss` | Adds a close button. |

@@ -41,6 +41,24 @@ class KopeesLottie {
   final double height;
 }
 
+/// A video for your player to show, without sound.
+class KopeesVideo {
+  /// Internal.
+  const KopeesVideo({required this.url, required this.loop, required this.fills, required this.onReady});
+
+  /// Where to load it from: an MP4 file.
+  final String url;
+
+  /// Whether it starts over.
+  final bool loop;
+
+  /// Whether it's cut off to fill its frame, or shown whole.
+  final bool fills;
+
+  /// Call it when the first frame is there. Until then, people see the picture.
+  final void Function() onReady;
+}
+
 /// What a screen of your own gets from the flow it's in.
 class KopeesCustomScreen {
   /// Internal.
@@ -70,6 +88,7 @@ class KopeesOptions {
     this.openUrl,
     this.image = _asset,
     this.lottie,
+    this.video,
     this.customScreens = const {},
     this.loading,
     this.nextImageBaseUrl,
@@ -96,8 +115,11 @@ class KopeesOptions {
   /// A picture in the app, by the name used in the flow. By default the name is an asset's, such as `assets/hero.png`.
   final ImageProvider? Function(String name) image;
 
-  /// Draws Lottie animations with the player your app uses. Without it, they are left out.
+  /// Draws Lottie animations with the player your app uses. Without it, people see their still picture, if there is one.
   final Widget Function(BuildContext context, KopeesLottie animation)? lottie;
+
+  /// Draws videos with the player your app uses. Without it, people see the video's still picture.
+  final Widget Function(BuildContext context, KopeesVideo video)? video;
 
   /// Screens of your own, by the name used in the flow.
   final Map<String, Widget Function(BuildContext context, KopeesCustomScreen screen)> customScreens;

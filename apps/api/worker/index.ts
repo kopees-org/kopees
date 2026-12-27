@@ -69,7 +69,7 @@ import {
   type OAuthClient,
 } from '../src/auth.js';
 import { SqlitePeopleLedger } from '../src/peopleLedger.js';
-import { respondWithFile, type FileStore } from '../src/files.js';
+import { partOf, respondWithFile, type FileStore } from '../src/files.js';
 import { R2FileStore } from './r2Files.js';
 import { isRegion, regionOf, type Region } from '../src/regions.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit } from '../src/rateLimit.js';
@@ -857,7 +857,7 @@ edge.get('/v1/files/:workspace/:file', async (c) => {
   if (cached) {
     const response = new Response(cached.body, cached);
     response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-    return response;
+    return partOf(response, c.req.header('Range'));
   }
   const response = await respondWithFile(c, filesFor(c.env, c.req.param('workspace')));
   if (response.status === 200 && c.req.method === 'GET') {
@@ -866,7 +866,7 @@ edge.get('/v1/files/:workspace/:file', async (c) => {
     kept.headers.set('Cache-Control', `public, max-age=${FILE_EDGE_SECONDS}`);
     c.executionCtx.waitUntil(caches.default.put(key, kept));
   }
-  return response;
+  return partOf(response, c.req.header('Range'));
 });
 
 /** What the queue consumer does with a batch. */

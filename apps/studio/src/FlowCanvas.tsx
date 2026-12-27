@@ -20,6 +20,7 @@ import {
   IconTrash,
   IconUnlink,
 } from './icons';
+import { StillContext } from './MotionPicture';
 import { PhonePreview } from './PhonePreview';
 
 export interface FlowMapEdgeContext {
@@ -1255,15 +1256,17 @@ export function FlowCanvas({
                 />
 
                 <div style={{ pointerEvents: 'none' }}>
-                  <PhonePreview
-                    flow={flow}
-                    device={device}
-                    scale={CARD_SCALE}
-                    colorMode={colorMode}
-                    selectedScreenId={node.screen.id}
-                    interactive={false}
-                    resetSignal={0}
-                  />
+                  <StillContext.Provider value>
+                    <PhonePreview
+                      flow={flow}
+                      device={device}
+                      scale={CARD_SCALE}
+                      colorMode={colorMode}
+                      selectedScreenId={node.screen.id}
+                      interactive={false}
+                      resetSignal={0}
+                    />
+                  </StillContext.Provider>
                 </div>
 
                 {/* Output port (right): drag to connect to another screen or to Finish */}

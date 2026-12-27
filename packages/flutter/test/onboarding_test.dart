@@ -398,6 +398,91 @@ void main() {
     await close(tester);
   });
 
+  group('motion', () {
+    Map<String, Object?> screen(Map<String, Object?> media) => {
+      'id': 'a',
+      'blocks': [
+        {'id': 'm', 'type': 'media', 'media': media},
+      ],
+    };
+    final video = flowOf([
+      screen({
+        'kind': 'image_url',
+        'url': 'https://example.com/still.webp',
+        'video': {'url': 'https://example.com/clip.mp4'},
+      }),
+    ]);
+    final wave = flowOf([
+      screen({'kind': 'lottie_url', 'url': 'https://example.com/wave.json', 'stillUrl': 'https://example.com/wave.webp'}),
+    ]);
+
+    /// Loading a picture is real work, which a test only does when asked.
+    Future<void> load(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump();
+      }
+    }
+
+    testWidgets('a video shows once it plays', (tester) async {
+      KopeesVideo? asked;
+      Widget player(BuildContext context, KopeesVideo video) {
+        asked = video;
+        return const SizedBox.expand(key: Key('player'));
+      }
+
+      await open(tester, video, options: KopeesOptions(video: player));
+      expect(asked, isNull, reason: 'the picture comes first');
+      await load(tester);
+      expect(asked?.url, 'https://example.com/clip.mp4');
+      expect(asked?.loop, isTrue);
+      double opacity() =>
+          tester.widget<Opacity>(find.ancestor(of: find.byKey(const Key('player')), matching: find.byType(Opacity)).first).opacity;
+      expect(opacity(), 0);
+      asked!.onReady();
+      await tester.pump();
+      expect(opacity(), 1);
+    });
+
+    testWidgets('nothing plays when animations are off', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      var asked = 0;
+      final options = KopeesOptions(
+        video: (_, _) {
+          asked++;
+          return const SizedBox();
+        },
+        lottie: (_, _) {
+          asked++;
+          return const SizedBox();
+        },
+      );
+      for (final flow in [video, wave]) {
+        await open(tester, flow, options: options);
+        await load(tester);
+      }
+      expect(asked, 0);
+    });
+
+    testWidgets('an animation that cannot be loaded leaves its still picture', (tester) async {
+      var asked = 0;
+      await open(
+        tester,
+        wave,
+        options: KopeesOptions(
+          lottie: (_, _) {
+            asked++;
+            return const SizedBox();
+          },
+        ),
+      );
+      await load(tester);
+      expect(asked, 0);
+      expect(find.byType(Image), findsOneWidget);
+    });
+  });
+
   testWidgets('pasting works in a text field', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,

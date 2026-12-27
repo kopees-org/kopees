@@ -13,6 +13,22 @@ const png = (seed = 0) => bytes([0x89], 'PNG\r\n', [0x1a], '\n', [seed, 1, 2, 3]
 const text = (value: unknown) => new Uint8Array(new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value)));
 const lottie = { v: '5.7', w: 100, h: 100, fr: 30, ip: 0, op: 60, layers: [{ ks: { o: { a: 0, k: 100, x: 'fetch("https://example.com")' } } }] };
 
+/** A part of an MP4 file: its size, its name and what it holds. */
+const part = (name: string, ...inside: Array<string | number[] | Uint8Array>): Uint8Array<ArrayBuffer> => {
+  const body = bytes(...inside.map((p) => (typeof p === 'string' ? p : [...p])));
+  const size = body.length + 8;
+  return bytes([size >>> 24, (size >>> 16) & 255, (size >>> 8) & 255, size & 255], name, [...body]);
+};
+const zeros = (n: number) => new Array<number>(n).fill(0);
+const track = (kind: string, format: string) =>
+  part('trak', part('mdia', part('hdlr', zeros(8), kind), part('minf', part('stbl', part('stsd', zeros(8), part(format, zeros(4)))))));
+const mp4 = ({ brand = 'isom', format = 'avc1' } = {}) =>
+  bytes(
+    [...part('ftyp', brand, zeros(4))],
+    [...part('moov', track('vide', format), track('soun', 'mp4a'), part('udta', '+43.64-079.38/'))],
+    [...part('mdat', 'pictures')],
+  );
+
 const folder = await mkdtemp(path.join(os.tmpdir(), 'kopees-files-'));
 afterAll(() => rm(folder, { recursive: true, force: true }));
 
@@ -70,6 +86,45 @@ describe.each(stores)('uploads (%s)', (_name, create) => {
     const stored = await (await app.request(file.path)).text();
     expect(stored).not.toContain('fetch');
     expect(JSON.parse(stored)).toMatchObject({ w: 100, layers: [{ ks: { o: { k: 100 } } }] });
+  });
+
+  it('stores a video without its sound and the place it was filmed', async () => {
+    const { app, upload } = setUp();
+    const { file } = (await (await upload(mp4(), 'run.mp4')).json()) as Uploaded;
+    const got = await app.request(file.path);
+    expect(got.headers.get('content-type')).toBe('video/mp4');
+    const stored = String.fromCharCode(...new Uint8Array(await got.arrayBuffer()));
+    // Nothing moves, or the video would look for its pictures in the wrong place.
+    expect(stored.length).toBe(mp4().length);
+    expect(stored).toContain('avc1');
+    expect(stored).not.toContain('udta');
+    expect(stored.match(/trak/g)).toHaveLength(1);
+    expect(stored.match(/free/g)).toHaveLength(2);
+    expect(stored).not.toContain('+43.64');
+  });
+
+  it('refuses videos that some phones can’t play', async () => {
+    const { upload } = setUp();
+    const cut = mp4();
+    for (const body of [mp4({ format: 'hvc1' }), mp4({ brand: 'qt  ' }), mp4({ brand: 'heic' }), cut.slice(0, 60), part('ftyp', 'isom', zeros(4))]) {
+      expect((await upload(body, 'run.mp4')).status).toBe(400);
+    }
+  });
+
+  it('sends a part of a file, which Apple’s players need', async () => {
+    const { app, upload } = setUp();
+    const { file } = (await (await upload(mp4(), 'run.mp4')).json()) as Uploaded;
+    const all = new Uint8Array(await (await app.request(file.path)).arrayBuffer());
+    const ask = async (range: string) => {
+      const res = await app.request(file.path, { headers: { Range: range } });
+      return { status: res.status, range: res.headers.get('content-range'), body: new Uint8Array(await res.arrayBuffer()) };
+    };
+    const last = all.length - 1;
+    expect(await ask('bytes=0-1')).toEqual({ status: 206, range: `bytes 0-1/${all.length}`, body: all.slice(0, 2) });
+    expect(await ask('bytes=8-')).toEqual({ status: 206, range: `bytes 8-${last}/${all.length}`, body: all.slice(8) });
+    expect(await ask('bytes=-4')).toEqual({ status: 206, range: `bytes ${last - 3}-${last}/${all.length}`, body: all.slice(-4) });
+    expect(await ask(`bytes=${all.length}-`)).toMatchObject({ status: 416, range: `bytes */${all.length}` });
+    expect(await ask('pages=1-2')).toMatchObject({ status: 200, body: all });
   });
 
   it('refuses files that are too large', async () => {

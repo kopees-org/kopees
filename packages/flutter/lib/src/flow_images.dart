@@ -27,8 +27,10 @@ abstract final class FlowImages {
         found.add(address(value, background ? backgroundWidth : (value.number('width') ?? 0) * 2, base));
         return;
       }
-      final photo = value.text('photo');
-      if (photo != null) found.add(photo);
+      for (final own in ['photo', 'stillUrl']) {
+        final picture = value.text(own);
+        if (picture != null) found.add(picture);
+      }
       for (final MapEntry(:key, value: child) in value.fields.entries) {
         if (key != 'modes') collect(child, background: background || key == 'backgroundMedia');
       }

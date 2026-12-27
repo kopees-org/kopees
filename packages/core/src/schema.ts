@@ -262,6 +262,15 @@ export const IllustrationNameSchema = z.enum([
   'roadmap_steps',
 ]);
 
+/** A short clip without sound. It plays inside the picture it belongs to, once it has loaded. */
+export const MediaVideoSchema = z.object({
+  /** An MP4 file. */
+  url: z.string().url(),
+  loop: z.boolean().default(true),
+});
+
+export type MediaVideo = z.infer<typeof MediaVideoSchema>;
+
 export const VisualMediaSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('emoji'),
@@ -285,6 +294,8 @@ export const VisualMediaSchema = z.discriminatedUnion('kind', [
     width: z.number().min(40).max(1200).default(240),
     height: z.number().min(40).max(1200).default(160),
     fit: z.enum(['cover', 'contain']).default('cover'),
+    /** Plays in place of the picture. Older SDKs, and people who turned off motion, keep the picture. */
+    video: MediaVideoSchema.optional(),
   }),
   z.object({
     kind: z.literal('device_asset'),
@@ -299,6 +310,8 @@ export const VisualMediaSchema = z.discriminatedUnion('kind', [
     loop: z.boolean().default(true),
     speed: z.number().min(0.25).max(3).default(1),
     height: z.number().min(60).max(280).default(160),
+    /** A picture shown until the animation is there, and in its place when it can't or shouldn't move. */
+    stillUrl: z.string().url().optional(),
   }),
   z.object({
     kind: z.literal('lottie_asset'),
@@ -306,6 +319,8 @@ export const VisualMediaSchema = z.discriminatedUnion('kind', [
     loop: z.boolean().default(true),
     speed: z.number().min(0.25).max(3).default(1),
     height: z.number().min(60).max(280).default(160),
+    /** A picture shown until the animation is there, and in its place when it can't or shouldn't move. */
+    stillUrl: z.string().url().optional(),
   }),
 ]);
 

@@ -23,7 +23,7 @@ enum FlowImages {
                 found.insert(address(url, resized: value.flag("cacheWithNextImage"), by: base, width: width))
                 return
             }
-            if let photo = value.text("photo") { found.insert(photo) }
+            for own in ["photo", "stillUrl"] { if let picture = value.text(own) { found.insert(picture) } }
             for (key, child) in fields where key != "modes" { collect(child, background: background || key == "backgroundMedia") }
         }
         for target in FlowEngine.targets(flow, from: screen) {

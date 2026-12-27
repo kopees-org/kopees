@@ -42,7 +42,7 @@ public struct KopeesOptions {
     public var requestPermission: ((KopeesPermission) async -> Bool)?
     /// A picture in the app, by the name used in the flow. Your asset catalog by default.
     public var image: (String) -> UIImage? = { UIImage(named: $0) }
-    /// Draws Lottie animations with the player your app uses. Without it, they are left out.
+    /// Draws Lottie animations with the player your app uses. Without it, people see their still picture, if there is one.
     public var lottie: ((KopeesLottie) -> AnyView)?
     /// Screens of your own, by the name used in the flow.
     public var customScreens: [String: (KopeesCustomScreen) -> AnyView] = [:]

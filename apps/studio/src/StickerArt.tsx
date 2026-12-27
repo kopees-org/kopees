@@ -38,7 +38,7 @@ export const FONT_STACKS: Record<FontStyle, string | undefined> = {
 
 const calmQuery = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
 
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   const [calm, setCalm] = useState(() => calmQuery()?.matches ?? false);
   useEffect(() => {
     const query = calmQuery();

@@ -42,6 +42,27 @@ describe('uploads', () => {
     await expect(deleteFile('a.json')).rejects.toThrow('Couldn’t reach the server');
   });
 
+  it('sends a video as it is', async () => {
+    const file = new File(['x'], 'Run.MP4', { type: 'video/mp4' });
+    fetchMock.mockResolvedValueOnce(Response.json({ file: { file: 'a.mp4', path: '/p' } }, { status: 201 }));
+    await uploadFile(file);
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: file });
+  });
+
+  it('opens a picture with a video under Video, with its still picture', () => {
+    const html = renderToStaticMarkup(
+      <MediaPicker
+        value={{ kind: 'image_url', url: 'https://example.com/a.png', alt: '', cacheWithNextImage: false, width: 240, height: 150, fit: 'cover', video: { url: 'https://example.com/a.mp4', loop: true } }}
+        onChange={() => {}}
+        primaryColor="#000"
+        accentColor="#fff"
+      />,
+    );
+    expect(html).toContain('https://example.com/a.mp4');
+    expect(html).toContain('https://example.com/a.png');
+    expect(html).toMatch(/aria-selected="true"[^>]*>Video</);
+  });
+
   it('still takes an address in the picker', () => {
     const html = renderToStaticMarkup(
       <MediaPicker

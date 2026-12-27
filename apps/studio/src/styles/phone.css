@@ -309,6 +309,15 @@
   position: relative;
 }
 
+/* Over its picture, and only once it plays. */
+.media-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 180ms ease;
+}
+
 .media-chip {
   position: absolute;
   bottom: 8px;

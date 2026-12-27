@@ -4,27 +4,35 @@ import { reasonOf } from './request';
 import {
   ACCEPTED_LOTTIE,
   ACCEPTED_PICTURES,
+  ACCEPTED_VIDEOS,
   deleteFile,
   fileUrl,
-  isLottieFile,
+  kindOf,
   listFiles,
   previewUrl,
   uploadFile,
+  type FileKind,
   type WorkspaceFile,
 } from './uploads';
 
 interface FileLibraryProps {
-  kind: 'picture' | 'lottie';
+  kind: FileKind;
   /** The address in use, to mark its file. */
   current: string;
-  /** `natural` is a picture's own size, when it's known. */
-  onPick: (url: string, name: string, natural: { width: number; height: number } | null) => void;
+  /** `natural` is a picture's own size, when it's known. A mistake thrown here is shown to the person. */
+  onPick: (url: string, name: string, natural: { width: number; height: number } | null) => void | Promise<void>;
 }
+
+const WORDS = {
+  picture: { accepts: ACCEPTED_PICTURES, one: 'picture', a: 'a picture', tab: 'Image', hint: 'PNG, JPEG, WebP, GIF or SVG, up to 5 MB.' },
+  video: { accepts: ACCEPTED_VIDEOS, one: 'video', a: 'a video', tab: 'Video', hint: 'MP4 with H.264, up to 5 MB. It plays without sound. A clip of a few seconds loads quickest.' },
+  lottie: { accepts: ACCEPTED_LOTTIE, one: 'animation', a: 'an animation', tab: 'Lottie', hint: 'Lottie JSON, up to 1 MB.' },
+} as const;
 
 /** Kept between visits, so the files are there at once when the panel opens again. */
 let lastFiles: WorkspaceFile[] | null = null;
 
-function naturalSize(src: string): Promise<{ width: number; height: number } | null> {
+export function naturalSize(src: string): Promise<{ width: number; height: number } | null> {
   const image = new Image();
   image.src = src;
   return image.decode().then(
@@ -61,16 +69,18 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
   if (!files) return message ? <p className="helper-copy" role="status">{message}</p> : null;
 
   const pictures = kind === 'picture';
-  const shown = files.filter((f) => isLottieFile(f) !== pictures);
+  const words = WORDS[kind];
+  const shown = files.filter((f) => kindOf(f.file) === kind);
 
   const pick = async (file: WorkspaceFile) => {
-    onPick(fileUrl(file.path), file.name, pictures ? await naturalSize(previewUrl(file.path)) : null);
+    await onPick(fileUrl(file.path), file.name, pictures ? await naturalSize(previewUrl(file.path)) : null);
   };
 
   const upload = async (file: File | undefined) => {
     if (!file || busy) return;
-    if (isLottieFile({ file: file.name }) === pictures) {
-      setMessage(pictures ? 'That’s an animation. Add it under Lottie.' : 'That’s a picture. Add it under Image.');
+    const other = WORDS[kindOf(file.name)];
+    if (other !== words) {
+      setMessage(`That’s ${other.a}. Add it under ${other.tab}.`);
       return;
     }
     setBusy(true);
@@ -86,6 +96,14 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
       setBusy(false);
       if (input.current) input.current.value = '';
     }
+  };
+
+  const reuse = async (file: WorkspaceFile) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    await pick(file).catch((err: unknown) => setMessage(reasonOf(err)));
+    setBusy(false);
   };
 
   const remove = async (file: WorkspaceFile) => {
@@ -121,16 +139,16 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
         ref={input}
         type="file"
         hidden
-        aria-label={pictures ? 'Picture to upload' : 'Animation to upload'}
-        accept={pictures ? ACCEPTED_PICTURES : ACCEPTED_LOTTIE}
+        aria-label={`${words.one[0]!.toUpperCase()}${words.one.slice(1)} to upload`}
+        accept={words.accepts}
         onChange={(e) => void upload(e.target.files?.[0])}
       />
       <button type="button" className="file-upload" disabled={busy} onClick={() => input.current?.click()}>
-        <IconPlus /> {busy ? 'Uploading…' : pictures ? 'Upload a picture' : 'Upload an animation'}
+        <IconPlus /> {busy ? 'Working…' : `Upload ${words.a}`}
       </button>
 
       {shown.length > 0 && (
-        <ul className={pictures ? 'file-grid' : 'file-rows'} aria-label={pictures ? 'Your pictures' : 'Your animations'}>
+        <ul className={pictures ? 'file-grid' : 'file-rows'} aria-label={`Your ${words.one}s`}>
           {shown.map((f) => (
             <li key={f.file}>
               <button
@@ -139,7 +157,7 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
                 aria-pressed={current.endsWith(f.path)}
                 aria-label={`Use ${f.name}`}
                 title={f.name}
-                onClick={() => void pick(f)}
+                onClick={() => void reuse(f)}
               >
                 {pictures ? <img src={previewUrl(f.path)} alt="" loading="lazy" decoding="async" /> : <span translate="no">{f.name}</span>}
               </button>
@@ -164,7 +182,7 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
         </div>
       )}
       <p className="helper-copy" role="status">
-        {message || (pictures ? 'PNG, JPEG, WebP, GIF or SVG, up to 5 MB.' : 'Lottie JSON, up to 1 MB.')} {!message && 'Anyone with a file’s address can open it.'}
+        {message || words.hint} {!message && 'Anyone with a file’s address can open it.'}
       </p>
     </div>
   );
