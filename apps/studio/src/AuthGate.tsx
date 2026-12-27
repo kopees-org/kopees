@@ -15,6 +15,7 @@ import {
 } from './apiConfig';
 import { preloadEditor, rememberEditor } from './editorChunk';
 import { InviteProblem } from './InviteProblem';
+import { clearSignInFromUrl, showLandingAgain, skipLanding } from './landing';
 import { SignInScreen } from './SignInScreen';
 import { WorkspaceSetup, type SetupDestination } from './WorkspaceSetup';
 import './auth.css';
@@ -88,11 +89,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const invite = inviteTokenFrom(window.location.search);
     // An invite needs an account, so it wins over a remembered workspace key.
     if (providers.length === 0 || (prefersKeyAuth() && !invite)) {
+      if (providers.length > 0) skipLanding();
       preloadEditor();
       setState({ status: 'ready', value: { mode: 'key' } });
       return;
     }
     let session = await fetchSession();
+    if (session) {
+      skipLanding();
+      clearSignInFromUrl();
+    } else {
+      showLandingAgain();
+    }
     if (session && invite) {
       const joined = await acceptInvite(invite);
       if (!joined.ok) {
@@ -136,6 +144,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       refresh: load,
       signOut: async () => {
         await signOut();
+        showLandingAgain();
         setState({ status: 'signed_out', providers, invited: false });
       },
     };
@@ -170,7 +179,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const { providers, email } = state;
     return (
       <Suspense fallback={splash}>
-        <NoWorkspace email={email} onSignOut={() => void signOut().finally(() => setState({ status: 'signed_out', providers, invited: false }))} />
+        <NoWorkspace email={email} onSignOut={() => void signOut().finally(() => {
+          showLandingAgain();
+          setState({ status: 'signed_out', providers, invited: false });
+        })} />
       </Suspense>
     );
   }
@@ -182,6 +194,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         invited={state.invited}
         onUseKey={() => {
           setPrefersKeyAuth(true);
+          skipLanding();
           preloadEditor();
           setState({ status: 'ready', value: { mode: 'key' } });
         }}

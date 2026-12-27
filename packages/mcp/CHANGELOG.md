@@ -1,5 +1,12 @@
 # @kopees/mcp
 
+## 0.11.0
+
+### Minor Changes
+
+- f887a02: `list_flows` shows the folder each flow is kept in on Studio's Flows page.
+- c006bfd: `generate_sdk_code` writes setup code for iOS (Swift), Android (Kotlin) and Flutter too, with the install step, the command that saves the offline flow and a link to the guide. There is a `kopees://code/…` resource for each. The React Native code no longer asks for pictures that your app doesn't have.
+
 ## 0.10.0
 
 ### Patch Changes

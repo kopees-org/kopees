@@ -1580,3 +1580,23 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Resources:** `kopees://code/ios`, `kopees://code/android` and `kopees://code/flutter`.
 - **Checked:** the code for each platform compiles: iOS and Android against the published packages, React Native in the Expo demo, Flutter with `flutter analyze` in the demo.
 - **Released:** the Android SDK on Maven Central, Studio with its one-line Android step (#163), and the landing page at kopees.com without the unfinished legal pages (#164).
+
+### Iteration 127: the road to launch, with payments
+
+- **Launch plan:** the maintainer added payments, a stronger editor, new template styles and AI media (Phases 7 to 10). Phase 11 holds the company's details, the legal pages and the last checks. The plan says what has to happen before launch and what depends on what.
+- **Checked:** an element an SDK doesn't know makes it refuse the whole flow, so new elements should ship before launch.
+- **To settle:** the legal drafts name a US company, and the maintainer now says it's an individual proprietorship with a Canadian Stripe account.
+- **Released:** `generate_sdk_code` for every SDK, in the API and Studio (#165).
+
+### Iteration 128: the landing page at app.kopees.com
+
+- **Signed out:** the bare address shows the landing page. Its buttons open Studio's sign-in (`/?signin=1`).
+- **Signed in:** the address opens Studio. Studio's Worker can't see the session, which belongs to the API, so Studio leaves a cookie without any secret in it. Links with something after the address (invites, sign-in errors, pages) always go to Studio, and so does everything if the landing page has a problem.
+- **Self-hosting is unchanged:** the Worker and the cookie are only in the kopees.com build.
+- **Checked:** both Workers together, in a browser with a stand-in for the sign-in: landing page, sign in, return, session ended, and invite links signed in and out.
+
+### Iteration 129: who runs Kopees
+
+- **Decided by the maintainer:** a sole proprietor in Toronto, Ontario. The privacy, terms and data processing drafts now say so instead of naming a company in the United States.
+- **The drafts follow Canada:** Ontario law, the Privacy Commissioner of Canada, a named person responsible for privacy, and that data can be handled in the United States. What only a lawyer can confirm stays marked, so the pages stay offline.
+- **AI media:** people add their own Higgsfield API key, which uses their API balance.
