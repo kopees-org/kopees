@@ -1,5 +1,6 @@
 import React from 'react';
 import { signInUrl } from './apiConfig';
+import { skipLanding } from './landing';
 
 const ERRORS: Record<string, string> = {
   cancelled: 'Sign-in was cancelled.',
@@ -57,7 +58,7 @@ export function SignInScreen({ providers, error, invited = false, onUseKey }: Si
 
         <div className="auth-providers">
           {providers.map((provider) => (
-            <a key={provider} className="auth-provider" href={signInUrl(provider)}>
+            <a key={provider} className="auth-provider" href={signInUrl(provider)} onClick={skipLanding}>
               {provider === 'github' ? <GitHubMark /> : provider === 'google' ? <GoogleMark /> : null}
               <span>Continue with {PROVIDER_LABEL[provider] ?? provider}</span>
             </a>

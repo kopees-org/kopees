@@ -1587,3 +1587,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Checked:** an element an SDK doesn't know makes it refuse the whole flow, so new elements should ship before launch.
 - **To settle:** the legal drafts name a US company, and the maintainer now says it's an individual proprietorship with a Canadian Stripe account.
 - **Released:** `generate_sdk_code` for every SDK, in the API and Studio (#165).
+
+### Iteration 128: the landing page at app.kopees.com
+
+- **Signed out:** the bare address shows the landing page. Its buttons open Studio's sign-in (`/?signin=1`).
+- **Signed in:** the address opens Studio. Studio's Worker can't see the session, which belongs to the API, so Studio leaves a cookie without any secret in it. Links with something after the address (invites, sign-in errors, pages) always go to Studio, and so does everything if the landing page has a problem.
+- **Self-hosting is unchanged:** the Worker and the cookie are only in the kopees.com build.
+- **Checked:** both Workers together, in a browser with a stand-in for the sign-in: landing page, sign in, return, session ended, and invite links signed in and out.

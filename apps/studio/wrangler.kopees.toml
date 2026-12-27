@@ -3,10 +3,20 @@
 # Self-hosting? Use wrangler.toml instead. See docs/SELF_HOSTING.md.
 name = "kopees-studio"
 compatibility_date = "2026-12-01"
+main = "worker/landing.ts"
 
 # Cloudflare creates the app.kopees.com DNS record and certificate on deploy.
 routes = [{ pattern = "app.kopees.com", custom_domain = true }]
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
 not_found_handling = "single-page-application"
+# The bare address shows the landing page to people who aren't signed in. The other paths are the
+# landing page's own files. Everything else is Studio, served without running the Worker.
+run_worker_first = ["/", "/site/*", "/screens/*", "/platforms/*", "/play", "/play.html", "/logo.svg", "/studio.webp", "/social.png"]
+
+# apps/site has to be deployed first (npm run deploy:site).
+[[services]]
+binding = "SITE"
+service = "kopees-site"

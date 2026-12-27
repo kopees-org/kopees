@@ -285,4 +285,4 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [ ] Legal name, address and governing law settled, the same in Stripe and on the legal pages (owner: maintainer).
 - [ ] Legal pages updated for payments, checked by a lawyer, and live.
 - [ ] Every SDK released with the new elements.
-- [ ] kopees.com's page shown to signed-out visitors at app.kopees.com.
+- [x] kopees.com's page shown to signed-out visitors at app.kopees.com.

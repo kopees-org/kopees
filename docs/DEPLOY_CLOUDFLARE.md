@@ -4,7 +4,8 @@
 
 | Piece | URL | Runs on |
 |---|---|---|
-| Studio (visual builder) | https://app.kopees.com | Static-assets Worker `kopees-studio` ([apps/studio/wrangler.kopees.toml](../apps/studio/wrangler.kopees.toml)) |
+| Studio (visual builder) | https://app.kopees.com | Static-assets Worker `kopees-studio` ([apps/studio/wrangler.kopees.toml](../apps/studio/wrangler.kopees.toml)). People who aren't signed in see the landing page at the bare address ([worker/landing.ts](../apps/studio/worker/landing.ts)) |
+| Landing page | https://kopees.com | Static-assets Worker `kopees-site` ([apps/site/wrangler.kopees.toml](../apps/site/wrangler.kopees.toml)). Studio's Worker reads it, so deploy it first |
 | Edge API + MCP | https://api.kopees.com (MCP at `/mcp`) | Worker `kopees-api` + Durable Object `KopeesHub` + KV `FLOWS` |
 | Marketing (later) | https://kopees.com | reserved |
 
