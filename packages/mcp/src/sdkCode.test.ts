@@ -31,6 +31,11 @@ describe('generate_sdk_code', () => {
     await expect(run({ format: 'ios', publishableKey: 'kp_sec_123' }).then((r) => r.ok, () => false)).resolves.toBe(false);
   });
 
+  it.each(['https://api.example.com', 'https://api.example.com/'])('makes the right address from %s', (apiUrl) => {
+    const { command } = generateSdkSetup('ios', DEMO_FLOW, apiUrl).offlineFlow;
+    expect(command).toContain(`'https://api.example.com/v1/flows/${DEMO_FLOW.placement}?userId=build'`);
+  });
+
   it('asks only for the pictures the flow uses', () => {
     expect(generateSdkSetup('react_native', DEMO_FLOW).code).not.toContain('require(');
     const flow = structuredClone(DEMO_FLOW);

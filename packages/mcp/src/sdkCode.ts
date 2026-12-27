@@ -45,7 +45,7 @@ export function generateSdkSetup(
   publishableKey?: string,
 ): SdkSetupCode {
   const { placement } = flow;
-  const url = `${apiUrl.replace(/\/+$/, '')}/v1/flows/${encodeURIComponent(placement)}?userId=build`;
+  const url = `${apiUrl}${apiUrl.endsWith('/') ? '' : '/'}v1/flows/${encodeURIComponent(placement)}?userId=build`;
   const save = (file: string) =>
     `curl --fail ${publishableKey ? `-H ${shellText(`X-API-Key: ${publishableKey}`)} ` : ''}${shellText(url)} --create-dirs -o ${file}`;
 
