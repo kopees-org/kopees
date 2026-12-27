@@ -1608,4 +1608,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Reliable:** Stripe's events only say that something changed. The plan is always read from Stripe, so events may come twice, late or not at all.
 - **Limits so far:** AI replies a month, members with pending invites, and one free workspace each. Something with a running plan can't be deleted before the plan is canceled.
 - **Pricing page:** `apps/site/pricing.html`, left out of the built site until `PRICING=1`.
-- **Left:** limits for live flows, campaigns, audiences, analytics history and people a month; a run against Stripe's real test mode.
+- **Left:** a run against Stripe's real test mode.
+
+### Iteration 130: the limits on what is live
+
+- **One place for all of them:** Studio, the API and AI agents save through the same repository, so `billing/limits.ts` checks there. A change is refused only when it adds a flow, campaign or audience the plan has no room for.
+- **Never in the way of a live app:** nothing is checked when an app loads a flow. After moving to a smaller plan, everything keeps running and can still be edited, stopped or published again.
+- **People a month:** each person counts once, over all flows. Studio warns from 80%. Publishing pauses only in the second month in a row over the limit.
+- **Studio:** Billing shows what is used, Overview warns about people, and Analytics marks the periods a bigger plan shows.
+- **Checked:** tests for each limit through Studio's API and through an agent tool, a downgrade with four published flows, and serving a flow while publishing is paused.

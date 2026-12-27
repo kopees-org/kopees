@@ -109,6 +109,8 @@ export interface FlowRepository extends SdkInstallStore {
   setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig>;
   /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
   getDaily(placement: string, from: string, to: string): Promise<DailyCount[]>;
+  /** People who opened a published flow in a month (`2026-12`), each counted once. */
+  countPeople(month: string): Promise<number>;
   /** When flows were published and splits or audiences changed, on the same days. */
   listChanges(placement: string, from: string, to: string): Promise<PlacementChange[]>;
   /** A/B tests, running and ended. Use FlowTests to start and end them. */
@@ -187,6 +189,9 @@ export function publishedShare(
 export function withCampaigns({ campaigns: _old, ...config }: PlacementConfig, campaigns: CampaignRule[]): PlacementConfig {
   return campaigns.length > 0 ? { ...config, campaigns } : config;
 }
+
+/** The step everyone reaches once a month, by opening any flow. */
+const monthStep = (month: string): string => JSON.stringify(['month', month]);
 
 export interface ChangedCounts {
   counts: FunnelCount[];
@@ -456,6 +461,10 @@ export class InMemoryFlowRepository implements FlowRepository {
     return config ? buildFunnel(config, [...this.campaignCounts.values()].filter((c) => c.campaignId === campaignId)) : [];
   }
 
+  async countPeople(month: string): Promise<number> {
+    return this.people.count(monthStep(month));
+  }
+
   async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
     return [...this.daily.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
   }
@@ -495,6 +504,10 @@ export class InMemoryFlowRepository implements FlowRepository {
     };
     for (const { userId, timestamp, campaignId, timed, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
+      if (event === 'flow_started') {
+        const day = dayFor({ timestamp });
+        this.people.add(monthStep(day.slice(0, 7)), userId, day);
+      }
       if (campaignId) {
         if (this.people.add(JSON.stringify(['campaign', campaignId, variantId, event, screenId]), userId, dayFor({ timestamp }))) {
           const own = { ...step, campaignId, platform };

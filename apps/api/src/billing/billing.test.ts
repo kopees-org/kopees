@@ -3,7 +3,8 @@ import { createApiApp } from '../app.js';
 import { InMemoryAgentUsageStore, utcDay, type AgentModel } from '../agent/index.js';
 import { OWNED_WORKSPACES_LIMIT } from '../auth.js';
 import { hashKey } from '../keys.js';
-import { InMemoryFlowRepository } from '../store.js';
+import { DEMO_FLOW } from '@kopees/core';
+import { InMemoryFlowRepository, type FlowRepository } from '../store.js';
 import { inMemoryWorkspaceRepo } from '../tenancy.js';
 import { openMigratedNodeSqlite } from '../db/nodeSqlite.js';
 import { SqlAuthStore } from '../db/sqlAuthStore.js';
@@ -26,9 +27,15 @@ async function setup(env: Partial<BillingEnv> = {}) {
   const billing = billingFromEnv({ STRIPE_SECRET_KEY: 'sk_test_1', STRIPE_WEBHOOK_SECRET: SECRET, BILLING_SELLER: 'Kopees', ...env }, store, stripe.fetch);
   const auth = new SqlAuthStore(db);
   const usage = new InMemoryAgentUsageStore();
+  /** Each workspace's flows, without the limits. */
+  const repos = new Map<string, FlowRepository>();
   const app = createApiApp({
     repo: new InMemoryFlowRepository(),
-    openWorkspaceRepo: inMemoryWorkspaceRepo,
+    openWorkspaceRepo: async (id) => {
+      const repo = await inMemoryWorkspaceRepo();
+      repos.set(id, repo);
+      return billing?.limited(id, repo) ?? repo;
+    },
     keys: new SqlKeyStore(db),
     studioApiKey: 'legacy',
     requireAuth: true,
@@ -58,7 +65,7 @@ async function setup(env: Partial<BillingEnv> = {}) {
   };
   const webhook = async (payload: string, signature?: string) =>
     app.request(`${API}/v1/billing/webhook`, { method: 'POST', body: payload, headers: { 'Stripe-Signature': signature ?? (await signPayload(payload, SECRET)) } });
-  return { app, stripe, store, billing: billing!, auth, usage, person, webhook, db };
+  return { app, repos, stripe, store, billing: billing!, auth, usage, person, webhook, db };
 }
 
 describe('Stripe requests', () => {
@@ -330,6 +337,123 @@ it('gives more on every bigger plan, and two months free by the year', () => {
       expect(size(plan.limits[key])).toBeGreaterThanOrEqual(size(before[key]));
     }
   }
+});
+
+describe('Limits on what is live', () => {
+  const started = (placement: string, userId: string, variantId = 'a') => ({ event: 'flow_started' as const, flowId: 'f', placement, variantId, userId, timestamp: Date.now() });
+
+  async function workspace() {
+    const all = await setup();
+    const ada = await all.person('ada');
+    const { id } = ada.workspace;
+    const call = (method: string, path: string, body?: unknown) => ada.call(method, path, body, id);
+    const publish = (placement: string, variantId = 'a') => call('POST', `/v1/studio/placements/${placement}/publish`, { ...DEMO_FLOW, id: `flow_${variantId}`, placement, variantId });
+    const split = (placement: string, shares: Record<string, number>, own = {}) => call('PUT', `/v1/studio/placements/${placement}/traffic`, { shares, ...own });
+    const upgrade = async () => {
+      await call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+      all.stripe.subscribe('cus_1', 'pro');
+      await all.billing.refresh(id);
+    };
+    await call('GET', '/v1/billing');
+    return { ...all, call, publish, split, upgrade, repo: all.repos.get(id)! };
+  }
+  const refused = { status: 403, body: { code: 'plan_limit' } };
+
+  it('has room for one campaign people use, and counts one without anybody only once it is used', async () => {
+    const { publish, repo, call, upgrade } = await workspace();
+    expect((await publish('typo')).status).toBe(200);
+    // Nobody opened that one, so it isn't in the way.
+    expect((await publish('welcome')).status).toBe(200);
+    await repo.recordEvents([started('welcome', 'u1')]);
+    expect(await publish('other')).toMatchObject(refused);
+    expect(await repo.getPlacement('other')).toBeUndefined();
+    // What is live can always be published again.
+    expect((await publish('welcome')).status).toBe(200);
+    expect((await call('GET', '/v1/billing')).body.usage).toMatchObject({ people: 1, liveFlows: 1, campaigns: 1 });
+    await upgrade();
+    expect((await publish('other')).status).toBe(200);
+  });
+
+  it('has room for two live flows, however they get people', async () => {
+    const { publish, split, call } = await workspace();
+    for (const id of ['a', 'b', 'c']) expect((await publish('welcome', id)).status).toBe(200);
+    expect((await split('welcome', { a: 50, b: 50 })).status).toBe(200);
+    expect(await split('welcome', { a: 40, b: 30, c: 30 })).toMatchObject(refused);
+    // Swapping one for another is fine.
+    expect((await split('welcome', { a: 50, c: 50 })).status).toBe(200);
+    const test = { name: 'T', placement: 'welcome', platform: 'all', goal: { type: 'completed' }, controlId: 'b', shares: { b: 100 } };
+    expect(await call('POST', '/v1/studio/tests', test)).toMatchObject(refused);
+    expect((await call('GET', '/v1/studio/tests')).body.tests).toEqual([]);
+  });
+
+  it('keeps campaigns for everyone on Free, by either way of splitting platforms', async () => {
+    const { publish, split, call, upgrade } = await workspace();
+    for (const id of ['a', 'b']) await publish('welcome', id);
+    const ios = { name: 'T', placement: 'welcome', platform: 'ios', goal: { type: 'completed' }, controlId: 'a', shares: { a: 50, b: 50 } };
+    const own = { ios: { a: 100 }, android: { b: 100 } };
+    expect(await call('POST', '/v1/studio/tests', ios)).toMatchObject(refused);
+    expect(await split('welcome', { a: 50, b: 50 }, own)).toMatchObject(refused);
+    expect((await split('welcome', { a: 50, b: 50 }, { ios: { a: 50, b: 50 }, android: { a: 50, b: 50 } })).status).toBe(200);
+    expect((await call('POST', '/v1/studio/tests', { ...ios, platform: 'all' })).status).toBe(201);
+    await upgrade();
+    expect((await call('POST', '/v1/studio/tests', ios)).status).toBe(201);
+    expect((await split('welcome', { a: 50, b: 50 }, own)).status).toBe(200);
+  });
+
+  it('lets everything run and change after moving to a smaller plan, but add nothing', async () => {
+    const { publish, split, call, upgrade, stripe, billing, repo } = await workspace();
+    await upgrade();
+    for (const id of ['a', 'b', 'c', 'd']) await publish('welcome', id);
+    await split('welcome', { a: 40, b: 30, c: 30 });
+    const { test } = (await call('POST', '/v1/studio/tests', { name: 'T', placement: 'welcome', platform: 'ios', goal: { type: 'completed' }, controlId: 'a', shares: { a: 50, b: 50 } })).body;
+    stripe.subscriptions[0]!.status = 'canceled';
+    await billing.sync('cus_1');
+    expect((await call('GET', '/v1/billing')).body.plan).toBe('free');
+    expect((await publish('welcome', 'c')).status).toBe(200);
+    expect((await split('welcome', { a: 20, b: 40, c: 40 })).status).toBe(200);
+    expect(await split('welcome', { a: 20, b: 40, c: 20, d: 20 })).toMatchObject(refused);
+    expect((await call('PUT', `/v1/studio/tests/${test.id}/shares`, { shares: { a: 10, b: 90 } })).status).toBe(200);
+    expect((await call('POST', `/v1/studio/tests/${test.id}/end`, {})).status).toBe(200);
+    expect((await repo.getPlacement('welcome'))!.variants).toHaveLength(4);
+  });
+
+  it('pauses publishing only after two months over the people limit, and never serving', async () => {
+    const { app, publish, call, repo, upgrade } = await workspace();
+    await publish('welcome');
+    const month = new Date().toISOString().slice(0, 7);
+    let before = 0;
+    vi.spyOn(repo, 'countPeople').mockImplementation(async (m) => (m === month ? 5_001 : before));
+    expect((await publish('welcome')).status).toBe(200);
+    expect((await call('GET', '/v1/billing')).body).toMatchObject({ publishingPaused: false, usage: { people: 5_001 } });
+    before = 5_001;
+    expect(await publish('welcome')).toMatchObject(refused);
+    expect((await call('GET', '/v1/billing')).body.publishingPaused).toBe(true);
+    const key = (await call('POST', '/v1/keys', { kind: 'publishable', name: 'app' })).body as { key?: string; secret?: string };
+    const served = await app.request(`${API}/v1/flows/welcome?userId=u`, { headers: { 'X-API-Key': (key.key ?? key.secret)! } });
+    expect(served.status).toBe(200);
+    await upgrade();
+    expect((await publish('welcome')).status).toBe(200);
+  });
+
+  it('holds for AI agents too', async () => {
+    const { publish, repo, call } = await workspace();
+    await publish('welcome');
+    await repo.recordEvents([started('welcome', 'u1')]);
+    const result = await call('POST', '/v1/mcp/execute', { tool: 'publish_flow_ota', args: { confirm: true, placement: 'other' } });
+    expect(JSON.stringify(result.body)).toContain('room for 1 live campaign');
+    expect(await repo.getPlacement('other')).toBeUndefined();
+  });
+
+  it('shows analytics for the plan’s days, and the period before to compare with', async () => {
+    const { publish, call, repo } = await workspace();
+    await publish('welcome');
+    const daily = vi.spyOn(repo, 'getDaily');
+    const today = utcDay();
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const { body } = await call('GET', `/v1/studio/analytics/welcome/daily?from=${ago(300)}&to=${today}`);
+    expect(body.historyDays).toBe(30);
+    expect(daily).toHaveBeenLastCalledWith('welcome', ago(60), today);
+  });
 });
 
 describe('npm run stripe:setup', () => {

@@ -51,7 +51,7 @@ export function toPlacements(body: unknown): Placement[] {
     .filter((p) => p.flows.length > 0);
 }
 
-type Data = { key: string; rows: DailyRow[]; changes: ChangeRow[]; today: string };
+type Data = { key: string; rows: DailyRow[]; changes: ChangeRow[]; today: string; historyDays: number | null };
 
 /** Analytics (DESIGN.md → Studio UX v2): one big chart; the sidebar picks which. */
 export function AnalyticsPage({
@@ -90,8 +90,8 @@ export function AnalyticsPage({
     // Twice the range: the period before is what the change compares with.
     request(`/v1/studio/analytics/${encodeURIComponent(name)}/daily?from=${addDays(today, 1 - 2 * range)}&to=${today}`, 'GET')
       .then((body) => {
-        const { daily, changes = [] } = body as { daily: DailyRow[]; changes?: ChangeRow[] };
-        if (active) setData({ key, rows: daily, changes, today });
+        const { daily, changes = [], historyDays = null } = body as { daily: DailyRow[]; changes?: ChangeRow[]; historyDays?: number | null };
+        if (active) setData({ key, rows: daily, changes, today, historyDays });
       })
       .catch(() => active && setFailed(true));
     return () => {
@@ -134,7 +134,7 @@ export function AnalyticsPage({
           ) : (
             <>
               <div className="analytics-filters">
-                <Select label="Dates" value={String(range)} onChange={(v) => setRange(Number(v) as Range)} options={Object.entries(RANGES).map(([v, l]) => [v, `Last ${l}`])} />
+                <Select label="Dates" value={String(range)} onChange={(v) => setRange(Number(v) as Range)} options={rangeOptions(data.historyDays)} />
                 {placements!.length > 1 && (
                   <Select label="Placement" value={current.placement} onChange={setPicked} options={placements!.map((p) => [p.placement, p.placement])} />
                 )}
@@ -175,13 +175,22 @@ export function AnalyticsPage({
   );
 }
 
-export function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: Array<readonly [string, string]> }) {
+/** The periods to choose from. Ones the plan doesn't show stay in the list, so people know they exist. */
+export function rangeOptions(historyDays: number | null): SelectOption[] {
+  return Object.entries(RANGES).map(([days, label]) =>
+    historyDays !== null && Number(days) > historyDays ? [days, `Last ${label} (bigger plan)`, true] : [days, `Last ${label}`],
+  );
+}
+
+type SelectOption = readonly [value: string, text: string, disabled?: boolean];
+
+export function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: SelectOption[] }) {
   return (
     <label>
       {label}
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
+        {options.map(([v, text, disabled]) => (
+          <option key={v} value={v} disabled={disabled}>
             {text}
           </option>
         ))}

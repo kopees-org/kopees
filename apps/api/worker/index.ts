@@ -78,7 +78,7 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
+import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { eraseDueWorkspaces } from '../src/erase.js';
@@ -529,15 +529,19 @@ export class KopeesHub extends DurableObject<Env> {
 
     // The first draft keeps the key it had when a workspace held a single one.
     const draftKey = (id: string) => (id === MAIN_DRAFT_ID ? 'workspace' : `draft:${id}`);
-    const main = new LiveWorkspaceService(repo, undefined, readJson<LiveWorkspaceState>(draftKey(MAIN_DRAFT_ID)));
-    const flows = new FlowLibrary(repo, main, {
+    // Off without the STRIPE_SECRET_KEY secret.
+    const billing = this.env.DB ? billingFromEnv(this.env, new SqlBillingStore(asSqlDatabase(this.env.DB))) : undefined;
+    // Everything people and agents do goes through this one. Counting events doesn't.
+    const planned: FlowRepository = billing?.limited(workspaceId, repo) ?? repo;
+    const main = new LiveWorkspaceService(planned, undefined, readJson<LiveWorkspaceState>(draftKey(MAIN_DRAFT_ID)));
+    const flows = new FlowLibrary(planned, main, {
       readIndex: () => readJson<FlowLibraryIndex>('drafts'),
       writeIndex: (index) => writeJson('drafts', index),
       readDraft: (id) => readJson<LiveWorkspaceState>(draftKey(id)),
       writeDraft: (id, state) => writeJson(draftKey(id), { ...state, past: state.past.slice(-PERSISTED_HISTORY) }),
     });
 
-    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: repo, defaultFlows: flows });
+    this.router = new WorkspaceRouter({ workspaceId, defaultRepo: planned, defaultFlows: flows });
     this.keys = this.env.DB ? new KvCachedKeyStore(new SqlKeyStore(asSqlDatabase(this.env.DB)), this.env.FLOWS) : undefined;
     this.app = createApiApp({
       router: this.router,
@@ -546,8 +550,7 @@ export class KopeesHub extends DurableObject<Env> {
       // Through the KV cache, so revoking a key here also clears it at the edge.
       keys: this.keys,
       auth: authOptionsFor(this.env),
-      // Off without the STRIPE_SECRET_KEY secret.
-      billing: this.env.DB ? billingFromEnv(this.env, new SqlBillingStore(asSqlDatabase(this.env.DB))) : undefined,
+      billing,
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.

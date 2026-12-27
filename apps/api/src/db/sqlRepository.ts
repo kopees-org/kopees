@@ -315,6 +315,16 @@ export class SqlFlowRepository implements FlowRepository {
     return buildFunnel(config, results);
   }
 
+  /** From the raw events, which are kept longer than two months unless `eventRetentionDays` says otherwise. */
+  async countPeople(month: string): Promise<number> {
+    const [year, number] = month.split('-').map(Number) as [number, number];
+    const row = await this.db
+      .prepare("SELECT COUNT(DISTINCT user_id) AS n FROM events WHERE workspace_id = ? AND event = 'flow_started' AND occurred_at >= ? AND occurred_at < ?")
+      .bind(this.workspaceId, Date.UTC(year, number - 1, 1), Date.UTC(year, number, 1))
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
   async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
     const { results } = await this.db
       .prepare(

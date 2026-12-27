@@ -195,6 +195,22 @@ describe.each(implementations)('FlowRepository contract: %s', (_name, create) =>
     expect(await repo.getFunnel('missing')).toEqual([]);
   });
 
+  it('counts the people who opened a flow in a month, each once', async () => {
+    const repo = await create();
+    const month = new Date().toISOString().slice(0, 7);
+    expect(await repo.countPeople(month)).toBe(0);
+    await repo.saveFlow('second', { ...DEMO_FLOW, variantId: 'b' });
+    await repo.recordEvents([
+      event({ event: 'flow_started', userId: 'u1' }),
+      event({ event: 'flow_started', userId: 'u1', placement: 'second', variantId: 'b' }),
+      event({ event: 'flow_started', userId: 'u2' }),
+      event({ event: 'flow_completed', userId: 'u3' }),
+    ]);
+    await repo.recordEvents([event({ event: 'flow_started', userId: 'u1' })]);
+    expect(await repo.countPeople(month)).toBe(2);
+    expect(await repo.countPeople('2020-01')).toBe(0);
+  });
+
   it('splits results by platform, and counts nobody twice', async () => {
     const repo = await create();
     const started = (userId: string) => event({ event: 'flow_started', userId });

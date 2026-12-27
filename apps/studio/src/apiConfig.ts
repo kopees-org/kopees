@@ -402,6 +402,10 @@ export interface BillingStatus {
   } | null;
   canManage: boolean;
   hasInvoices: boolean;
+  /** This calendar month (UTC), and what is live now. */
+  usage: { people: number; aiReplies: number; liveFlows: number; campaigns: number };
+  /** Over the plan's people for the second month in a row. Live flows keep working. */
+  publishingPaused: boolean;
 }
 
 async function billingRequest<T extends object>(method: string, path: string, fallback: string, body?: unknown): Promise<ApiResult<T>> {
