@@ -32,6 +32,7 @@ import {
   inferThemeMode,
   readableOn,
   interpolateCopy,
+  isCutout,
   optionLabelsOf,
   isScreenValid,
   resolveFlowTheme,
@@ -899,7 +900,7 @@ function OptionTile({ option, display, selected, role, theme, look, onPress }: {
           },
         ]}
       >
-        {art ? <Sticker sticker={art} size={chip ? 24 : 92} theme={theme} outline={!chip && Boolean(option.sticker)} /> : null}
+        {art ? <Sticker sticker={art} size={chip ? 24 : 92} theme={theme} outline={!chip && Boolean(option.sticker) && !isCutout(art)} /> : null}
         <Text style={[styles.optionLabel, { color: look.text }, chip ? null : { textAlign: 'center' }]}>{look.t(option.label)}</Text>
         {option.subtitle && !chip ? <Text style={[styles.optionSub, { color: theme.textSecondary, textAlign: 'center', marginTop: -4 }]}>{look.t(option.subtitle)}</Text> : null}
         {selected && !chip ? (

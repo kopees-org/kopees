@@ -373,7 +373,7 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
                 .heightIn(min = 176.dp).padding(16.dp),
             Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
-            (option.text("sticker") ?: option.text("emoji"))?.let { StickerView(it, 92.0, theme, outline = option.text("sticker") != null) }
+            (option.text("sticker") ?: option.text("emoji"))?.let { StickerView(it, 92.0, theme, outline = option.text("sticker") != null && !Drawings.isCutout(it)) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 FlowText(t(option.text("label")), 16.0, cardText, weight = "600", align = "center")
                 option.text("subtitle")?.takeIf { it.isNotEmpty() }?.let { FlowText(t(it), 13.0, theme.textSecondary, align = "center") }

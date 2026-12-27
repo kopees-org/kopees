@@ -12,6 +12,7 @@ import {
   interpolateCopy,
   optionLabelsOf,
   readableOn,
+  isCutout,
   stickerKind,
   STICKERS,
   isScreenValid,
@@ -1481,7 +1482,7 @@ function PreviewBlock({
         }}
         onClick={(e) => (canDirectSelect ? onSelect(e) : pick())}
       >
-        {art && <Sticker sticker={art} size={chip ? 24 : 92} outline={!chip && Boolean(option.sticker)} />}
+        {art && <Sticker sticker={art} size={chip ? 24 : 92} outline={!chip && Boolean(option.sticker) && !isCutout(art)} />}
         <span className="blk-opt-label">{t(option.label)}</span>
         {option.subtitle && !chip && <span className="blk-opt-sub" style={{ color: theme.textSecondary }}>{t(option.subtitle)}</span>}
         {active && !chip && <span className="blk-tile-check" aria-hidden="true" style={{ backgroundColor: theme.primary, color: theme.primaryText }}>✓</span>}

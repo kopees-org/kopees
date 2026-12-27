@@ -153,6 +153,8 @@ private struct BlockContent: View {
             }
         }
         .stretch(Alignment(side: block.text("align")))
+        // A picture wider than the screen runs over its edges. Without this it would widen the column, and push the other blocks aside.
+        .frame(minWidth: 0, alignment: Alignment(side: block.text("align")))
         .padding(.horizontal, block.flag("fullBleed") ? -FlowContext.side : 0)
     }
 
@@ -355,7 +357,7 @@ private struct BlockContent: View {
             .contentShape(Capsule(style: .circular))
         } else {
             VStack(spacing: 12) {
-                if let art { StickerView(sticker: art, size: 92, theme: theme, outline: option.text("sticker") != nil) }
+                if let art { StickerView(sticker: art, size: 92, theme: theme, outline: option.text("sticker") != nil && !Drawings.isCutout(art)) }
                 VStack(spacing: 8) {
                     label.aligned("center")
                     if let subtitle = option.text("subtitle"), !subtitle.isEmpty {

@@ -1636,6 +1636,15 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** Billing shows what is used, Overview warns about people, and Analytics marks the periods a bigger plan shows.
 - **Checked:** tests for each limit through Studio's API and through an agent tool, a downgrade with four published flows, and serving a flow while publishing is paused.
 
+### Iteration 135: six template styles that aren't playful
+
+- **Templates:** `smart_home` (3D), `music` (glass), `hiking` (depth), `reading` (classical), `skincare` (aesthetic) and `news` (modern) join the first ten: 46 screens, each in light and dark. They need nothing new in the flow format, so the SDK versions already out can run them.
+- **Pictures:** 20 files in `packages/mcp/art`, drawn by our own renderer in `scripts/template-art`, so anyone may use them in their app. Apps load them from the repository through jsDelivr, so a template's pictures show only once its files are on `main`. Don't rename or remove a file there: flows made from the templates use its address.
+- **Depth:** a heading with a cut-out ridge drawn over its foot. It's a media element with a negative `offsetY`.
+- **SDKs:** answer tiles no longer put a white edge around a PNG. On iOS, a picture wider than the phone no longer pushes the other elements aside. Versions already released keep both.
+- **Landing page:** all sixteen templates in the picker.
+- **Checked:** the native demo apps in the iOS and Android simulators, Flutter in the iOS simulator and React Native in the Android emulator, on a sample of screens. Not on real phones, and not Flutter on Android or React Native on iOS.
+
 ### Iteration 137: uploads for cards, stickers and profile pictures
 
 - **Studio:** the photo of a card, the picture next to a review and every sticker can be an uploaded file. Backgrounds already could, because they use the media picker.
