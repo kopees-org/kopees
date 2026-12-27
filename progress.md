@@ -1580,3 +1580,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Resources:** `kopees://code/ios`, `kopees://code/android` and `kopees://code/flutter`.
 - **Checked:** the code for each platform compiles: iOS and Android against the published packages, React Native in the Expo demo, Flutter with `flutter analyze` in the demo.
 - **Released:** the Android SDK on Maven Central, Studio with its one-line Android step (#163), and the landing page at kopees.com without the unfinished legal pages (#164).
+
+### Iteration 127: the road to launch, with payments
+
+- **Launch plan:** the maintainer added payments, a stronger editor, new template styles and AI media (Phases 7 to 10). Phase 11 holds the company's details, the legal pages and the last checks. The plan says what has to happen before launch and what depends on what.
+- **Checked:** an element an SDK doesn't know makes it refuse the whole flow, so new elements should ship before launch.
+- **To settle:** the legal drafts name a US company, and the maintainer now says it's an individual proprietorship with a Canadian Stripe account.
+- **Released:** `generate_sdk_code` for every SDK, in the API and Studio (#165).

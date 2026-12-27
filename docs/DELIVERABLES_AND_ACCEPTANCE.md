@@ -248,3 +248,41 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Flutter: compared with the React Native app on all 99 template screens on Android, and tried by hand in the emulator.
 - [ ] Flutter: the demo app on a real phone, and a pass with VoiceOver and TalkBack (owner: maintainer).
 - [x] Flutter: published on pub.dev (0.1.0, 2026-12-26).
+
+## Deliverable 18: Editor like a design tool (launch plan, Phase 7)
+
+- [ ] 7.1 Layer order (front, forward, backward, back), the same in Studio and every SDK.
+- [ ] 7.2 Simple shapes in Studio, every SDK and MCP.
+- [ ] 7.3 Add shapes and text directly on the phone.
+- [ ] 7.4 The everyday improvements from the reference screenshots, approved by the maintainer.
+
+## Deliverable 19: New template styles (launch plan, Phase 8)
+
+- [ ] 8.1 Style directions chosen by the maintainer.
+- [ ] 8.2 What the format needs for depth and 3D, in every SDK, still with reduced motion on.
+- [ ] 8.3 Complete templates, reviewed in light and dark and on a small phone.
+- [ ] 8.4 Browse by style in Studio.
+
+## Deliverable 20: Pricing and payments (launch plan, Phase 9)
+
+- [ ] 9.1 Costs and market research; plans, prices and currency chosen by the maintainer.
+- [ ] 9.2 Where billing code lives, as an ADR. A fresh clone runs without Stripe.
+- [ ] 9.3 Plans and limits enforced on the server. A limit never stops onboarding in a live app.
+- [ ] 9.4 Checkout, customer portal and webhooks in test mode.
+- [ ] 9.5 Pricing page, Billing settings and limit messages.
+- [ ] 9.6 Taxes set up, confirmed by an accountant (owner: maintainer).
+- [ ] 9.7 One real purchase and refund (owner: maintainer).
+
+## Deliverable 21: Media and AI generation (launch plan, Phase 10)
+
+- [ ] 10.1 Uploads per workspace, in its region, deleted with it.
+- [ ] 10.2 Connecting a person's own Higgsfield account checked against its docs and developer terms.
+- [ ] 10.3 Generate pictures and motion in Studio with the connected account; access stored encrypted and deleted on disconnect; results kept in the workspace's files.
+- [ ] 10.4 Video and Lottie in flows without slowing the first screen.
+
+## Deliverable 22: Company, legal pages and go-live (launch plan, Phase 11)
+
+- [ ] Legal name, address and governing law settled, the same in Stripe and on the legal pages (owner: maintainer).
+- [ ] Legal pages updated for payments, checked by a lawyer, and live.
+- [ ] Every SDK released with the new elements.
+- [ ] kopees.com's page shown to signed-out visitors at app.kopees.com.
