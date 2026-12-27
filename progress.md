@@ -1600,3 +1600,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Decided by the maintainer:** a sole proprietor in Toronto, Ontario. The privacy, terms and data processing drafts now say so instead of naming a company in the United States.
 - **The drafts follow Canada:** Ontario law, the Privacy Commissioner of Canada, a named person responsible for privacy, and that data can be handled in the United States. What only a lawyer can confirm stays marked, so the pages stay offline.
 - **AI media:** people add their own Higgsfield API key, which uses their API balance.
+
+### Iteration 132: upload your own pictures and animations
+
+- **Studio:** the Image and Lottie tabs of the picker have an upload button (or drop a file on it) and show the workspace's files. A picture keeps its shape when it's placed. SVG becomes a picture, large photos get smaller, and the place saved in a photo is removed.
+- **API:** `POST`, `GET` and `DELETE /v1/files`, and a public address for each file that apps can keep forever. 5 MB a picture, 1 MB an animation, 100 MB and 500 files a workspace. A file in a live flow can't be deleted.
+- **Storage:** R2 on Cloudflare, in the workspace's region; a folder next to the database on Node. Deleted with the workspace.
+- **Checked:** 17 API tests (in memory and in a folder), the Worker on Cloudflare's local runtime with a bucket, and Studio in a browser with its security headers: upload, pick, delete, undo, a broken file and the wrong kind of file.
+- **Open:** Studio shows a card in place of a Lottie animation, as before.

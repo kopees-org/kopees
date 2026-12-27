@@ -61,6 +61,10 @@ max_retries = 100
 binding = "ARCHIVE"
 bucket_name = "kopees-events"
 
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "kopees-files"
+
 # Counts batches in failed-events/ again, deletes old raw events and erases deleted workspaces.
 [triggers]
 crons = ["17 * * * *"]
@@ -93,6 +97,11 @@ binding = "ARCHIVE_EU"
 bucket_name = "kopees-events-eu"
 jurisdiction = "eu"
 
+[[r2_buckets]]
+binding = "FILES_EU"
+bucket_name = "kopees-files-eu"
+jurisdiction = "eu"
+
 [[kv_namespaces]]
 binding = "FLOWS_US"
 id = "07578ed5835d461fbc483a42d97f0d29"
@@ -117,6 +126,11 @@ max_retries = 100
 [[r2_buckets]]
 binding = "ARCHIVE_US"
 bucket_name = "kopees-events-us"
+jurisdiction = "us"
+
+[[r2_buckets]]
+binding = "FILES_US"
+bucket_name = "kopees-files-us"
 jurisdiction = "us"
 
 # Invite emails (Cloudflare Email Service). Off until the account is on Workers Paid and

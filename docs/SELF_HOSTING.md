@@ -40,7 +40,7 @@ PORT=8787 REQUIRE_AUTH=1 STUDIO_API_KEY=<your-key> DATABASE_PATH=./data/kopees.d
 
 Studio is now static files in `apps/studio/dist`. Serve them with any static host (nginx, Caddy, S3, Netlify, and so on) using single-page-app fallback to `index.html`. `VITE_API_URL` is baked in at build time and must be the URL your **browser** uses to reach the API.
 
-`DATABASE_PATH` keeps published flows and analytics in a SQLite file. The schema is created and upgraded automatically on start (from `apps/api/migrations`). Back up that file like any database. Without `DATABASE_PATH`, data lives in memory and is lost on restart. Drafts always live in memory on Node, so publish a flow before you restart to keep its changes.
+`DATABASE_PATH` keeps published flows and analytics in a SQLite file. The schema is created and upgraded automatically on start (from `apps/api/migrations`). Pictures and animations uploaded in Studio go to a `files` folder next to it, or to `FILES_PATH`. Back up both. Without `DATABASE_PATH`, data lives in memory and is lost on restart. Drafts always live in memory on Node, so publish a flow before you restart to keep its changes.
 
 Run the Node process under a process manager (systemd, pm2) and put HTTPS in front of it (Caddy or nginx).
 
@@ -112,6 +112,8 @@ npx wrangler queues create kopees-events
 npx wrangler queues create kopees-events-failed
 npx wrangler r2 bucket create kopees-events
 ```
+
+**Uploads (optional):** to let people upload pictures and animations in Studio, create an R2 bucket with `npx wrangler r2 bucket create kopees-files`, uncomment its block in `apps/api/wrangler.toml` and deploy again. Without it, Studio only takes the address of a picture hosted somewhere else.
 
 **Custom domains:** uncomment `routes` in `apps/api/wrangler.toml` and `apps/studio/wrangler.toml`. Use a domain that's on your Cloudflare account.
 
@@ -258,6 +260,7 @@ You get these without configuring anything:
 | `REQUIRE_AUTH` | API (Node) | off | Set to `1` whenever the API is reachable from the internet. The Cloudflare Worker always requires the key. |
 | `PORT` | API (Node) | `8787` | |
 | `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows, analytics, API keys and SDK status, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
+| `FILES_PATH` | API (Node) | a `files` folder next to the database | Where uploaded pictures and animations are kept. In memory without `DATABASE_PATH`. |
 | `TRUST_PROXY` | API (Node) | off | Set to `1` behind a reverse proxy that sets `X-Forwarded-For`, so rate limits see client IPs. Leave it off otherwise: clients could fake the header. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-or-google-optional). |
 | `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |

@@ -75,6 +75,12 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # binding = "ARCHIVE"
 # bucket_name = "kopees-events"
 
+# Optional: let people upload pictures and animations in Studio (uses R2).
+#   npx wrangler r2 bucket create kopees-files
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "kopees-files"
+
 # Optional, needs D1, sign-in, and the queue and bucket above if you use them.
 # Regions a new workspace can choose for its data (docs/DEPLOY_CLOUDFLARE.md, "Data regions").
 # "eu" and "us" need these bindings, each created with --jurisdiction. "apac" needs none.
@@ -103,6 +109,12 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # [[r2_buckets]]
 # binding = "ARCHIVE_EU"
 # bucket_name = "kopees-events-eu"
+# jurisdiction = "eu"
+#
+# For uploads in the region too:
+# [[r2_buckets]]
+# binding = "FILES_EU"
+# bucket_name = "kopees-files-eu"
 # jurisdiction = "eu"
 #
 # The same again for the US, with _US, -us and "us".
