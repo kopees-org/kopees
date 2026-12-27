@@ -58,12 +58,12 @@ M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.70,.40,.27),0,0.);if(m==1)retu
 main:main('0,2.3,7.4','0,.72,-2.2',2.1,.03,'-5,7.5,5',1.1,'2.1,1.75,1.4')},
 lamp:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.y+=1.05;U(cyl(p-vec3(0,.06,0),.5,.06,.03),0) U(cyl(p-vec3(0,.8,0),.045,.75,.01),0) float s=length(p-vec3(0,1.45,0))-.85;U(max(s,-(p.y-1.2)),1) U(length(p-vec3(0,1.25,0))-.36,2) return r;}
 M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.95,.70,.46),2,.1);if(m==1)return M(vec3(.74,.27,.16),1,.04);return M(vec3(7.,4.8,2.8),4,0.);}`),
-speaker:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.xz*=rot(-.15);U(box(p,vec3(.68,1.,.6),.24),0) U(length((p-vec3(0,.34,.6))*vec3(1,1,2.6))-.4,1) U(length((p-vec3(0,.34,.7))*vec3(1,1,2.))-.16,2) U(length((p-vec3(0,-.52,.6))*vec3(1,1,2.6))-.23,1) return r;}
+speaker:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.xz*=rot(-.15);U(box(p,vec3(.68,1.,.6),.24),0) U((length((p-vec3(0,.34,.6))*vec3(1,1,2.6))-.4)/2.6,1) U((length((p-vec3(0,.34,.72))*vec3(1,1,2.))-.16)/2.,2) U((length((p-vec3(0,-.52,.6))*vec3(1,1,2.6))-.23)/2.6,1) return r;}
 M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.80,.66,.56),1,.1);if(m==1)return M(vec3(.09,.06,.05),1,.15);return M(vec3(.95,.70,.46),2,.1);}`),
 dial:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.xz*=rot(-.1);p.yz*=rot(.1);U(cyl(p.xzy,1.08,.2,.12),0) U(cyl((p-vec3(0,0,.22)).xzy,.76,.13,.08),1) U(length(p-vec3(.38,.38,.36))-.07,2) return r;}
 M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.86,.74,.65),1,.08);if(m==1)return M(vec3(.95,.70,.46),2,.12);return M(vec3(8.,3.2,1.6),4,0.);}`),
-blinds:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.xz*=rot(-.2);U(box(p-vec3(0,1.08,0),vec3(1.05,.12,.16),.06),1) float y=clamp(round(p.y/.27),-4.,3.);vec3 q=p-vec3(0,y*.27,0);q.yz*=rot(.6);U(box(q,vec3(.98,.025,.17),.02),0) U(length(p.xz-vec2(.7,.2))+max(abs(p.y)-1.05,0.)-.014,1) return r;}
-M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.74,.30,.19),1,.08);return M(vec3(.95,.70,.46),2,.12);}`),
+blinds:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.xz*=rot(-.2);U(box(p-vec3(0,1.08,0),vec3(1.05,.12,.16),.06),1) for(int i=-1;i<2;i++){float y=clamp(round(p.y/.27)+float(i),-4.,3.);vec3 q=p-vec3(0,y*.27,0);q.yz*=rot(.6);U(box(q,vec3(.98,.025,.17),.02),0)} U(length(p.xz-vec2(.7,.2))+max(abs(p.y)-1.05,0.)-.014,1) return r;}
+M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.74,.30,.19),1,.08);return M(vec3(.95,.70,.46),2,.12);}`,{f:1.9}),
 // ---- Halden: glass in the dark
 glass:{w:900,h:1950,exposure:.8,glsl:`
 vec3 env(vec3 d){vec3 c=vec3(.006,.008,.02);vec3 a=normalize(vec3(-.9,.35,.35)),b=normalize(vec3(.95,.15,-.1)),e=normalize(vec3(.1,.9,.45));
@@ -89,14 +89,14 @@ vec2 map(vec3 p){vec2 r=vec2(p.y+.18,1);U(box(p-vec3(0,-.12,-3.2),vec3(3.4,.06,5
 M mat(int m,vec3 p,vec3 n){if(m==1)return M(vec3(.62,.52,.42),0,0.);float v=fbm(p*1.6+2.*fbm(p*2.4));float k=smoothstep(.47,.5,v)*(1.-smoothstep(.5,.55,v));if(m==2)return M(mix(vec3(.16,.23,.20),vec3(.6,.62,.5),k*.7),1,.03);return M(mix(vec3(.86,.80,.72),vec3(.60,.53,.47),k*.6),0,0.);}`,
 main:main('.0,1.75,7.6','0,1.3,-2.5',1.72,.02,'-9,7.5,1.5',.35,'3.6,2.7,1.8')},
 column:cutout(`float col(vec3 p){float a=atan(p.z,p.x);float f=.05*pow(abs(cos(a*8.)),.7);float c=max((length(p.xz)-.5+f)*.7,abs(p.y)-.85);c=min(c,tor(p-vec3(0,-.85,0),.55,.1));c=min(c,box(p-vec3(0,-1.02,0),vec3(.74,.09,.74),.02));c=min(c,tor(p-vec3(0,.82,0),.47,.07));c=min(c,cone(p-vec3(0,.93,0),.08,.46,.66));return min(c,box(p-vec3(0,1.08,0),vec3(.74,.08,.74),.02));}
-vec2 map(vec3 p){p.xz*=rot(.35);return vec2(col(p),0);}M mat(int m,vec3 p,vec3 n){float v=fbm(p*1.8+2.*fbm(p*2.4));float k=smoothstep(.46,.5,v)*(1.-smoothstep(.5,.56,v));return M(mix(vec3(.86,.81,.74),vec3(.55,.48,.42),k*.6),0,0.);}`),
+vec2 map(vec3 p){p.xz*=rot(.35);return vec2(col(p),0);}M mat(int m,vec3 p,vec3 n){float v=fbm(p*1.8+2.*fbm(p*2.4));float k=smoothstep(.46,.5,v)*(1.-smoothstep(.5,.56,v));return M(mix(vec3(.86,.81,.74),vec3(.55,.48,.42),k*.6),0,0.);}`,{f:1.88}),
 urn:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);vec3 w=p+vec3(0,1.12,0);w/=1.9;float y=w.y;float R=.13+.32*smoothstep(.0,.62,y)*(1.-smoothstep(.62,1.02,y))+.09*smoothstep(.98,1.16,y)+.12*(1.-smoothstep(0.,.1,y));U(max((length(w.xz)-R)*.5,abs(y-.58)-.58)*1.9,0) vec3 g=w;g.x=abs(g.x)-.36;g.y-=.86;U((length(vec2(length(g.xy)-.17,g.z))-.03)*1.9,0) U(max(abs(length(w.xz)-R-.004)-.006,abs(y-.62)-.03)*.9,1) return r;}
 M mat(int m,vec3 p,vec3 n){float v=fbm(p*1.3+2.*fbm(p*2.));float k=smoothstep(.46,.5,v)*(1.-smoothstep(.5,.56,v));if(m==1)return M(vec3(.9,.68,.36),2,.12);return M(mix(vec3(.10,.19,.16),vec3(.5,.55,.42),k*.7),1,.03);}`,{ro:'0.6,1.0,5.2'}),
 book:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p.xz*=rot(.5);for(int i=0;i<3;i++){float f=float(i);vec3 q=p-vec3(.05*f,-.62+f*.5,0);q.xz*=rot(.22*f*(i==1?-1.:1.));float b=box(q,vec3(.95-.08*f,.22,.68-.05*f),.05);float in_=box(q-vec3(.1,0,0),vec3(.95-.08*f,.17,.75),.01);U(max(b,-in_),i) U(box(q-vec3(.0,0,0),vec3(.9-.08*f,.17,.63-.05*f),.01),3)}return r;}
 M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.10,.19,.16),1,.1);if(m==1)return M(vec3(.45,.12,.09),1,.1);if(m==2)return M(vec3(.66,.48,.26),1,.1);return M(vec3(.88,.82,.70)*(.8+.2*step(.5,fract(p.y*42.))),0,0.);}`),
 hourglass:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p/=1.05;U(cyl(p-vec3(0,1.02,0),.7,.07,.03),0) U(cyl(p+vec3(0,1.02,0),.7,.07,.03),0) float a=PI*2./3.;vec3 q=p;float t=atan(q.z,q.x);t=mod(t+a*.5+.4,a)-a*.5;q.xz=length(p.xz)*vec2(cos(t),sin(t));U(cyl(q-vec3(.58,0,0),.045,1.,.01),0)
  float R=.07+.4*sqrt(clamp(1.-pow(abs(abs(p.y)-.55)/.55,2.),0.,1.));U(max((length(p.xz)-R)*.6,abs(p.y)-.95),1) float s=max(length(p.xz)-max(.0,.36-.7*(p.y+.92)),-(p.y+.9));s=max(s,p.y+.35);return r;}
-M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.9,.68,.36),2,.12);return M(vec3(.80,.62,.40),1,.02);}`,{ro:'1.4,1.1,5'}),
+M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.9,.68,.36),2,.12);return M(vec3(.80,.62,.40),1,.02);}`,{ro:'1.4,1.1,5',f:1.88}),
 // ---- Dewlight: silk and pearls
 silk:{w:900,h:1950,exposure:.68,glsl:`
 vec3 env(vec3 d){return mix(vec3(1.0,.80,.74),vec3(.80,.78,1.02),d.y*.5+.5)*.8+vec3(1.4,1.2,1.1)*smoothstep(.8,.98,dot(d,normalize(vec3(-.5,.75,.45))));}

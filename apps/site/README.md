@@ -13,3 +13,4 @@ npm run dev --workspace=@kopees/site   # http://localhost:5174
 - `src/apps.ts` lists the template apps with their stage colors and pictures.
 - The pictures in `public/screens` come from the real templates. After changing a template, take them again with `scripts/capture.mjs` (instructions inside).
 - The photos in them are from Unsplash, under the [Unsplash License](https://unsplash.com/license).
+- The 3D and landscape pictures are our own (`scripts/template-art`).

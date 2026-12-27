@@ -149,6 +149,8 @@ private struct BlockContent: View {
             }
         }
         .stretch(Alignment(side: block.text("align")))
+        // A picture wider than the screen runs over its edges. Without this it would widen the column, and push the other blocks aside.
+        .frame(minWidth: 0, alignment: Alignment(side: block.text("align")))
         .padding(.horizontal, block.flag("fullBleed") ? -FlowContext.side : 0)
     }
 

@@ -42,4 +42,4 @@ class _StartState extends State<Start> {
 }
 ```
 
-A complete app with ten templates: [`examples/flutter-demo`](https://github.com/kopees-org/kopees/tree/main/examples/flutter-demo).
+A complete app with every template: [`examples/flutter-demo`](https://github.com/kopees-org/kopees/tree/main/examples/flutter-demo).
