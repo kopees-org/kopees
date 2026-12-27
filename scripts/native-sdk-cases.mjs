@@ -158,7 +158,7 @@ export function logicCases(flows) {
     patterns,
     paths,
     readable: colors.map((color) => ({ color, result: core.readableOn(color) })),
-    kinds: ['avocado', 'nope', '🔥', '👨‍👩‍👧‍👦', 'https://example.com/a.png', 'http://example.com/a.png', 'toString', '7', ''].map((sticker) => ({ sticker, result: core.stickerKind(sticker, core.STICKERS) })),
+    kinds: ['avocado', 'nope', '🔥', '👨‍👩‍👧‍👦', 'https://example.com/a.png', 'http://example.com/a.png', 'https://example.com/A.PNG?w=2', 'https://example.com/a.jpg#b.png', 'toString', '7', ''].map((sticker) => ({ sticker, result: core.stickerKind(sticker, core.STICKERS), cutout: core.isCutout(sticker) })),
     grown: Object.values(core.STICKERS).slice(0, 12).map((shapes) => near(core.stickerEdge(shapes).map((s) => core.grownShape(s, 4.5, '#FFFFFF')))),
     drift: [1, 2, 3, 5].flatMap((n) => [0, 1].map((lane) => ({ n, lane, result: core.driftOrder(Array.from({ length: n }, (_, i) => i), lane, 4) }))),
     numbers: [0, -0, 1, -1.5, 0.1, 1e21, 1.5e-7, 0.000001, 0.0000012, 123456789012, 1e20, 5e-324, 1 / 3].map((n) => ({ n, result: String(n) })),

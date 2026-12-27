@@ -1,4 +1,4 @@
-// node shoot.mjs jobs.json : [{url,out,w,h,dpr,wait,png}]
+// Opens each page of a job list in headless Chromium and saves its picture. node shoot.mjs jobs.json [how many at once]
 import {spawn} from 'node:child_process';import {writeFileSync,readFileSync,mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {homedir} from 'node:os';
 const jobs=JSON.parse(readFileSync(process.argv[2])),PORT=9400+Math.floor(Math.random()*400),at=+(process.argv[3]??1);
 const c=spawn(homedir()+'/Library/Caches/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-mac-arm64/chrome-headless-shell',[`--remote-debugging-port=${PORT}`,`--user-data-dir=${mkdtempSync(tmpdir()+'/k-')}`,'--hide-scrollbars','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--ignore-certificate-errors'],{stdio:'ignore'});

@@ -16,6 +16,7 @@ import {
   pickerSticker,
   pickerValue,
   readableOn,
+  isCutout,
   stickerKind,
   stickerPath,
   validateFlowGraph,
@@ -46,6 +47,7 @@ describe('stickers and patterns', () => {
     expect(stickerKind('avocado', STICKERS)).toBe('drawn');
     expect(stickerKind('https://example.com/a.png', STICKERS)).toBe('image');
     expect(stickerKind('🥑', STICKERS)).toBe('emoji');
+    expect(['https://example.com/a.png', 'https://example.com/a.PNG?w=2', 'https://example.com/a.jpg#b.png', 'a.png', 'avocado'].map(isCutout)).toEqual([true, true, false, false, false]);
     // A name from a newer version, and names every object has.
     expect(stickerKind('spaceship_9', STICKERS)).toBe('none');
     expect(stickerKind('constructor', STICKERS)).toBe('none');

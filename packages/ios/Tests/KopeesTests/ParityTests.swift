@@ -145,6 +145,7 @@ final class ParityTests: XCTestCase {
         }
         for test in cases.list("kinds") {
             XCTAssertEqual(Drawings.kind(of: test.text("sticker")!).rawValue, test.text("result"), test.text("sticker")!)
+            XCTAssertEqual(Drawings.isCutout(test.text("sticker")!), test.flag("cutout"), test.text("sticker")!)
         }
         for test in cases.list("drift") {
             let order = Drawings.driftOrder(Array(0..<Int(test.num("n")!)), lane: Int(test.num("lane")!), least: 4)

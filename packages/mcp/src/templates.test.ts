@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FlowSchema,
@@ -9,9 +11,17 @@ import {
   type AnswerMap,
   type Flow,
 } from '@kopees/core';
+import { ART_DRAFTS } from './artTemplates.js';
 import { FLOW_TEMPLATES, FLOW_TEMPLATE_KEYS } from './templates.js';
 
-/** The only hosted files a template may use. */
+/** Our own pictures, in packages/mcp/art. */
+const OUR_ART = /"https:\/\/cdn\.jsdelivr\.net\/gh\/kopees-org\/kopees@main\/packages\/mcp\/art\/([\w-]+\.(?:jpg|png))"/g;
+const artOf = (flow: Flow) => new Set([...JSON.stringify(flow).matchAll(OUR_ART)].map((m) => m[1]!));
+const ART_FOLDER = join(import.meta.dirname, '../art');
+/** Templates led by one picture or by type, instead of stickers. */
+const ART_KEYS = new Set<string>(ART_DRAFTS.map((d) => d.key));
+
+/** The only other hosted files a template may use. */
 const FREE_PHOTO = /"https:\/\/images\.unsplash\.com\/photo-[\w-]+\?[\w=&]+"/;
 
 function luminance(hex: string): number {
@@ -40,23 +50,29 @@ function walk(flow: Flow, answers: AnswerMap): string[] {
 }
 
 describe('flow templates', () => {
-  it('has ten, each with its own key, name and placement', () => {
+  it('has sixteen, each with its own key, name and placement', () => {
     expect(FLOW_TEMPLATES.map((t) => t.key)).toEqual([...FLOW_TEMPLATE_KEYS]);
     for (const pick of [(t: (typeof FLOW_TEMPLATES)[number]) => t.key, (t: (typeof FLOW_TEMPLATES)[number]) => t.appName, (t: (typeof FLOW_TEMPLATES)[number]) => t.flow.placement]) {
-      expect(new Set(FLOW_TEMPLATES.map(pick)).size).toBe(10);
+      expect(new Set(FLOW_TEMPLATES.map(pick)).size).toBe(16);
     }
   });
 
   it('has photos in some, a chevron in some, and keeps most stickers still', () => {
     const withPhotos = FLOW_TEMPLATES.filter((t) => FREE_PHOTO.test(JSON.stringify(t.flow)));
     expect(withPhotos.length).toBeGreaterThanOrEqual(5);
-    expect(withPhotos.length).toBeLessThan(10);
+    expect(withPhotos.length).toBeLessThan(12);
     expect(new Set(FLOW_TEMPLATES.map((t) => t.flow.theme.backStyle))).toEqual(new Set(['round', 'chevron', undefined]));
     const motions = FLOW_TEMPLATES.flatMap((t) => t.flow.screens.flatMap((s) => (s.decor?.items ?? []).map((item) => item.motion ?? s.decor!.motion)));
     expect(motions.filter((m) => m === 'still').length).toBeGreaterThan(motions.filter((m) => m === 'float').length * 2);
   });
 
-  describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { flow }) => {
+  it('has every picture it uses, and uses every picture it has', () => {
+    const used = new Set(FLOW_TEMPLATES.flatMap((t) => [...artOf(t.flow)]));
+    for (const file of used) expect(existsSync(join(ART_FOLDER, file)), file).toBe(true);
+    expect([...used].sort()).toEqual(readdirSync(ART_FOLDER).filter((f) => /\.(jpg|png)$/.test(f)).sort());
+  });
+
+  describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { key, flow }) => {
     it('is valid and connected, in light and dark', () => {
       expect(FlowSchema.safeParse(flow).success).toBe(true);
       // Sample reviews are the one thing to replace before a template can go live.
@@ -82,7 +98,12 @@ describe('flow templates', () => {
         for (const screen of resolveFlowForMode(flow, mode).screens) {
           const at = `${screen.id} in ${mode}`;
           const fill = screen.backgroundFill;
-          if (screen.backgroundMedia) {
+          const behind = JSON.stringify(screen.backgroundMedia ?? null);
+          if (screen.backgroundMedia && !behind.includes('unsplash')) {
+            // Our own pictures come in a day and a night version. The color until then is like the picture.
+            expect(behind, at).toMatch(OUR_ART);
+            expect(behind.includes('-night.jpg'), at).toBe(mode === 'dark');
+          } else if (screen.backgroundMedia) {
             // White words, a dark color until the photo is there, and enough shade behind them.
             expect(screen.inkColor, at).toBe('#FFFFFF');
             expect(screen.backgroundMedia.overlayOpacity, at).toBeGreaterThanOrEqual(45);
@@ -117,7 +138,7 @@ describe('flow templates', () => {
     });
 
     it('hosts nothing but free photos, and has no paywall or invented proof', () => {
-      const json = JSON.stringify(flow).replace(new RegExp(FREE_PHOTO, 'g'), 'PHOTO');
+      const json = JSON.stringify(flow).replace(new RegExp(FREE_PHOTO, 'g'), 'PHOTO').replace(OUR_ART, 'ART');
       expect(json).not.toMatch(/https?:|lottie|paywall|free trial|subscri/i);
       expect(json).not.toMatch(/\d+(\.\d+)?\s?[%x×]|\d[\d,]*\+|\d+(,\d{3})+/i);
       for (const block of flow.screens.flatMap((s) => s.blocks)) {
@@ -128,6 +149,13 @@ describe('flow templates', () => {
     });
 
     it('has moving stickers or slides, and more than one background', () => {
+      if (ART_KEYS.has(key)) {
+        // A strong picture on several screens, or big color.
+        const strong = flow.screens.filter((s) => s.backgroundMedia || s.backgroundFill?.kind === 'solid');
+        expect(strong.length).toBeGreaterThanOrEqual(2);
+        expect(strong.length).toBeLessThan(flow.screens.length);
+        return;
+      }
       expect(flow.screens.some((s) => s.decor && s.decor.items.length > 2)).toBe(true);
       expect(flow.screens.flatMap((s) => s.blocks).some((b) => (b.type === 'feature_list' || b.type === 'social_proof') && ['carousel', 'marquee', 'columns'].includes(b.display ?? 'list'))).toBe(true);
       expect(new Set(flow.screens.map((s) => (s.backgroundFill?.kind === 'solid' ? s.backgroundFill.color : 'theme'))).size).toBeGreaterThanOrEqual(3);

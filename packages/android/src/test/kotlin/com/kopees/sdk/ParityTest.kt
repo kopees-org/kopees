@@ -149,7 +149,10 @@ class ParityTest {
             assertEquals(expected.num("turn")!!, path.turn, 1e-5)
         }
         for (test in cases.list("readable")) assertEquals(test.text("result"), Rgba.of(test.text("color")!!).readableText)
-        for (test in cases.list("kinds")) assertEquals(test.text("sticker"), test.text("result"), Drawings.kindOf(test.text("sticker")!!).name.lowercase())
+        for (test in cases.list("kinds")) {
+            assertEquals(test.text("sticker"), test.text("result"), Drawings.kindOf(test.text("sticker")!!).name.lowercase())
+            assertEquals(test.text("sticker"), test.flag("cutout"), Drawings.isCutout(test.text("sticker")!!))
+        }
         for (test in cases.list("drift")) {
             val order = Drawings.driftOrder(List(test.num("n")!!.toInt()) { it }, test.num("lane")!!.toInt(), 4)
             assertEquals(test.list("result").map { it.number!!.toInt() }, order)

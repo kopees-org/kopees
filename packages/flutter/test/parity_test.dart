@@ -168,6 +168,7 @@ void main() {
     for (final each in cases.list('kinds')) {
       final kind = Drawings.kindOf(each.text('sticker')!);
       expect(kind == StickerKind.unknown ? 'none' : kind.name, each['result'], reason: each.text('sticker'));
+      expect(Drawings.isCutout(each.text('sticker')!), each['cutout'], reason: each.text('sticker'));
     }
     for (final each in cases.list('drift')) {
       final items = List.generate(each.number('n')!.toInt(), (index) => index);

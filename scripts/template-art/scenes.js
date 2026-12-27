@@ -23,11 +23,12 @@ for(int b=0;b<9;b++){int m;float t=hit(o,d,sg,m);
 if(t<0.){if(b==0&&cut)return vec4(0);vec3 e=env(d);L+=T*(spec?e:min(e,vec3(6.)));break;}
 vec3 p=o+d*t,n=nrm(p)*sg;M a=mat(m,p,n);
 if(sg<0.)T*=exp(-(1.-a.c)*t*1.6);
-if(a.k==4){L+=T*a.c*(spec?1.:.9);break;}
+if(a.k==4){if(spec||LR>=0.)L+=T*a.c*(spec?1.:.9);break;}
 if(a.k==3){float ior=sg>0.?1./1.46:1.46;float c=clamp(-dot(d,n),0.,1.);float F=.035+.965*pow(1.-c,5.);vec3 nn=normalize(n+a.r*(vec3(rnd(),rnd(),rnd())-.5));vec3 rf=refract(d,nn,ior);if(rf==vec3(0)||rnd()<F){d=reflect(d,nn);o=p+n*.003;}else{d=rf;o=p-n*.004;sg=-sg;}spec=true;continue;}
 if(a.k==2){d=normalize(reflect(d,n)+a.r*hemi(n));if(dot(d,n)<0.)break;T*=a.c;o=p+n*.002;spec=true;continue;}
 if(a.k==1){float c=clamp(-dot(d,n),0.,1.);if(rnd()<.04+.96*pow(1.-c,5.)){d=normalize(reflect(d,n)+a.r*hemi(n));o=p+n*.002;spec=true;continue;}}
-T*=a.c;if(LR>0.){vec3 q=LP+LR*normalize(vec3(rnd(),rnd(),rnd())-.5)*pow(rnd(),.333);vec3 l=q-p;float D=length(l);l/=D;float nl=dot(n,l);if(nl>0.){int mm;float s=hit(p+n*.003,l,1.,mm);if(s<0.||s>D)L+=T*LC*nl;}}
+T*=a.c;// A negative radius is a lamp in the scene itself, which gets weaker with distance.
+if(LR!=0.){vec3 q=LP+abs(LR)*normalize(vec3(rnd(),rnd(),rnd())-.5)*pow(rnd(),.333);vec3 l=q-p;float D=length(l);l/=D;float nl=dot(n,l);if(nl>0.){int mm;float s=hit(p+n*.003,l,1.,mm);if(s<0.||s>D||(LR<0.&&mat(mm,p,n).k==4))L+=T*LC*nl/(LR<0.?D*D:1.);}}
 o=p+n*.002;d=hemi(n);spec=false;if(b>3){float q=max(T.x,max(T.y,T.z));if(rnd()>q)break;T/=q;}}
 return vec4(min(L,vec3(14)),A);}
 void cam(vec3 ro,vec3 ta,float f,float ap,out vec3 o,out vec3 d){vec2 uv=(gl_FragCoord.xy+vec2(rnd(),rnd())-.5*R)/R.x;vec3 w=normalize(ta-ro),u=normalize(cross(w,vec3(0,1,0))),v=cross(u,w);d=normalize(uv.x*u+uv.y*v+f*w);float fd=length(ta-ro);vec3 fp=ro+d*fd/dot(d,w);float a=2.*PI*rnd(),q=ap*sqrt(rnd());o=ro+(u*cos(a)+v*sin(a))*q;d=normalize(fp-o);}
@@ -97,7 +98,7 @@ hourglass:cutout(`vec2 map(vec3 p){vec2 r=vec2(1e3,0);p/=1.05;U(cyl(p-vec3(0,1.0
  float R=.07+.4*sqrt(clamp(1.-pow(abs(abs(p.y)-.55)/.55,2.),0.,1.));U(max((length(p.xz)-R)*.6,abs(p.y)-.95),1) float s=max(length(p.xz)-max(.0,.36-.7*(p.y+.92)),-(p.y+.9));s=max(s,p.y+.35);return r;}
 M mat(int m,vec3 p,vec3 n){if(m==0)return M(vec3(.9,.68,.36),2,.12);return M(vec3(.80,.62,.40),1,.02);}`,{ro:'1.4,1.1,5'}),
 // ---- Dewlight: silk and pearls
-silk:{w:900,h:1950,exposure:.5,glsl:`
+silk:{w:900,h:1950,exposure:.68,glsl:`
 vec3 env(vec3 d){return mix(vec3(1.0,.80,.74),vec3(.80,.78,1.02),d.y*.5+.5)*.8+vec3(1.4,1.2,1.1)*smoothstep(.8,.98,dot(d,normalize(vec3(-.5,.75,.45))));}
 float hh(vec2 p){float w=.55*sin(p.x*.55+p.y*.95+.8*sin(p.y*.6));w+=.26*sin(p.x*1.5-p.y*1.1+1.3*sin(p.x*.5+1.));w+=.10*sin(p.x*2.6+p.y*2.3+1.5*sin(p.y*1.2));return w*1.05;}
 vec2 map(vec3 p){vec2 r=vec2((p.z-hh(p.xy))*.5,0);
@@ -107,7 +108,7 @@ M mat(int m,vec3 p,vec3 n){if(m==0){float t=clamp(p.y*.17+.5+.12*sin(p.x*.8),0.,
 main:main('0,0,9.5','0,0,0',2.0,.05,'-7,5,3.2',1.2,'1.5,1.2,1.1')},
 
 // ---- Farlight: a valley in layers, so words can stand between the mountains
-...Object.fromEntries([['valley',0,1950],['ridge',1,800],['pines',2,900]].map(([name,l,h])=>[name,{w:900,h,exposure:.62,glsl:`
+...Object.fromEntries([['valley',0,1950],['ridge',1,800],['pines',2,900]].map(([name,l,h])=>[name,{w:900,h,exposure:.27,glsl:`
 float f1(float x){float a=.5,s=0.;for(int i=0;i<7;i++){s+=a*abs(2.*ns(vec3(x,3.7,float(i)))-1.);x=x*2.07+3.1;a*=.48;}return s;}
 float ridge(float x,float f,float o,float amp){return amp*(1.-f1(x*f+o))+.012*ns(vec3(x*60.,o,1.));}
 float tree(vec2 p,float h){if(p.y<0.||p.y>h)return 0.;float t=1.-p.y/h;float saw=.55+.45*fract(p.y*13./h);float w=.21*h*t*saw*(.82+.36*ns(vec3(p*70.,h*9.)));return step(abs(p.x),w+.004*h);}
@@ -116,10 +117,10 @@ vec4 pines(vec2 uv,float H){float k=0.;vec3 c=vec3(0);for(int j=0;j<3;j++){float
 vec2 map(vec3 p){return vec2(1);}M mat(int m,vec3 p,vec3 n){return M(p,0,0.);}vec3 env(vec3 d){return d;}
 `,main:`void main(){seed();vec2 uv=(gl_FragCoord.xy+vec2(rnd(),rnd()))/R.x;float H=R.y/R.x;
 #if ${l}==0
- float y=uv.y/H;vec2 sun=vec2(.66,.80*H);vec3 c=mix(vec3(2.6,1.15,.62),vec3(.16,.27,.48),smoothstep(.42,1.,y));c=mix(c,vec3(1.1,.55,.55),.5*smoothstep(.5,.72,y)*(1.-smoothstep(.72,.95,y)));
- float d=length(uv-sun);c+=vec3(2.6,1.3,.5)*exp(-d*5.5)+vec3(9.,6.,3.4)*(1.-smoothstep(.066,.069,d));
- float cl=fbm(vec3(uv*vec2(1.6,7.),2.));c=mix(c,vec3(2.9,1.5,1.),.35*smoothstep(.52,.75,cl)*smoothstep(.55,.8,y));
- for(int i=0;i<4;i++){float f=float(i);float b=(.665-.06*f)*H;float r=b+ridge(uv.x,1.2+.45*f,7.*f+2.,.42-.05*f)-.16;float k=smoothstep(r+.0015,r-.0015,uv.y);vec3 m=mix(vec3(1.75,.86,.68),vec3(.20,.21,.36),f/3.4);float hz=smoothstep(r-.42,r,uv.y);m=mix(vec3(1.9,.98,.72)*(1.-.2*f),m,.25+.75*hz);c=mix(c,m,k);}
+ float y=uv.y/H;vec2 sun=vec2(.66,.80*H);vec3 c=mix(vec3(1.75,.62,.34),vec3(.12,.17,.36),smoothstep(.42,1.,y));c=mix(c,vec3(.85,.36,.38),.5*smoothstep(.5,.72,y)*(1.-smoothstep(.72,.95,y)));
+ float d=length(uv-sun);c+=vec3(1.7,.75,.25)*exp(-d*6.5)+vec3(9.,6.,3.4)*(1.-smoothstep(.066,.069,d));
+ float cl=fbm(vec3(uv*vec2(1.6,7.),2.));c=mix(c,vec3(2.,.9,.6),.35*smoothstep(.52,.75,cl)*smoothstep(.55,.8,y));
+ for(int i=0;i<4;i++){float f=float(i);float b=(.665-.06*f)*H;float r=b+ridge(uv.x,1.2+.45*f,7.*f+2.,.42-.05*f)-.16;float k=smoothstep(r+.0015,r-.0015,uv.y);vec3 m=mix(vec3(1.2,.50,.42),vec3(.20,.18,.34),f/3.4);float hz=smoothstep(r-.42,r,uv.y);m=mix(vec3(1.5,.70,.52)*(1.-.2*f),m,.25+.75*hz);c=mix(c,m,k);}
  vec4 pn=pines(uv,H*.40);c=mix(c,pn.rgb,pn.a);O=vec4(c,1);
 #elif ${l}==1
  float r=.36*H+ridge(uv.x,1.35,21.3,.62)-.12;float k=step(uv.y,r);float hz=smoothstep(r-.62,r,uv.y);float g=fbm(vec3(uv*vec2(9.,5.),4.));float g2=fbm(vec3(uv.x*14.+uv.y*9.,uv.y*6.-uv.x*5.,8.));float lit=smoothstep(.46,.62,g2)*smoothstep(r-.3,r,uv.y);vec3 m=mix(vec3(.13,.12,.25),vec3(.50,.25,.27),lit*.55)*(.8+.35*g);m=mix(vec3(.45,.27,.36),m,.3+.7*hz);k*=smoothstep(.02,.34,uv.y);O=vec4(m*k,k);
@@ -128,3 +129,15 @@ vec2 map(vec3 p){return vec2(1);}M mat(int m,vec3 p,vec3 n){return M(p,0,0.);}ve
 #endif
 }`}])),
 };
+// ---- The same places at night (or, for the glass, by day), for the other color mode
+const variant = (from, exposure, edits) => {
+  let { glsl, main: m, ...rest } = SCENES[from];
+  for (const [a, b] of edits) { if (!glsl.includes(a) && !m.includes(a)) throw Error(`${from}: ${a}`); glsl = glsl.replace(a, b); m = m.replace(a, b); }
+  return { ...rest, exposure, glsl, main: m };
+};
+SCENES.home_night = variant('home', .5, [['vec3(.50,.43,.40);}', 'vec3(.035,.04,.07);}'], ['vec3(-5,7.5,5),float(1.1),vec3(2.1,1.75,1.4)', 'vec3(-.12,2.36,-2.8),float(-.34),vec3(5.2,2.9,1.35)']]);
+SCENES.stoa_night = variant('stoa', .3, [['vec3(1.05,.78,.55),vec3(.36,.50,.66)', 'vec3(.13,.17,.25),vec3(.02,.035,.08)'], ['vec3(1.,.6,.3)*pow(s,8.)*.7', 'vec3(.1,.13,.2)*pow(s,8.)'], ['vec3(3.6,2.7,1.8)', 'vec3(.62,.78,1.05)']]);
+SCENES.silk_night = variant('silk', .34, [['vec3(1.0,.80,.74),vec3(.80,.78,1.02)', 'vec3(.22,.12,.22),vec3(.14,.14,.34)'], ['vec3(1.4,1.2,1.1)', 'vec3(.5,.42,.6)'], ['vec3(1.5,1.2,1.1)', 'vec3(.42,.32,.48)']]);
+SCENES.glass_day = variant('glass', .5, [['vec3 c=vec3(.006,.008,.02);', 'vec3 c=mix(vec3(1.0,.86,1.35),vec3(1.7,1.66,1.9),smoothstep(-.5,.6,d.y));'], ['c+=vec3(.12,.35,2.6)*smoothstep(.62', 'c*=1.-vec3(.95,.8,.25)*smoothstep(.45'], ['c+=vec3(2.6,.42,.12)*smoothstep(.7', 'c*=1.-vec3(.1,.75,.9)*smoothstep(.5'], ['M(vec3(.90,.94,1.),3', 'M(vec3(.74,.70,.99),3'], ['vec3(.10,.03,.34)*pow', 'vec3(.1,.1,.1)*pow']]);
+SCENES.valley_night = variant('valley', .42, [['vec3(1.75,.62,.34),vec3(.12,.17,.36)', 'vec3(.20,.25,.42),vec3(.015,.025,.07)'], ['vec3(.85,.36,.38),.5', 'vec3(.12,.16,.30),.5'], ['vec3(1.7,.75,.25)*exp', 'vec3(.30,.36,.5)*exp'], ['vec3(9.,6.,3.4)*(1.', 'vec3(3.4,3.5,3.4)*(1.'], ['vec3(2.,.9,.6),.35', 'vec3(.22,.27,.42),.35'], ['vec3(1.2,.50,.42),vec3(.20,.18,.34)', 'vec3(.20,.24,.40),vec3(.055,.065,.13)'], ['vec3(1.5,.70,.52)', 'vec3(.24,.29,.46)']]);
+SCENES.ridge_night = variant('ridge', .42, [['vec3(.13,.12,.25),vec3(.50,.25,.27)', 'vec3(.045,.05,.11),vec3(.17,.20,.34)'], ['vec3(.45,.27,.36)', 'vec3(.11,.13,.23)']]);

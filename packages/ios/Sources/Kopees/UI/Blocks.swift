@@ -351,7 +351,7 @@ private struct BlockContent: View {
             .contentShape(Capsule(style: .circular))
         } else {
             VStack(spacing: 12) {
-                if let art { StickerView(sticker: art, size: 92, theme: theme, outline: option.text("sticker") != nil) }
+                if let art { StickerView(sticker: art, size: 92, theme: theme, outline: option.text("sticker") != nil && !Drawings.isCutout(art)) }
                 VStack(spacing: 8) {
                     label.aligned("center")
                     if let subtitle = option.text("subtitle"), !subtitle.isEmpty {
