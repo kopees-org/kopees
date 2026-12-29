@@ -20,6 +20,7 @@ public class KopeesFlow internal constructor(value: KopeesValue) {
     public val variantId: String = json.text("variantId").orEmpty()
 
     internal val screens: List<KopeesValue> = json.list("screens")
+    internal val calculations: List<KopeesValue> = json.list("calculations")
     internal val entryScreenId: String = json.text("entryScreenId").orEmpty()
 
     internal fun screen(id: String): KopeesValue? = screens.firstOrNull { it.text("id") == id }

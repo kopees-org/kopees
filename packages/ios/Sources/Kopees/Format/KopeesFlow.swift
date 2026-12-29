@@ -16,6 +16,7 @@ public struct KopeesFlow: Hashable, Sendable {
     let json: KopeesValue
     let screens: [KopeesValue]
     let entryScreenId: String
+    let calculations: [KopeesValue]
 
     /// Reads a flow, or an answer of the API with a flow in it.
     public init(json data: Data) throws {
@@ -45,6 +46,7 @@ public struct KopeesFlow: Hashable, Sendable {
         version = Int(json.num("version") ?? 0)
         variantId = json.text("variantId") ?? ""
         screens = json.list("screens")
+        calculations = json.list("calculations")
         entryScreenId = json.text("entryScreenId") ?? ""
     }
 

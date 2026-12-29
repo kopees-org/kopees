@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../calculations.dart';
 import '../client.dart';
 import '../color_modes.dart';
 import '../flow.dart';
@@ -273,7 +274,11 @@ class _Screen extends StatelessWidget {
                     theme: theme,
                     mode: mode,
                     ink: FlowContext.color(screen, 'inkColor'),
-                    copy: FlowCopy(answers: session.answers, attributes: session.attributes, labels: now.labels),
+                    copy: FlowCopy(
+                      answers: Calculations.withResults(now.flow, session.answers, now.flow.screen(session.screenId)),
+                      attributes: session.attributes,
+                      labels: now.labels,
+                    ),
                     options: options,
                     width: room.maxWidth,
                     actions: actions,

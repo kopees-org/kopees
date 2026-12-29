@@ -99,6 +99,29 @@ class ParityTest {
     }
 
     @Test
+    fun calculations() {
+        val cases = fixture("logic-cases")["calculated"]!!
+        val json = cases["flow"]!!.map!!
+        for (test in cases.list("formulas")) {
+            val calculation = KopeesValue.Fields(mapOf("key" to KopeesValue.Text("x"), "formula" to test["formula"]!!, "decimals" to KopeesValue.Number(4.0)))
+            val flow = KopeesFlow(KopeesValue.Fields(json + ("calculations" to KopeesValue.Items(listOf(calculation)))))
+            assertEquals(test.text("formula"), test.num("value"), Calculations.withResults(flow, cases["given"]!!.map!!)["calc.x"]?.number)
+        }
+        val flow = KopeesFlow(cases["flow"]!!)
+        for (test in cases.list("sets")) {
+            val answers = test["answers"]!!.map!!
+            assertEquals(test["shown"]!!.map, Calculations.withResults(flow, answers, flow.screens[0]))
+            val state = FlowEngine.advance(flow, FlowSession(flow).copy(answers = answers))
+            assertEquals(test.text("at"), state.screenId)
+            assertEquals(test["all"]!!.map, state.answers)
+        }
+        for (test in cases.list("ranges")) {
+            val value = test["value"]?.takeIf { it != KopeesValue.Null }
+            assertEquals("$test", test.flag("result"), FlowEngine.matches(test["condition"]!!, if (value == null) emptyMap() else mapOf("age" to value), emptyMap()))
+        }
+    }
+
+    @Test
     fun interactions() {
         val cases = fixture("logic-cases")
         cases.list("interactions").forEachIndexed { index, test ->

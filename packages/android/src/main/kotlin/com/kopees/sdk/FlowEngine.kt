@@ -19,6 +19,7 @@ internal object FlowEngine {
     fun matches(condition: KopeesValue, answers: Map<String, KopeesValue>, attributes: Map<String, KopeesValue>): Boolean {
         val key = condition.text("key").orEmpty()
         val actual = if (key.startsWith("attr.")) attributes[key.drop(5)] else answers[key]
+        Calculations.inRange(condition, actual)?.let { return it }
         val value = condition["value"]
         return when (condition.text("op")) {
             "exists" -> actual?.list?.isNotEmpty() ?: (actual != null && actual != KopeesValue.Null && actual.string != "")
@@ -58,13 +59,7 @@ internal object FlowEngine {
         if (before.completed) return before
         val screen = flow.screen(before.screenId) ?: return before.copy(completed = true)
         // A picker left as it was still answers with the number it shows.
-        val answers = before.answers.toMutableMap()
-        for (block in screen.list("blocks")) {
-            if (block.text("type") != "text_input") continue
-            val picker = NumberPicker(block["picker"] ?: continue)
-            val key = block.text("answerKey") ?: continue
-            if (answers[key]?.number == null) answers[key] = KopeesValue.Number(picker.valueFor(null))
-        }
+        val answers = Calculations.withResults(flow, Calculations.withPickedNumbers(screen, before.answers))
         val state = before.copy(answers = answers)
         val target = nextScreenId(flow, screen, answers, state.attributes)
         // The last check guards against rules that lead in circles.

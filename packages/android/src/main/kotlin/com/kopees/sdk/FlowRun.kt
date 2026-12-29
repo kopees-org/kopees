@@ -157,7 +157,7 @@ internal class FlowRun(val client: KopeesClient, private val loadFont: suspend (
 
     private fun finish(flow: KopeesFlow, session: FlowSession) {
         client.track("flow_completed", flow, properties = mapOf("durationMs" to max(0, now() - startedAt)) + leftBy)
-        onComplete(KopeesResult(session.answers, flow.id, flow.variantId))
+        onComplete(KopeesResult(Calculations.withResults(flow, session.answers, flow.screen(session.screenId)), flow.id, flow.variantId))
     }
 
     fun permissionAnswered(type: String, granted: Boolean, from: String) {

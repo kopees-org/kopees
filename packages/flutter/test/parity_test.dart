@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kopees/src/calculations.dart';
 import 'package:kopees/src/color_modes.dart';
 import 'package:kopees/src/drawings.dart';
 import 'package:kopees/src/flow.dart';
@@ -103,6 +104,31 @@ void main() {
         expect(FlowEngine.progress(flow, state), closeTo(step.number('progress')!, 1e-9), reason: reason);
         expect(print(state.answers), step['all'], reason: reason);
       }
+    }
+  });
+
+  test('works out results like core', () {
+    final cases = fixture('logic-cases')['calculated'];
+    for (final each in cases.list('formulas')) {
+      final flow = KopeesFlow.checked({
+        ...cases['flow'].fields,
+        'calculations': [
+          {'key': 'x', 'formula': each['formula'], 'decimals': 4},
+        ],
+      });
+      expect(Calculations.withResults(flow, cases['given'].fields)['calc.x'], each['value'], reason: each.text('formula'));
+    }
+    final flow = KopeesFlow.checked(cases['flow']);
+    for (final each in cases.list('sets')) {
+      final answers = each['answers'].fields;
+      expect(Calculations.withResults(flow, answers, flow.screens.first), each['shown']);
+      final state = FlowEngine.advance(flow, FlowSession.start(flow).copy(answers: answers));
+      expect(state.screenId, each['at']);
+      expect(state.answers, each['all']);
+    }
+    for (final each in cases.list('ranges')) {
+      final value = each['value'];
+      expect(FlowEngine.matches(each['condition'], {'age': ?value}, const {}), each.flag('result'), reason: '$each');
     }
   });
 

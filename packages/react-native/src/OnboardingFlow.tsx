@@ -39,6 +39,7 @@ import {
   interpolateCopy,
   isCutout,
   optionLabelsOf,
+  withResults,
   interactionEnd,
   HOLD_MS,
   interactionForAnswer,
@@ -436,6 +437,8 @@ export function OnboardingFlow({
   };
   const progress = getFlowProgress(flow, session);
   const canContinue = isScreenValid(resolvedScreen, session.answers);
+  // With what the flow works out from them, for texts such as "Your BMI is {{calc.bmi}}".
+  const shownAnswers = withResults(flow, session.answers, currentScreen);
   const ctaStyle = resolvedScreen.ctaStyle;
   const ink = resolvedScreen.inkColor;
   const quietInk = ink ? softer(ink) : theme.textSecondary;
@@ -489,7 +492,7 @@ export function OnboardingFlow({
       properties: { durationMs: Math.max(0, Date.now() - startedAt.current), ...leftBy.current },
     });
     onComplete({
-      answers,
+      answers: withResults(flow, answers, currentScreen),
       flowId: flow.id,
       variantId: flow.variantId,
     });
@@ -590,7 +593,7 @@ export function OnboardingFlow({
   const blockProps = {
     theme,
     colorMode: activeColorMode,
-    answers: session.answers,
+    answers: shownAnswers,
     attributes: session.attributes,
     labels,
     nextImageBaseUrl,
@@ -806,7 +809,7 @@ export function OnboardingFlow({
                   ]}
                 >
                   <Text hug font={headingFont(theme)} look={ctaStyle?.textStyle} style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
-                    {inCase(interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels), ctaStyle?.textStyle?.case)}
+                    {inCase(interpolateCopy(resolvedScreen.ctaLabel, shownAnswers, session.attributes, labels), ctaStyle?.textStyle?.case)}
                   </Text>
                 </Pressable>
               </AnimatedElementWrapper>

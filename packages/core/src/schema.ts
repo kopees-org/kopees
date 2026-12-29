@@ -1061,6 +1061,12 @@ export const ConditionSchema = z.object({
   key: z.string().min(1).max(64),
   op: ConditionOperatorSchema.default('eq'),
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  /**
+   * Asks for a number from `atLeast` up to, but not including, `below`, instead of `op` and `value`.
+   * Older SDKs don't know these. They see an `eq` without a value, which no answer equals, so they go on to the next rule.
+   */
+  atLeast: z.number().optional(),
+  below: z.number().optional(),
 });
 
 export const TransitionRuleSchema = z.object({
@@ -1256,6 +1262,22 @@ export type Screen = z.infer<typeof _ScreenSchema>;
 export type ScreenInput = z.input<typeof _ScreenSchema>;
 export const ScreenSchema: z.ZodType<Screen, z.ZodTypeDef, ScreenInput> = _ScreenSchema;
 
+/**
+ * A number worked out from answers, such as a BMI or a quiz score. Copy and rules use it as
+ * `calc.<key>`. Whether the formula makes sense is checked by `calculationProblems`, not here.
+ */
+export const CalculationSchema = z.object({
+  key: z.string().min(1).max(40),
+  /** Answer keys and earlier calculations with + - * / ^ ( ) and min, max, round, abs: `weight / (height / 100) ^ 2`. */
+  formula: z.string().min(1).max(300),
+  decimals: z.number().int().min(0).max(4).default(1),
+  /** What each option of a question counts for, by answer key and option id. Several picked options add up. */
+  points: z.record(z.record(z.number())).optional(),
+  /** Words for the result, from low to high: the first whose `below` is above it. Leave `below` out for the rest. */
+  labels: z.array(z.object({ below: z.number().optional(), text: z.string().min(1).max(120) })).max(12).optional(),
+});
+export type Calculation = z.infer<typeof CalculationSchema>;
+
 const _FlowSchema = z
   .object({
     schemaVersion: z.number().int().min(1).default(CURRENT_SCHEMA_VERSION),
@@ -1269,6 +1291,7 @@ const _FlowSchema = z
     /** The files of the fonts this flow uses. `withFontFiles` fills in those of the font list. */
     fonts: z.array(FontFileSchema).max(60).optional(),
     entryScreenId: z.string().min(1),
+    calculations: z.array(CalculationSchema).max(20).optional(),
     screens: z.array(ScreenSchema).min(1).max(30),
     notes: z.array(StickyNoteSchema).max(40).optional(),
     updatedAt: z.string().datetime().optional(),

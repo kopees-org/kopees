@@ -1,5 +1,5 @@
+import { calculationProblems, inRange, isRange, withPickedNumbers, withResults } from './calculations.js';
 import { interactionProblems } from './interactions.js';
-import { pickerValue } from './picker.js';
 import { SPLIT_PLATFORMS, type Block, type Condition, type ExperimentVariant, type Flow, type PlacementConfig, type PlatformWeights, type Screen } from './schema.js';
 
 export type AnswerValue = string | string[] | number | boolean | undefined;
@@ -31,10 +31,18 @@ export interface FlowGraphIssue {
     | 'dead_end_screen'
     | 'missing_target'
     | 'sample_reviews'
-    | 'interaction';
+    | 'interaction'
+    | 'calculation';
   screenId?: string;
   screenName?: string;
   message: string;
+}
+
+function conditionLabel({ key, op, value, atLeast, below }: Condition): string {
+  if (atLeast !== undefined && below !== undefined) return `${key} ${atLeast} to below ${below}`;
+  if (atLeast !== undefined) return `${key} from ${atLeast}`;
+  if (below !== undefined) return `${key} below ${below}`;
+  return `${key} ${op === 'eq' ? '=' : op} ${String(value ?? '')}`;
 }
 
 /**
@@ -48,9 +56,7 @@ export function getScreenOutgoingTransitions(flow: Flow, screen: Screen): Outgoi
   screen.next.forEach((rule, idx) => {
     const isConditional = Boolean(rule.when);
     if (!isConditional) hasDefaultRule = true;
-    const label = rule.when
-      ? `${rule.when.key} ${rule.when.op === 'eq' ? '=' : rule.when.op} ${String(rule.when.value ?? '')}`
-      : undefined;
+    const label = rule.when ? conditionLabel(rule.when) : undefined;
     result.push({
       target: rule.target,
       isConditional,
@@ -151,6 +157,10 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
 
   for (const screen of flow.screens) {
     for (const message of interactionProblems(flow, screen)) issues.push({ code: 'interaction', screenId: screen.id, screenName: screen.name, message });
+  }
+
+  for (const { screenId, message } of calculationProblems(flow)) {
+    issues.push({ code: 'calculation', message, ...(screenId && { screenId, screenName: screenById.get(screenId)?.name }) });
   }
 
   // Forward BFS from entryScreenId -> detect unreachable / orphan screens
@@ -314,6 +324,7 @@ export function optionLabelsOf(flow: Flow): OptionLabels {
  * Safely interpolates template tokens such as:
  *   "Welcome, {{answers.name | friend}}!"
  *   "Your plan: {{answers.goal.label | better focus}}" (a quiz option's words, not its id)
+ *   "Your BMI is {{calc.bmi | ready soon}}: {{calc.bmi.label}}" (with answers from `withResults`)
  *   "Campaign: {{attr.utm_campaign | organic}}"
  */
 export function interpolateCopy(
@@ -360,6 +371,7 @@ export function evaluateCondition(
     ? attributes[condition.key.slice('attr.'.length)]
     : answers[condition.key];
 
+  if (isRange(condition)) return inRange(condition, actual);
   switch (condition.op) {
     case 'exists':
       if (Array.isArray(actual)) return actual.length > 0;
@@ -448,16 +460,6 @@ export function resolveNextScreenId(
   return nextScreen ? nextScreen.id : COMPLETE_TARGET;
 }
 
-/** The answers, with the number a picker shows for each one the person left as it was. */
-function withPickedNumbers(screen: Screen, answers: AnswerMap): AnswerMap {
-  const picked: AnswerMap = {};
-  for (const block of screen.blocks) {
-    if (block.type !== 'text_input' || !block.picker || typeof answers[block.answerKey] === 'number') continue;
-    picked[block.answerKey] = pickerValue(block.picker, undefined);
-  }
-  return Object.keys(picked).length > 0 ? { ...answers, ...picked } : answers;
-}
-
 export function advanceSession(flow: Flow, before: FlowSessionState): FlowSessionState {
   if (before.completed) return before;
 
@@ -465,7 +467,7 @@ export function advanceSession(flow: Flow, before: FlowSessionState): FlowSessio
   if (!currentScreen) {
     return { ...before, completed: true };
   }
-  const state = { ...before, answers: withPickedNumbers(currentScreen, before.answers) };
+  const state = { ...before, answers: withResults(flow, withPickedNumbers(currentScreen, before.answers)) };
 
   const target = resolveNextScreenId(flow, currentScreen, state.answers, state.attributes);
   if (target === COMPLETE_TARGET || !getScreenById(flow, target)) {

@@ -164,7 +164,8 @@ final class FlowRun: ObservableObject {
         var properties: [String: KopeesValue] = ["durationMs": .number(max(0, (Date().timeIntervalSince(startedAt) * 1000).rounded()))]
         properties.merge(leftBy) { _, new in new }
         client.track("flow_completed", flow: flow, properties: properties)
-        onComplete(KopeesResult(answers: answers, flowId: flow.id, variantId: flow.variantId))
+        let shown = session.flatMap { flow.screen($0.screenId) }
+        onComplete(KopeesResult(answers: Calculations.withResults(flow, answers, shown), flowId: flow.id, variantId: flow.variantId))
     }
 
     func permissionAnswered(_ type: String, granted: Bool, from shown: String) {

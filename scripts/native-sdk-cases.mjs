@@ -202,6 +202,7 @@ export function logicCases(flows) {
     opened,
     swipes: [[80, 10], [-80, 10], [5, -60], [5, 60], [20, 0], [60, 55], [48, 32], [-47, 0]].map(([dx, dy]) => ({ dx, dy, direction: core.swipeDirection(dx, dy) ?? null })),
     answered: answeredCases(),
+    calculated: calculatedCases(),
     copy: { answers, attributes, labels, cases: copy },
     conditions,
     pickers,
@@ -216,6 +217,55 @@ export function logicCases(flows) {
     grown: Object.values(core.STICKERS).slice(0, 12).map((shapes) => near(core.stickerEdge(shapes).map((s) => core.grownShape(s, 4.5, '#FFFFFF')))),
     drift: [1, 2, 3, 5].flatMap((n) => [0, 1].map((lane) => ({ n, lane, result: core.driftOrder(Array.from({ length: n }, (_, i) => i), lane, 4) }))),
     numbers: [0, -0, 1, -1.5, 0.1, 1e21, 1.5e-7, 0.000001, 0.0000012, 123456789012, 1e20, 5e-324, 1 / 3].map((n) => ({ n, result: String(n) })),
+  };
+}
+
+/** Formulas, points, words for a result, and rules for a range of numbers. */
+function calculatedCases() {
+  const options = ['a', 'b', 'true'].map((id) => ({ id, label: id }));
+  const formulas = [
+    '1 + 2 * 3', '(1 + 2) * 3', '10 - 3 - 2', '100 / 10 / 2', '2 ^ 3 ^ 2', '-2 ^ 2', '2 ^ -1', '2 * -3', 'min(4, 2, 3) + max(1, 5) + round(2.5) + abs(-1)', '1 / 3', '2 / 3', '-1 / 3', '0 * -1',
+    'w / (h / 100) ^ 2', '[goal-w] - w', 'typed * 2', 'words + 1', 'nobody', 'max(nobody, 1)', 'min(1, nobody)', '1 / 0', '(0 - 1) ^ 0.5', 'one', 'many', 'on + off + shown', 'round(-2.5)', 'round(1 / 0)', '9 ^ 999',
+    '1 +', '1 2', '(1', '1)', ')', '', ' ', 'sqrt(2)', 'abs(1, 2)', 'min()', '1.5.2', '.5', '1,2', 'w ? 1 : 2', '[]', '[w', ' w\n+ 1 ', '1e3', 'é', '--2', '+2',
+  ].filter((formula) => formula !== '');
+  const flow = core.FlowSchema.parse({
+    id: 'calculated', name: 'C', placement: 'p', entryScreenId: 's',
+    calculations: [
+      { key: 'bmi', formula: 'w / (h / 100) ^ 2', labels: [{ below: 18.5, text: 'Low' }, { below: 25, text: 'Mid' }, { text: 'High' }] },
+      { key: 'score', formula: 'one + many * 2 + on', decimals: 0, points: { one: { a: 1.5, b: -4 }, many: { a: 1, b: 2 }, on: { true: 10 } }, labels: [{ below: 0, text: 'Below zero' }] },
+      { key: 'later', formula: 'score + bmi', decimals: 3 },
+      { key: 'broken', formula: 'score +' },
+    ],
+    screens: [
+      {
+        id: 's', name: 'S',
+        blocks: [
+          { id: 'h', type: 'text_input', answerKey: 'h', picker: { min: 100, max: 220, initial: 171 } },
+          { id: 'one', type: 'quiz_single', answerKey: 'one', options },
+          { id: 'many', type: 'quiz_multi', answerKey: 'many', minSelect: 0, options },
+          { id: 'on', type: 'switch', label: 'On', answerKey: 'on', defaultChecked: true },
+          { id: 'shown', type: 'switch', label: 'Shown' },
+        ],
+        next: [{ when: { key: 'calc.bmi', below: 18.5 }, target: 'low' }, { when: { key: 'calc.score', atLeast: 5 }, target: 'high' }],
+      },
+      ...['mid', 'low', 'high'].map((id) => ({ id, name: id, blocks: [{ id: 'gap', type: 'spacer' }] })),
+    ],
+  });
+  const given = { w: 70, h: 175, 'goal-w': '65,5', typed: ' 3.25 ', words: 'three', one: 'a', many: ['a', 'b'], on: true, off: false };
+  const sets = [{}, { w: 70 }, { w: 50, h: 180 }, { w: '95', one: 'a', many: [] }, { w: 60, one: 'b', many: ['b', 'nope'], on: false }, { w: 71.3, one: 'a', many: ['a', 'b'], 'calc.old': 1, 'calc.bmi': 3 }];
+  const ranges = [{ atLeast: 18, below: 25 }, { atLeast: 18 }, { below: 0 }, { below: 25, op: 'exists' }];
+  return {
+    formulas: formulas.map((formula) => ({ formula, value: core.withResults({ ...flow, calculations: [{ key: 'x', formula, decimals: 4 }] }, given)['calc.x'] ?? null })),
+    given,
+    flow,
+    sets: sets.map((answers) => {
+      const state = core.advanceSession(flow, { ...core.createFlowSession(flow), answers });
+      return { answers, shown: core.withResults(flow, answers, flow.screens[0]), at: state.currentScreenId, all: state.answers };
+    }),
+    ranges: ranges.flatMap((range) => [17, 18, 24.9, 25, -1, '20', ' 20,5 ', 'x', '', true, ['20'], null].map((value) => {
+      const condition = { key: 'age', op: 'eq', ...range };
+      return { condition, value, result: core.evaluateCondition(condition, value === null ? {} : { age: value }) };
+    })),
   };
 }
 

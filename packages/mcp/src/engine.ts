@@ -31,6 +31,8 @@ import {
   InteractionStepSchema,
   interactionEnd,
   interactionProblems,
+  calculationProblems,
+  CalculationSchema,
   interactionTimeline,
   isScreenValid,
   resolveBlockForMode,
@@ -1748,7 +1750,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'prototype',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Configure conditional branching rules and default next targets on a screen. Use target "__complete__" to finish the flow and hand control back to the app (onComplete).',
+      'Configure conditional branching rules and default next targets on a screen. Use target "__complete__" to finish the flow and hand control back to the app (onComplete). For numbers, give when {key, atLeast?, below?}: from atLeast up to, but not including, below. A calculation is the key "calc.<key>", and its words are "calc.<key>.label".',
     inputSchema: z.object({
       screenId: z.string().min(1),
       transitions: z
@@ -1777,6 +1779,57 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       return {
         summary: `Updated branching rules on "${screen.name}" (${args.transitions.length} rule(s))`,
         data: { revision: updated.revision, screenId: screen.id, next: screen.next },
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'set_flow_calculations',
+    title: 'Set Calculated Results',
+    category: 'prototype',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      'Work out numbers from answers while people go through the flow: a BMI, a quiz score, savings per year. Replaces all calculations of the flow, so send the ones to keep too; an empty list removes them. Show a result in any text with {{calc.<key> | fallback}} and its words with {{calc.<key>.label | fallback}}, and branch on it with set_screen_transitions. A result is missing until every answer it needs is there, so ask those questions first and make them required.',
+    inputSchema: z.object({
+      calculations: z
+        .array(
+          CalculationSchema.extend({
+            key: z.string().min(1).max(40).describe('Letters, numbers and underscores. Not the key of an answer'),
+            formula: z.string().min(1).max(300).describe('Answer keys and earlier calculations with + - * / ^ ( ) and min, max, round, abs. Write a key with other characters in square brackets: [goal-weight]. A switch counts 1 or 0'),
+            points: z.record(z.record(z.number())).optional().describe('Needed for quiz answers: answer key, then option id, then what it counts. Options left out count 0, and several picked ones add up'),
+          }),
+        )
+        .max(20),
+    }),
+    exampleArgs: {
+      calculations: [
+        {
+          key: 'calm_score',
+          formula: 'goal * 10',
+          decimals: 0,
+          points: { goal: { calm: 1, focus: 2, energy: 3 } },
+          labels: [{ below: 15, text: 'Easy does it' }, { text: 'Full speed' }],
+        },
+      ],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, adapter, actor) => {
+      const snap = await adapter.getSnapshot();
+      const flowCopy = structuredClone(snap.flow);
+      const before = new Set(calculationProblems(flowCopy).map((p) => p.message));
+      if (args.calculations.length > 0) flowCopy.calculations = args.calculations;
+      else delete flowCopy.calculations;
+      const validated = validateFlowOrThrow(flowCopy);
+      const problems = calculationProblems(validated).map((p) => p.message).filter((message) => !before.has(message));
+      if (problems.length > 0) throw new Error(problems.join(' '));
+      const updated = await adapter.commitFlow(validated, {
+        summary: `Updated the calculated results (${args.calculations.length})`,
+        actor,
+        studioPatch: { inspectorTab: 'prototype' },
+      });
+      return {
+        summary: `Set ${args.calculations.length} calculated result(s)`,
+        data: { revision: updated.revision, calculations: validated.calculations ?? [] },
       };
     },
   }),

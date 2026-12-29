@@ -106,7 +106,7 @@ public struct KopeesOnboarding: View {
                         screen: ColorModes.resolve(screen: screen, mode), session: session, progress: FlowEngine.progress(flow, session),
                         visit: run.visit, onDismiss: dismiss, size: CGSize(width: place.size.width, height: place.size.height + place.safeAreaInsets.top + place.safeAreaInsets.bottom),
                         context: FlowContext(
-                            theme: theme, mode: mode, ink: nil, copy: FlowCopy(answers: session.answers, attributes: session.attributes, labels: run.labels),
+                            theme: theme, mode: mode, ink: nil, copy: FlowCopy(answers: Calculations.withResults(flow, session.answers, flow.screen(session.screenId)), attributes: session.attributes, labels: run.labels),
                             options: options, screenId: session.screenId, width: place.size.width, actions: actions
                         )
                     )

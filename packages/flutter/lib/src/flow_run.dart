@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'calculations.dart';
 import 'client.dart';
 import 'flow.dart';
 import 'flow_engine.dart';
@@ -205,7 +206,13 @@ class FlowRun extends ChangeNotifier {
 
   void _finish(KopeesFlow flow, FlowSession session) {
     client.track('flow_completed', flow, properties: {'durationMs': max(0, _sinceStart.elapsedMilliseconds), ..._leftBy});
-    onComplete(KopeesResult(answers: Map.unmodifiable(session.answers), flowId: flow.id, variantId: flow.variantId));
+    onComplete(
+      KopeesResult(
+        answers: Map.unmodifiable(Calculations.withResults(flow, session.answers, flow.screen(session.screenId))),
+        flowId: flow.id,
+        variantId: flow.variantId,
+      ),
+    );
   }
 
   void permissionAnswered(String type, {required bool granted, required String from}) {

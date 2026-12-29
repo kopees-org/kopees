@@ -89,6 +89,31 @@ final class ParityTests: XCTestCase {
         }
     }
 
+    func testCalculations() throws {
+        let cases = try XCTUnwrap(Self.fixture("logic-cases")["calculated"])
+        let given = cases["given"]!.object!
+        let json = cases["flow"]!
+        for test in cases.list("formulas") {
+            var fields = json.object!
+            fields["calculations"] = .array([.object(["key": "x", "formula": test["formula"]!, "decimals": 4])])
+            let found = Calculations.withResults(try KopeesFlow(.object(fields)), given)["calc.x"]
+            XCTAssertEqual(found?.number, test.num("value"), test.text("formula")!)
+        }
+        let flow = try KopeesFlow(json)
+        for test in cases.list("sets") {
+            var state = FlowSession(flow)
+            state.answers = test["answers"]!.object!
+            XCTAssertEqual(Calculations.withResults(flow, state.answers, flow.screens[0]), test["shown"]!.object!)
+            state = FlowEngine.advance(flow, state)
+            XCTAssertEqual(state.screenId, test.text("at"))
+            XCTAssertEqual(state.answers, test["all"]!.object!)
+        }
+        for test in cases.list("ranges") {
+            let value = test["value"] ?? .null
+            XCTAssertEqual(FlowEngine.matches(test["condition"]!, value == .null ? [:] : ["age": value], [:]), test.flag("result"), "\(test)")
+        }
+    }
+
     func testInteractions() throws {
         let cases = try Self.fixture("logic-cases")
         for (index, test) in cases.list("interactions").enumerated() {

@@ -1,8 +1,8 @@
 import 'dart:math';
 
+import 'calculations.dart';
 import 'flow.dart';
 import 'json.dart';
-import 'number_picker.dart';
 
 /// Where a person is in a flow. The same steps as `packages/core/src/engine.ts`.
 class FlowSession {
@@ -38,6 +38,7 @@ abstract final class FlowEngine {
   static bool matches(Object? condition, Map<String, Object?> answers, Map<String, Object?> attributes) {
     final key = condition.text('key')!;
     final actual = key.startsWith('attr.') ? attributes[key.substring(5)] : answers[key];
+    if (Calculations.inRange(condition, actual) case final fits?) return fits;
     final value = condition['value'];
     switch (condition.text('op')) {
       case 'exists':
@@ -81,13 +82,7 @@ abstract final class FlowEngine {
     final screen = flow.screen(before.screenId);
     if (screen == null) return before.copy(completed: true);
     // A picker left as it was still answers with the number it shows.
-    final answers = {...before.answers};
-    for (final block in screen.list('blocks')) {
-      final picker = block['picker'];
-      if (block.text('type') != 'text_input' || picker == null) continue;
-      final key = block.text('answerKey')!;
-      if (answers[key] is! num) answers[key] = NumberPicker(picker).valueFor(null);
-    }
+    final answers = Calculations.withResults(flow, Calculations.withPickedNumbers(screen, before.answers));
     final state = before.copy(answers: answers);
     final target = nextScreenId(flow, screen, answers, state.attributes);
     // The last check guards against rules that lead in circles.

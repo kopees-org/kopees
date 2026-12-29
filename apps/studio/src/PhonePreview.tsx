@@ -14,6 +14,7 @@ import {
   inferThemeMode,
   interpolateCopy,
   optionLabelsOf,
+  withResults,
   readableOn,
   isCutout,
   stickerKind,
@@ -526,8 +527,9 @@ export function PhonePreview({
   const showFooterRegion = !screen.hideCta || footerBlocks.length > 0;
 
   const labels = optionLabelsOf(flow);
+  const answers = withResults(flow, session.answers, screen);
   const t = (str: string) =>
-    interpolateCopy(str, interactive ? session.answers : {}, session.attributes, labels);
+    interpolateCopy(str, interactive ? answers : {}, session.attributes, labels);
 
   const bezelPad = 12;
   const outerWidth = device.width + bezelPad * 2;
@@ -973,7 +975,7 @@ export function PhonePreview({
                 from here.
               </p>
               <pre className="answers-dump" translate="no">
-                {JSON.stringify(session.answers, null, 2)}
+                {JSON.stringify(answers, null, 2)}
               </pre>
               <button
                 type="button"
@@ -1035,7 +1037,7 @@ export function PhonePreview({
                       colorMode={activeColorMode}
                       theme={theme}
                       ink={ink}
-                      answers={session.answers}
+                      answers={answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={
@@ -1077,7 +1079,7 @@ export function PhonePreview({
                         colorMode={activeColorMode}
                         theme={theme}
                         ink={ink}
-                        answers={session.answers}
+                        answers={answers}
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
                         isSelected={
@@ -1137,7 +1139,7 @@ export function PhonePreview({
                       colorMode={activeColorMode}
                       theme={theme}
                       ink={ink}
-                      answers={session.answers}
+                      answers={answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={
@@ -1209,7 +1211,7 @@ export function PhonePreview({
                       colorMode={activeColorMode}
                       theme={theme}
                       ink={ink}
-                      answers={session.answers}
+                      answers={answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={isBlockSelected}
@@ -1253,7 +1255,7 @@ export function PhonePreview({
                         colorMode={activeColorMode}
                         theme={theme}
                         ink={ink}
-                        answers={session.answers}
+                        answers={answers}
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
                         isSelected={isBlockSelected}

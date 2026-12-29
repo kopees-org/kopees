@@ -356,8 +356,9 @@ private fun ScreenParts(
     // Clear of the status bar, the navigation bar and the keyboard.
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val session = now.session
+        val answers = remember(now) { Calculations.withResults(now.flow, session.answers, now.flow.screen(session.screenId)) }
         val context = FlowContext(
-            theme, mode, screen.text("inkColor")?.let(Rgba::of), FlowCopy(session.answers, session.attributes, now.labels), options, maxWidth.value.toDouble(), actions,
+            theme, mode, screen.text("inkColor")?.let(Rgba::of), FlowCopy(answers, session.attributes, now.labels), options, maxWidth.value.toDouble(), actions,
         )
         val blocks = screen.list("blocks").groupBy { it.text("slot") ?: "body" }
         val footer = blocks["footer"].orEmpty()
