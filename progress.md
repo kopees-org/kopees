@@ -1739,3 +1739,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Switching flows during a reply** no longer puts the finished flow on the canvas of the other one.
 - **Privacy page:** it said chats stay in the browser. It now says what is saved, who sees it and for how long.
 - **Before deploying:** apply migration 0018, and deploy the site together with the API and Studio.
+
+### Iteration 150: the agent's replies as formatted text
+
+- **Why:** the Agent tab showed Markdown marks (`**`, `-`) as they are.
+- **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
+- **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
