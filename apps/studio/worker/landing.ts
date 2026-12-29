@@ -1,12 +1,10 @@
+import { builtFile, type Fetcher } from './assets';
+
 /**
  * Shows the landing page to people who open Studio's address without being signed in.
  * Only for hosts that have a landing page (wrangler.kopees.toml): a self-hosted Studio
  * is static files and doesn't run this.
  */
-interface Fetcher {
-  fetch(request: Request): Promise<Response>;
-}
-
 export interface Env {
   /** Studio's own files. */
   ASSETS: Fetcher;
@@ -28,8 +26,10 @@ export function showsLanding(request: Request): boolean {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/assets/')) return builtFile(request, env.ASSETS);
     // Every other path that reaches this Worker is a file of the landing page (run_worker_first).
-    if (new URL(request.url).pathname !== '/') return env.SITE.fetch(request);
+    if (pathname !== '/') return env.SITE.fetch(request);
     if (!showsLanding(request)) return env.ASSETS.fetch(request);
     try {
       const landing = await env.SITE.fetch(request);
