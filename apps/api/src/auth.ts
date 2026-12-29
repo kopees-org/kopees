@@ -1078,10 +1078,8 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       // A new invite to the same address replaces the old one.
       const others = typeof pending === 'string' ? 0 : pending.filter((i) => i.email !== input.email).length;
       if (typeof members !== 'string' && members.length + others >= maxMembers && !members.some((m) => m.email === input.email)) {
-        return c.json(
-          { code: 'plan_limit', error: `This workspace's plan is for ${maxMembers} people, including pending invites. An owner can choose a bigger plan in Settings → Billing.` },
-          403,
-        );
+        const size = maxMembers === 1 ? 'one person' : `${maxMembers} people, including pending invites`;
+        return c.json({ code: 'plan_limit', error: `This workspace's plan is for ${size}. An owner can choose a bigger plan in Settings → Billing.` }, 403);
       }
     }
     const token = randomString(43); // ≈ 256 bits

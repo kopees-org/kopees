@@ -1716,3 +1716,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **No street address:** the maintainer doesn't want it public. The pages name them as a sole proprietor in Ontario, Canada, with team@kopees.com as the contact.
 - **Nothing is marked anymore,** so the build includes the pages and the links to them. They go live with the next deploy of the website, together with the pricing page. app.kopees.com passes them on too, once Studio is deployed.
 - **Managed Payments is set up for real sales,** and Stripe says it's ready to use. Payments are still off.
+
+### Iteration 146: fewer members per plan
+
+- **Decided by the maintainer:** 1 member on Free, 3 on Pro and 15 on Team, instead of 2, 5 and 20. The API, the Billing page and the pricing page say the same.
+- **Workspaces already over the limit** keep everyone. They can't invite more people until they choose a bigger plan or someone leaves.
