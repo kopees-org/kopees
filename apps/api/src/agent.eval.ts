@@ -301,6 +301,28 @@ export const AGENT_EVAL_CASES: EvalCase[] = [
       return failures;
     },
   },
+  {
+    id: 'boat-on-calm',
+    category: 'scenes',
+    description: 'An answer sets something in motion on the same screen, and a swipe goes on',
+    prompt: 'On this quiz: the moment someone picks Calm, a little boat should sail across the bottom of the screen from left to right. The other answers do nothing special. Also let people swipe left to continue.',
+    selectedScreenId: 'goal_quiz',
+    check(ctx) {
+      const failures = checkBaselineEdit(ctx);
+      const quiz = findScreen(ctx.after, 'goal_quiz');
+      const sail = requireInteraction(quiz, failures, (i) => i.on === 'answer' && i.tapId === 'quiz_goal' && i.value === 'calm', 'an answer that starts it');
+      if (sail) {
+        const { steps, totalMs } = interactionTimeline(sail);
+        const boat = steps.find((s) => s.target.startsWith('sticker:') || s.target.startsWith('block:'))?.target;
+        if (!boat || poseAt(steps, boat, totalMs).x - poseAt(steps, boat, 0).x < 60) failures.push('Expected the boat to cross the screen.');
+        if (interactionEnd(sail) !== 'none') failures.push('Expected people to stay on the quiz.');
+      }
+      const swipe = requireInteraction(quiz, failures, (i) => i.on === 'swipe' && i.direction === 'left', 'a swipe to the left');
+      if (swipe && interactionEnd(swipe) !== 'next') failures.push('Expected the swipe to continue.');
+      if (quiz?.hideCta) failures.push('Expected the main button to stay.');
+      return failures;
+    },
+  },
 
   // =========================================================================
   // A. Copy & Element Editing (block.id preservation)
