@@ -52,7 +52,7 @@ import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLim
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { dayOf, toFunnelPlatform, type FunnelPlatform } from './funnel.js';
 import { appVersionOf, identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
-import { MAX_LIST_ENTRIES, hasTooManyEntries } from './jsonLimits.js';
+import { MAX_LIST_ENTRIES, MAX_OBJECT_FIELDS, hasTooManyEntries, hasTooManyFields } from './jsonLimits.js';
 import { InMemoryFlowRepository, TrafficError, type FlowRepository } from './store.js';
 import { CallerResolver, UnknownWorkspaceError, WorkspaceRouter, type Caller, type WorkspaceServices } from './tenancy.js';
 import type { LiveWorkspaceService, WorkspaceEvent } from './workspace.js';
@@ -494,6 +494,7 @@ export function createApiApp(options: ApiOptions = {}) {
     // A copy, so routes (and the MCP transport) can still read the body.
     const body: unknown = await c.req.raw.clone().json().catch(() => null);
     if (hasTooManyEntries(body)) return c.json({ error: `The lists in a request can hold ${MAX_LIST_ENTRIES} entries in total` }, 413);
+    if (hasTooManyFields(body)) return c.json({ error: `An object in a request can have ${MAX_OBJECT_FIELDS} fields` }, 413);
     return next();
   });
 
