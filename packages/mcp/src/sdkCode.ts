@@ -123,7 +123,7 @@ export function generateSdkSetup(
     case 'android':
       return {
         language: 'kotlin',
-        install: 'implementation("com.kopees:kopees-android:0.1.0")',
+        install: 'implementation("com.kopees:kopees-android:0.2.0")',
         installNote:
           'Under dependencies in app/build.gradle.kts, with mavenCentral() in your repositories. Needs Jetpack Compose and Android 7 or later.',
         offlineFlow: { command: save('app/src/main/assets/onboarding.json'), note: 'Run it in your project folder.' },

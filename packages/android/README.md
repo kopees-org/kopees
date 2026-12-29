@@ -12,7 +12,7 @@ It needs Android 7 (API 24) or later.
 
 ```kotlin
 // app/build.gradle.kts, with mavenCentral() in your repositories
-dependencies { implementation("com.kopees:kopees-android:0.1.0") }
+dependencies { implementation("com.kopees:kopees-android:0.2.0") }
 ```
 
 ## Use
