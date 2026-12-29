@@ -34,6 +34,10 @@ import { CampaignError, publishEverywhere } from './campaigns.js';
 import {
   ATTACHMENT_LIMITS,
   AGENT_INPUT_LIMITS,
+  CHAT_LIMITS,
+  RenameChatBody,
+  SaveChatBody,
+  isChatId,
   parseAttachments,
   runAgentTurn,
   monthStart,
@@ -692,6 +696,44 @@ export function createApiApp(options: ApiOptions = {}) {
     const path = c.req.query('path');
     if (path) await agent.memory.delete(c.get('ws').id, path);
     else await agent.memory.clear(c.get('ws').id);
+    return c.body(null, 204);
+  });
+
+  // Saved conversations with the agent, by flow. Everyone in the workspace shares them.
+  const NO_CHATS = { error: 'This server does not save conversations with the agent', code: 'agent_disabled' };
+  app.get('/v1/agent/chats', async (c) => {
+    if (!agent?.chats) return c.json({ enabled: false, chats: [] });
+    const draft = c.req.query('draft');
+    if (!draft) return c.json({ error: 'Missing "draft": the flow whose chats to list' }, 400);
+    return c.json({ enabled: true, chats: await agent.chats.list(c.get('ws').id, draft) });
+  });
+
+  app.get('/v1/agent/chats/:id', async (c) => {
+    const chat = await agent?.chats?.get(c.get('ws').id, c.req.param('id'));
+    return chat ? c.json(chat) : c.json({ error: 'No such chat', code: 'not_found' }, 404);
+  });
+
+  app.put('/v1/agent/chats/:id', async (c) => {
+    if (!agent?.chats) return c.json(NO_CHATS, 503);
+    const id = c.req.param('id');
+    const body = SaveChatBody.safeParse(await c.req.json().catch(() => null));
+    if (!isChatId(id) || !body.success) return c.json({ error: 'Not a valid chat', code: 'bad_chat' }, 400);
+    const { draft, title, turns } = body.data;
+    if (JSON.stringify(turns).length > CHAT_LIMITS.jsonChars) return c.json({ error: 'This chat is too long to save', code: 'chat_too_long' }, 413);
+    return c.json(await agent.chats.save(c.get('ws').id, { id, draftId: draft, title, turns }));
+  });
+
+  app.patch('/v1/agent/chats/:id', async (c) => {
+    if (!agent?.chats) return c.json(NO_CHATS, 503);
+    const body = RenameChatBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: `A title has 1 to ${CHAT_LIMITS.titleChars} characters` }, 400);
+    const found = await agent.chats.rename(c.get('ws').id, c.req.param('id'), body.data.title);
+    return found ? c.body(null, 204) : c.json({ error: 'No such chat', code: 'not_found' }, 404);
+  });
+
+  app.delete('/v1/agent/chats/:id', async (c) => {
+    if (!agent?.chats) return c.json(NO_CHATS, 503);
+    await agent.chats.delete(c.get('ws').id, c.req.param('id'));
     return c.body(null, 204);
   });
 

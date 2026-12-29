@@ -36,7 +36,7 @@
         <li><b>Your workspace:</b> its name, members, roles, setup answers, flows and earlier versions, uploaded pictures, videos and animations (anyone with a file’s address can open it), campaigns, and a log of important changes and who made them.</li>
         <li><b>Invites:</b> the email address of anyone you invite.</li>
         <li><b>API keys:</b> only a hash, the first characters, and when a key was last used.</li>
-        <li><b>The AI agent, if you use it:</b> the notes it keeps about your workspace and how much it was used. Your chat is kept in your browser, not on our servers.</li>
+        <li><b>The AI agent, if you use it:</b> your chats with it, the notes it keeps about your workspace, and how much it was used. Everyone in your workspace can see the chats and notes, and delete them. Of files you attach to a message, we keep only the name.</li>
         <!-- paid -->
         <li><b>Your plan, if you pay for one:</b> which plan the workspace has, until when, and its customer number at Stripe. You give your name, email address, billing address and card to Stripe. We can see them there, but only the type, last four digits and expiry date of a card.</li>
         <!-- /paid -->
@@ -50,7 +50,7 @@
       <h3>Data from Google</h3>
       <p>When you sign in with Google, we receive your name, email address, profile picture and account number. We use them only to sign you in and show who you are in your workspace. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
       <h3>Cookies and browser storage</h3>
-      <p>Signing in sets one cookie that keeps you signed in for up to 30 days, and one that protects the sign-in itself for a few minutes. A third one remembers that you use Studio, so app.kopees.com opens it instead of our home page. All are necessary, so there is no cookie banner. Studio also saves preferences and your AI chat in your browser. The kopees.com pages set no cookies.</p>
+      <p>Signing in sets one cookie that keeps you signed in for up to 30 days, and one that protects the sign-in itself for a few minutes. A third one remembers that you use Studio, so app.kopees.com opens it instead of our home page. All are necessary, so there is no cookie banner. Studio also saves preferences in your browser. The kopees.com pages set no cookies.</p>
 
       <h2>If you use an app that shows a Kopees flow</h2>
       <p>The company behind the app is responsible for your data, and its privacy policy applies. We process this data only on its behalf, under our <a href="/data-processing">data processing agreement</a>:</p>
@@ -79,7 +79,7 @@
       <p>Anthropic says it <a href="https://privacy.claude.com/en/articles/7996866-is-my-data-used-for-model-training">doesn’t train its models on this data</a> without permission. We also share data if the law requires it.</p>
 
       <h2>Where data is stored</h2>
-      <p>The person who creates a workspace chooses a region: the European Union, the United States or, where possible, Asia-Pacific. In the EU and US regions, drafts, uploaded files, results and raw analytics are stored there. They can also leave the choice to Cloudflare.</p>
+      <p>The person who creates a workspace chooses a region: the European Union, the United States or, where possible, Asia-Pacific. In the EU and US regions, drafts, chats with the AI agent, uploaded files, results and raw analytics are stored there. They can also leave the choice to Cloudflare.</p>
       <p>Some data isn’t tied to the region: accounts, workspace names, invites, key hashes, usage counts, server logs, copies of live flows and uploaded files (kept worldwide so they load fast), and what the AI agent sends.
         <!-- paid -->
         The same goes for payments and invoices, which are at Stripe.
@@ -92,6 +92,7 @@
         <li><b>The list that makes sure each person is counted once,</b> including the quiz options they picked: until we haven’t seen that person for 90 days.</li>
         <li><b>Totals</b> without anyone’s id: as long as the workspace exists.</li>
         <li><b>Accounts:</b> until you delete yours in Studio, or ask us to. We then do it within 30 days.</li>
+        <li><b>Chats with the AI agent:</b> until someone in the workspace deletes them, or the workspace is deleted. We keep the 200 newest chats of each flow.</li>
         <li><b>Workspaces:</b> until an owner deletes them. They can be restored for 7 days, and are then erased.</li>
         <!-- paid -->
         <li><b>Payments and invoices:</b> as long as tax law asks us to, in Canada six years after the tax year, also after you delete your workspace.</li>

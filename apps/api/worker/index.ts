@@ -26,8 +26,10 @@ import type { CampaignCount, DailyCount, FunnelCount, FunnelPlatform, PlacementC
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
+  InMemoryAgentChatStore,
   InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
+  SqlAgentChatStore,
   SqlAgentMemoryStore,
   SqlAgentUsageStore,
   agentFromEnv,
@@ -222,12 +224,18 @@ function asSqlDatabase(db: D1Database): SqlDatabase {
   return db as unknown as SqlDatabase;
 }
 
-/** This object's own storage as a SqlDatabase, holding the `agent_memory` table of migrations/0005. */
+/** This object's own storage as a SqlDatabase, holding the agent's tables of migrations/0005 and 0018. */
 function objectDatabase(sql: SqlStorage): SqlDatabase {
   sql.exec(
     `CREATE TABLE IF NOT EXISTS agent_memory (
        workspace_id TEXT NOT NULL, path TEXT NOT NULL, content TEXT NOT NULL, updated_at TEXT NOT NULL,
        PRIMARY KEY (workspace_id, path)
+     )`,
+  );
+  sql.exec(
+    `CREATE TABLE IF NOT EXISTS agent_chats (
+       workspace_id TEXT NOT NULL, id TEXT NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL, turns_json TEXT NOT NULL,
+       turn_count INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (workspace_id, id)
      )`,
   );
   const prepare = (query: string, params: SqlStorageValue[] = []) => {
@@ -241,6 +249,8 @@ function objectDatabase(sql: SqlStorage): SqlDatabase {
   };
   return { prepare } as unknown as SqlDatabase;
 }
+
+const agentContent = (db: SqlDatabase) => ({ memory: new SqlAgentMemoryStore(db), chats: new SqlAgentChatStore(db) });
 
 /**
  * Read-only access through the nearest D1 read replica. Each statement opens its own
@@ -573,10 +583,10 @@ export class KopeesHub extends DurableObject<Env> {
         this.env.DB
           ? {
               usage: new SqlAgentUsageStore(asSqlDatabase(this.env.DB)),
-              // Notes can quote a team's content, so with a region they stay in this object.
-              memory: new SqlAgentMemoryStore(regionOf(workspaceId) ? objectDatabase(sql) : asSqlDatabase(this.env.DB)),
+              // Notes and chats can quote a team's content, so with a region they stay in this object.
+              ...agentContent(regionOf(workspaceId) ? objectDatabase(sql) : asSqlDatabase(this.env.DB)),
             }
-          : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
+          : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore(), chats: new InMemoryAgentChatStore() },
       ),
       requireAuth: true,
     });

@@ -1,9 +1,11 @@
 import { createAnthropicAgentModel, type AgentEffort, type AgentModel } from './model.js';
 import type { AgentTurnLimits } from './runTurn.js';
+import type { AgentChatStore } from './chats.js';
 import type { AgentMemoryStore } from './memory.js';
 import type { AgentUsageStore } from './usage.js';
 
 export * from './attachments.js';
+export * from './chats.js';
 export * from './compact.js';
 export * from './memory.js';
 export * from './model.js';
@@ -21,6 +23,8 @@ export interface AgentServices {
   usage: AgentUsageStore;
   /** The workspace memory behind Claude's memory tool. Without it the agent has no memory. */
   memory?: AgentMemoryStore;
+  /** Saved conversations. Without it Studio keeps the open chat until the page closes. */
+  chats?: AgentChatStore;
   /** Turns per workspace per UTC day. */
   dailyLimit: number;
   limits?: Partial<AgentTurnLimits>;
@@ -48,7 +52,7 @@ export function parseDailyLimit(raw: string | undefined): number {
 /** The agent's services from the environment, or undefined (agent off) without ANTHROPIC_API_KEY. */
 export function agentFromEnv(
   env: AgentEnv,
-  stores: { usage: AgentUsageStore; memory?: AgentMemoryStore },
+  stores: { usage: AgentUsageStore; memory?: AgentMemoryStore; chats?: AgentChatStore },
 ): AgentServices | undefined {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return undefined;
@@ -61,6 +65,7 @@ export function agentFromEnv(
     }),
     usage: stores.usage,
     memory: stores.memory,
+    chats: stores.chats,
     dailyLimit: parseDailyLimit(env.AGENT_DAILY_LIMIT),
   };
 }

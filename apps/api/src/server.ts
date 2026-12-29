@@ -3,8 +3,10 @@ import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
 import {
+  InMemoryAgentChatStore,
   InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
+  SqlAgentChatStore,
   SqlAgentMemoryStore,
   SqlAgentUsageStore,
   agentFromEnv,
@@ -104,8 +106,8 @@ const router = new WorkspaceRouter({
 const agent = agentFromEnv(
   process.env,
   db
-    ? { usage: new SqlAgentUsageStore(db), memory: new SqlAgentMemoryStore(db) }
-    : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore() },
+    ? { usage: new SqlAgentUsageStore(db), memory: new SqlAgentMemoryStore(db), chats: new SqlAgentChatStore(db) }
+    : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore(), chats: new InMemoryAgentChatStore() },
 );
 // Uploaded pictures and animations: in FILES_PATH, or a `files` folder next to the database.
 const filesPath = process.env.FILES_PATH?.trim() || (databasePath && path.join(path.dirname(databasePath), 'files'));

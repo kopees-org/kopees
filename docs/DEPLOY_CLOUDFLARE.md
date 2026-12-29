@@ -52,7 +52,7 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
 npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
 
 # Studio AI agent: off until this secret is set. Migrations 0004_agent_usage.sql and
-# 0005_agent_memory.sql must be applied first. Daily limit: AGENT_DAILY_LIMIT in [vars] (default 50).
+# 0005_agent_memory.sql must be applied first, and 0018_agent_chats.sql for saved conversations. Daily limit: AGENT_DAILY_LIMIT in [vars] (default 50).
 npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 ```
 

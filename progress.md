@@ -1721,3 +1721,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Decided by the maintainer:** 1 member on Free, 3 on Pro and 15 on Team, instead of 2, 5 and 20. The API, the Billing page and the pricing page say the same.
 - **Workspaces already over the limit** keep everyone. They can't invite more people until they choose a bigger plan or someone leaves.
+
+### Iteration 147: conversation history for the AI agent
+
+- **Why:** Studio kept one chat per browser and sent it along with every flow, so the agent answered about texts from another flow. There was also no way back to an earlier chat.
+- **Chats belong to a flow** and are saved in the workspace (`agent_chats`, migration 0018). The Agent tab has a History list with search, rename and delete. Only the open chat is sent with a message.
+- **The old chat of a browser** isn't uploaded. It's in the list as "Your chat from before", and joins a flow's chats only when someone continues it.
+- **Switching flows during a reply** no longer puts the finished flow on the canvas of the other one.
+- **Privacy page:** it said chats stay in the browser. It now says what is saved, who sees it and for how long.
+- **Before deploying:** apply migration 0018, and deploy the site together with the API and Studio.
