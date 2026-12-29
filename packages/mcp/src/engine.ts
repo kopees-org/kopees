@@ -37,6 +37,7 @@ import {
   SPLIT_PLATFORMS,
   type SplitPlatform,
 } from '@kopees/core';
+import { withFontFiles } from '@kopees/core/fonts';
 import { z } from 'zod';
 import {
   DEFAULT_CTA_STYLE,
@@ -193,7 +194,8 @@ function validateFlowOrThrow(candidate: Flow): Flow {
   if (!parsed.success) {
     throw new Error(`Flow validation failed: ${formatZodError(parsed.error)}`);
   }
-  return parsed.data;
+  for (const file of parsed.data.fonts ?? []) assertSafeMediaUrl(file.url);
+  return withFontFiles(parsed.data);
 }
 
 function requireScreen(flow: Flow, screenId: string): { screen: Screen; index: number } {

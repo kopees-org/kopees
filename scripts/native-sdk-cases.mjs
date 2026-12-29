@@ -63,7 +63,7 @@ export function flowCases(flows) {
     return {
       key,
       // Old flows, and the one for tests only, aren't in flows.json.
-      ...(key.startsWith('v1-') || key === 'motion' ? { flow } : {}),
+      ...(key.startsWith('v1-') || key === 'motion' || key === 'letters' ? { flow } : {}),
       result: print(parsed),
       modes: Object.fromEntries(['light', 'dark'].map((mode) => [mode, print(core.resolveFlowForMode(parsed, mode))])),
       // Without its own themes, a flow gets a counterpart made from its one theme.
@@ -161,6 +161,11 @@ export function logicCases(flows) {
       return { item, index, motion, speed: 1.5, result: near(core.stickerPath(item, index, motion, 1.5)) };
     }),
   );
+  const fontFiles = [['A', 400], ['A', 700], ['A', 300, true], ['A', 900, true], ['B', 500], ['B', 300], ['B', 500, true]].map(([family, weight, italic = false], i) => ({ family, weight, italic, url: `https://example.com/${i}.ttf` }));
+  const fonts = ['A', 'B', 'C'].flatMap((family) =>
+    [100, 300, 400, 500, 550, 600, 800, 900].flatMap((weight) => [false, true].map((italic) => ({ family, weight, italic, result: core.pickFontFile(fontFiles, family, weight, italic)?.url ?? null }))),
+  );
+  const cased = ['hello big WORLD', "it's  a\ntwo-part été ßa", '😀 ok', ''].flatMap((text) => [undefined, 'upper', 'lower', 'title'].map((letters) => ({ text, ...(letters && { case: letters }), result: core.inCase(text, letters) })));
   const colors = ['#fff', '#000000', '#54C07F', '#FFD84D', '#8E5BFF', '#777777', '#11223344'];
 
   return {
@@ -172,6 +177,8 @@ export function logicCases(flows) {
     shapes,
     layers,
     paths,
+    fonts: { files: fontFiles, cases: fonts },
+    cased,
     readable: colors.map((color) => ({ color, result: core.readableOn(color) })),
     kinds: ['avocado', 'nope', '🔥', '👨‍👩‍👧‍👦', 'https://example.com/a.png', 'http://example.com/a.png', 'https://example.com/A.PNG?w=2', 'https://example.com/a.jpg#b.png', 'toString', '7', ''].map((sticker) => ({ sticker, result: core.stickerKind(sticker, core.STICKERS), cutout: core.isCutout(sticker) })),
     grown: Object.values(core.STICKERS).slice(0, 12).map((shapes) => near(core.stickerEdge(shapes).map((s) => core.grownShape(s, 4.5, '#FFFFFF')))),

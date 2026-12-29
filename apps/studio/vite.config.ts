@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), securityHeaders(apiUrl), preconnectApi(apiUrl)],
     resolve: {
       alias: {
+        '@kopees/core/fonts': path.resolve(import.meta.dirname, '../../packages/core/src/fontList.ts'),
         '@kopees/core': path.resolve(import.meta.dirname, '../../packages/core/src/index.ts'),
         '@kopees/mcp/templates': path.resolve(import.meta.dirname, '../../packages/mcp/src/templates.ts'),
         '@kopees/mcp/engine': path.resolve(import.meta.dirname, '../../packages/mcp/src/engine.ts'),
