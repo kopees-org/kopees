@@ -1686,7 +1686,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Terms:** plans, paying, taxes, renewal, canceling, changing plan, refunds, failed payments, going over a limit and price changes, each checked against what the code does.
 - **Privacy policy:** what we store about a plan, what Stripe gets, and that payment records stay as long as tax law asks.
 - **Only once plans are sold:** this text is left out of the built site without `PRICING=1`, like the pricing page. So the free version can launch before the open questions about payments are answered.
-- **Still open, marked in the drafts:** the street address, the refund rule, who the seller is, the limit on liability, the transfer basis for the EU, and a lawyer's check. The pages stay offline until then.
+- **Still open, marked in the drafts:** the street address, the limit on liability, the transfer basis for the EU, and a lawyer's check. The pages stay offline until then.
+- **Decided on 2026-12-29:** Kopees launches with the paid plans, and the first payment can be refunded in full within 14 days.
+- **Also decided then:** Stripe is the seller and handles sales tax (Managed Payments), and the business stays under the maintainer's own name. The terms and the privacy policy say what Stripe does.
 
 ### Iteration 142: ready for real payments
 
