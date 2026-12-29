@@ -1673,3 +1673,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Video on an iPhone simulator:** seen playing in the native iOS app and in a Flutter app with `video_player`, in a picture and as a background. The still picture always came first. It stayed when the video or animation was missing, and with reduced motion on, when no video was loaded. Not tried on a real phone.
 - **Fixed in the Flutter demo:** a start route such as `/nutrition/height/dark` opened a page for each of its parts, so a background video played four times at once. The SDK itself loads it once.
 - **Checked:** the tests of all three SDKs, and a trial run of each package without uploading it.
+
+### Iteration 140: paid plans tried with Stripe's test mode
+
+- **Tried in a browser on Stripe's own pages:** a declined card, paying for Pro, moving to Team (the unused part of Pro is taken off), canceling, and going back to Free when the subscription ends. Studio showed the right plan each time.
+- **Events:** the ones Stripe recorded, signed on the computer and sent to the webhook. Stripe hasn't sent any to a public server yet.
+- **Fixed:** Stripe showed the price in the visitor's own currency, with a conversion fee in it. It's in US dollars now, except with Managed Payments, which always converts.
+- **Tax:** Stripe accepts a payment page with Stripe Tax and with Managed Payments. No payment was made with either.
