@@ -3,6 +3,39 @@ import { FontStyleSchema, type Block, type Flow, type FontFile, type FontStyle, 
 /** True for the letters that come with the phone, which need no file. */
 export const isPhoneFont = (family: string): family is FontStyle => (FontStyleSchema.options as readonly string[]).includes(family);
 
+/**
+ * Fonts people know from their computer. Apps can't ship them without a license, so each stands for a
+ * free font with letters of the same width.
+ */
+export const LOOKALIKE_FONTS: Readonly<Record<string, string>> = {
+  Arial: 'Arimo',
+  'Times New Roman': 'Tinos',
+  Georgia: 'Gelasio',
+  'Courier New': 'Cousine',
+  Calibri: 'Carlito',
+  Cambria: 'Caladea',
+  'Comic Sans': 'Comic Relief',
+};
+
+const OTHER_NAMES: Readonly<Record<string, string>> = {
+  'sf pro': 'system',
+  'sf pro text': 'system',
+  'sf pro display': 'system',
+  'san francisco': 'system',
+  'sf pro rounded': 'rounded',
+  'new york': 'serif',
+  'sf mono': 'mono',
+  helvetica: 'Arimo',
+  'helvetica neue': 'Arimo',
+  times: 'Tinos',
+  courier: 'Cousine',
+  'comic sans ms': 'Comic Relief',
+  ...Object.fromEntries(Object.entries(LOOKALIKE_FONTS).map(([name, family]) => [name.toLowerCase(), family])),
+};
+
+/** The font a flow can use for a name people know, such as `Tinos` for "Times New Roman". Other names stay as they are. */
+export const usableFont = (name: string): string => OTHER_NAMES[name.trim().toLowerCase()] ?? name.trim();
+
 /** The font of headings, buttons and big numbers. */
 export const headingFont = (theme: Theme): string => theme.headingFont ?? theme.font ?? 'system';
 /** The font of everything else. */

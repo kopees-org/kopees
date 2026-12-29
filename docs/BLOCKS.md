@@ -179,7 +179,7 @@ SDKs up to 0.2.0 show the fallback instead of a result and pass over these rules
 | `letterSpacing` | -10 to 50, in percent of the text's size |
 | `case` | `upper`, `lower` or `title`. Changes how the letters show, not the text |
 
-A font is one of `system`, `rounded`, `serif`, `condensed` and `mono`, which come with the phone, or one of about 2,000 free Google fonts. The API and the MCP tools add the files a flow needs to its `fonts` when they save it. In a flow you write yourself, such as a bundled fallback, call `withFontFiles(flow)` from `@kopees/core/fonts`. For a font of your own, add its files to `fonts`:
+A font is one of `system`, `rounded`, `serif`, `condensed` and `mono`, which come with the phone, or one of about 2,000 free Google fonts. The phone's own are SF Pro, SF Pro Rounded, New York, Avenir Next Condensed and SF Mono on iPhone, and Roboto, Noto Serif, Roboto Condensed and Droid Sans Mono on Android. Arial, Times New Roman and other licensed fonts can't be shipped with an app, so Studio and the MCP tools offer a free font with the same letter widths instead, such as Arimo and Tinos. The API and the MCP tools add the files a flow needs to its `fonts` when they save it. In a flow you write yourself, such as a bundled fallback, call `withFontFiles(flow)` from `@kopees/core/fonts`. For a font of your own, add its files to `fonts`:
 
 ```json
 {

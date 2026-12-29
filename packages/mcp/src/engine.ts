@@ -21,6 +21,7 @@ import {
   createFlowSession,
   inferThemeMode,
   isPhoneFont,
+  usableFont,
   interpolateCopy,
   optionLabelsOf,
   INTERACTION_ENDS,
@@ -234,9 +235,9 @@ function validateFlowOrThrow(candidate: Flow): Flow {
 
 /** A font by the name the list has for it. Throws when phones couldn't show it. */
 function requireFont(family: string, flow: Flow): string {
-  const name = family.trim();
+  if (flow.fonts?.some((file) => file.family === family.trim())) return family.trim();
+  const name = usableFont(family);
   if (isPhoneFont(name.toLowerCase())) return name.toLowerCase();
-  if (flow.fonts?.some((file) => file.family === name)) return name;
   const listed = listedFont(name);
   if (!listed) throw new Error(`There is no font "${name}". Look for one with find_fonts, or use a phone font: ${FontStyleSchema.options.join(', ')}.`);
   return listed.family;
@@ -1688,7 +1689,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'read_only',
     description:
-      'Search the 2,000 open-source fonts that flows can use, by name and kind (sans, serif, display, handwriting, mono). Returns each family with its weights and whether it has italics. Use a family in update_theme_tokens (headingFont, bodyFont) or in the textStyle of a heading, subtext, badge, button or ctaStyle. Phones download the files with the flow. Files have Western European letters only, so other alphabets show in the phone\'s own font.',
+      'Search the 2,000 open-source fonts that flows can use, by name and kind (sans, serif, display, handwriting, mono). Names of licensed fonts, such as "Times New Roman" or "Arial", find a free font with the same letter widths. "SF Pro" is the phone font system: SF Pro on iPhone, Roboto on Android. Returns each family with its weights and whether it has italics. Use a family in update_theme_tokens (headingFont, bodyFont) or in the textStyle of a heading, subtext, badge, button or ctaStyle. Phones download the files with the flow. Files have Western European letters only, so other alphabets show in the phone\'s own font.',
     inputSchema: z.object({
       query: z.string().max(80).optional().describe('Part of the name, such as "grotesk"'),
       kind: z.enum(FONT_KINDS).optional(),
@@ -1699,7 +1700,8 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     exampleArgs: { query: 'grotesk', kind: 'sans' },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     handler: async ({ query, kind, weight, italic, limit }) => {
-      const words = query?.trim().toLowerCase() ?? '';
+      // "Times New Roman" finds the free font that stands for it.
+      const words = usableFont(query ?? '').toLowerCase();
       const found = LISTED_FONTS.filter(
         (f) => f.family.toLowerCase().includes(words) && (!kind || f.kind === kind) && (!weight || f.weights.includes(weight)) && (!italic || f.italic),
       );
