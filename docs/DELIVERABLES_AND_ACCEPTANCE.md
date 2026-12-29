@@ -286,6 +286,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] Legal name, address and governing law chosen: a sole proprietor in Toronto, Ontario (owner: maintainer).
 - [x] "Kopees Inc." removed from Stripe (owner: maintainer).
 - [ ] "Kopees" registered as a business name in Ontario (owner: maintainer; put off on 2026-12-27).
-- [ ] Legal pages updated for payments, checked by a lawyer, and live.
+- [x] Legal pages updated for payments. That text appears only once plans are sold.
+- [ ] Legal pages checked by a lawyer, and live.
 - [ ] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.

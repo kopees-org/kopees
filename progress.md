@@ -1673,3 +1673,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Video on an iPhone simulator:** seen playing in the native iOS app and in a Flutter app with `video_player`, in a picture and as a background. The still picture always came first. It stayed when the video or animation was missing, and with reduced motion on, when no video was loaded. Not tried on a real phone.
 - **Fixed in the Flutter demo:** a start route such as `/nutrition/height/dark` opened a page for each of its parts, so a background video played four times at once. The SDK itself loads it once.
 - **Checked:** the tests of all three SDKs, and a trial run of each package without uploading it.
+
+### Iteration 140: payments in the legal drafts
+
+- **Terms:** plans, paying, taxes, renewal, canceling, changing plan, refunds, failed payments, going over a limit and price changes, each checked against what the code does.
+- **Privacy policy:** what we store about a plan, what Stripe gets, and that payment records stay as long as tax law asks.
+- **Only once plans are sold:** this text is left out of the built site without `PRICING=1`, like the pricing page. So the free version can launch before the open questions about payments are answered.
+- **Still open, marked in the drafts:** the street address, the refund rule, who the seller is, the limit on liability, the transfer basis for the EU, and a lawyer's check. The pages stay offline until then.

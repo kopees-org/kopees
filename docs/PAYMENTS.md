@@ -46,7 +46,8 @@ The name and address on invoices come from your Stripe account.
 3. Set `STRIPE_SECRET_KEY` with your live key. On Cloudflare: `npx wrangler secret put STRIPE_SECRET_KEY`.
 4. Run the setup once with the live key: `npm run stripe:setup -- --live`.
 5. In Stripe, add a [webhook](https://dashboard.stripe.com/webhooks) to `https://<your API>/v1/billing/webhook` with these events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Save its signing secret as `STRIPE_WEBHOOK_SECRET`.
-6. In Stripe's billing settings, turn on emails about failed payments, and choose to cancel a subscription after the last retry.
+6. In Stripe's billing settings, turn on emails about failed payments, and choose to cancel a subscription after the last retry. The terms promise both that the plan stays while Stripe retries and that it ends after that.
+7. Build the site with `PRICING=1`. It adds the pricing page and what the terms and privacy policy say about paying.
 
 ## Changing prices or limits
 

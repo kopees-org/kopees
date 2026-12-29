@@ -39,10 +39,16 @@
         <li><b>Invites:</b> the email address of anyone you invite.</li>
         <li><b>API keys:</b> only a hash, the first characters, and when a key was last used.</li>
         <li><b>The AI agent, if you use it:</b> the notes it keeps about your workspace and how much it was used. Your chat is kept in your browser, not on our servers.</li>
+        <!-- paid -->
+        <li><b>Your plan, if you pay for one:</b> which plan the workspace has, until when, and its customer number at Stripe. You give your name, email address, billing address and card to Stripe. We can see them there, but only the type, last four digits and expiry date of a card.</li>
+        <!-- /paid -->
         <li><b>Technical data:</b> your IP address is used to limit abuse, and requests can appear in short-lived server logs. Studio also reports how fast it loaded and reacted, with the name of the page and whether it’s a phone or a computer. That report has no name, id or cookie, so we can’t tell whose it is.</li>
       </ul>
       <h3>Why we may use it</h3>
       <p>We use this data to provide the service you signed up for (our contract with you), and to keep it safe and working (our legitimate interest). We don’t use it for advertising.</p>
+      <!-- paid -->
+      <p>We keep records of payments because tax law asks us to.</p>
+      <!-- /paid -->
       <h3>Data from Google</h3>
       <p>When you sign in with Google, we receive your name, email address, profile picture and account number. We use them only to sign you in and show who you are in your workspace. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
       <h3>Cookies and browser storage</h3>
@@ -67,13 +73,20 @@
           <tr><td>Cloudflare</td><td>Hosting, storage, delivery and protection against attacks</td><td>Always</td></tr>
           <tr><td>GitHub, Google</td><td>Signing in</td><td>When you choose one of them</td></tr>
           <tr><td>Anthropic</td><td>The AI agent. It receives your messages, attached files, the flow you’re editing, the agent’s notes and, when it looks them up, totals of your results without anyone’s id</td><td>Only when you use the agent</td></tr>
+          <!-- paid -->
+          <tr><td>Stripe</td><td>Payments, invoices and protection against fraud. It gets the number of your workspace from us, and the rest from you. For some of this, such as preventing fraud, Stripe decides itself how it uses the data, as its <a href="https://stripe.com/privacy">privacy policy</a> explains</td><td>Only when you open its payment page</td></tr>
+          <!-- /paid -->
         </tbody>
       </table>
       <p>Anthropic says it <a href="https://privacy.claude.com/en/articles/7996866-is-my-data-used-for-model-training">doesn’t train its models on this data</a> without permission. We also share data if the law requires it.</p>
 
       <h2>Where data is stored</h2>
       <p>The person who creates a workspace chooses a region: the European Union, the United States or, where possible, Asia-Pacific. In the EU and US regions, drafts, uploaded files, results and raw analytics are stored there. They can also leave the choice to Cloudflare.</p>
-      <p>Some data isn’t tied to the region: accounts, workspace names, invites, key hashes, usage counts, server logs, copies of live flows and uploaded files (kept worldwide so they load fast), and what the AI agent sends. This can mean data is handled outside your country, including in the United States, where the authorities there can ask for it under their law. For transfers out of the EU and UK we rely on <mark>[transfer basis: the EU’s decision on Canada covers businesses under its federal privacy law (PIPEDA). A lawyer has to confirm that it covers us, and the basis for our providers in the United States]</mark>.</p>
+      <p>Some data isn’t tied to the region: accounts, workspace names, invites, key hashes, usage counts, server logs, copies of live flows and uploaded files (kept worldwide so they load fast), and what the AI agent sends.
+        <!-- paid -->
+        The same goes for payments and invoices, which are at Stripe.
+        <!-- /paid -->
+        This can mean data is handled outside your country, including in the United States, where the authorities there can ask for it under their law. For transfers out of the EU and UK we rely on <mark>[transfer basis: the EU’s decision on Canada covers businesses under its federal privacy law (PIPEDA). A lawyer has to confirm that it covers us, and the basis for our providers in the United States]</mark>.</p>
 
       <h2>How long we keep it</h2>
       <ul>
@@ -82,6 +95,9 @@
         <li><b>Totals</b> without anyone’s id: as long as the workspace exists.</li>
         <li><b>Accounts:</b> until you delete yours in Studio, or ask us to. We then do it within 30 days.</li>
         <li><b>Workspaces:</b> until an owner deletes them. They can be restored for 7 days, and are then erased.</li>
+        <!-- paid -->
+        <li><b>Payments and invoices:</b> as long as tax law asks us to, <mark>[six years after the tax year, in Canada: to confirm]</mark>, also after you delete your workspace.</li>
+        <!-- /paid -->
         <li><b>Backups:</b> deleted data can stay in our provider’s backups for up to 30 more days.</li>
       </ul>
 
