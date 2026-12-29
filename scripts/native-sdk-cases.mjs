@@ -226,7 +226,7 @@ function calculatedCases() {
   const formulas = [
     '1 + 2 * 3', '(1 + 2) * 3', '10 - 3 - 2', '100 / 10 / 2', '2 ^ 3 ^ 2', '-2 ^ 2', '2 ^ -1', '2 * -3', 'min(4, 2, 3) + max(1, 5) + round(2.5) + abs(-1)', '1 / 3', '2 / 3', '-1 / 3', '0 * -1',
     'w / (h / 100) ^ 2', '[goal-w] - w', 'typed * 2', 'words + 1', 'nobody', 'max(nobody, 1)', 'min(1, nobody)', '1 / 0', '(0 - 1) ^ 0.5', 'one', 'many', 'on + off + shown', 'round(-2.5)', 'round(1 / 0)', '9 ^ 999',
-    '1 +', '1 2', '(1', '1)', ')', '', ' ', 'sqrt(2)', 'abs(1, 2)', 'min()', '1.5.2', '.5', '1,2', 'w ? 1 : 2', '[]', '[w', ' w\n+ 1 ', '1e3', 'é', '--2', '+2',
+    '1 +', '1 2', '(1', '1)', ')', '', ' ', 'sqrt(2)', 'abs(1, 2)', 'min()', '1.5.2', '.5', '1,2', 'w ? 1 : 2', '[]', '[w', '[[w]', '[w[]', ' w\n+ 1 ', '1e3', 'é', '--2', '+2',
   ].filter((formula) => formula !== '');
   const flow = core.FlowSchema.parse({
     id: 'calculated', name: 'C', placement: 'p', entryScreenId: 's',

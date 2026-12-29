@@ -85,7 +85,7 @@ class Formula {
 
   final String _text;
   final double? Function(String name) _lookup;
-  static final _token = RegExp(r'\s*(?:([0-9]+(?:\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\[([^\]]+)\]|([-+*/^(),]))');
+  static final _token = RegExp(r'\s*(?:([0-9]+(?:\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\[([^\[\]]+)\]|([-+*/^(),]))');
 
   /// A number, or a record with a name or a sign.
   var _tokens = <({double? number, String? name, String? sign})>[];

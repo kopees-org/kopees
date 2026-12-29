@@ -74,7 +74,7 @@ struct Formula {
     }
 
     private struct NotAFormula: Error {}
-    private static let pattern = try! NSRegularExpression(pattern: #"\s*(?:([0-9]+(?:\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\[([^\]]+)\]|([-+*/^(),]))"#)
+    private static let pattern = try! NSRegularExpression(pattern: #"\s*(?:([0-9]+(?:\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\[([^\[\]]+)\]|([-+*/^(),]))"#)
 
     private let text: String
     private let lookup: (String) -> Double?

@@ -20,7 +20,7 @@ export function numberOf(value: unknown): number | undefined {
 
 class FormulaError extends Error {}
 
-const TOKEN = /\s*(?:([0-9]+(?:\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\[([^\]]+)\]|([-+*/^(),]))/y;
+const TOKEN = /\s*(?:([0-9]+(?:\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\[([^[\]]+)\]|([-+*/^(),]))/y;
 type Token = { number: number } | { name: string } | { sign: string };
 
 function tokensOf(formula: string): Token[] {
