@@ -55,7 +55,7 @@ const SUNSET: InteractionInput[] = (['tap', 'cta'] as const).map((on) => ({
   id: `sunset_${on}`,
   on,
   ...(on === 'tap' ? { tapId: 'welcome_2' } : null),
-  steps: [{ kind: 'layer', id: 'sun', y: 24, durationMs: on === 'tap' ? 3200 : 1100, easing: 'ease_in_out' }],
+  steps: [{ kind: 'layer', id: 'sun', y: 14, durationMs: on === 'tap' ? 4000 : 1100, easing: on === 'tap' ? 'linear' : 'ease_in_out' }],
   then: 'next',
 }));
 const TEMPLE = scene('temple', { bg: '#D9CBAC', ink: '#26231C' }, { bg: '#4A4E57', ink: '#FFFFFF' });
