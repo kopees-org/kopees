@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LISTED_FONTS, listedFont, listedFontFile, withFontFiles } from './fontList.js';
-import { DEMO_FLOW, FlowSchema, fontsUsed, inCase, pickFontFile, resolveFlowForMode, resolveFlowTheme, withFontsOf, withHeadingFont, type Flow, type FontFile } from './index.js';
+import { DEMO_FLOW, FlowSchema, fontsUsed, inCase, pickFontFile, resolveFlowForMode, resolveFlowTheme, LOOKALIKE_FONTS, usableFont, withFontsOf, withHeadingFont, type Flow, type FontFile } from './index.js';
 
 const flowWith = (change: Record<string, unknown>, theme: Record<string, unknown> = {}): Flow =>
   FlowSchema.parse({
@@ -83,5 +83,10 @@ describe('font files', () => {
     expect(next.themes?.light?.primary).toBe('#111111');
     expect(withHeadingFont(next.theme, 'system')).not.toHaveProperty('headingFont');
     expect(withHeadingFont(next.theme, 'Bebas Neue', 'display')).not.toHaveProperty('font');
+  });
+
+  it('knows a usable font for names people know', () => {
+    for (const family of Object.values(LOOKALIKE_FONTS)) expect(listedFont(family)?.family).toBe(family);
+    expect(['Times New Roman', 'helvetica', ' SF Pro ', 'Lora'].map(usableFont)).toEqual(['Tinos', 'Arimo', 'system', 'Lora']);
   });
 });

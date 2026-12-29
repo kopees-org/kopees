@@ -568,9 +568,16 @@ describe('@kopees/mcp safe action engine', () => {
     const styled = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'bebas neue', case: 'upper' } } }, adapter);
     expect(styled.flow?.screens[0]?.blocks.find((b) => b.id === 'welcome_title')).toMatchObject({ textStyle: { family: 'Bebas Neue', case: 'upper' } });
 
-    const unknown = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'Helvetica Neue' } } }, adapter);
+    const unknown = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'Not A Font' } } }, adapter);
     expect(unknown.ok).toBe(false);
     expect(unknown.error).toContain('find_fonts');
+
+    // Names people know lead to a font that flows can use.
+    const times = await executeMcpTool('find_fonts', { query: 'Times New Roman' }, adapter);
+    expect(JSON.stringify(times.data)).toContain('"family":"Tinos"');
+    const known = await executeMcpTool('update_theme_tokens', { headingFont: 'Times New Roman', bodyFont: 'SF Pro' }, adapter);
+    expect(known.flow?.theme.headingFont).toBe('Tinos');
+    expect(known.flow?.theme).not.toHaveProperty('bodyFont');
 
     const back = await executeMcpTool('update_theme_tokens', { headingFont: 'system', bodyFont: 'system' }, adapter);
     expect(back.flow?.theme).not.toHaveProperty('headingFont');
