@@ -55,7 +55,7 @@ Still open from earlier phases:
 
 4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). iOS 0.1.0 is published ([`kopees-ios`](https://github.com/kopees-org/kopees-ios), released with `scripts/release-ios.sh`). Flutter 0.1.0 is on [pub.dev](https://pub.dev/packages/kopees). Android 0.1.0 is on [Maven Central](https://central.sonatype.com/artifact/com.kopees/kopees-android), released with the "Release Android SDK" workflow. Every release still needs the maintainer's OK.
 
-Waiting on the maintainer (details below): a lawyer's check (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
+Waiting on the maintainer (details below): the lawyer's answers to the marked facts (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -81,7 +81,7 @@ Working notes for a new session:
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
 | **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Left: taxes and real payments** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
-| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. Waiting for a lawyer's check** |
+| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer has looked at them (2026-12-29). Left: their answers to the marked facts, the postal code, and the OK to publish** |
 
 ### Open items waiting on the maintainer
 
