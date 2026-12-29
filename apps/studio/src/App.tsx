@@ -29,10 +29,12 @@ import { PanelResizer } from './shell/PanelResizer';
 import {
   loadLeftTab,
   loadPanelWidth,
+  loadOutputOpen,
   loadShowGrid,
   matchesQuery,
   saveLeftTab,
   savePanelWidth,
+  saveOutputOpen,
   saveShowGrid,
   type LeftTab,
   type PanelSide,
@@ -82,6 +84,7 @@ import {
 } from './elementCatalog';
 import { ElementIcon } from './ElementIcons';
 import { InsertPanel } from './InsertPanel';
+import { createPreviewRunStore } from './previewRun';
 import { ShapeIcon } from './ShapeArt';
 import { withChange, type ElementChange } from './SelectionBox';
 import { ContextMenu, MenuButton, type MenuItem } from './shell/MenuButton';
@@ -111,6 +114,7 @@ import {
 import { activeDraft, draftPath, isOtherDraft, setActiveDraft } from './draftSync';
 import { FlowCanvas, type FlowMapEdgeContext } from './FlowCanvas';
 import {
+  IconBraces,
   IconAlert,
   IconAndroid,
   IconApple,
@@ -204,6 +208,8 @@ const OverviewPage = lazy(() => loadOverviewPage().then((m) => ({ default: m.Ove
 const loadFlowsPage = () => import('./FlowsPage');
 const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
+const loadOutputPanel = () => import('./FlowOutputPanel');
+const FlowOutputPanel = lazy(() => loadOutputPanel().then((m) => ({ default: m.FlowOutputPanel })));
 const loadMcpEngine = () => import('@kopees/mcp/engine');
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
@@ -214,7 +220,7 @@ const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadMcpPage, loadMcpEngine]) load().catch(() => {});
+  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadMcpPage, loadOutputPanel, loadMcpEngine]) load().catch(() => {});
 }
 
 export function App() {
@@ -253,6 +259,12 @@ export function App() {
   // Left panel tabs and side panel widths, remembered per browser (DESIGN.md → Studio UX v2).
   const [leftTab, setLeftTabState] = useState<LeftTab>(loadLeftTab);
   const [showGrid, setShowGrid] = useState<boolean>(loadShowGrid);
+  const [outputOpen, setOutputOpenState] = useState<boolean>(loadOutputOpen);
+  const setOutputOpen = (open: boolean) => {
+    setOutputOpenState(open);
+    saveOutputOpen(open);
+  };
+  const previewRunRef = useRef(createPreviewRunStore());
   const [leftQuery, setLeftQuery] = useState<string>('');
   const [savedColorStyles, setSavedColorStyles] = useState<SavedColorStyle[]>(loadSavedColorStyles);
   const handleSaveColorStyle = useCallback((name: string, color: string) => {
@@ -2010,6 +2022,7 @@ export function App() {
     { id: 'view-device', title: 'Device view', group: 'View', keywords: 'single phone', disabled: page === 'studio' && canvasView === 'single', run: () => goToEditor('single') },
     { id: 'view-canvas', title: 'Canvas view', group: 'View', keywords: 'flow map artboards', disabled: page === 'studio' && canvasView === 'map', run: () => goToEditor('map') },
     { id: 'preview', title: interactive ? 'Stop preview' : 'Preview flow', group: 'View', shortcut: 'mod+enter', keywords: 'play run interactive', run: togglePreview },
+    { id: 'output', title: outputOpen ? 'Hide output' : 'Show output', group: 'View', keywords: 'answers result json response developer code agent integrate', run: () => { goToEditor(); setOutputOpen(page !== 'studio' || !outputOpen); } },
     { id: 'panels', title: panelsHidden ? 'Show panels' : 'Hide panels', group: 'View', shortcut: 'mod+backslash', keywords: 'sidebar focus', run: () => setPanelsHidden((v) => !v) },
     { id: 'zoom-in', title: 'Zoom in', group: 'View', shortcut: 'mod+plus', run: () => { goToEditor('single'); zoomBy(0.08); } },
     { id: 'zoom-out', title: 'Zoom out', group: 'View', shortcut: 'mod+minus', run: () => { goToEditor('single'); zoomBy(-0.08); } },
@@ -2942,7 +2955,7 @@ export function App() {
         )}
 
         {/* Center Pane */}
-        <section className="center-column" aria-label="Interactive Canvas">
+        <section className={`center-column${outputOpen ? ' has-output' : ''}`} aria-label="Interactive Canvas">
           <div className="canvas-toolbar" role="toolbar" aria-label="Device & Zoom Controls">
             <div className="toolbar-group" role="group" aria-label="Operating System">
               <button
@@ -2993,6 +3006,17 @@ export function App() {
                 <span>Restart</span>
               </button>
             )}
+
+            <button
+              type="button"
+              className="tool-btn output-toggle"
+              aria-expanded={outputOpen}
+              title="What your app gets from this flow"
+              onClick={() => setOutputOpen(!outputOpen)}
+            >
+              <IconBraces size={13} />
+              <span>Output</span>
+            </button>
           </div>
 
           <CanvasViewBar
@@ -3052,6 +3076,7 @@ export function App() {
                   onDragCommit={handleDragCommit}
                   onNudgeTarget={handleNudgeTarget}
                   dragPositionBus={dragPositionBusRef.current}
+                  previewRun={previewRunRef.current}
                   showGrid={showGrid}
                   shapeTool={shapeTool}
                   onDrawShape={handleDrawShape}
@@ -3105,6 +3130,26 @@ export function App() {
               onResizeNote={handleResizeStickyNote}
               onDeleteNote={handleDeleteStickyNote}
             />
+          )}
+
+          {outputOpen && (
+            <LazyBoundary label="Output">
+              <FlowOutputPanel
+                flow={flow}
+                placement={usedIn?.length === 1 ? usedIn[0]!.placement : flow.placement}
+                previewRun={previewRunRef.current}
+                onPreview={() => {
+                  if (!interactive) togglePreview();
+                }}
+                onSelectBlock={(screenId, blockId) => {
+                  setInteractive(false);
+                  setCanvasView('single');
+                  setSelectedScreenId(screenId);
+                  setSelection({ kind: 'block', blockId });
+                }}
+                onClose={() => setOutputOpen(false)}
+              />
+            </LazyBoundary>
           )}
         </section>
 

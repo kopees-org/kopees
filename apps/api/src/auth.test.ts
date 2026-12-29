@@ -867,6 +867,7 @@ describe('What deleting leaves behind (SQL)', () => {
     await db.prepare("INSERT INTO agent_memory (workspace_id, path, content, updated_at) VALUES (?, 'a', 'note', 'now')").bind(id).run();
     await db.prepare("INSERT INTO agent_chats (workspace_id, id, draft_id, title, turns_json, turn_count, created_at, updated_at) VALUES (?, 'c', 'd', 't', '[]', 0, 'now', 'now')").bind(id).run();
     await db.prepare("INSERT INTO brand_assets (workspace_id, file, role, name, note, added_at) VALUES (?, 'a.png', 'logo', 'Logo', '', 'now')").bind(id).run();
+    await db.prepare("INSERT INTO agent_chats (workspace_id, id, draft_id, title, turns_json, turn_count, created_at, updated_at) VALUES (?, 'c', 'd', 't', '[]', 0, 'now', 'now')").bind(id).run();
     await db.prepare("INSERT INTO agent_usage (workspace_id, day, turns) VALUES (?, '2026-12-23', 1)").bind(id).run();
 
     /** Every row in the database that mentions `text`, as `table`. */

@@ -108,6 +108,38 @@ a.placement-pill {
   position: relative;
 }
 
+/* The Output panel's space, so the phone and the view bar stay in the middle of what's left. */
+.center-column {
+  --output-w: 340px;
+}
+
+.output-toggle[aria-expanded='true'] {
+  background: var(--panel-elevated);
+  color: var(--text);
+}
+
+@media (min-width: 1180px) {
+  .center-column.has-output {
+    padding-right: var(--output-w);
+  }
+
+  .center-column.has-output > .view-bar {
+    left: calc((100% - var(--output-w)) / 2);
+  }
+}
+
+/* Icons only where the names don't fit next to the panel. Screen readers still get them. */
+@media (max-width: 1360px) {
+  .center-column.has-output > .view-bar .view-bar-seg:first-child span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .view-bar {
   position: absolute;
   left: 50%;
@@ -1092,8 +1124,82 @@ body.is-resizing-panel {
   border: 1px solid var(--border-soft);
 }
 
-.agent-msg-assistant {
+.agent-reply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-2);
   color: var(--text);
+  line-height: 1.55;
+  white-space: normal;
+}
+.agent-reply :is(p, ul, ol, pre, blockquote, hr) {
+  margin: 0;
+}
+.agent-reply :is(ul, ol) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-1);
+  padding-left: 18px;
+}
+.agent-reply li::marker {
+  color: var(--text-secondary);
+}
+.agent-reply li > :is(ul, ol, p + p) {
+  margin-top: var(--ui-gap-1);
+}
+.agent-reply :is(strong, .agent-reply-title, th) {
+  font-weight: 600;
+}
+.agent-reply a {
+  color: var(--accent-ink);
+  text-underline-offset: 2px;
+}
+.agent-reply a:focus-visible,
+.agent-reply :is(pre, .agent-reply-table):focus-visible {
+  outline: none;
+  border-radius: var(--ui-radius-sm);
+  box-shadow: var(--shadow-focus);
+}
+.agent-reply code {
+  padding: 1px 4px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--panel-elevated);
+  font-size: 0.92em;
+}
+.agent-reply pre {
+  padding: var(--ui-gap-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius);
+  background: var(--panel-elevated);
+  overflow-x: auto;
+}
+.agent-reply pre code {
+  padding: 0;
+  background: none;
+  overflow-wrap: normal;
+}
+.agent-reply blockquote {
+  padding-left: var(--ui-gap-2);
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+.agent-reply hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+}
+.agent-reply-table {
+  overflow-x: auto;
+}
+.agent-reply table {
+  border-collapse: collapse;
+  font-size: var(--ui-text-xs);
+}
+.agent-reply :is(th, td) {
+  padding: var(--ui-gap-1) var(--ui-gap-2);
+  border: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
 }
 
 .agent-steps {

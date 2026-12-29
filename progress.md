@@ -1722,7 +1722,16 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Decided by the maintainer:** 1 member on Free, 3 on Pro and 15 on Team, instead of 2, 5 and 20. The API, the Billing page and the pricing page say the same.
 - **Workspaces already over the limit** keep everyone. They can't invite more people until they choose a bigger plan or someone leaves.
 
-### Iteration 147: conversation history for the AI agent
+### Iteration 147: what your app gets, live in the editor
+
+- **Output, above the phone in Studio:** opens a panel with the result the app gets in `onComplete`, every answer with its key, type and values, and code that reads them in React Native, Swift, Kotlin or Flutter. It updates with every edit, and clicking an answer selects its question.
+- **Real answers:** while the flow plays, the panel shows what is picked on the phone.
+- **Copy for AI agent** puts the setup, the answers and the code in one text.
+- **"May be missing"** is worked out from the flow: skip buttons, branches, optional questions and switches nobody touched. Screens nobody can reach are left out.
+- **Self-review, fixed:** Studio's preview saved a switch without a key, and a permission switch, under other names than the SDKs do. Clearing a switch's key in Studio saved an empty key.
+- **Not done:** the code for Swift, Kotlin and Dart was compared with the SDKs' own types, not compiled. The React Native types were compiled.
+
+### Iteration 148: conversation history for the AI agent
 
 - **Why:** Studio kept one chat per browser and sent it along with every flow, so the agent answered about texts from another flow. There was also no way back to an earlier chat.
 - **Chats belong to a flow** and are saved in the workspace (`agent_chats`, migration 0018). The Agent tab has a History list with search, rename and delete. Only the open chat is sent with a message.
@@ -1731,7 +1740,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Privacy page:** it said chats stay in the browser. It now says what is saved, who sees it and for how long.
 - **Before deploying:** apply migration 0018, and deploy the site together with the API and Studio.
 
-### Iteration 148: brand assets
+### Iteration 149: brand assets
 
 - **Why:** the maintainer wants a place in the editor for the app's logo, app icon, icons and images, so people and the AI agent can build screens with them.
 - **In the editor,** Assets → Brand has a place for the logo, the logo on dark and the app icon, and takes any number of files at once. The file's name decides what each one is, and people can change it. A click adds a picture to the open screen in its own shape. It can also go behind the whole screen.
@@ -1741,7 +1750,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Checked:** build, type check and unused-code check, all 944 tests, Studio in a browser in dark and light, and the API on Cloudflare's local runtime with and without D1.
 - **Not checked:** a workspace with a region on real Cloudflare, Safari, and a real `.ico` file.
 
-### Iteration 149: the AI agent uses the brand assets
+### Iteration 150: the agent's replies as formatted text
+
+- **Why:** the Agent tab showed Markdown marks (`**`, `-`) as they are.
+- **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
+- **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
+
+### Iteration 151: the AI agent uses the brand assets
 
 - The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
 - The privacy and data processing pages say that Anthropic receives the assets.
+- **Farlight's valley** also exists as separate layers (sky, sun and hills), so the sun can move behind the hills.

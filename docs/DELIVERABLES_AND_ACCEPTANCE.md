@@ -297,7 +297,13 @@ After launch (put off on 2026-12-29):
 - [ ] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.
 
-## Deliverable 23: Brand assets
+## Deliverable 23: Live output in the editor
+
+- [x] The editor shows what the app gets from a flow, and it updates with every edit and while the flow plays.
+- [x] Code that reads the answers, for each SDK.
+- [x] One text to copy for a coding agent.
+
+## Deliverable 24: Brand assets
 
 - [x] Logo, app icon, icons and images kept per workspace, with a name and a note, and shared by its flows.
 - [x] Added, changed, used and removed in the editor, under Assets → Brand.
