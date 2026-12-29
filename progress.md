@@ -1722,7 +1722,16 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Decided by the maintainer:** 1 member on Free, 3 on Pro and 15 on Team, instead of 2, 5 and 20. The API, the Billing page and the pricing page say the same.
 - **Workspaces already over the limit** keep everyone. They can't invite more people until they choose a bigger plan or someone leaves.
 
-### Iteration 147: conversation history for the AI agent
+### Iteration 147: what your app gets, live in the editor
+
+- **Output, above the phone in Studio:** opens a panel with the result the app gets in `onComplete`, every answer with its key, type and values, and code that reads them in React Native, Swift, Kotlin or Flutter. It updates with every edit, and clicking an answer selects its question.
+- **Real answers:** while the flow plays, the panel shows what is picked on the phone.
+- **Copy for AI agent** puts the setup, the answers and the code in one text.
+- **"May be missing"** is worked out from the flow: skip buttons, branches, optional questions and switches nobody touched. Screens nobody can reach are left out.
+- **Self-review, fixed:** Studio's preview saved a switch without a key, and a permission switch, under other names than the SDKs do. Clearing a switch's key in Studio saved an empty key.
+- **Not done:** the code for Swift, Kotlin and Dart was compared with the SDKs' own types, not compiled. The React Native types were compiled.
+
+### Iteration 148: conversation history for the AI agent
 
 - **Why:** Studio kept one chat per browser and sent it along with every flow, so the agent answered about texts from another flow. There was also no way back to an earlier chat.
 - **Chats belong to a flow** and are saved in the workspace (`agent_chats`, migration 0018). The Agent tab has a History list with search, rename and delete. Only the open chat is sent with a message.

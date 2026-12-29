@@ -108,6 +108,38 @@ a.placement-pill {
   position: relative;
 }
 
+/* The Output panel's space, so the phone and the view bar stay in the middle of what's left. */
+.center-column {
+  --output-w: 340px;
+}
+
+.output-toggle[aria-expanded='true'] {
+  background: var(--panel-elevated);
+  color: var(--text);
+}
+
+@media (min-width: 1180px) {
+  .center-column.has-output {
+    padding-right: var(--output-w);
+  }
+
+  .center-column.has-output > .view-bar {
+    left: calc((100% - var(--output-w)) / 2);
+  }
+}
+
+/* Icons only where the names don't fit next to the panel. Screen readers still get them. */
+@media (max-width: 1360px) {
+  .center-column.has-output > .view-bar .view-bar-seg:first-child span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .view-bar {
   position: absolute;
   left: 50%;
