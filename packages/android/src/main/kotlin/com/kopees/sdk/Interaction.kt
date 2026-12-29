@@ -1,5 +1,6 @@
 package com.kopees.sdk
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -20,6 +21,8 @@ internal data class Interaction(
     val on: String,
     val tapId: String?,
     val label: String?,
+    val direction: String?,
+    val value: String?,
     val screenId: String?,
     /** What happens after the last step. */
     val end: String,
@@ -95,11 +98,31 @@ internal data class Interaction(
             val on = json.text("on") ?: "tap"
             val then = json.text("then") ?: "none"
             return Interaction(
-                json.text("id").orEmpty(), on, json.text("tapId"), json.text("label"), json.text("screenId"),
+                json.text("id").orEmpty(), on, json.text("tapId"), json.text("label"), json.text("direction"), json.text("value"), json.text("screenId"),
                 // The main button always goes on, so nobody gets stuck.
                 if (on == "cta" && then == "none") "next" else then, steps, total,
             )
         }
+
+        /** Which way a finger went, or null when it was too short or too slanted to be a swipe. In dp. */
+        fun swipeDirection(dx: Double, dy: Double): String? {
+            val far = max(abs(dx), abs(dy))
+            if (far < 48 || far < min(abs(dx), abs(dy)) * 1.5) return null
+            if (far == abs(dx)) return if (dx > 0) "right" else "left"
+            return if (dy > 0) "down" else "up"
+        }
+
+        /** The interaction that a changed answer starts. With a `value`, only when that option was just picked. */
+        fun forAnswer(all: List<Interaction>, screen: KopeesValue, before: Map<String, KopeesValue>, after: Map<String, KopeesValue>): Interaction? = all.firstOrNull { each ->
+            val block = if (each.on == "answer") screen.list("blocks").firstOrNull { it.text("id") == each.tapId } else null
+            // Typed text and numbers change with every key, so they start nothing.
+            val key = block?.takeIf { it.text("type") != "text_input" }?.text("answerKey")
+            val answer = key?.let(after::get) ?: return@firstOrNull false
+            if (each.value == null) answer != before[key] else picks(answer, each.value) && before[key]?.let { picks(it, each.value) } != true
+        }
+
+        private fun picks(answer: KopeesValue, value: String): Boolean =
+            answer.boolean?.let { it.toString() == value } ?: (answer.string == value || answer.strings?.contains(value) == true)
 
         /** How far a step has moved when this part of its time is over. */
         fun progress(easing: String, part: Double): Double {

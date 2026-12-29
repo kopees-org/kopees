@@ -7,6 +7,7 @@ import '../color_modes.dart';
 import '../json.dart';
 import '../number_picker.dart';
 import 'drawing.dart';
+import 'interactions.dart';
 import 'layout.dart';
 import 'look.dart';
 import 'motion.dart';
@@ -263,16 +264,18 @@ class _Slider extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
       void move(Offset at) => onMove(((at.dx - _knob / 2) / max(1, room.maxWidth - _knob)).clamp(0, 1));
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (tap) {
-          move(tap.localPosition);
-          onEnd();
-        },
-        onHorizontalDragStart: (drag) => move(drag.localPosition),
-        onHorizontalDragUpdate: (drag) => move(drag.localPosition),
-        onHorizontalDragEnd: (_) => onEnd(),
-        child: CustomPaint(painter: _SliderPainter(share, colors), size: Size(room.maxWidth, 48)),
+      return Grabbed(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (tap) {
+            move(tap.localPosition);
+            onEnd();
+          },
+          onHorizontalDragStart: (drag) => move(drag.localPosition),
+          onHorizontalDragUpdate: (drag) => move(drag.localPosition),
+          onHorizontalDragEnd: (_) => onEnd(),
+          child: CustomPaint(painter: _SliderPainter(share, colors), size: Size(room.maxWidth, 48)),
+        ),
       );
     },
   );
@@ -397,19 +400,21 @@ class _RulerState extends State<_Ruler> with SingleTickerProviderStateMixin {
     void hold(DragDownDetails _) => _hold();
     void drag(DragUpdateDetails drag) => _drag(drag.primaryDelta!);
     void end(DragEndDetails drag) => _release(drag.primaryVelocity!);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragDown: tall ? hold : null,
-      onVerticalDragUpdate: tall ? drag : null,
-      onVerticalDragEnd: tall ? end : null,
-      onVerticalDragCancel: tall ? _release : null,
-      onHorizontalDragDown: tall ? null : hold,
-      onHorizontalDragUpdate: tall ? null : drag,
-      onHorizontalDragEnd: tall ? null : end,
-      onHorizontalDragCancel: tall ? null : _release,
-      child: CustomPaint(
-        painter: _RulerPainter(_at, widget.picker, widget.colors, flowStyle(context, 12, widget.colors.text, weight: '700'), tall: tall),
-        size: Size.infinite,
+    return Grabbed(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragDown: tall ? hold : null,
+        onVerticalDragUpdate: tall ? drag : null,
+        onVerticalDragEnd: tall ? end : null,
+        onVerticalDragCancel: tall ? _release : null,
+        onHorizontalDragDown: tall ? null : hold,
+        onHorizontalDragUpdate: tall ? null : drag,
+        onHorizontalDragEnd: tall ? null : end,
+        onHorizontalDragCancel: tall ? null : _release,
+        child: CustomPaint(
+          painter: _RulerPainter(_at, widget.picker, widget.colors, flowStyle(context, 12, widget.colors.text, weight: '700'), tall: tall),
+          size: Size.infinite,
+        ),
       ),
     );
   }

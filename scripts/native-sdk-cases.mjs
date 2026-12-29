@@ -200,6 +200,8 @@ export function logicCases(flows) {
     sessions,
     interactions,
     opened,
+    swipes: [[80, 10], [-80, 10], [5, -60], [5, 60], [20, 0], [60, 55], [48, 32], [-47, 0]].map(([dx, dy]) => ({ dx, dy, direction: core.swipeDirection(dx, dy) ?? null })),
+    answered: answeredCases(),
     copy: { answers, attributes, labels, cases: copy },
     conditions,
     pickers,
@@ -215,4 +217,38 @@ export function logicCases(flows) {
     drift: [1, 2, 3, 5].flatMap((n) => [0, 1].map((lane) => ({ n, lane, result: core.driftOrder(Array.from({ length: n }, (_, i) => i), lane, 4) }))),
     numbers: [0, -0, 1, -1.5, 0.1, 1e21, 1.5e-7, 0.000001, 0.0000012, 123456789012, 1e20, 5e-324, 1 / 3].map((n) => ({ n, result: String(n) })),
   };
+}
+
+/** Which interaction starts when an answer changes. */
+function answeredCases() {
+  const options = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+  const flow = core.FlowSchema.parse({
+    id: 'answered',
+    name: 'Answered',
+    placement: 'p',
+    entryScreenId: 's',
+    screens: [{
+      id: 's',
+      name: 'S',
+      blocks: [
+        { id: 'one', type: 'quiz_single', answerKey: 'one', options },
+        { id: 'many', type: 'quiz_multi', answerKey: 'many', options },
+        { id: 'on', type: 'switch', label: 'On', answerKey: 'on' },
+        { id: 'name', type: 'text_input', answerKey: 'name' },
+      ],
+      interactions: [
+        { id: 'one_b', on: 'answer', tapId: 'one', value: 'b' },
+        { id: 'one_any', on: 'answer', tapId: 'one' },
+        { id: 'many_b', on: 'answer', tapId: 'many', value: 'b' },
+        { id: 'on_true', on: 'answer', tapId: 'on', value: 'true' },
+        { id: 'name_any', on: 'answer', tapId: 'name' },
+      ],
+    }],
+  });
+  const screen = flow.screens[0];
+  const changes = [
+    [{}, { one: 'a' }], [{}, { one: 'b' }], [{ one: 'a' }, { one: 'b' }], [{ one: 'b' }, { one: 'b', many: ['a'] }], [{ many: ['a'] }, { many: ['a', 'b'] }],
+    [{ many: ['a', 'b'] }, { many: ['b'] }], [{}, { on: true }], [{ on: true }, { on: false }], [{}, { name: 'Ada' }], [{ one: 'a' }, {}],
+  ];
+  return { screen, changes: changes.map(([before, after]) => ({ before, after, id: core.interactionForAnswer(screen, before, after)?.id ?? null })) };
 }

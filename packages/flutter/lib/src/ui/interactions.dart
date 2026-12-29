@@ -15,6 +15,7 @@ class InteractionHost extends StatefulWidget {
     super.key,
     required this.screen,
     required this.visit,
+    required this.answers,
     required this.ready,
     required this.actions,
     required this.touched,
@@ -23,6 +24,8 @@ class InteractionHost extends StatefulWidget {
 
   final Object? screen;
   final int visit;
+
+  final Map<String, Object?> answers;
 
   /// Whether the questions on the screen have their answers.
   final bool ready;
@@ -60,6 +63,8 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
   void didUpdateWidget(InteractionHost oldWidget) {
     super.didUpdateWidget(oldWidget);
     _open();
+    if (oldWidget.visit != widget.visit) return;
+    if (Interaction.forAnswer(_all, widget.screen, oldWidget.answers, widget.answers) case final reaction?) _play(reaction);
   }
 
   @override
@@ -85,11 +90,41 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
 
   Interaction? forTap(String? id) => _all.where((each) => each.on == 'tap' && each.tapId == id).firstOrNull;
 
+  Interaction? forHold(String? id) => _all.where((each) => each.on == 'hold' && each.tapId == id).firstOrNull;
+
+  /// The finger that may be swiping, and where it came down.
+  (int, Offset)? _finger;
+  bool _isOwnDrag = false;
+
+  /// Called by what people drag, such as a slider: this touch isn't a swipe.
+  void ownDrag() => _isOwnDrag = true;
+
+  void _down(PointerDownEvent event) {
+    _finger = _finger == null && !_isOwnDrag ? (event.pointer, event.position) : null;
+    _isOwnDrag = false;
+  }
+
+  void _up(PointerUpEvent event) {
+    final finger = _finger;
+    _finger = null;
+    if (finger == null || finger.$1 != event.pointer) return;
+    final by = event.position - finger.$2;
+    final direction = Interaction.swipeDirection(by.dx, by.dy);
+    if (direction == null) return;
+    if (_all.where((each) => each.on == 'swipe' && each.direction == direction).firstOrNull case final interaction?) tap(interaction);
+  }
+
+  bool _scrolls(ScrollStartNotification _) {
+    _finger = null;
+    return false;
+  }
+
   /// True when a tap on this element is meant for what lies behind it, such as a title behind a picture.
   bool letsTapsThrough(Object? block) =>
       const {'heading', 'subtext', 'badge', 'media', 'spacer'}.contains(block.text('type')) &&
       forTap(block.text('id')) == null &&
-      _all.any((each) => each.on == 'tap');
+      forHold(block.text('id')) == null &&
+      _all.any((each) => each.on == 'tap' || each.on == 'hold');
 
   bool _play(Interaction interaction) {
     final before = _shown;
@@ -158,8 +193,15 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
       _size = room.biggest;
-      return _Scope(host: this, visit: widget.visit, size: _size, child: widget.child);
+      return _Scope(host: this, visit: widget.visit, size: _size, child: _swipeable(widget.child));
     },
+  );
+
+  Widget _swipeable(Widget child) => Listener(
+    onPointerDown: _down,
+    onPointerUp: _up,
+    onPointerCancel: (_) => _finger = null,
+    child: NotificationListener<ScrollStartNotification>(onNotification: _scrolls, child: child),
   );
 }
 
@@ -205,30 +247,46 @@ class Moved extends StatelessWidget {
   }
 }
 
+/// Something people drag, such as a slider: moving it isn't a swipe on the screen.
+class Grabbed extends StatelessWidget {
+  const Grabbed({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(onPointerDown: (_) => InteractionHost.of(context)?.ownDrag(), child: child);
+}
+
 /// Makes an element that has an interaction a button.
 class Tappable extends StatelessWidget {
-  const Tappable(this.id, {super.key, this.label, required this.child});
+  const Tappable(this.id, {super.key, this.label, this.hasOwnTap = false, required this.child});
 
   final String? id;
   final String? label;
+
+  /// A button starts its interaction itself, instead of its own action.
+  final bool hasOwnTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final host = InteractionHost.of(context);
-    final interaction = host?.forTap(id);
-    if (host == null || interaction == null) return child;
-    void tap() => host.tap(interaction);
+    final tap = hasOwnTap ? null : host?.forTap(id);
+    final hold = host?.forHold(id);
+    if (host == null || (tap == null && hold == null)) return child;
+    final onTap = tap == null ? null : () => host.tap(tap);
+    final onHold = hold == null ? null : () => host.tap(hold);
     return Semantics(
       button: true,
       label: label,
-      onTap: tap,
-      child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: tap, child: child),
+      onTap: onTap,
+      onLongPress: onHold,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: onTap, onLongPress: onHold, child: child),
     );
   }
 }
 
-/// Stickers lie behind the content, so a tap on one lands on an area of its size above everything.
+/// Stickers lie behind the content, so a touch on one lands on an area of its size above everything.
 class StickerTaps extends StatelessWidget {
   const StickerTaps(this.decor, {super.key});
 
@@ -241,7 +299,7 @@ class StickerTaps extends StatelessWidget {
       builder: (context, room) => Stack(
         children: [
           for (final item in decor.list('items'))
-            if (host?.forTap(item.text('id')) case final interaction?)
+            if (host?.forTap(item.text('id')) ?? host?.forHold(item.text('id')) case final interaction?)
               Positioned.fromRect(
                 rect: Rect.fromCenter(
                   center: Offset((item.number('x') ?? 0) / 100 * room.maxWidth, (item.number('y') ?? 0) / 100 * room.maxHeight),

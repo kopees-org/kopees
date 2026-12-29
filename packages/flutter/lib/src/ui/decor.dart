@@ -207,7 +207,10 @@ class _MovingStickerState extends State<_MovingSticker> with TickerProviderState
           child: widget.decor.flag('playful')
               ? Listener(
                   behavior: HitTestBehavior.opaque,
-                  onPointerDown: (_) => _down(),
+                  onPointerDown: (_) {
+                    InteractionHost.of(context)?.ownDrag();
+                    _down();
+                  },
                   onPointerMove: (event) => setState(() => _pulled += event.delta),
                   onPointerUp: (_) => _up(),
                   onPointerCancel: (_) => _up(),

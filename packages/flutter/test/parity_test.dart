@@ -106,6 +106,18 @@ void main() {
     }
   });
 
+  test('starts interactions like core', () {
+    final cases = fixture('logic-cases');
+    for (final each in cases.list('swipes')) {
+      expect(Interaction.swipeDirection(each.number('dx')!, each.number('dy')!), each['direction']);
+    }
+    final screen = cases['answered']['screen'];
+    final all = [for (final json in screen.list('interactions')) Interaction(json)];
+    for (final each in cases['answered'].list('changes')) {
+      expect(Interaction.forAnswer(all, screen, each['before'].fields, each['after'].fields)?.id, each['id'], reason: '$each');
+    }
+  });
+
   test('plays interactions like core', () {
     final cases = fixture('logic-cases');
     for (final (index, each) in cases.list('interactions').indexed) {

@@ -110,6 +110,12 @@ final class ParityTests: XCTestCase {
             XCTAssertLessThanOrEqual(short.totalMs, Interaction.reducedMs)
             for target in interaction.targets { XCTAssertEqual(short.pose(of: target, at: .infinity), interaction.pose(of: target, at: .infinity)) }
         }
+        for test in cases.list("swipes") { XCTAssertEqual(Interaction.swipeDirection(test.num("dx")!, test.num("dy")!), test.text("direction")) }
+        let screen = cases["answered"]!["screen"]!
+        for (index, test) in cases["answered"]!.list("changes").enumerated() {
+            let found = Interaction.forAnswer(in: Interaction.all(of: screen), on: screen, before: test["before"]!.object!, after: test["after"]!.object!)
+            XCTAssertEqual(found?.id, test.text("id"), "change \(index)")
+        }
         let flows = try Self.flows()
         for test in cases.list("opened") {
             let flow = try KopeesFlow(flows[test.text("key")!]!)

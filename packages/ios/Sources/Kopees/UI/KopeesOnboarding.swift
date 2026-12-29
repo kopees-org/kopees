@@ -263,6 +263,11 @@ private struct ScreenView: View {
         .environment(\.interactions, player)
         .environment(\.tapped, tapped)
         .task(id: visit) { player.open(reduceMotion: reduceMotion) }
+        .simultaneousGesture(swipe, including: player.listensToSwipes ? .all : .subviews)
+        .onChange(of: Answered(visit: visit, answers: session.answers)) { [before = Answered(visit: visit, answers: session.answers)] now in
+            guard now.visit == before.visit, let reaction = player.forAnswer(on: screen, before: before.answers, after: now.answers) else { return }
+            player.play(reaction, reduceMotion: reduceMotion)
+        }
     }
 
     // MARK: Interactions
@@ -273,6 +278,18 @@ private struct ScreenView: View {
         // Like the main button: a question on the screen still needs its answer.
         if interaction.end == "next", !ready { return }
         if player.play(interaction, reduceMotion: reduceMotion), base.options.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    /// The answers on one screen.
+    private struct Answered: Equatable {
+        let visit: Int
+        let answers: [String: KopeesValue]
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { drag in
+            if let interaction = player.forSwipe(drag) { tapped(interaction) }
+        }
     }
 
     private func ended(_ interaction: Interaction) {

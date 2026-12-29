@@ -117,6 +117,12 @@ class ParityTest {
             assertTrue(short.totalMs <= Interaction.REDUCED_MS)
             for (target in interaction.targets) assertEquals(interaction.pose(target, 1e9), short.pose(target, 1e9))
         }
+        for (test in cases.list("swipes")) assertEquals(test.text("direction"), Interaction.swipeDirection(test.num("dx")!!, test.num("dy")!!))
+        val screen = cases["answered"]!!["screen"]!!
+        cases["answered"]!!.list("changes").forEachIndexed { index, test ->
+            val found = Interaction.forAnswer(screen.list("interactions").map(Interaction::of), screen, test["before"]!!.map!!, test["after"]!!.map!!)
+            assertEquals("change $index", test.text("id"), found?.id)
+        }
         val flows = fixtureFlows()
         for (test in cases.list("opened")) {
             val flow = KopeesFlow(flows.getValue(test.text("key")!!))

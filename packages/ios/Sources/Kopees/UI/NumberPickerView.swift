@@ -120,6 +120,7 @@ private struct SliderView: View {
     let onMove: (Double) -> Void
     let onEnd: () -> Void
     private let knob = 38.0
+    @Environment(\.interactions) private var player
 
     var body: some View {
         GeometryReader { place in
@@ -131,7 +132,12 @@ private struct SliderView: View {
             }
             .frame(height: 48)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { onMove(($0.location.x - knob / 2) / room) }.onEnded { _ in onEnd() })
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged {
+                    player?.grabbedAt = $0.startLocation
+                    onMove(($0.location.x - place.frame(in: .global).minX - knob / 2) / room)
+                }.onEnded { _ in onEnd() }
+            )
         }
         .frame(height: 48)
     }

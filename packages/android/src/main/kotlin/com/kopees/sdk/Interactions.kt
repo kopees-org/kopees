@@ -1,6 +1,8 @@
 package com.kopees.sdk
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.absoluteOffset
@@ -13,15 +15,19 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -31,7 +37,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Plays the interactions of one screen. Made anew for every screen, so everything starts in its own place. */
-internal class InteractionPlayer(screen: KopeesValue) {
+internal class InteractionPlayer(private val screen: KopeesValue) {
     private val all = screen.list("interactions").map(Interaction::of)
     private val targets = all.flatMapTo(HashSet()) { it.targets }
     private val opening = all.firstOrNull { it.on == "open" }
@@ -51,6 +57,17 @@ internal class InteractionPlayer(screen: KopeesValue) {
     val forMainButton: Interaction? = all.firstOrNull { it.on == "cta" }
 
     fun forTap(id: String?): Interaction? = all.firstOrNull { it.on == "tap" && it.tapId == id }
+
+    fun forHold(id: String?): Interaction? = all.firstOrNull { it.on == "hold" && it.tapId == id }
+
+    fun forSwipe(direction: String?): Interaction? = all.firstOrNull { it.on == "swipe" && direction != null && it.direction == direction }
+
+    fun forAnswer(before: Map<String, KopeesValue>, after: Map<String, KopeesValue>): Interaction? = Interaction.forAnswer(all, screen, before, after)
+
+    val listensToSwipes = all.any { it.on == "swipe" }
+
+    /** A finger that scrolls can't swipe, so such a screen only scrolls when it has to. */
+    val swipesUpOrDown = all.any { it.on == "swipe" && (it.direction == "up" || it.direction == "down") }
 
     fun moves(target: String): Boolean = target in targets
 
@@ -117,10 +134,57 @@ internal fun Modifier.tappable(id: String?): Modifier {
     return clickable(null, null, role = Role.Button) { tapped(interaction) }
 }
 
-/** Stickers lie behind the content, so a tap on one lands on an area of its size above everything. */
+/** Lets a long press on an element start its interaction. It wins from a tap on the same place. */
+@Composable
+internal fun Modifier.holdable(id: String?): Modifier {
+    val interaction = LocalInteractions.current?.forHold(id) ?: return this
+    val tapped = rememberUpdatedState(LocalTapped.current)
+    return semantics { onLongClick { tapped.value(interaction); true } }.pointerInput(interaction) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val isOver = withTimeoutOrNull(HOLD_MS) {
+                while (true) {
+                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    if (change == null || !change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                }
+                true
+            }
+            if (isOver != null) return@awaitEachGesture
+            tapped.value(interaction)
+            // The rest of this touch isn't a tap or a scroll.
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+}
+
+private const val HOLD_MS = 500L
+
+/** Tells how far a finger went, in dp, when nothing below used it to scroll or drag. */
+internal fun Modifier.swipes(swiped: (Double, Double) -> Unit): Modifier = pointerInput(swiped) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                val by = change.position - down.position
+                swiped((by.x / density).toDouble(), (by.y / density).toDouble())
+                break
+            }
+            if (change.isConsumed) break
+        }
+    }
+}
+
+/** Stickers lie behind the content, so a touch on one lands on an area of its size above everything. */
 @Composable
 internal fun StickerTaps(decor: KopeesValue?, player: InteractionPlayer) {
-    val taps = decor?.list("items").orEmpty().mapNotNull { item -> player.forTap(item.text("id") ?: return@mapNotNull null)?.let { item to it } }
+    val taps = decor?.list("items").orEmpty().mapNotNull { item ->
+        val id = item.text("id") ?: return@mapNotNull null
+        (player.forTap(id) ?: player.forHold(id))?.let { item to it }
+    }
     if (taps.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
         for ((item, interaction) in taps) key(interaction.id) {
@@ -128,7 +192,7 @@ internal fun StickerTaps(decor: KopeesValue?, player: InteractionPlayer) {
             val label = interaction.label ?: if (interaction.end == "none") "Play" else "Continue"
             Box(
                 Modifier.absoluteOffset(maxWidth * ((item.num("x") ?: 0.0) / 100).toFloat() - (side / 2).dp, maxHeight * ((item.num("y") ?: 0.0) / 100).toFloat() - (side / 2).dp)
-                    .size(side.dp).tappable(item.text("id")).semantics { contentDescription = label },
+                    .size(side.dp).holdable(item.text("id")).tappable(item.text("id")).semantics { contentDescription = label },
             )
         }
     }

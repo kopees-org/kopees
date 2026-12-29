@@ -278,6 +278,73 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a swipe, a long press and an answer start their interactions', (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'interactions': [
+            {'id': 'up', 'on': 'swipe', 'direction': 'up', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+          'interactions': [
+            {'id': 'hold', 'on': 'hold', 'tapId': 'b', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'three',
+          'blocks': [
+            {
+              'id': 'q',
+              'type': 'quiz_single',
+              'answerKey': 'q',
+              'options': [
+                {'id': 'x', 'label': 'Ex'},
+                {'id': 'y', 'label': 'Why'},
+              ],
+            },
+          ],
+          'interactions': [
+            {'id': 'why', 'on': 'answer', 'tapId': 'q', 'value': 'y', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'four',
+          'blocks': [heading('d', 'Fourth')],
+        },
+      ]),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await tester.drag(text('First'), const Offset(0, 90));
+    await settle();
+    expect(text('First'), findsOneWidget, reason: 'the other way does nothing');
+    await tester.drag(text('First'), const Offset(0, -90));
+    await settle();
+    expect(text('Second'), findsOneWidget);
+    await tester.tap(text('Second'));
+    await settle();
+    expect(text('Second'), findsOneWidget, reason: 'a tap is not a long press');
+    await tester.longPress(text('Second'));
+    await settle();
+    await tester.tap(text('Ex'));
+    await settle();
+    expect(text('Why'), findsOneWidget, reason: 'another answer does nothing');
+    await tester.tap(text('Why'));
+    await settle();
+    expect(text('Fourth'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('a tap reaches a title behind another element', (tester) async {
     await open(
       tester,

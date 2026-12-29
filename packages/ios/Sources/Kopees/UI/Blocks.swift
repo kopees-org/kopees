@@ -18,6 +18,10 @@ struct BlockView: View {
         return { tapped(interaction) }
     }
 
+    private var hold: (() -> Void)? {
+        player?.forHold(on: block.text("id") ?? "").map { interaction in { tapped(interaction) } }
+    }
+
     var body: some View {
         let layout = block["layout"]
         let hug = slot == .header || layout?.text("widthMode") == "hug"
@@ -25,7 +29,7 @@ struct BlockView: View {
 
         BlockContent(block: block, slot: slot, context: context)
             .elementMotion(layout?["animation"])
-            .modifier(Tappable(action: tap))
+            .modifier(Tappable(action: tap, hold: hold))
             .allowsHitTesting(!(player?.letsTapsThrough(block) ?? false))
             .moved(by: "block:\(block.text("id") ?? "")")
             .environment(\.fillsWidth, !hug)

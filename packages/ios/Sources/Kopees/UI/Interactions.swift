@@ -24,6 +24,8 @@ final class InteractionPlayer: ObservableObject {
 
     private var visit: Int?
     private var all: [Interaction] = []
+    /// Where a slider or a sticker was last grabbed: that drag isn't a swipe.
+    var grabbedAt: CGPoint?
     private var lastId: String?
     private var timer: Task<Void, Never>?
     private var isBusy = false
@@ -45,9 +47,25 @@ final class InteractionPlayer: ObservableObject {
 
     func forTap(on id: String) -> Interaction? { all.first { $0.on == "tap" && $0.tapId == id } }
 
+    func forHold(on id: String) -> Interaction? { all.first { $0.on == "hold" && $0.tapId == id } }
+
+    var listensToSwipes: Bool { all.contains { $0.on == "swipe" } }
+
+    func forSwipe(_ drag: DragGesture.Value) -> Interaction? {
+        if let grabbedAt, hypot(grabbedAt.x - drag.startLocation.x, grabbedAt.y - drag.startLocation.y) < 2 { return nil }
+        guard let direction = Interaction.swipeDirection(drag.translation.width, drag.translation.height) else { return nil }
+        return all.first { $0.on == "swipe" && $0.direction == direction }
+    }
+
+    func forAnswer(on screen: KopeesValue, before: [String: KopeesValue], after: [String: KopeesValue]) -> Interaction? {
+        Interaction.forAnswer(in: all, on: screen, before: before, after: after)
+    }
+
     /// True when a tap on this element is meant for what lies behind it, such as a title behind a picture.
     func letsTapsThrough(_ block: KopeesValue) -> Bool {
-        ["heading", "subtext", "badge", "media", "spacer"].contains(block.text("type")) && forTap(on: block.text("id") ?? "") == nil && all.contains { $0.on == "tap" }
+        let id = block.text("id") ?? ""
+        return ["heading", "subtext", "badge", "media", "spacer"].contains(block.text("type")) && forTap(on: id) == nil && forHold(on: id) == nil
+            && all.contains { $0.on == "tap" || $0.on == "hold" }
     }
 
     var forMainButton: Interaction? { all.first { $0.on == "cta" } }
@@ -149,30 +167,52 @@ private struct PoseMotion: ViewModifier, Animatable {
 /// Makes an element that has an interaction a button.
 struct Tappable: ViewModifier {
     let action: (() -> Void)?
+    let hold: (() -> Void)?
 
     func body(content: Content) -> some View {
         if let action {
             content.contentShape(Rectangle()).onTapGesture(perform: action)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction(.default, action)
+                .modifier(Holdable(action: hold))
+        } else {
+            content.modifier(Holdable(action: hold))
+        }
+    }
+}
+
+/// A long press. It wins from a tap on the same place, and screen readers list it as an action.
+struct Holdable: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.contentShape(Rectangle())
+                .highPriorityGesture(LongPressGesture(minimumDuration: Interaction.holdSeconds).onEnded { _ in action() })
+                .accessibilityAction(named: "Press and hold", action)
         } else {
             content
         }
     }
 }
 
-/// Stickers lie behind the content, so a tap on one lands on an area of its size above everything.
+/// Stickers lie behind the content, so a touch on one lands on an area of its size above everything.
 struct StickerTaps: View {
     let decor: KopeesValue?
     let player: InteractionPlayer
     let tapped: (Interaction) -> Void
 
     var body: some View {
-        let taps = (decor?.list("items") ?? []).compactMap { item in player.forTap(on: item.text("id") ?? "").map { (item, $0) } }
+        let taps = (decor?.list("items") ?? []).compactMap { item in
+            let id = item.text("id") ?? ""
+            let (tap, hold) = (player.forTap(on: id), player.forHold(on: id))
+            return (tap ?? hold).map { (item, $0, hold) }
+        }
         GeometryReader { place in
-            ForEach(taps, id: \.1.id) { item, interaction in
+            ForEach(taps, id: \.1.id) { item, interaction, hold in
                 let side = max(44, item.num("size") ?? 60)
-                Button { tapped(interaction) } label: { Color.clear.frame(width: side, height: side).contentShape(Rectangle()) }
+                Button { if interaction.on == "tap" { tapped(interaction) } } label: { Color.clear.frame(width: side, height: side).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
+                    .modifier(Holdable(action: hold.map { hold in { tapped(hold) } }))
                     .accessibilityLabel(interaction.label ?? (interaction.end == "none" ? "Play" : "Continue"))
                     .position(x: (item.num("x") ?? 0) / 100 * place.size.width, y: (item.num("y") ?? 0) / 100 * place.size.height)
             }

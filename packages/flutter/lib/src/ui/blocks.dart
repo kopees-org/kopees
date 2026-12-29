@@ -56,8 +56,7 @@ class BlockView extends StatelessWidget {
     );
     if (opacity < 1) view = Opacity(opacity: opacity, child: view);
     if (!header) view = Align(alignment: placeOf(layout.text('horizontalAlign')), heightFactor: 1, child: view);
-    // A button starts its interaction itself, instead of its own action.
-    if (!_hasOwnTap(block)) view = Tappable(block.text('id'), child: view);
+    view = Tappable(block.text('id'), hasOwnTap: _hasOwnTap(block), child: view);
     if (InteractionHost.of(context)?.letsTapsThrough(block) ?? false) view = IgnorePointer(child: view);
     view = Moved('block:${block.text('id') ?? ''}', child: view);
     return Layered(

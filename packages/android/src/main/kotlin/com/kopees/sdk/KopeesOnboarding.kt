@@ -319,19 +319,29 @@ private fun Screen(
         }
     }
     LaunchedEffect(player) { player.open(this, reduceMotion) }
+    val answers = now.session.answers
+    val before = remember(now.visit) { arrayOf(answers) }
+    LaunchedEffect(player, answers) {
+        val reaction = player.forAnswer(before[0], answers)
+        before[0] = answers
+        // In the screen's own scope: the next answer doesn't stop it.
+        if (reaction != null) player.play(reaction, scope, reduceMotion)
+    }
     val tapped = { interaction: Interaction ->
         if ((interaction.end != "next" || ready) && player.play(interaction, scope, reduceMotion) && options.haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
     CompositionLocalProvider(LocalInteractions provides player, LocalTapped provides tapped) {
-        ScreenParts(screen, now, progress, theme, mode, options, actions, dismiss, player, ready) { interaction -> player.play(interaction, scope, reduceMotion) }
+        val swiped = rememberUpdatedState { x: Double, y: Double -> player.forSwipe(Interaction.swipeDirection(x, y))?.let(tapped) ?: Unit }
+        val swipes = if (player.listensToSwipes) Modifier.swipes(remember { { x, y -> swiped.value(x, y) } }) else Modifier
+        ScreenParts(screen, now, progress, theme, mode, options, actions, dismiss, player, ready, swipes) { interaction -> player.play(interaction, scope, reduceMotion) }
     }
 }
 
 @Composable
 private fun ScreenParts(
     screen: KopeesValue, now: FlowRun.Shown, progress: Double, theme: FlowTheme, mode: KopeesColorMode, options: KopeesOptions, actions: FlowActions, dismiss: (() -> Unit)?,
-    player: InteractionPlayer, ready: Boolean, play: (Interaction) -> Boolean,
-) = Box(Modifier.fillMaxSize().onSizeChanged { player.size = it }) {
+    player: InteractionPlayer, ready: Boolean, swipes: Modifier, play: (Interaction) -> Boolean,
+) = Box(Modifier.fillMaxSize().then(swipes).onSizeChanged { player.size = it }) {
     val view = LocalView.current
     StatusBarIcons(light = (screen.text("inkColor")?.let(Rgba::of) ?: theme.textPrimary).color.luminance() > 0.5f)
     val decor = screen["decor"]
@@ -442,10 +452,12 @@ private fun ColumnScope.Content(screen: KopeesValue, body: List<KopeesValue>, vi
     val align = screen.text("contentAlign")
     // A new one for each screen, so every screen starts at the top.
     key(visit) {
+        val scroll = rememberScrollState()
+        val swipesUpOrDown = LocalInteractions.current?.swipesUpOrDown == true
         // One layout for all, so an element's layer counts for pinned ones too.
         Layout(
             { Blocks(body, BlockSlot.Body, context) },
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenEntrance(screen["animation"])
+            Modifier.fillMaxSize().verticalScroll(scroll, enabled = !swipesUpOrDown || scroll.maxValue > 0).screenEntrance(screen["animation"])
                 .heightIn(min = room).padding(FlowContext.SIDE.dp, 20.dp).fillMaxWidth(),
         ) { elements, given ->
             val placed = elements.map { it.measure(given.copy(minWidth = 0, minHeight = 0)) }

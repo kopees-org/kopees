@@ -253,6 +253,7 @@ class _Screen extends StatelessWidget {
       child: InteractionHost(
         screen: screen,
         visit: now.visit,
+        answers: session.answers,
         ready: FlowEngine.isValid(screen, session.answers),
         actions: actions,
         touched: touched,

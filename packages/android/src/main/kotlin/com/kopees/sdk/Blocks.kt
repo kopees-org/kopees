@@ -79,7 +79,7 @@ internal fun BlockView(block: KopeesValue, slot: BlockSlot, context: FlowContext
         // A button starts its interaction itself, instead of its own action.
         val hasOwnTap = block.text("type") == "button" || block.text("type") == "icon"
         Box(
-            Modifier.absoluteOffset(x.dp, y.dp).moved("block:${block.text("id").orEmpty()}").then(if (hasOwnTap) Modifier else Modifier.tappable(block.text("id")))
+            Modifier.absoluteOffset(x.dp, y.dp).moved("block:${block.text("id").orEmpty()}").holdable(block.text("id")).then(if (hasOwnTap) Modifier else Modifier.tappable(block.text("id")))
                 // Fades as one picture, so what lies on a card isn't faded twice.
                 .then(if (opacity < 1) Modifier.alpha(max(0.0, opacity).toFloat()) else Modifier)
                 .then(if (fixed != null) Modifier.width(fixed.dp) else Modifier)

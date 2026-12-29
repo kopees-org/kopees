@@ -31,6 +31,7 @@ struct Interaction: Equatable {
     let on: String
     let tapId: String?
     let label: String?
+    let direction, value: String?
     let screenId: String?
     /// What happens after the last step.
     let end: String
@@ -41,6 +42,7 @@ struct Interaction: Equatable {
         id = json.text("id") ?? ""
         on = json.text("on") ?? "tap"
         (tapId, label, screenId) = (json.text("tapId"), json.text("label"), json.text("screenId"))
+        (direction, value) = (json.text("direction"), json.text("value"))
         let then = json.text("then") ?? "none"
         // The main button always goes on, so nobody gets stuck.
         end = on == "cta" && then == "none" ? "next" : then
@@ -59,6 +61,33 @@ struct Interaction: Equatable {
     }
 
     static func all(of screen: KopeesValue) -> [Interaction] { screen.list("interactions").map(Interaction.init) }
+
+    /// How long a finger stays down before it counts as a long press.
+    static let holdSeconds = 0.5
+
+    /// Which way a finger went, or nil when it was too short or too slanted to be a swipe. In points.
+    static func swipeDirection(_ dx: Double, _ dy: Double) -> String? {
+        let far = max(abs(dx), abs(dy)), near = min(abs(dx), abs(dy))
+        if far < 48 || far < near * 1.5 { return nil }
+        if far == abs(dx) { return dx > 0 ? "right" : "left" }
+        return dy > 0 ? "down" : "up"
+    }
+
+    /// The interaction that a changed answer starts. With a `value`, only when that option was just picked.
+    static func forAnswer(in all: [Interaction], on screen: KopeesValue, before: [String: KopeesValue], after: [String: KopeesValue]) -> Interaction? {
+        all.first { each in
+            // Typed text and numbers change with every key, so they start nothing.
+            guard each.on == "answer", let block = screen.list("blocks").first(where: { $0.text("id") == each.tapId }), block.text("type") != "text_input",
+                  let key = block.text("answerKey"), let answer = after[key] else { return false }
+            guard let value = each.value else { return answer != before[key] }
+            return picks(answer, value) && !(before[key].map { picks($0, value) } ?? false)
+        }
+    }
+
+    private static func picks(_ answer: KopeesValue, _ value: String) -> Bool {
+        if let bool = answer.bool { return String(bool) == value }
+        return answer.string == value || answer.strings?.contains(value) == true
+    }
 
     var targets: Set<String> { Set(steps.map(\.target)) }
 
