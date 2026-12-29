@@ -163,6 +163,6 @@ internal class Formula(formula: String, private val lookup: (String) -> Double?)
     }
 
     private companion object {
-        val TOKEN: java.util.regex.Pattern = java.util.regex.Pattern.compile("\\s*(?:([0-9]+(?:\\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\\[([^\\]]+)\\]|([-+*/^(),]))")
+        val TOKEN: java.util.regex.Pattern = java.util.regex.Pattern.compile("\\s*(?:([0-9]+(?:\\.[0-9]+)?)|([A-Za-z_][A-Za-z0-9_]*)|\\[([^\\[\\]]+)\\]|([-+*/^(),]))")
     }
 }
