@@ -79,6 +79,8 @@ Raw events are kept for 365 days (`EVENT_RETENTION_DAYS` under `[vars]`), or unt
 
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
+Browsers keep the built files (`/assets/*` in Studio, `/site/*` on the landing page) for a year, because a changed file gets a new name. Requests for them run [worker/assets.ts](../apps/studio/worker/assets.ts) first. It answers a missing file with a 404 that nobody keeps, which matters in the minute after a deploy, when some of Cloudflare's servers still have the old version.
+
 ## Data regions
 
 With `REGIONS` set, the owner of a new workspace chooses where its data is stored. It needs D1 and sign-in. Decisions and reasons are in [issue 115](https://github.com/kopees-org/kopees/issues/115).
