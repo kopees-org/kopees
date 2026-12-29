@@ -163,14 +163,7 @@ struct BackgroundMedia: View {
         let shade = background.num("overlayOpacity") ?? 0
         ZStack {
             Group {
-                if media?.text("kind") == "image_url" {
-                    let address = FlowImages.address(media?.text("url") ?? "", resized: media?.flag("cacheWithNextImage") ?? false, by: options.nextImageBaseURL, width: FlowImages.backgroundWidth)
-                    RemoteImage(url: address, fills: true)
-                    // Like the other SDKs, a blurred background keeps still.
-                    if blur <= 0, let video = media?["video"] { VideoLayer(video: video, picture: address) }
-                } else if media?.text("kind") == "device_asset", let image = options.image(media?.text("assetKey") ?? "") {
-                    PictureView(image: image, fills: true)
-                }
+                if background.list("layers").isEmpty { whole(media, blur) } else { BackgroundLayers(layers: background.list("layers")) { whole(media, blur) } }
             }
             .blur(radius: blur, opaque: true)
             if shade > 0 {
@@ -180,6 +173,18 @@ struct BackgroundMedia: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The picture in one piece.
+    @ViewBuilder private func whole(_ media: KopeesValue?, _ blur: Double) -> some View {
+        if media?.text("kind") == "image_url" {
+            let address = FlowImages.address(media?.text("url") ?? "", resized: media?.flag("cacheWithNextImage") ?? false, by: options.nextImageBaseURL, width: FlowImages.backgroundWidth)
+            RemoteImage(url: address, fills: true)
+            // Like the other SDKs, a blurred background keeps still.
+            if blur <= 0, let video = media?["video"] { VideoLayer(video: video, picture: address) }
+        } else if media?.text("kind") == "device_asset", let image = options.image(media?.text("assetKey") ?? "") {
+            PictureView(image: image, fills: true)
+        }
     }
 }
 #endif

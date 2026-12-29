@@ -81,6 +81,19 @@ enum FlowEngine {
         return state
     }
 
+    /// Opens a screen by its id. An unknown one changes nothing.
+    static func open(_ flow: KopeesFlow, _ before: FlowSession, _ target: String) -> FlowSession {
+        guard !before.completed, target == complete || (flow.screen(target) != nil && target != before.screenId) else { return before }
+        var state = before
+        if target == complete || state.history.count >= flow.screens.count * 2 {
+            state.completed = true
+        } else {
+            state.screenId = target
+            state.history.append(target)
+        }
+        return state
+    }
+
     static func back(_ before: FlowSession) -> FlowSession {
         guard before.history.count > 1 else { return before }
         var state = before

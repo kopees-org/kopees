@@ -104,7 +104,7 @@ public struct KopeesOnboarding: View {
                 GeometryReader { place in
                     ScreenView(
                         screen: ColorModes.resolve(screen: screen, mode), session: session, progress: FlowEngine.progress(flow, session),
-                        visit: run.visit, onDismiss: dismiss,
+                        visit: run.visit, onDismiss: dismiss, size: CGSize(width: place.size.width, height: place.size.height + place.safeAreaInsets.top + place.safeAreaInsets.bottom),
                         context: FlowContext(
                             theme: theme, mode: mode, ink: nil, copy: FlowCopy(answers: session.answers, attributes: session.attributes, labels: run.labels),
                             options: options, screenId: session.screenId, width: place.size.width, actions: actions
@@ -162,6 +162,7 @@ public struct KopeesOnboarding: View {
                 run.back(from: screenId)
             },
             complete: { run.completeNow() },
+            show: { target in run.open(target, from: screenId) },
             ask: { type in
                 // A second tap while the system's question is up must not skip a screen.
                 guard !isAsking else { return }
@@ -180,6 +181,16 @@ public struct KopeesOnboarding: View {
             },
             open: { address in if let url = URL(string: address) { openURL(url) } }
         )
+    }
+}
+
+private struct TappedKey: EnvironmentKey { static let defaultValue: (Interaction) -> Void = { _ in } }
+
+extension EnvironmentValues {
+    /// Starts the interaction of a tapped element.
+    var tapped: (Interaction) -> Void {
+        get { self[TappedKey.self] }
+        set { self[TappedKey.self] = newValue }
     }
 }
 
@@ -208,11 +219,15 @@ private struct ScreenView: View {
     let progress: Double
     let visit: Int
     let onDismiss: (() -> Void)?
+    /// The whole phone screen, with the parts behind the bars.
+    let size: CGSize
     let base: FlowContext
+    @StateObject private var player = InteractionPlayer()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appeared) private var appeared
 
-    init(screen: KopeesValue, session: FlowSession, progress: Double, visit: Int, onDismiss: (() -> Void)?, context: FlowContext) {
-        (self.screen, self.session, self.progress, self.visit, self.onDismiss) = (screen, session, progress, visit, onDismiss)
+    init(screen: KopeesValue, session: FlowSession, progress: Double, visit: Int, onDismiss: (() -> Void)?, size: CGSize, context: FlowContext) {
+        (self.screen, self.session, self.progress, self.visit, self.onDismiss, self.size) = (screen, session, progress, visit, onDismiss, size)
         base = FlowContext(
             theme: context.theme, mode: context.mode, ink: screen.text("inkColor").map(RGBA.init(hex:)), copy: context.copy,
             options: context.options, screenId: context.screenId, width: context.width, actions: context.actions
@@ -226,6 +241,8 @@ private struct ScreenView: View {
 
     var body: some View {
         let footer = blocks("footer")
+        let _ = player.prepare(screen, visit: visit, size: size)
+        let _ = player.onEnd = ended
         VStack(spacing: 0) {
             topBar
             content
@@ -240,6 +257,31 @@ private struct ScreenView: View {
         .background { behind.ignoresSafeArea() }
         .overlay {
             if let decor = screen["decor"], decor.flag("playful") { stickers(decor).ignoresSafeArea() }
+        }
+        .overlay { StickerTaps(decor: screen["decor"], player: player, tapped: tapped).ignoresSafeArea() }
+        .environment(\.interactions, player)
+        .environment(\.tapped, tapped)
+        .task(id: visit) { player.open(reduceMotion: reduceMotion) }
+    }
+
+    // MARK: Interactions
+
+    private var ready: Bool { FlowEngine.isValid(screen, session.answers) }
+
+    private func tapped(_ interaction: Interaction) {
+        // Like the main button: a question on the screen still needs its answer.
+        if interaction.end == "next", !ready { return }
+        if player.play(interaction, reduceMotion: reduceMotion), base.options.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    private func ended(_ interaction: Interaction) {
+        switch interaction.end {
+        case "next": if ready { base.actions.next(false) }
+        case "skip": base.actions.next(true)
+        case "back": base.actions.back()
+        case "complete": base.actions.complete()
+        case "screen": base.actions.show(interaction.screenId ?? "")
+        default: break
         }
     }
 
@@ -368,10 +410,13 @@ private struct ScreenView: View {
         let height = style?.num("heightPx") ?? 52
         let hug = style?.text("widthMode") == "hug"
         let fixed = style?.text("widthMode") == "fixed" ? style?.num("widthPx").map { CGFloat($0) } : nil
-        let ready = FlowEngine.isValid(screen, session.answers)
         let label = base.copy.fill(screen.text("ctaLabel") ?? "Continue")
         let tap = style?["animation"]?.text("tapEffect")
-        return Button { base.actions.next(false) } label: {
+        return Button {
+            // A second tap doesn't wait for the interaction to end.
+            if let interaction = player.forMainButton, player.play(interaction, reduceMotion: reduceMotion) { return }
+            base.actions.next(false)
+        } label: {
             FlowText(label, size: 16, weight: "700", color: base.color(style, "textColor") ?? theme.primaryText).font(theme.font).aligned("center")
                 .padding(.horizontal, hug ? 28 : 16)
                 .frame(maxWidth: hug || fixed != nil ? nil : .infinity)
@@ -387,6 +432,7 @@ private struct ScreenView: View {
         .accessibilityLabel(label)
         .offset(x: style?.num("offsetX") ?? 0, y: style?.num("offsetY") ?? 0)
         .elementMotion(style?["animation"])
+        .moved(by: "cta")
         .frame(maxWidth: .infinity, alignment: Alignment(side: style?.text("horizontalAlign") ?? "center"))
     }
 }

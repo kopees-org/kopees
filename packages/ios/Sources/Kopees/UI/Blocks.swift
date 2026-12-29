@@ -9,6 +9,14 @@ struct BlockView: View {
     let block: KopeesValue
     let slot: BlockSlot
     let context: FlowContext
+    @Environment(\.interactions) private var player
+    @Environment(\.tapped) private var tapped
+
+    /// A button starts its interaction itself, instead of its own action.
+    private var tap: (() -> Void)? {
+        guard !["button", "icon"].contains(block.text("type")), let interaction = player?.forTap(on: block.text("id") ?? "") else { return nil }
+        return { tapped(interaction) }
+    }
 
     var body: some View {
         let layout = block["layout"]
@@ -17,6 +25,8 @@ struct BlockView: View {
 
         BlockContent(block: block, slot: slot, context: context)
             .elementMotion(layout?["animation"])
+            .modifier(Tappable(action: tap))
+            .moved(by: "block:\(block.text("id") ?? "")")
             .environment(\.fillsWidth, !hug)
             .padding(.horizontal, layout?.num("paddingX") ?? 0)
             .padding(.vertical, layout?.num("paddingY") ?? 0)
@@ -41,6 +51,8 @@ private struct BlockContent: View {
     let slot: BlockSlot
     let context: FlowContext
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.interactions) private var player
+    @Environment(\.tapped) private var tapped
 
     private var theme: FlowTheme { context.theme }
     private var layout: KopeesValue? { block["layout"] }
@@ -181,6 +193,7 @@ private struct BlockContent: View {
     // MARK: Buttons and switches
 
     private func act() {
+        if let interaction = player?.forTap(on: block.text("id") ?? "") { return tapped(interaction) }
         let actions = context.actions
         switch block.text("action") {
         case "none": break

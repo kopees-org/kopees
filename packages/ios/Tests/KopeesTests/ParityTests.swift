@@ -89,6 +89,37 @@ final class ParityTests: XCTestCase {
         }
     }
 
+    func testInteractions() throws {
+        let cases = try Self.fixture("logic-cases")
+        for (index, test) in cases.list("interactions").enumerated() {
+            let interaction = Interaction(test["interaction"]!)
+            XCTAssertEqual(interaction.end, test.text("end"))
+            XCTAssertEqual(interaction.totalMs, test.num("totalMs"))
+            XCTAssertEqual(interaction.steps.map(\.target), test.list("times").map { $0.text("target")! })
+            XCTAssertEqual(interaction.steps.map(\.startMs), test.list("times").map { $0.num("startMs")! })
+            XCTAssertEqual(interaction.steps.map(\.endMs), test.list("times").map { $0.num("endMs")! })
+            for pose in test.list("poses") {
+                for (key, from) in [("rest", Pose.rest), ("from", Pose(x: 5, y: -5, scale: 0.5, rotate: 45, opacity: 80))] {
+                    let found = interaction.pose(of: pose.text("target")!, at: pose.num("ms")!, from: from)
+                    for (part, value) in [("x", found.x), ("y", found.y), ("scale", found.scale), ("rotate", found.rotate), ("opacity", found.opacity)] {
+                        XCTAssertEqual(value, pose[key]!.num(part)!, accuracy: 1e-3, "interaction \(index), \(pose.text("target")!) at \(pose.num("ms")!): \(part)")
+                    }
+                }
+            }
+            let short = interaction.reduced(from: [:])
+            XCTAssertLessThanOrEqual(short.totalMs, Interaction.reducedMs)
+            for target in interaction.targets { XCTAssertEqual(short.pose(of: target, at: .infinity), interaction.pose(of: target, at: .infinity)) }
+        }
+        let flows = try Self.flows()
+        for test in cases.list("opened") {
+            let flow = try KopeesFlow(flows[test.text("key")!]!)
+            let state = FlowEngine.open(flow, FlowSession(flow), test.text("screenId")!)
+            XCTAssertEqual(state.screenId, test.text("at"))
+            XCTAssertEqual(state.completed, test.flag("completed"))
+            XCTAssertEqual(state.history, test["history"]!.strings)
+        }
+    }
+
     func testCopyAndConditions() throws {
         let cases = try Self.fixture("logic-cases")
         let given = cases["copy"]!
