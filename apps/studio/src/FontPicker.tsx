@@ -1,18 +1,23 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { FontStyle } from '@kopees/core';
+import { LOOKALIKE_FONTS, usableFont, type FontStyle } from '@kopees/core';
 import { addFace, cssFamily, useFontList } from './flowFonts';
 import { IconCheck, IconChevronDown } from './icons';
 import { useAnchoredPopover } from './shell/ColorPicker';
 
-export const PHONE_FONTS: Array<[FontStyle, string]> = [
-  ['system', 'Standard'],
-  ['rounded', 'Rounded'],
-  ['serif', 'Serif'],
-  ['condensed', 'Condensed'],
-  ['mono', 'Typewriter'],
+/** The letters that come with each phone: their name on iPhone, then on Android. The last words are only for the search. */
+const PHONE_FONTS: ReadonlyArray<{ family: FontStyle; name: string; note: string; kind: Kind; words: string }> = [
+  { family: 'system', name: 'SF Pro', note: 'Roboto', kind: 'sans', words: 'system standard san francisco' },
+  { family: 'rounded', name: 'SF Pro Rounded', note: 'Roboto', kind: 'sans', words: 'system rounded' },
+  { family: 'serif', name: 'New York', note: 'Noto Serif', kind: 'serif', words: 'system serif' },
+  { family: 'condensed', name: 'Avenir Next Condensed', note: 'Roboto Condensed', kind: 'sans', words: 'system narrow' },
+  { family: 'mono', name: 'SF Mono', note: 'Droid Sans Mono', kind: 'mono', words: 'system typewriter monospace' },
 ];
-export const fontName = (family: string): string => PHONE_FONTS.find(([key]) => key === family)?.[1] ?? family;
+const LOOKALIKES = Object.entries(LOOKALIKE_FONTS).map(([name, family]) => ({ family, name, note: family }));
+
+const known = (family: string) => PHONE_FONTS.find((f) => f.family === family) ?? LOOKALIKES.find((f) => f.family === family);
+/** The name people know a font by. */
+export const fontName = (family: string): string => known(family)?.name ?? family;
 
 const KINDS = [
   ['all', 'All'],
@@ -26,9 +31,9 @@ type Kind = (typeof KINDS)[number][0];
 
 const ROW = 30;
 const ROOM = 300;
-const WIDTH = 268;
+const WIDTH = 304;
 
-type Row = { title: string } | { family: string | undefined; name: string };
+type Row = { title: string } | { family: string | undefined; name: string; note?: string };
 
 /** One font in its own letters. The small file for this loads when the row stays in view. */
 const FontRow = React.memo(function FontRow({ family, name }: { family: string | undefined; name: string }) {
@@ -75,7 +80,7 @@ export function FontPicker({ id, label, value, usual, inFlow, onPick }: FontPick
         onClick={() => setOpen(!open)}
       >
         <span className="font-trigger-name" style={{ fontFamily: cssFamily(shown) }}>{fontName(shown)}</span>
-        {value === undefined && usual !== undefined && <span className="font-trigger-note">Theme</span>}
+        <span className="font-trigger-note">{value === undefined && usual !== undefined ? 'Theme' : known(shown)?.note}</span>
         <IconChevronDown size={12} />
       </button>
       {open &&
@@ -111,16 +116,21 @@ export function FontMenu({ label, value, usual, inFlow, onPick }: Omit<FontPicke
     const words = search.trim().toLowerCase();
     // From the start of a word, so "play" doesn't find every "Display".
     const fits = (name: string) => ` ${name.toLowerCase()}`.includes(` ${words}`);
-    const row = (family: string): Row => ({ family, name: fontName(family) });
-    const phone = kind === 'all' ? PHONE_FONTS.filter(([, name]) => fits(name)).map(([key]) => row(key)) : [];
-    const used = kind === 'all' ? inFlow.filter(fits).map(row) : [];
-    const listed = (fonts?.LISTED_FONTS ?? []).filter((f) => (kind === 'all' || f.kind === kind) && fits(f.family));
+    const row = (family: string): Row => ({ family, name: fontName(family), note: known(family)?.note });
+    const isKind = (one: string | undefined) => kind === 'all' || one === kind;
+    const phone = PHONE_FONTS.filter((f) => isKind(f.kind) && fits(`${f.name} ${f.note} ${f.words}`)).map((f) => row(f.family));
+    // "Helvetica" and other names that aren't shown lead to the closest font too.
+    const meant = words && usableFont(words);
+    const familiar = LOOKALIKES.filter((f) => isKind(fonts?.listedFont(f.family)?.kind) && (fits(`${f.name} ${f.family}`) || f.family === meant));
+    const used = kind === 'all' ? inFlow.filter((family) => fits(`${fontName(family)} ${family}`)).map(row) : [];
+    const listed = (fonts?.LISTED_FONTS ?? []).filter((f) => isKind(f.kind) && fits(f.family));
     // A name that starts with the search goes before one that only has it somewhere.
     if (words) listed.sort((a, b) => Number(b.family.toLowerCase().startsWith(words)) - Number(a.family.toLowerCase().startsWith(words)));
     return [
       ...(usual !== undefined && !words && kind === 'all' ? [{ family: undefined, name: `Theme font (${fontName(usual)})` }] : []),
       ...(used.length > 0 ? [{ title: 'In this flow' }, ...used] : []),
-      ...(phone.length > 0 ? [{ title: 'On every phone' }, ...phone] : []),
+      ...(phone.length > 0 ? [{ title: 'Phone fonts: iPhone, then Android' }, ...phone] : []),
+      ...(familiar.length > 0 ? [{ title: 'Well known, with a free match' }, ...familiar] : []),
       ...(listed.length > 0 ? [{ title: `${listed.length.toLocaleString('en')} ${listed.length === 1 ? 'font' : 'fonts'}` }, ...listed.map((f) => row(f.family))] : []),
     ];
   }, [fonts, search, kind, inFlow, usual]);
@@ -201,6 +211,7 @@ export function FontMenu({ label, value, usual, inFlow, onPick }: Omit<FontPicke
                 onClick={() => onPick(row.family)}
               >
                 <FontRow family={row.family} name={row.name} />
+                {row.note && <span className="font-trigger-note">{row.note}</span>}
                 {index === now && <IconCheck size={12} />}
               </div>
             );

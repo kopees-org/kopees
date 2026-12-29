@@ -1979,7 +1979,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
             {/* INDEPENDENT POSITION, ALIGNMENT & DIMENSIONS (SELECTED BLOCK OR CTA) */}
             {/* TEXT: what it says and how its letters look */}
             {selection.kind === 'cta' && (
-              <FigSection id="text" title="Text">
+              <FigSection id="text" title="Text Styling">
                 <div className="field">
                   <label htmlFor="cta-lbl">
                     Button Text {renderModeTag('ctaLabel')}
@@ -2002,7 +2002,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
               </FigSection>
             )}
             {selectedBlock && ['heading', 'subtext', 'badge', 'button'].includes(selectedBlock.type) && (
-              <FigSection id="text" title="Text">
+              <FigSection id="text" title="Text Styling">
                 {(selectedBlock.type === 'heading' || selectedBlock.type === 'subtext') && (
                   <>
                     <div className="field">

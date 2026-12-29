@@ -55,7 +55,7 @@ describe('font controls', () => {
 
   it('lists the theme, the flow’s fonts and the phone’s before all others', () => {
     const html = renderToStaticMarkup(<FontMenu label="Font" value={undefined} usual="Lora" inFlow={['Lora']} onPick={noop} />);
-    const at = ['Theme font (Lora)', 'In this flow', 'On every phone', 'Typewriter'].map((words) => html.indexOf(words));
+    const at = ['Theme font (Lora)', 'In this flow', 'Phone fonts', '>SF Pro<', '>SF Mono<', '>Times New Roman<'].map((words) => html.indexOf(words));
     expect(at.every((place, i) => place > (at[i - 1] ?? -1))).toBe(true);
     // Only the rows in view are drawn, not all 2,000.
     expect(html.match(/role="option"/g)!.length).toBeLessThan(30);
