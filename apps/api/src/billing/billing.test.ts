@@ -284,11 +284,16 @@ describe('Plan limits', () => {
   });
 
   it('count members with pending invites, and allow sending one again', async () => {
-    const { person } = await setup();
+    const { person, stripe, billing } = await setup();
     const ada = await person('ada');
     const invite = (email: string) => ada.call('POST', `/v1/auth/workspaces/${ada.workspace.id}/invites`, { email, role: 'member' });
+    expect(await invite('bob@example.com')).toMatchObject({ status: 403, body: { code: 'plan_limit', error: expect.stringContaining('for one person.') } });
+    await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
+    stripe.subscribe('cus_1', 'pro');
+    await billing.refresh(ada.workspace.id);
     expect((await invite('bob@example.com')).status).toBe(201);
-    expect(await invite('eve@example.com')).toMatchObject({ status: 403, body: { code: 'plan_limit' } });
+    expect((await invite('cy@example.com')).status).toBe(201);
+    expect(await invite('eve@example.com')).toMatchObject({ status: 403, body: { code: 'plan_limit', error: expect.stringContaining('for 3 people') } });
     expect((await invite('bob@example.com')).status).toBe(201);
     expect((await invite(ada.email)).status).toBe(409);
   });
