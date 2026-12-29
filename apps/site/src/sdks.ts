@@ -18,7 +18,7 @@ export const SITE_SDKS: SiteSdk[] = [
     name: 'React Native',
     logo: 'react',
     installLabel: 'With or without Expo',
-    install: 'npm install @kopees/react-native @kopees/core',
+    install: 'npm install @kopees/react-native @kopees/core expo-font',
     code: `import { OnboardingFlow } from '@kopees/react-native';
 
 <OnboardingFlow
