@@ -131,14 +131,18 @@ export class Billing {
     const open = await this.stripe.get<StripeList<{ id: string }>>('checkout/sessions', { customer, status: 'open', limit: 100 });
     await Promise.all(open.data.map((s) => this.stripe.post(`checkout/sessions/${s.id}/expire`)));
 
+    // Without this, Stripe shows a price in the visitor's own money, with a conversion fee in it.
+    const inDollars = { adaptive_pricing: { enabled: false } };
     const tax: Record<TaxMode, StripeParams> = {
-      none: {},
+      none: inDollars,
       automatic: {
+        ...inDollars,
         automatic_tax: { enabled: true },
         tax_id_collection: { enabled: true },
         // Tax needs the address people type, and a tax id needs a name.
         customer_update: { address: 'auto', name: 'auto' },
       },
+      // Managed Payments always converts, and refuses the setting above.
       managed: { managed_payments: { enabled: true } },
     };
     const session = await this.stripe.post<{ url: string }>('checkout/sessions', {
