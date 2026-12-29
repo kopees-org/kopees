@@ -296,3 +296,9 @@ After launch (put off on 2026-12-29):
 - [ ] Legal pages live.
 - [ ] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.
+
+## Deliverable 23: Live output in the editor
+
+- [x] The editor shows what the app gets from a flow, and it updates with every edit and while the flow plays.
+- [x] Code that reads the answers, for each SDK.
+- [x] One text to copy for a coding agent.

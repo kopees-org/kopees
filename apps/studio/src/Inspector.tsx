@@ -3195,7 +3195,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                             value={selectedBlock.answerKey ?? ''}
                             onChange={(e) =>
                               updateSelectedBlock((b) =>
-                                b.type === 'switch' ? { ...b, answerKey: e.target.value } : b,
+                                b.type === 'switch' ? { ...b, answerKey: e.target.value || undefined } : b,
                               )
                             }
                           />
