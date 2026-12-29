@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_FLOW, withHeadingFont, type Block, type Flow, type TextStyle } from '@kopees/core';
 import { getDevicePreset } from './devices';
 import { lettersOf, loadFontList, nearestWeight, weightsOf, withFonts } from './flowFonts';
-import { FontMenu } from './FontPicker';
+import { FontMenu } from './FontMenu';
 import { PhonePreview } from './PhonePreview';
 import { TextStyleFields } from './TextStyleFields';
 
