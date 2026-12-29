@@ -182,6 +182,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
   - [x] `/v1/agent/chat` streams updated `flow` snapshots in-band after mutating tools and on `done`; Studio pauses outbound `PUT /v1/workspace` during agent turns, clears overlapping suppression timers, guards monotonic revisions, and falls back to `GET /v1/workspace` so edits always appear before and after Publish.
   - [x] Per-screen review card in Studio's Agent tab (`screenDiff.ts`, `AgentPanel.tsx`): jump to any changed screen, Accept or Decline individual screens (clean single-screen revert keeping transitions valid), Accept/Decline all, and multi-screen selection chips (`Changes for: …`) for targeted follow-up edits.
 - [x] 3.4 Docs: `SELF_HOSTING.md`, `DEPLOY_CLOUDFLARE.md`, `ARCHITECTURE.md` (agent data flow), and `README.md` updated; fresh clone without `ANTHROPIC_API_KEY` still runs with zero config.
+- [x] Saved conversations with the agent, a list per flow under History, with search, rename and delete (`apps/api/src/agent/chats.ts`, `apps/studio/src/agent/ChatHistory.tsx`).
 - [ ] 3.5 Production:
   - [x] Secret set, API and Studio deployed, smoke test passed (2026-12-22).
   - [ ] A real chat at app.kopees.com and the phase review (owner: maintainer).

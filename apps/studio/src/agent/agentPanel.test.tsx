@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_FLOW, FlowSchema, validateFlowGraph } from '@kopees/core';
 import { AgentPanel, applyAgentEvent, historyOf, type AgentTurn, type AgentTurnHooks } from './AgentPanel';
 import { parseSseFrames, readAttachment, streamAgentChat, toolLabel, type AgentStatus, type AgentStreamEvent } from './agentClient';
+import { chatTitle, settled, turnsToSave } from './agentChats';
 import { diffFlowScreens, formatScreenFocusPrompt, revertScreenFromTurn } from './screenDiff';
 
 const hooks: AgentTurnHooks<unknown> = {
@@ -300,3 +301,24 @@ describe('per-screen diff and selective revert', () => {
   });
 });
 
+
+describe('saved chats', () => {
+  const turn = (id: string, user: string, assistant = ''): AgentTurn => ({ id, user, assistant, steps: [], status: 'done' });
+
+  it('names a chat after its first message', () => {
+    expect(chatTitle([turn('a', '  Make the\n sun set '), turn('b', 'Slower')])).toBe('Make the sun set');
+    expect(chatTitle([turn('a', 'x'.repeat(200))])).toHaveLength(80);
+  });
+
+  it('saves the newest part of a very long chat', () => {
+    const turns = Array.from({ length: 12 }, (_, i) => turn(`t${i}`, 'Go on', 'x'.repeat(90_000)));
+    const kept = turnsToSave(turns);
+    expect(kept.length).toBeLessThan(12);
+    expect(kept.at(-1)!.id).toBe('t11');
+    expect(JSON.stringify(kept).length).toBeLessThanOrEqual(500_000);
+  });
+
+  it('ends a reply that was running when the page closed', () => {
+    expect(settled([{ ...turn('a', 'Hi'), status: 'running' }])[0]).toMatchObject({ status: 'done', stopReason: 'aborted' });
+  });
+});
