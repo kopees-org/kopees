@@ -1756,7 +1756,15 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
 - **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
 
-### Iteration 152: the AI agent uses the brand assets
+### Iteration 152: a missing file is never kept by a browser
+
+- **Why:** right after a Studio deploy, a browser got Studio's page instead of the new style file, because some of Cloudflare's servers still had the old version. Files under `/assets` are cached for a year, so Studio stayed unstyled there until a forced reload. The landing page had the same problem with a cached 404.
+- **Now** `worker/assets.ts` answers a missing built file with a 404 and `no-store`, for Studio, the landing page and a self-hosted Studio on Cloudflare. The Docker setup already did this right.
+- **Browsers that kept a wrong page** get unstuck with the next deploy. Every built file has a new name once (a ten-character hash), and the page that names them is never cached.
+- **Checked** with the three Cloudflare configs on the local runtime: existing files keep their headers and 304 answers, missing ones are a 404 with `no-store`, and no file name is the same as in the live build.
+- **Not checked:** a real deploy. In the first seconds a page can still load without its styles, but the next load is right.
+
+### Iteration 153: the AI agent uses the brand assets
 
 - The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
 - The privacy and data processing pages say that Anthropic receives the assets.
