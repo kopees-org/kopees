@@ -1730,3 +1730,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **"May be missing"** is worked out from the flow: skip buttons, branches, optional questions and switches nobody touched. Screens nobody can reach are left out.
 - **Self-review, fixed:** Studio's preview saved a switch without a key, and a permission switch, under other names than the SDKs do. Clearing a switch's key in Studio saved an empty key.
 - **Not done:** the code for Swift, Kotlin and Dart was compared with the SDKs' own types, not compiled. The React Native types were compiled.
+
+### Iteration 148: fonts and text styles
+
+- **Text section in Studio:** headings, subtexts, badges, buttons and the main button have a font, weight, size, italic, underline, strikethrough, capitals and letter spacing. The Theme tab sets one font for headings and buttons and one for all other text.
+- **Font menu:** about 2,000 free Google fonts (OFL or Apache licenses, so apps may use them), each shown in its own letters, with search, kinds and keyboard control.
+- **In every SDK:** the flow carries the addresses of its font files, and phones download each once. Until a font is there, people see the phone's own letters, so nothing waits. React Native apps pass `loadFont`, for example with `expo-font`.
+- **MCP and the AI agent:** `find_fonts`, and fonts in the theme and element tools.
+- **Self-review, fixed:** Android didn't slant fonts that have no italics, and iOS cut off the edge of slanted letters. Both only showed on a simulator.
+- **Limits:** the files hold the letters of Western European languages only. Other letters show in the phone's font. Studio can't upload font files yet; own files work through the flow's `fonts`.

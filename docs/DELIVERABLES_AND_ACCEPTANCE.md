@@ -301,3 +301,12 @@ After launch (put off on 2026-12-29):
 - [x] The editor shows what the app gets from a flow, and it updates with every edit and while the flow plays.
 - [x] Code that reads the answers, for each SDK.
 - [x] One text to copy for a coding agent.
+
+## Deliverable 24: Fonts and text styles
+
+- [x] Font, weight, size, italic, underline, strikethrough, capitals and letter spacing for headings, subtexts, badges and buttons.
+- [x] A font for headings and one for all other text, set for the whole flow.
+- [x] Shown by the React Native, iOS, Android and Flutter SDKs, and by the phone's own letters while a font isn't there.
+- [x] The MCP tools and the AI agent can find and set fonts.
+- [ ] SDKs released with fonts.
+- [ ] Own font files uploaded in Studio.
