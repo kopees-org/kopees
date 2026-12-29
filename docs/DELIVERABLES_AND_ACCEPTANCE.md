@@ -307,4 +307,4 @@ After launch (put off on 2026-12-29):
 
 - [x] Logo, app icon, icons and images kept per workspace, with a name and a note, and shared by its flows.
 - [x] Added, changed, used and removed in the editor, under Assets → Brand.
-- [x] The Studio agent gets the list with every message and can look at each picture.
+- [ ] The Studio agent gets the list with every message and can look at each picture.

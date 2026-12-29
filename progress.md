@@ -1763,8 +1763,3 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Browsers that kept a wrong page** get unstuck with the next deploy. Every built file has a new name once (a ten-character hash), and the page that names them is never cached.
 - **Checked** with the three Cloudflare configs on the local runtime: existing files keep their headers and 304 answers, missing ones are a 404 with `no-store`, and no file name is the same as in the live build.
 - **Not checked:** a real deploy. In the first seconds a page can still load without its styles, but the next load is right.
-
-### Iteration 153: the AI agent uses the brand assets
-
-- The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
-- The privacy and data processing pages say that Anthropic receives the assets.
