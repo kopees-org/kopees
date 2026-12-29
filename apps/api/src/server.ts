@@ -13,6 +13,7 @@ import { createApiApp } from './app.js';
 import { InMemoryBillingStore, SqlBillingStore, billingFromEnv } from './billing/index.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
 import { eraseDueWorkspaces } from './erase.js';
+import { InMemoryBrandStore, SqlBrandStore } from './brand.js';
 import { MemoryFileStore } from './files.js';
 import { FolderFileStore } from './folderFiles.js';
 import { InMemoryFlowRepository } from './store.js';
@@ -114,6 +115,7 @@ const app = createApiApp({
   billing,
   agent,
   files,
+  brand: db ? new SqlBrandStore(db) : new InMemoryBrandStore(),
   router,
   keys,
   clientIp,
