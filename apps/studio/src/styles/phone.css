@@ -136,27 +136,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-.os-island {
+.os-cutout {
   position: absolute;
   left: 50%;
-  top: 10px;
+  top: 0;
   transform: translateX(-50%);
-  width: 108px;
-  height: 26px;
   background: #000;
+}
+
+.os-cutout.is-island {
+  bottom: 11px;
+  top: auto;
+  width: 126px;
+  height: 37px;
   border-radius: 999px;
 }
 
-.os-punchhole {
-  position: absolute;
-  left: 50%;
-  top: 14px;
-  transform: translateX(-50%);
-  width: 14px;
-  height: 14px;
-  background: #000;
+.os-cutout.is-notch {
+  width: 162px;
+  height: 33px;
+  border-radius: 0 0 20px 20px;
+}
+
+.os-cutout.is-hole {
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.os-cutout.is-drop {
+  width: 28px;
+  height: 26px;
+  border-radius: 0 0 14px 14px;
 }
 
 .os-indicators {

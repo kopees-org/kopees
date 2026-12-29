@@ -1813,3 +1813,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Licenses:** those seven can't be shipped with an app, so each stands for a free font with the same letter widths, such as Tinos for Times New Roman. The menu shows that name next to it.
 - **MCP and the AI agent** take these names too.
 - **Checked:** all tests, and searching and picking in the browser.
+
+### Iteration 159: more phone models in the editor
+
+- **Why:** the maintainer asked for more phones to preview on. There were five, and some sizes were wrong (the Galaxy S24 Ultra was 412 × 915; it's 384 × 832).
+- **Models:** 15 iPhones, from the iPhone SE to the 18 Pro Max, and 11 Android phones from Google, Samsung and Xiaomi. New visits start on the iPhone 17 or the Pixel 11. Old links still work.
+- **Real shapes:** island, notch, hole or drop, the phone's own corners, and the space it keeps free above and below. The preview used to give screens more room than phones do.
+- **Menu:** headings, a small outline of each phone, and its size. Its code loads when it opens.
+- **Sources:** iPhone sizes and corners come from Xcode's simulators, Pixel 9 and 10 sizes from the Android SDK. Corners, cameras and bars of Android phones are close, not exact. The Redmi Note 15 size is an estimate.
+- **Left out:** the iPhone Duo, whose free space is uneven and couldn't be checked here.
