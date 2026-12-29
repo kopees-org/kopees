@@ -1,5 +1,5 @@
-import { COMPLETE_TARGET, getScreenById, type FlowSessionState } from './engine.js';
-import type { Block, Flow, Interaction, InteractionStep, Screen } from './schema.js';
+import { COMPLETE_TARGET, getScreenById, type AnswerMap, type FlowSessionState } from './engine.js';
+import { SWIPE_DIRECTIONS, type Block, type Flow, type Interaction, type InteractionStep, type Screen, type SwipeDirection } from './schema.js';
 
 /** An interaction is cut off here, so nobody waits longer for the next screen. */
 export const MAX_INTERACTION_MS = 20_000;
@@ -89,12 +89,44 @@ export const interactionEnd = (interaction: Interaction): string => (interaction
 export const interactionForTap = (screen: Screen, id: string): Interaction | undefined =>
   screen.interactions?.find((i) => i.on === 'tap' && i.tapId === id);
 
+/** How long a finger stays down before it counts as a long press. */
+export const HOLD_MS = 500;
+
+/** The interaction a long press on an element or a sticker starts. */
+export const interactionForHold = (screen: Screen, id: string): Interaction | undefined =>
+  screen.interactions?.find((i) => i.on === 'hold' && i.tapId === id);
+
+/** Which way a finger went, or undefined when it was too short or too slanted to be a swipe. In points. */
+export function swipeDirection(dx: number, dy: number): SwipeDirection | undefined {
+  const [far, near] = [Math.max(Math.abs(dx), Math.abs(dy)), Math.min(Math.abs(dx), Math.abs(dy))];
+  if (far < 48 || far < near * 1.5) return undefined;
+  if (far === Math.abs(dx)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
+export const interactionForSwipe = (screen: Screen, direction: SwipeDirection | undefined): Interaction | undefined =>
+  screen.interactions?.find((i) => i.on === 'swipe' && i.direction === direction && !!direction);
+
+const picks = (answer: AnswerMap[string] | undefined, value: string): boolean =>
+  Array.isArray(answer) ? answer.includes(value) : answer !== undefined && String(answer) === value;
+
+/** The interaction that a changed answer starts. With `value`, only when that option was just picked. */
+export function interactionForAnswer(screen: Screen, before: AnswerMap, after: AnswerMap): Interaction | undefined {
+  return screen.interactions?.find((i) => {
+    const block = i.on === 'answer' ? screen.blocks.find((b) => b.id === i.tapId) : undefined;
+    const key = block && 'answerKey' in block ? block.answerKey : undefined;
+    if (!key || after[key] === undefined) return false;
+    if (i.value !== undefined) return picks(after[key], i.value) && !picks(before[key], i.value);
+    return JSON.stringify(after[key]) !== JSON.stringify(before[key]);
+  });
+}
+
 /** Elements that only show something. */
 const SHOWS_ONLY: ReadonlySet<string> = new Set(['heading', 'subtext', 'badge', 'media', 'spacer']);
 
 /** True when a tap on this element is meant for what lies behind it, such as a title behind a picture. */
 export const letsTapsThrough = (screen: Screen, block: Pick<Block, 'id' | 'type'>): boolean =>
-  SHOWS_ONLY.has(block.type) && !interactionForTap(screen, block.id) && !!screen.interactions?.some((i) => i.on === 'tap');
+  SHOWS_ONLY.has(block.type) && !interactionForTap(screen, block.id) && !interactionForHold(screen, block.id) && !!screen.interactions?.some((i) => i.on === 'tap' || i.on === 'hold');
 
 /** The interaction a tap on the main button starts, before the next screen opens. */
 export const interactionForCta = (screen: Screen): Interaction | undefined => screen.interactions?.find((i) => i.on === 'cta');
@@ -137,8 +169,14 @@ export function interactionProblems(flow: Flow, screen: Screen): string[] {
   const ids = interactionIds(screen);
   const problems: string[] = [];
   for (const i of screen.interactions ?? []) {
-    if (i.on === 'tap' && !(i.tapId && (ids.block.has(i.tapId) || ids.sticker.has(i.tapId)))) {
+    if ((i.on === 'tap' || i.on === 'hold') && !(i.tapId && (ids.block.has(i.tapId) || ids.sticker.has(i.tapId)))) {
       problems.push(`“${screen.name}” has an interaction on “${i.tapId ?? ''}”, which isn't on the screen.`);
+    }
+    if (i.on === 'swipe' && !SWIPE_DIRECTIONS.some((d) => d === i.direction)) problems.push(`An interaction on “${screen.name}” starts with a swipe, but doesn't say which way.`);
+    if (i.on === 'answer') {
+      const block = screen.blocks.find((b) => b.id === i.tapId);
+      if (!block || !('answerKey' in block) || !block.answerKey) problems.push(`“${screen.name}” has an interaction on answers to “${i.tapId ?? ''}”, which isn't a question on the screen.`);
+      else if (i.value !== undefined && 'options' in block && !block.options.some((o) => o.id === i.value)) problems.push(`“${screen.name}” has an interaction on the option “${i.value}”, which the question doesn't have.`);
     }
     for (const step of i.steps) {
       const known = step.kind in ids ? ids[step.kind as keyof typeof ids] : null;

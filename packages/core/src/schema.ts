@@ -1195,8 +1195,13 @@ export const InteractionStepSchema = z.object({
 });
 export type InteractionStep = z.infer<typeof InteractionStepSchema>;
 
-/** What starts an interaction: a tap on an element or a sticker, a tap on the main button, or the screen opening. */
-export const INTERACTION_TRIGGERS = ['tap', 'cta', 'open'] as const;
+/**
+ * What starts an interaction: a tap or a long press on an element or a sticker, a tap on the main
+ * button, the screen opening, a swipe anywhere on the screen, or an answer to a question.
+ */
+export const INTERACTION_TRIGGERS = ['tap', 'hold', 'cta', 'open', 'swipe', 'answer'] as const;
+export const SWIPE_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
+export type SwipeDirection = (typeof SWIPE_DIRECTIONS)[number];
 /** What happens when the last step ends. */
 export const INTERACTION_ENDS = ['none', 'next', 'back', 'skip', 'complete', 'screen'] as const;
 
@@ -1205,8 +1210,12 @@ export const InteractionSchema = z.object({
   id: z.string().min(1).max(64),
   /** One of `INTERACTION_TRIGGERS`. An SDK that doesn't know a newer one skips the interaction. */
   on: z.string().min(1).max(40).default('tap'),
-  /** The element or sticker to tap. */
+  /** The element or sticker to tap or hold, or the question that is answered. */
   tapId: z.string().max(64).optional(),
+  /** Which way to swipe. One of `SWIPE_DIRECTIONS`. */
+  direction: z.string().max(40).optional(),
+  /** The id of the option to pick, or `true` or `false` for a switch. Any answer when not set. */
+  value: z.string().max(200).optional(),
   /** What screen readers say for a sticker that can be tapped. */
   label: z.string().max(120).optional(),
   steps: z.array(InteractionStepSchema).max(24).default([]),

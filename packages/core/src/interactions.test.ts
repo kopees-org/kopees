@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from './demoFlow.js';
 import { createFlowSession, validateFlowGraph } from './engine.js';
-import { MAX_INTERACTION_MS, REST_POSE, interactionEnd, interactionForTap, interactionTimeline, letsTapsThrough, openScreenSession, poseAt } from './interactions.js';
+import { MAX_INTERACTION_MS, REST_POSE, interactionEnd, interactionForAnswer, interactionForSwipe, interactionForTap, interactionProblems, interactionTimeline, letsTapsThrough, openScreenSession, poseAt, swipeDirection } from './interactions.js';
 import { FlowSchema, InteractionSchema, type Flow, type InteractionInput } from './schema.js';
 
 const first = DEMO_FLOW.screens[0]!;
@@ -105,5 +105,27 @@ describe('interactions', () => {
     expect(letsTapsThrough(screen, media!)).toBe(false);
     screen.interactions = [InteractionSchema.parse({ id: 'i', tapId: badge!.id })];
     expect([letsTapsThrough(screen, badge!), letsTapsThrough(screen, media!), letsTapsThrough(screen, { id: 'q', type: 'quiz_single' })]).toEqual([false, true, false]);
+  });
+
+  it('tells a swipe from a tap and a slanted scroll', () => {
+    expect([swipeDirection(80, 10), swipeDirection(-80, 10), swipeDirection(5, -60), swipeDirection(5, 60)]).toEqual(['right', 'left', 'up', 'down']);
+    expect([swipeDirection(20, 0), swipeDirection(60, 55)]).toEqual([undefined, undefined]);
+    const screen = { ...DEMO_FLOW.screens[0]!, interactions: [InteractionSchema.parse({ id: 'i', on: 'swipe', direction: 'up' })] };
+    expect([interactionForSwipe(screen, 'up')?.id, interactionForSwipe(screen, 'down'), interactionForSwipe(screen, undefined)]).toEqual(['i', undefined, undefined]);
+  });
+
+  it('starts when an option is picked, once, also among several', () => {
+    const quiz = DEMO_FLOW.screens.find((s) => s.id === 'goal_quiz')!;
+    const calm = { ...quiz, interactions: [InteractionSchema.parse({ id: 'i', on: 'answer', tapId: 'quiz_goal', value: 'calm' })] };
+    const key = (quiz.blocks.find((b) => b.id === 'quiz_goal') as { answerKey: string }).answerKey;
+    expect(interactionForAnswer(calm, {}, { [key]: 'calm' })?.id).toBe('i');
+    expect(interactionForAnswer(calm, {}, { [key]: 'study' })).toBeUndefined();
+    expect(interactionForAnswer(calm, { [key]: 'calm' }, { [key]: 'calm', other: 1 })).toBeUndefined();
+    expect(interactionForAnswer(calm, { [key]: ['study'] }, { [key]: ['study', 'calm'] })?.id).toBe('i');
+    const any = { ...quiz, interactions: [InteractionSchema.parse({ id: 'i', on: 'answer', tapId: 'quiz_goal' })] };
+    expect([interactionForAnswer(any, {}, { [key]: 'study' })?.id, interactionForAnswer(any, { [key]: 'study' }, {})]).toEqual(['i', undefined]);
+
+    const wrong = (input: Partial<InteractionInput>) => interactionProblems(DEMO_FLOW, { ...quiz, interactions: [InteractionSchema.parse({ id: 'i', ...input })] }).length;
+    expect([wrong({ on: 'answer', tapId: 'quiz_goal', value: 'calm' }), wrong({ on: 'answer', tapId: 'quiz_goal', value: 'nope' }), wrong({ on: 'answer', tapId: 'nope' }), wrong({ on: 'swipe' })]).toEqual([0, 1, 1, 1]);
   });
 });
