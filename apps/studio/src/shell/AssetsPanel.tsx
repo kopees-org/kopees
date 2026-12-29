@@ -2,9 +2,10 @@ import React, { useMemo } from 'react';
 import { resolveFlowTheme, type ColorMode, type Flow } from '@kopees/core';
 import type { SavedColorStyle } from './colorMath';
 import { collectColorAssets, collectMediaAssets, mediaKindLabel, type MediaAsset } from './flowAssets';
+import { BrandSection, type BrandSectionProps } from './BrandSection';
 import { matchesQuery } from './panelLayout';
 
-export interface AssetsPanelProps {
+export interface AssetsPanelProps extends Omit<BrandSectionProps, 'query'> {
   flow: Flow;
   colorMode: ColorMode;
   query: string;
@@ -17,7 +18,7 @@ export interface AssetsPanelProps {
   onDeleteStyle?: (id: string) => void;
 }
 
-/** The left panel's Assets tab: media used in the flow, theme colors, and saved color styles. */
+/** The left panel's Assets tab: the brand's pictures, media used in the flow, theme colors, and saved color styles. */
 export function AssetsPanel({
   flow,
   colorMode,
@@ -26,6 +27,8 @@ export function AssetsPanel({
   onCopyColor,
   savedStyles = [],
   onDeleteStyle,
+  onAddBrandAsset,
+  onBrandBackground,
 }: AssetsPanelProps) {
   const media = useMemo(() => collectMediaAssets(flow), [flow]);
   const colors = useMemo(() => collectColorAssets(resolveFlowTheme(flow, colorMode)), [flow, colorMode]);
@@ -36,6 +39,8 @@ export function AssetsPanel({
 
   return (
     <div className="assets-panel">
+      <BrandSection query={query} onAddBrandAsset={onAddBrandAsset} onBrandBackground={onBrandBackground} />
+
       <section aria-labelledby="assets-media-title">
         <h3 id="assets-media-title" className="assets-section-title">
           Media <span className="count-badge tabular">{shownMedia.length}</span>

@@ -18,6 +18,7 @@ import { CanvasViewBar } from './shell/CanvasViewBar';
 import { DeviceFrameHeader } from './shell/DeviceFrameHeader';
 import { createDragPositionBus, NUDGE_RUN_IDLE_MS } from './shell/dragSnap';
 import { AssetsPanel } from './shell/AssetsPanel';
+import { brandBackground, brandBlock } from './brandAssets';
 import {
   createSavedColorStyle,
   loadSavedColorStyles,
@@ -2004,6 +2005,7 @@ export function App() {
       ({ kind, label, shortcut }): Command => ({ id: `shape-${kind}`, title: `Draw: ${label.toLowerCase()}`, group: 'Edit', shortcut, keywords: 'shape add insert', run: () => startShapeTool(kind) }),
     ),
     { id: 'add-element', title: 'Add element…', group: 'Edit', keywords: 'insert block text image button', run: () => { goToEditor(); openInsertPanel(); } },
+    { id: 'brand-assets', title: 'Brand assets', group: 'Edit', keywords: 'logo favicon app icon images pictures upload', run: () => { goToEditor(); setPanelsHidden(false); setLeftQuery(''); setLeftTab('assets'); } },
     { id: 'add-screen', title: 'Add screen…', group: 'Edit', keywords: 'new page insert', run: () => { goToEditor(); setAddScreenModalOpen(true); } },
     { id: 'view-device', title: 'Device view', group: 'View', keywords: 'single phone', disabled: page === 'studio' && canvasView === 'single', run: () => goToEditor('single') },
     { id: 'view-canvas', title: 'Canvas view', group: 'View', keywords: 'flow map artboards', disabled: page === 'studio' && canvasView === 'map', run: () => goToEditor('map') },
@@ -2896,6 +2898,16 @@ export function App() {
               query={leftQuery}
               savedStyles={savedColorStyles}
               onDeleteStyle={handleDeleteColorStyle}
+              onAddBrandAsset={(asset) => {
+                setCanvasView('single');
+                handleAddElement(brandBlock(asset), 'body_flow');
+              }}
+              onBrandBackground={(asset) => {
+                setCanvasView('single');
+                setInteractive(false);
+                updateSelectedScreen((s) => ({ ...s, backgroundMedia: brandBackground(asset, s.backgroundMedia) }));
+                setSelection({ kind: 'frame' });
+              }}
               onSelectMedia={(asset) => {
                 setInteractive(false);
                 setCanvasView('single');
