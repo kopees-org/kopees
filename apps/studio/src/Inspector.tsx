@@ -780,6 +780,7 @@ export function Inspector({
 
   const sdkSnippet = `import { OnboardingFlow } from '@kopees/react-native';
 import fallbackFlow from './onboarding.fallback.json';
+import * as Font from 'expo-font';
 
 export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
   return (
@@ -797,6 +798,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
       renderLottie={({ source, loop, speed, height }) => (
         <LottieView source={source} autoPlay loop={loop} speed={speed} style={{ height }} />
       )}
+      loadFont={(name, url) => Font.loadAsync({ [name]: url })}
       renderVideo={(video) => <YourVideoPlayer {...video} />} // muted; call video.onReady() on the first frame
       onComplete={() => onFinished()}
     />

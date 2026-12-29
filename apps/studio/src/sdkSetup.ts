@@ -28,10 +28,11 @@ function offlineCommand({ apiUrl, placement, key }: Target): string {
 
 function reactNative({ apiUrl, placement, key }: Target): SdkSetup {
   return {
-    install: { code: 'npm install @kopees/react-native @kopees/core' },
+    install: { code: 'npm install @kopees/react-native @kopees/core expo-font', note: 'expo-font shows the fonts you choose here. An app without Expo can load them another way: see loadFont in the guide.' },
     render: {
       code: lines(
         "import { OnboardingFlow } from '@kopees/react-native';",
+        "import * as Font from 'expo-font';",
         '',
         '<OnboardingFlow',
         `  apiUrl="${apiUrl}"`,
@@ -40,6 +41,7 @@ function reactNative({ apiUrl, placement, key }: Target): SdkSetup {
         '  userId={userId}',
         '  fallback={bundledFlow}',
         '  appVersion="1.0.0"',
+        '  loadFont={(name, url) => Font.loadAsync({ [name]: url })}',
         '  debug={__DEV__}',
         '  onComplete={({ answers }) => saveAnswers(answers)}',
         '/>',
