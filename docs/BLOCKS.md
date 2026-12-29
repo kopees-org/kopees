@@ -73,6 +73,35 @@ Rules in `next` are checked in order and the first match wins. A rule without `w
 
 Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. In the tables, **bold** fields are required.
 
+## Fonts and letters
+
+`theme.headingFont` is the font of headings, buttons and big numbers, and `theme.bodyFont` that of all other text. `textStyle` changes one heading, subtext, badge or button, or the main button through `ctaStyle.textStyle`:
+
+| Field | Values |
+|---|---|
+| `family` | A font's name, such as `Playfair Display` |
+| `weight` | 100 to 900. Used instead of `fontWeight`. Older SDKs only know `fontWeight`, so set both |
+| `italic` | `true` or `false` |
+| `decoration` | `underline` or `line_through` |
+| `letterSpacing` | -10 to 50, in percent of the text's size |
+| `case` | `upper`, `lower` or `title`. Changes how the letters show, not the text |
+
+A font is one of `system`, `rounded`, `serif`, `condensed` and `mono`, which come with the phone, or one of about 2,000 free Google fonts. The API and the MCP tools add the files a flow needs to its `fonts` when they save it. In a flow you write yourself, such as a bundled fallback, call `withFontFiles(flow)` from `@kopees/core/fonts`. For a font of your own, add its files to `fonts`:
+
+```json
+{
+  "id": "own_font",
+  "placement": "main_onboarding",
+  "name": "Own font",
+  "entryScreenId": "hello",
+  "theme": { "headingFont": "Acme Sans" },
+  "fonts": [{ "family": "Acme Sans", "weight": 700, "url": "https://example.com/acme-sans-bold.ttf" }],
+  "screens": [{ "id": "hello", "name": "Hello", "blocks": [{ "id": "title", "type": "heading", "text": "Hello" }] }]
+}
+```
+
+Files are TTF or OTF, and you need a license to use the font in an app. Phones download them once and keep them. The files of Google fonts hold the letters of Western European languages; other letters show in the phone's own font. Until a file is there, or when it can't be loaded, people see the phone's own letters. React Native apps pass `loadFont` to load files. SDKs before 0.13 (React Native) and 0.3 (iOS, Android and Flutter) show the phone's own letters.
+
 ## Text and pictures
 
 ### heading
@@ -88,6 +117,7 @@ Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. I
 | `align` | `left`, `center`, `right` | `left` |
 | `textColor` | Color | Theme |
 | `lineHeight` | 1 to 1.8 | 1.2 |
+| `textStyle` | See [Fonts and letters](#fonts-and-letters) | |
 
 ### subtext
 
@@ -99,6 +129,7 @@ Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. I
 | `align` | `left`, `center`, `right` | `left` |
 | `textColor` | Color | Theme |
 | `lineHeight` | 1.1 to 2 | 1.48 |
+| `textStyle` | See [Fonts and letters](#fonts-and-letters) | |
 
 ### badge
 
@@ -109,6 +140,7 @@ A small label, often above a heading.
 | **`text`** | Up to 64 characters | |
 | `align` | `left`, `center`, `right` | `center` |
 | `textColor`, `bgColor`, `borderColor` | Colors | Theme |
+| `textStyle` | See [Fonts and letters](#fonts-and-letters) | |
 
 ### media
 
@@ -269,6 +301,7 @@ Every screen already has a main button (`ctaLabel`, `ctaStyle`, or `hideCta` to 
 | `icon` | An icon name | |
 | `align` | `left`, `center`, `right` | |
 | `bgColor`, `textColor`, `borderColor` | Colors | Theme |
+| `textStyle` | See [Fonts and letters](#fonts-and-letters) | |
 
 ### icon
 

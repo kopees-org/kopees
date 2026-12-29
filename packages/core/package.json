@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./fonts": {
+      "types": "./dist/fontList.d.ts",
+      "import": "./dist/fontList.js"
     }
   },
   "files": [
