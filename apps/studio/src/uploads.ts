@@ -9,6 +9,8 @@ export interface WorkspaceFile {
   /** Its address on the API, without the server's name. */
   path: string;
   live: boolean;
+  /** In the workspace's brand assets. */
+  brand?: boolean;
   /** Names of the flows whose draft uses it. */
   usedIn: string[];
 }
@@ -106,13 +108,13 @@ export async function firstFrame(src: string, name: string): Promise<File> {
   }
 }
 
-async function answerOf(res: Response): Promise<unknown> {
+export async function answerOf(res: Response): Promise<unknown> {
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? `The request failed (${res.status}).`);
   return data;
 }
 
-const unreachable = (): never => {
+export const unreachable = (): never => {
   throw new Error('Couldn’t reach the server. Check your connection.');
 };
 

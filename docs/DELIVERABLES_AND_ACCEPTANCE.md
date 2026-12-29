@@ -302,3 +302,9 @@ After launch (put off on 2026-12-29):
 - [x] The editor shows what the app gets from a flow, and it updates with every edit and while the flow plays.
 - [x] Code that reads the answers, for each SDK.
 - [x] One text to copy for a coding agent.
+
+## Deliverable 24: Brand assets
+
+- [x] Logo, app icon, icons and images kept per workspace, with a name and a note, and shared by its flows.
+- [x] Added, changed, used and removed in the editor, under Assets → Brand.
+- [ ] The Studio agent gets the list with every message and can look at each picture.

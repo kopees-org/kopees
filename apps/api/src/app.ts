@@ -48,6 +48,7 @@ import {
   type AgentServices,
 } from './agent/index.js';
 import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
+import { BRAND_LIMITS, BrandAssetBody, bytesOf, isBrandPicture, pictureSize, type BrandStore } from './brand.js';
 import { FILE_LIMITS, FileError, filePath, isFileName, partOf, respondWithFile, saveFile, type FileStore } from './files.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
@@ -93,6 +94,8 @@ export interface ApiOptions {
   billing?: Billing;
   /** Uploaded pictures and animations (/v1/files). Off when absent. */
   files?: FileStore;
+  /** Which uploaded pictures are the workspace's logo, icons and so on (/v1/brand). Off when absent, or without `files`. */
+  brand?: BrandStore;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
    * requires the studio API key. Public routes: /health, GET /v1/flows/:placement, POST /v1/events,
@@ -524,7 +527,7 @@ export function createApiApp(options: ApiOptions = {}) {
   for (const path of ['checkout', 'portal', 'refresh']) app.use(`/v1/billing/${path}`, rateLimit(limiter, RATE_RULES.billing, callerKey));
   app.use('/v1/studio/placements/:placement/traffic', onlyMethods(['PUT'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
   app.use('/v1/studio/placements/:placement/publish', onlyMethods(['POST'], rateLimit(limiter, RATE_RULES.publish, callerKey)));
-  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/folders/*', '/v1/studio/raw-events', '/v1/studio/people']) {
+  for (const path of ['/v1/workspace', '/v1/workspace/*', '/mcp', '/v1/mcp/execute', '/v1/studio/drafts', '/v1/studio/drafts/*', '/v1/studio/folders/*', '/v1/studio/raw-events', '/v1/studio/people', '/v1/brand/*']) {
     app.use(path, onlyMethods(['POST', 'PUT', 'PATCH', 'DELETE'], rateLimit(limiter, RATE_RULES.writes, callerKey)));
   }
 
@@ -1203,7 +1206,13 @@ export function createApiApp(options: ApiOptions = {}) {
   app.get('/v1/files', async (c) => {
     if (!options.files) return filesOff(c);
     const { id, repo, flows } = c.get('ws');
-    const [files, placements, drafts] = await Promise.all([options.files.list(id), repo.listPlacements(), flows.listWithFlows()]);
+    const [files, placements, drafts, brand] = await Promise.all([
+      options.files.list(id),
+      repo.listPlacements(),
+      flows.listWithFlows(),
+      options.brand?.list(id) ?? [],
+    ]);
+    const branded = new Set(brand.map((a) => a.file));
     const live = JSON.stringify(placements);
     const texts = drafts.map((d) => ({ name: d.name, text: JSON.stringify(d.flow) }));
     return c.json({
@@ -1212,7 +1221,7 @@ export function createApiApp(options: ApiOptions = {}) {
         .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
         .map((f) => {
           const path = filePath(id, f.file);
-          return { ...f, path, live: live.includes(path), usedIn: texts.filter((d) => d.text.includes(path)).map((d) => d.name) };
+          return { ...f, path, brand: branded.has(f.file), live: live.includes(path), usedIn: texts.filter((d) => d.text.includes(path)).map((d) => d.name) };
         }),
     });
   });
@@ -1239,6 +1248,54 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'A live flow uses this file. Publish the flow without it first.' }, 409);
     }
     await options.files.remove(id, file);
+    await options.brand?.remove(id, file);
+    return c.body(null, 204);
+  });
+
+  // -------------------------------------------------------------------------
+  // Brand assets (/v1/brand): the uploaded pictures that are the app's logo, icons and images
+  // -------------------------------------------------------------------------
+  const brandOff = (c: Context) => c.json({ error: 'Brand assets aren’t set up on this server' }, 501);
+
+  app.get('/v1/brand', async (c) => {
+    if (!options.files || !options.brand) return brandOff(c);
+    const { id } = c.get('ws');
+    const assets = await options.brand.list(id);
+    return c.json({ limits: BRAND_LIMITS, assets: assets.map((a) => ({ ...a, path: filePath(id, a.file) })) });
+  });
+
+  /** Makes an uploaded picture a brand asset, or changes its role, name and note. */
+  app.put('/v1/brand/:file', async (c) => {
+    if (!options.files || !options.brand) return brandOff(c);
+    const file = c.req.param('file');
+    const parsed = BrandAssetBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: `Send a role, a name (up to ${BRAND_LIMITS.nameChars} characters) and, if you like, a note (up to ${BRAND_LIMITS.noteChars})` }, 400);
+    }
+    const { id } = c.get('ws');
+    const assets = await options.brand.list(id);
+    const current = assets.find((a) => a.file === file);
+    if (!current && assets.length >= BRAND_LIMITS.assets) {
+      return c.json({ error: `A workspace can have up to ${BRAND_LIMITS.assets} brand assets. Remove one you don’t use.` }, 409);
+    }
+    const body = isFileName(file) && isBrandPicture(file) ? await options.files.read(id, file) : null;
+    if (!body) return c.json({ error: 'Upload the picture first' }, 404);
+    const size = pictureSize(await bytesOf(body));
+    const asset = {
+      ...parsed.data,
+      file,
+      width: size?.width ?? null,
+      height: size?.height ?? null,
+      addedAt: current?.addedAt ?? new Date().toISOString(),
+    };
+    await options.brand.put(id, asset);
+    return c.json({ asset: { ...asset, path: filePath(id, file) } }, current ? 200 : 201);
+  });
+
+  /** Takes it off the list. The file stays, because flows may show it. */
+  app.delete('/v1/brand/:file', async (c) => {
+    if (!options.files || !options.brand) return brandOff(c);
+    await options.brand.remove(c.get('ws').id, c.req.param('file'));
     return c.body(null, 204);
   });
 
