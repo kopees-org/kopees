@@ -78,6 +78,7 @@ All of them are optional, in `KopeesOptions`:
 | `image` | A picture in your app, by name. By default the name is an asset's, such as `assets/hero.png`. |
 | `lottie` | Draws Lottie animations with the player your app uses. Without it, people see the animation's still picture, if it has one. |
 | `video` | Draws videos with the player your app uses, such as `video_player`, without sound. Call `video.onReady()` when the first frame is there. Without it, people see the video's still picture. |
+| `playSound` | Plays a flow's sounds with the player your app uses, such as `audioplayers`, and returns how to stop one. Without it, flows are silent. |
 | `haptics` | Small vibrations when something is picked. On by default. |
 | `loading` | Shown while the flow loads, for the time limit at most. |
 | `onDismiss` | Adds a close button. |

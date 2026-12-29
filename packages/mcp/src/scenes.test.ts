@@ -56,6 +56,21 @@ describe('unusual requests, built from parts', () => {
   };
   const cover = (color: string, width = 440) => ({ shape: { kind: 'rectangle', width, height: 900, color } });
 
+  it('"rain on a calm screen, and a chime when they pick an answer"', async () => {
+    await use('set_screen_interactions', {
+      screenId: 'goal_quiz',
+      interactions: [
+        { on: 'open', sound: { source: 'rain', volume: 30, loop: true } },
+        { on: 'answer', tapId: 'quiz_goal', value: 'calm', sound: { source: 'chime' } },
+      ],
+    });
+    const screen = await screenNow('goal_quiz');
+    expect(interactionOnOpen(screen)?.sound).toEqual({ source: 'rain', volume: 30, loop: true, delayMs: 0 });
+    expect(interactionForAnswer(screen, {}, { goal: 'calm' })?.sound?.source).toBe('chime');
+    const wrong = await executeMcpTool('set_screen_interactions', { screenId: 'goal_quiz', interactions: [{ on: 'open', sound: { source: 'dubstep' } }] }, adapter);
+    expect(wrong.error).toContain('dubstep');
+  });
+
   it('"tap the moon and day turns into night"', async () => {
     await use('update_screen', { screenId: 'welcome', decor: { items: [{ id: 'moon', sticker: '🌙', x: 80, y: 12 }, { id: 'sun', sticker: '☀️', x: 20, y: 12 }] } });
     const night = await add('welcome', 'shape', cover('#0B1030'), { layer: -10, verticalAlign: 'top' });

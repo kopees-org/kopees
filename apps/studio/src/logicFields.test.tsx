@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW, FlowSchema, type Flow } from '@kopees/core';
 import { flowOutput } from './flowOutput';
-import { CalculationFields, RuleFields } from './LogicFields';
+import { CalculationFields, InteractionFields, RuleFields } from './LogicFields';
 
 const noop = () => undefined;
 const flow: Flow = FlowSchema.parse({
@@ -35,5 +35,21 @@ describe('calculated results in the inspector', () => {
     const fields = flowOutput(flow).fields.filter((f) => f.key.startsWith('calc.'));
     expect(fields.map((f) => [f.key, f.kinds[0], f.always])).toEqual([['calc.score', 'number', false], ['calc.score.label', 'choice', false]]);
     expect(flowOutput(flow).example.answers['calc.score']).toBeTypeOf('number');
+  });
+});
+
+describe('sounds in the inspector', () => {
+  const withSound = (source: string) => FlowSchema.parse({ ...flow, screens: [{ ...quiz, interactions: [{ id: 'a', on: 'open', sound: { source, volume: 30 } }] }, ...flow.screens.filter((s) => s.id !== quiz.id)] });
+  const drawn = (source: string) => {
+    const next = withSound(source);
+    return renderToStaticMarkup(<InteractionFields flow={next} screen={next.screens[0]!} onChange={noop} onPlay={noop} />);
+  };
+  it('offers built-in ones, and can play one', () => {
+    expect(drawn('rain')).toContain('Heartbeat');
+    expect(drawn('rain')).toContain('Play');
+    expect(drawn('rain')).not.toContain('type="url"');
+  });
+  it('keeps the address of an own file', () => {
+    expect(drawn('https://example.com/a.mp3')).toMatch(/type="url"[^>]*value="https:\/\/example.com\/a.mp3"/);
   });
 });

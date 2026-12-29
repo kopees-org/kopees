@@ -105,12 +105,32 @@ A screen's `interactions` move things after a tap, a long press, a swipe or an a
 | `direction` | For `swipe`: `up`, `down`, `left` or `right`. A drag that scrolls or moves a slider doesn't count |
 | `value` | For `answer`: the option's id, or `true` or `false` for a switch. Without it, any answer counts |
 | `steps` | Up to 24 movements, one after another |
+| `sound` | A sound that starts with it: see [Sounds](#sounds) |
 | `then` | `none`, `next`, `back`, `skip`, `complete`, or `screen` with a `screenId`. After `cta`, `none` also goes on |
 | `label` | What screen readers say for a sticker that can be tapped |
 
 A step moves one thing: `kind` is `block`, `sticker`, `layer` or `cta`, and `id` is its id. `x` and `y` are in percent of the screen, from the thing's own place. `scale`, `rotate` (degrees) and `opacity` (percent) are measured from how it normally looks. `durationMs`, `delayMs` and `easing` (`ease_out`, `ease_in_out`, `spring` or `linear`) time it, and `withPrevious` starts it together with the step before. An interaction ends after 20 seconds at most.
 
 `backgroundMedia.layers` holds the background in parts, from back to front. All have the size of the whole picture in `media`, which older SDKs show instead. Older SDKs also leave interactions out, so keep the main button, or another button that goes on. For people who switched animations off, things fade to how they end instead of moving.
+
+## Sounds
+
+An interaction can have a `sound`. With `on` set to `open` and `loop` to `true`, it is the sound of the whole screen:
+
+```json
+{ "interactions": [{ "id": "rain", "on": "open", "sound": { "source": "rain", "volume": 30, "loop": true } }] }
+```
+
+| Field | Values |
+|---|---|
+| `source` | A built-in one, or the https address of an MP3 or M4A file: `tap`, `pop`, `tick`, `whoosh`, `chime`, `success`, `sparkle`, `bell`, `drum`, `rain`, `waves`, `wind`, `heartbeat` |
+| `volume` | 0 to 100, in percent of the phone's own volume |
+| `delayMs` | How long it waits, up to 10 seconds |
+| `loop` | Goes on until people leave the screen. Otherwise it plays once, to its end |
+
+The iOS and Android SDKs play sounds by themselves. A phone on silent stays silent, and other apps' music goes on. React Native and Flutter apps [connect a player](../packages/react-native/README.md#sounds) first (`onPlaySound`, `playSound`). SDKs up to 0.2.0 play none.
+
+The built-in sounds are made by `scripts/make-sounds.mjs`, so they are free to use, like the rest of the package.
 
 ## Calculated results
 

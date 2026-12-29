@@ -280,6 +280,54 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('sounds start with their interaction, and loops end with the screen', (tester) async {
+    final heard = <String>[];
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'interactions': [
+            {
+              'id': 'rain',
+              'on': 'open',
+              'steps': <Object>[],
+              'sound': {'source': 'rain', 'volume': 30, 'loop': true},
+            },
+            {
+              'id': 'pop',
+              'tapId': 'a',
+              'then': 'next',
+              'steps': <Object>[],
+              'sound': {'source': 'https://example.com/pop.mp3', 'delayMs': 200},
+            },
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+        },
+      ]),
+      options: KopeesOptions(
+        playSound: (sound) {
+          final name = sound.url.split('/').last;
+          heard.add('$name ${sound.volume} ${sound.loop}');
+          return () => heard.add('$name stops');
+        },
+      ),
+    );
+    expect(heard, ['rain.m4a 0.3 true']);
+    await tester.tap(text('First'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(heard.last, 'rain.m4a stops');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(heard.last, 'pop.mp3 1.0 false');
+    await close(tester);
+    expect(heard, hasLength(3));
+  });
+
   testWidgets('a swipe, a long press and an answer start their interactions', (tester) async {
     await open(
       tester,

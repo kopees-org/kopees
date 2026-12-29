@@ -38,8 +38,9 @@ describe('docs/BLOCKS.md', () => {
     }
   });
 
-  it('names every built-in picture', () => {
+  it('names every built-in picture and sound', () => {
     for (const name of [...core.Icon3DNameSchema.options, ...core.IllustrationNameSchema.options]) expect(page).toContain(`\`${name}\``);
+    for (const name of core.SOUND_NAMES) expect(page).toContain(`\`${name}\``);
     expect(core.STICKER_NAMES).toContain('avocado');
   });
 });
