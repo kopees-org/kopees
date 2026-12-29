@@ -1,5 +1,21 @@
 # @kopees/mcp
 
+## 0.12.0
+
+### Minor Changes
+
+- 8cc9508: Six new templates, each led by one strong picture or by type instead of stickers: `smart_home` (3D), `music` (glass), `hiking` (depth), `reading` (classical), `skincare` (aesthetic) and `news` (modern). The pictures are our own, with a day and a night version.
+- 6ca52ff: Pictures and screen backgrounds can hold a short video (`video`), and Lottie animations a still picture (`stillUrl`). The picture shows first, and the video loads after it. The picture stays when the video can't be loaded, when "reduce motion" is on, and in apps with an older SDK. In React Native, pass `renderVideo` to play videos with the player your app uses. With "reduce motion" on, a looping Lottie animation now plays once.
+- aa3f63d: Flows can have shapes (rectangle, circle, triangle, diamond, hexagon, star, line and arrow) with a color, gradient, outline, size and turn, and a layer for each element that says which lies in front. Both are optional: flows without them look the same, and apps with an older SDK skip the shapes.
+
+### Patch Changes
+
+- 52d660d: The Android setup code installs version 0.2.0 of the SDK, which draws shapes and layers.
+- Updated dependencies [8cc9508]
+- Updated dependencies [6ca52ff]
+- Updated dependencies [aa3f63d]
+  - @kopees/core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
