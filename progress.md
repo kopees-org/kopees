@@ -1740,6 +1740,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Privacy page:** it said chats stay in the browser. It now says what is saved, who sees it and for how long.
 - **Before deploying:** apply migration 0018, and deploy the site together with the API and Studio.
 
+### Iteration 150: the agent's replies as formatted text
+
+- **Why:** the Agent tab showed Markdown marks (`**`, `-`) as they are.
+- **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
+- **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
+
 ### Iteration 148: brand assets
 
 - **Why:** the maintainer wants a place in the editor for the app's logo, app icon, icons and images, so people and the AI agent can build screens with them.
@@ -1763,3 +1769,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **MCP and the AI agent:** `find_fonts`, and fonts in the theme and element tools.
 - **Self-review, fixed:** Android didn't slant fonts that have no italics, iOS cut off the edge of slanted letters, and React Native cut off the last letter of a button in a handwritten font. These only showed on a simulator.
 - **Limits:** the files hold the letters of Western European languages only. Other letters show in the phone's font. Studio can't upload font files yet; own files work through the flow's `fonts`.
+
+### Iteration 152: scenes people can touch
+
+- **Why:** the maintainer asked the AI agent for a sun that sets when people tap the title, and it couldn't. No setting covered it.
+- **Interactions:** things on a screen move after a tap, a long press, a swipe or an answer, with the main button, or when the screen opens. Then the flow can go to any screen. Backgrounds can have parts that move on their own, such as sky, sun and hills.
+- **Everywhere:** React Native, iOS, Android, Flutter and Studio play them with the same times and curves, tested against the same cases. Studio's inspector edits them and plays them on request.
+- **For the agent:** the `set_screen_interactions` tool, and advice on building scenes from parts. Twelve unusual requests are built in tests with nothing but the tools.
+- **Found while testing:** a picture lying over the title caught the tap. What only shows something now lets taps through.
+- **Safe:** older SDKs leave interactions out, so Studio warns when a screen can only be left through one. Typed text and sliders don't start anything.
+- **Not yet:** sounds, shaking and tilting, calculated results, and rules with "more than" or "less than".

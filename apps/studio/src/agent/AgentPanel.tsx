@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useRef,
@@ -34,6 +36,9 @@ import {
   type ScreenChange,
   type ScreenFocusTarget,
 } from './screenDiff';
+
+/** Loaded with the first reply, so the editor doesn't wait for the Markdown parser. */
+const ReplyText = lazy(() => import('./ReplyText').then((m) => ({ default: m.ReplyText })));
 
 /** How Studio starts, applies, finishes and reverts an agent turn (App owns the flow and its undo history). */
 export interface AgentTurnHooks<Token> {
@@ -685,7 +690,11 @@ export function AgentPanel({
                   ))}
                 </ol>
               )}
-              {turn.assistant && <p className="agent-msg agent-msg-assistant">{turn.assistant}</p>}
+              {turn.assistant && (
+                <Suspense fallback={<p className="agent-msg">{turn.assistant}</p>}>
+                  <ReplyText text={turn.assistant} streaming={turn.status === 'running'} />
+                </Suspense>
+              )}
               {turn.status === 'running' && !turn.assistant && turn.steps.length === 0 && (
                 <p className="agent-thinking">Thinking…</p>
               )}

@@ -317,3 +317,11 @@ After launch (put off on 2026-12-29):
 - [x] The MCP tools and the AI agent can find and set fonts.
 - [ ] SDKs released with fonts.
 - [ ] Own font files uploaded in Studio.
+
+## Deliverable 26: Scenes and interactions
+
+- [x] Movement after a tap, a long press, a swipe or an answer, with the main button, or when a screen opens, and then to any screen.
+- [x] Backgrounds with parts that move on their own.
+- [x] Played by the React Native, iOS, Android and Flutter SDKs and Studio's preview, and edited in Studio's inspector.
+- [x] The MCP tools and the AI agent can make them.
+- [ ] SDKs released with interactions.
