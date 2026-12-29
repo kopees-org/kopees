@@ -1705,7 +1705,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **`npm run stripe:setup`** now uses a product with the plan's name, and its price if the amount, currency and period fit. It adds the tax category, lookup keys and yearly prices, and never makes a second pair.
 - **Checked:** in Stripe's test mode with two products made without any of our details, twice in a row, and a Managed Payments page for one of their prices.
 
-### Iteration 144: legal pages ready to publish
+### Iteration 144: promo codes
+
+- **Stripe's payment page** has a box for promo codes. The codes are made in Stripe, and `docs/PAYMENTS.md` says how.
+- **Checked:** Pro bought in Stripe's test mode with a 100% code and Managed Payments. Stripe asked for a card, charged nothing, and the workspace moved to Pro.
+
+### Iteration 145: legal pages ready to publish
 
 - **A lawyer is fine with the drafts** (2026-12-29), and with three paragraphs added after that: how our providers in the United States are covered, the choices in the EU's standard clauses, and their annexes. So the suggestions are now the text: liability up to what was paid in the last 12 months, the laws of Ontario, 48 hours to report a data problem, and payment records for six years.
 - **No street address:** the maintainer doesn't want it public. The pages name them as a sole proprietor in Ontario, Canada, with team@kopees.com as the contact.
