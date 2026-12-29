@@ -61,6 +61,7 @@ import {
   resolveFlowTheme,
   resolveScreenForMode,
   updateFlowThemeForMode,
+  withFontsOf,
   validateFlowGraph,
   type Block,
   type ColorMode,
@@ -128,6 +129,7 @@ import {
   IconUndo,
 } from './icons';
 import { Inspector, type EditModeScope, type InspectorTab } from './Inspector';
+import { withFonts } from './flowFonts';
 import { PhonePreview, type SelectionTarget } from './PhonePreview';
 
 type CanvasView = 'single' | 'map';
@@ -479,7 +481,7 @@ export function App() {
     clearNudgeRun();
     setHistory((h) => ({
       past: [...h.past.slice(-49), h.present],
-      present: updater(h.present),
+      present: withFonts(updater(h.present)),
       future: [],
     }));
     setIsDirty(true);
@@ -1119,7 +1121,12 @@ export function App() {
 
   const handleUpdateTheme = useCallback(
     (updater: (t: Theme) => Theme) => {
-      commitFlow((prev) => updateFlowThemeForMode(prev, previewColorMode, updater));
+      commitFlow((prev) => {
+        const next = updateFlowThemeForMode(prev, previewColorMode, updater);
+        const [before, after] = [resolveFlowTheme(prev, previewColorMode), resolveFlowTheme(next, previewColorMode)];
+        const newFonts = before.font !== after.font || before.headingFont !== after.headingFont || before.bodyFont !== after.bodyFont;
+        return newFonts ? withFontsOf(next, after) : next;
+      });
     },
     [commitFlow, previewColorMode],
   );

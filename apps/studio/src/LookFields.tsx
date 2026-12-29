@@ -235,8 +235,6 @@ export function BlockLookFields({ block, onEdit, tag }: { block: Block; onEdit: 
     case 'heading':
       return (
         <div className="look-fields">
-          <Check label="Poster-sized words" checked={block.displaySize !== undefined} onChange={(on) => patch({ displaySize: on ? 60 : undefined })} />
-          {block.displaySize !== undefined && <Amount label="Poster size" value={block.displaySize} min={28} max={96} unit=" px" onChange={(displaySize) => patch({ displaySize })} />}
           <TextField label={<>Marked words {tag('highlight')}</>} value={block.highlight ?? ''} maxLength={80} placeholder="Some of the headline’s words…" onChange={(v) => patch({ highlight: v || undefined })} />
           {block.highlight && <ColorField label="Marker color" value={block.highlightColor} fallback="#FFD84D" onChange={(highlightColor) => patch({ highlightColor })} />}
         </div>

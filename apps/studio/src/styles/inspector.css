@@ -869,3 +869,148 @@
   overflow-x: auto;
   max-height: 280px;
 }
+
+/* Fonts and text styles */
+.align-group.is-four {
+  grid-template-columns: repeat(4, 1fr);
+  flex: 1.33;
+}
+
+.text-mark {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.font-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--ui-control-h);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.font-trigger:hover {
+  border-color: var(--border-strong);
+}
+
+.font-trigger.is-open {
+  border-color: var(--accent);
+}
+
+.font-trigger-name,
+.font-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-trigger-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cp-popover.font-menu {
+  width: 268px;
+}
+
+.font-search {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.font-search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.font-kinds {
+  display: flex;
+  justify-content: space-between;
+}
+
+.font-kinds button {
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.font-kinds button:hover {
+  color: var(--text);
+}
+
+.font-kinds button[aria-pressed='true'] {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.font-list {
+  position: relative;
+  margin: 0 -10px -10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+}
+
+.font-list-title,
+.font-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.font-list-title {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.font-row {
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.font-row.is-at {
+  background: var(--panel-hover);
+}
+
+.font-none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.field > .color-field-label {
+  font-size: var(--ui-text-xs);
+  font-weight: 500;
+  color: var(--muted);
+}

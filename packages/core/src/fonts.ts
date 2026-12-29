@@ -9,6 +9,31 @@ export const headingFont = (theme: Theme): string => theme.headingFont ?? theme.
 export const bodyFont = (theme: Theme): string => theme.bodyFont ?? 'system';
 
 /**
+ * The theme with another font for headings and buttons. `kind` is the font's kind on the list. SDKs
+ * from before `headingFont` only know `font`, so that becomes the phone's letters most like it.
+ */
+export function withHeadingFont(theme: Theme, family: string, kind?: string): Theme {
+  const phone = isPhoneFont(family) ? family : kind === 'serif' || kind === 'mono' ? kind : undefined;
+  const { font: _font, headingFont: _heading, ...rest } = theme;
+  if (family === 'system') return rest;
+  return { ...rest, ...(phone && { font: phone }), headingFont: family };
+}
+
+/** The flow with one theme's fonts in all its themes: a brand has the same fonts in light and dark mode. */
+export function withFontsOf(flow: Flow, { font, headingFont: heading, bodyFont: body }: Theme): Flow {
+  const change = (theme: Theme): Theme => {
+    const { font: _font, headingFont: _heading, bodyFont: _body, ...rest } = theme;
+    return { ...rest, ...(font && { font }), ...(heading && { headingFont: heading }), ...(body && { bodyFont: body }) };
+  };
+  const { light, dark } = flow.themes ?? {};
+  return {
+    ...flow,
+    theme: change(flow.theme),
+    ...(flow.themes && { themes: { ...flow.themes, ...(light && { light: change(light) }), ...(dark && { dark: change(dark) }) } }),
+  };
+}
+
+/**
  * The file that comes closest to the letters asked for, or undefined when the flow has none of this
  * font. An italic text takes an upright file rather than another font. Between two weights equally
  * far away, text of 500 and up takes the heavier one.

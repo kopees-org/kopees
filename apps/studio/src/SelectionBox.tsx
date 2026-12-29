@@ -97,8 +97,11 @@ export function SelectionBox({
     sizes.observe(screen);
     const events = ['scroll', 'animationend', 'transitionend'] as const;
     for (const name of events) screen.addEventListener(name, again, true);
+    // Text moves once its font is there.
+    document.fonts.addEventListener('loadingdone', again);
     return () => {
       sizes.disconnect();
+      document.fonts.removeEventListener('loadingdone', again);
       for (const name of events) screen.removeEventListener(name, again, true);
     };
   }, [block.id, screenRef]);
