@@ -308,3 +308,12 @@ After launch (put off on 2026-12-29):
 - [x] Logo, app icon, icons and images kept per workspace, with a name and a note, and shared by its flows.
 - [x] Added, changed, used and removed in the editor, under Assets → Brand.
 - [x] The Studio agent gets the list with every message and can look at each picture.
+
+## Deliverable 25: Fonts and text styles
+
+- [x] Font, weight, size, italic, underline, strikethrough, capitals and letter spacing for headings, subtexts, badges and buttons.
+- [x] A font for headings and one for all other text, set for the whole flow.
+- [x] Shown by the React Native, iOS, Android and Flutter SDKs, and by the phone's own letters while a font isn't there.
+- [x] The MCP tools and the AI agent can find and set fonts.
+- [ ] SDKs released with fonts.
+- [ ] Own font files uploaded in Studio.

@@ -805,7 +805,7 @@ export function OnboardingFlow({
                     },
                   ]}
                 >
-                  <Text font={headingFont(theme)} look={ctaStyle?.textStyle} style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
+                  <Text hug font={headingFont(theme)} look={ctaStyle?.textStyle} style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
                     {inCase(interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels), ctaStyle?.textStyle?.case)}
                   </Text>
                 </Pressable>
@@ -1257,7 +1257,7 @@ function BlockRenderer({
               },
             ]}
           >
-            <Text look={block.textStyle} style={[styles.badgeText, { color: block.textColor ?? elAccent }]}>
+            <Text hug look={block.textStyle} style={[styles.badgeText, { color: block.textColor ?? elAccent }]}>
               {inCase(t(block.text), block.textStyle?.case)}
             </Text>
           </View>
@@ -1490,7 +1490,7 @@ function BlockRenderer({
                 {getNativeIconGlyph(block.icon, colorMode)}
               </Text>
             ) : null}
-            <Text font={buttonFont} look={block.textStyle} style={[styles.ctaText, { fontSize: isSmall ? 13 : 16, color: fg }]}>
+            <Text hug font={buttonFont} look={block.textStyle} style={[styles.ctaText, { fontSize: isSmall ? 13 : 16, color: fg }]}>
               {inCase(t(block.label), block.textStyle?.case)}
             </Text>
           </Pressable>

@@ -1,3 +1,8 @@
+## Unreleased
+
+- Fonts: a flow can use any of about 2,000 free Google fonts, your own font files or the phone's own styles, for the whole flow or one text. Files are downloaded once and kept. Until a font is there, or when it can't be loaded, people see the phone's own letters.
+- Text styles: weight, italic, underline, strikethrough, capitals and letter spacing for headings, subtexts, badges and buttons.
+
 ## 0.2.0
 
 - Shapes: rectangle, circle, triangle, diamond, hexagon, star, line and arrow, with a color, gradient, outline, size and turn. 0.1.0 leaves them out and shows the rest of the screen.

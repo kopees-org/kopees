@@ -113,7 +113,9 @@ struct FlowText: View {
     }
 
     var body: some View {
-        Label(string: string, lines: lines, isHeading: isHeading).allowsHitTesting(false)
+        // Letters of some fonts reach past their own width.
+        let overhang = italic || !Fonts.phone.contains(font ?? fonts.body ?? "system") ? size * 0.4 : 0
+        Label(string: string, lines: lines, isHeading: isHeading, overhang: overhang).allowsHitTesting(false)
     }
 
     private var string: NSAttributedString {
@@ -148,11 +150,13 @@ struct FlowText: View {
         let string: NSAttributedString
         let lines: Int
         let isHeading: Bool
+        let overhang: Double
 
         func makeUIView(context: Context) -> TextBox { TextBox() }
 
         func updateUIView(_ box: TextBox, context: Context) {
             box.label.numberOfLines = lines
+            box.label.overhang = overhang
             box.label.accessibilityTraits = isHeading ? .header : .staticText
             guard box.label.attributedText != string else { return }
             box.label.attributedText = string
@@ -169,10 +173,17 @@ struct FlowText: View {
     }
 }
 
+/// A label cuts off what's outside it, so this one is bigger than its text by `overhang` on each side.
+private final class RoomyLabel: UILabel {
+    var overhang = 0.0 { didSet { if overhang != oldValue { superview?.setNeedsLayout() } } }
+
+    override func drawText(in rect: CGRect) { super.drawText(in: rect.insetBy(dx: overhang, dy: overhang)) }
+}
+
 /// Holds a label that gets as much room as its text needs. SwiftUI puts views on whole pixels, which can
 /// make one a hair narrower than it asked for. A label then breaks its lines elsewhere and drops the last one.
 private final class TextBox: UIView {
-    let label = UILabel()
+    let label = RoomyLabel()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -198,7 +209,7 @@ private final class TextBox: UIView {
         case .natural: x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? -extra : 0
         default: x = 0
         }
-        label.frame = CGRect(x: x, y: 0, width: size.width, height: max(size.height, bounds.height))
+        label.frame = CGRect(x: x, y: 0, width: size.width, height: max(size.height, bounds.height)).insetBy(dx: -label.overhang, dy: -label.overhang)
     }
 }
 
