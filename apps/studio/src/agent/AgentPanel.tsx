@@ -27,6 +27,7 @@ import {
 } from './agentClient';
 import { activeDraft } from '../draftSync';
 import { ChatHistory } from './ChatHistory';
+import { ReplyText } from './ReplyText';
 import { useAgentChat } from './useAgentChat';
 import {
   diffFlowScreens,
@@ -685,7 +686,7 @@ export function AgentPanel({
                   ))}
                 </ol>
               )}
-              {turn.assistant && <p className="agent-msg agent-msg-assistant">{turn.assistant}</p>}
+              {turn.assistant && <ReplyText text={turn.assistant} streaming={turn.status === 'running'} />}
               {turn.status === 'running' && !turn.assistant && turn.steps.length === 0 && (
                 <p className="agent-thinking">Thinking…</p>
               )}
