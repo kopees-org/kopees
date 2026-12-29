@@ -141,3 +141,15 @@ SCENES.silk_night = variant('silk', .34, [['vec3(1.0,.80,.74),vec3(.80,.78,1.02)
 SCENES.glass_day = variant('glass', .5, [['vec3 c=vec3(.006,.008,.02);', 'vec3 c=mix(vec3(1.0,.86,1.35),vec3(1.7,1.66,1.9),smoothstep(-.5,.6,d.y));'], ['c+=vec3(.12,.35,2.6)*smoothstep(.62', 'c*=1.-vec3(.95,.8,.25)*smoothstep(.45'], ['c+=vec3(2.6,.42,.12)*smoothstep(.7', 'c*=1.-vec3(.1,.75,.9)*smoothstep(.5'], ['M(vec3(.90,.94,1.),3', 'M(vec3(.74,.70,.99),3'], ['vec3(.10,.03,.34)*pow', 'vec3(.1,.1,.1)*pow']]);
 SCENES.valley_night = variant('valley', .42, [['vec3(1.75,.62,.34),vec3(.12,.17,.36)', 'vec3(.20,.25,.42),vec3(.015,.025,.07)'], ['vec3(.85,.36,.38),.5', 'vec3(.12,.16,.30),.5'], ['vec3(1.7,.75,.25)*exp', 'vec3(.30,.36,.5)*exp'], ['vec3(9.,6.,3.4)*(1.', 'vec3(3.4,3.5,3.4)*(1.'], ['vec3(2.,.9,.6),.35', 'vec3(.22,.27,.42),.35'], ['vec3(1.2,.50,.42),vec3(.20,.18,.34)', 'vec3(.20,.24,.40),vec3(.055,.065,.13)'], ['vec3(1.5,.70,.52)', 'vec3(.24,.29,.46)']]);
 SCENES.ridge_night = variant('ridge', .42, [['vec3(.13,.12,.25),vec3(.50,.25,.27)', 'vec3(.045,.05,.11),vec3(.17,.20,.34)'], ['vec3(.45,.27,.36)', 'vec3(.11,.13,.23)']]);
+// ---- The valley in three layers of one size, so the sun can move: the sky, the sun with its glow, and the hills
+const SUNS = {
+  valley: { glow: 'vec3(1.7,.75,.25)*exp(-d*6.5)', disc: 'vec3(9.,6.,3.4)*(1.-smoothstep(.066,.069,d))', colors: 'vec3(2.75,1.35,.62),vec3(10.7,6.9,3.9)' },
+  valley_night: { glow: 'vec3(.30,.36,.5)*exp(-d*6.5)', disc: 'vec3(3.4,3.5,3.4)*(1.-smoothstep(.066,.069,d))', colors: 'vec3(.42,.52,.76),vec3(3.9,4.1,4.2)' },
+};
+for (const [from, { glow, disc, colors }] of Object.entries(SUNS)) {
+  const { exposure } = SCENES[from];
+  const night = from.replace('valley', '');
+  SCENES[`valley_sky${night}`] = variant(from, exposure, [[`c+=${glow}+${disc};`, '']]);
+  SCENES[`valley_hills${night}`] = variant(from, exposure, [[' for(int i=0;i<4;i++){', ' float A=0.;for(int i=0;i<4;i++){'], ['c=mix(c,m,k);}', 'c=mix(c,m,k);A=max(A,k);}'], ['c=mix(c,pn.rgb,pn.a);O=vec4(c,1)', 'c=mix(c,pn.rgb,pn.a);A=max(A,pn.a);O=vec4(c*A,A)']]);
+  SCENES[`valley_sun${night}`] = { ...SCENES[from], main: `void main(){seed();vec2 uv=(gl_FragCoord.xy+vec2(rnd(),rnd()))/R.x;float d=length(uv-vec2(.66,.80*R.y/R.x));float g=.8*max(0.,exp(-d*6.5)-.1)/.9;float k=1.-smoothstep(.066,.069,d);vec2 c=vec2(max(g,k),k);O=vec4(mix(${colors},c.y)*c.x,c.x);}` };
+}
