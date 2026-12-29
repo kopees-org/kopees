@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+
+import '../interaction.dart';
+import '../json.dart';
+import 'look.dart';
+import 'media.dart';
+import 'motion.dart';
+
+/// Plays the interactions of the screen that's shown.
+class InteractionHost extends StatefulWidget {
+  const InteractionHost({
+    super.key,
+    required this.screen,
+    required this.visit,
+    required this.ready,
+    required this.actions,
+    required this.touched,
+    required this.child,
+  });
+
+  final Object? screen;
+  final int visit;
+
+  /// Whether the questions on the screen have their answers.
+  final bool ready;
+  final FlowActions actions;
+  final void Function() touched;
+  final Widget child;
+
+  static InteractionHostState? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_Scope>()?.host;
+
+  @override
+  State<InteractionHost> createState() => InteractionHostState();
+}
+
+class InteractionHostState extends State<InteractionHost> with SingleTickerProviderStateMixin {
+  /// Milliseconds since the interaction started. It has its own way to follow "reduce motion".
+  late final _time = AnimationController.unbounded(vsync: this, animationBehavior: AnimationBehavior.preserve);
+  List<Interaction> _all = const [];
+  Set<String> _targets = const {};
+  Interaction? _shown;
+  Map<String, Pose> _from = const {};
+  String? _lastId;
+  bool _isBusy = false;
+  int? _visit;
+
+  /// Of the whole screen.
+  Size _size = Size.zero;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _open();
+  }
+
+  @override
+  void didUpdateWidget(InteractionHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _open();
+  }
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  /// Starts over for a new screen. What starts out of sight is so from the first frame.
+  void _open() {
+    if (_visit == widget.visit) return;
+    _visit = widget.visit;
+    _time.stop();
+    _isBusy = false;
+    _lastId = null;
+    _shown = null;
+    _from = const {};
+    _all = [for (final json in widget.screen.list('interactions')) Interaction(json)];
+    _targets = {for (final interaction in _all) ...interaction.targets};
+    final opening = _all.where((each) => each.on == 'open').firstOrNull;
+    if (opening != null) _play(opening);
+  }
+
+  Interaction? forTap(String? id) => _all.where((each) => each.on == 'tap' && each.tapId == id).firstOrNull;
+
+  bool _play(Interaction interaction) {
+    final before = _shown;
+    // A tap while the opening still plays: the opening is over at once.
+    if (_isBusy && before?.on != 'open') return false;
+    final from = {..._from};
+    if (interaction.on != 'open') {
+      for (final target in before?.targets ?? const <String>{}) {
+        from[target] = before!.pose(target, double.infinity, from[target] ?? const Pose());
+      }
+    }
+    // The second time, it starts over.
+    if (_lastId == interaction.id) interaction.targets.forEach(from.remove);
+    _lastId = interaction.id;
+    _isBusy = true;
+    _from = from;
+    final shown = _shown = reducesMotion(context) ? interaction.reduced(from) : interaction;
+    _time.value = 0;
+    final visit = _visit;
+    // Not completed when another one takes over, or the screen is gone.
+    final run = _time.animateTo(shown.totalMs, duration: Duration(microseconds: (shown.totalMs * 1000).round()));
+    unawaited(
+      run.orCancel.then((_) {
+        if (!mounted || visit != _visit) return;
+        _isBusy = false;
+        _end(interaction);
+      }, onError: (Object _) {}),
+    );
+    return true;
+  }
+
+  void _end(Interaction interaction) {
+    final actions = widget.actions;
+    switch (interaction.end) {
+      case 'next':
+        // Like the main button: a question on the screen still needs its answer.
+        if (widget.ready) actions.next();
+      case 'skip':
+        actions.next(skipping: true);
+      case 'back':
+        actions.back();
+      case 'complete':
+        actions.complete();
+      case 'screen':
+        actions.show(interaction.screenId ?? '');
+    }
+  }
+
+  void tap(Interaction interaction) {
+    if (interaction.end == 'next' && !widget.ready) return;
+    if (_play(interaction)) widget.touched();
+  }
+
+  void tapMainButton() {
+    final interaction = _all.where((each) => each.on == 'cta').firstOrNull;
+    // A second tap doesn't wait for the interaction to end.
+    if (interaction == null || !_play(interaction)) widget.actions.next();
+  }
+
+  Pose _pose(String target) {
+    final from = _from[target] ?? const Pose();
+    return _shown?.pose(target, _time.value, from) ?? from;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) {
+      _size = room.biggest;
+      return _Scope(host: this, visit: widget.visit, size: _size, child: widget.child);
+    },
+  );
+}
+
+class _Scope extends InheritedWidget {
+  const _Scope({required this.host, required this.visit, required this.size, required super.child});
+
+  final InteractionHostState host;
+  final int visit;
+  final Size size;
+
+  @override
+  bool updateShouldNotify(_Scope old) => visit != old.visit || size != old.size;
+}
+
+/// Lets an interaction move its child. [target] is `block:title`, `sticker:sun`, `layer:sun` or `cta`.
+class Moved extends StatelessWidget {
+  const Moved(this.target, {super.key, required this.child});
+
+  final String target;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = InteractionHost.of(context);
+    if (host == null || !host._targets.contains(target)) return child;
+    return AnimatedBuilder(
+      animation: host._time,
+      child: child,
+      builder: (context, child) {
+        final pose = host._pose(target);
+        return Transform.translate(
+          offset: Offset(pose.x / 100 * host._size.width, pose.y / 100 * host._size.height),
+          child: Transform.scale(
+            scale: pose.scale,
+            child: Transform.rotate(
+              angle: pose.rotate * pi / 180,
+              child: Opacity(opacity: pose.opacity / 100, child: child),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Makes an element that has an interaction a button.
+class Tappable extends StatelessWidget {
+  const Tappable(this.id, {super.key, this.label, required this.child});
+
+  final String? id;
+  final String? label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = InteractionHost.of(context);
+    final interaction = host?.forTap(id);
+    if (host == null || interaction == null) return child;
+    void tap() => host.tap(interaction);
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: tap,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: tap, child: child),
+    );
+  }
+}
+
+/// Stickers lie behind the content, so a tap on one lands on an area of its size above everything.
+class StickerTaps extends StatelessWidget {
+  const StickerTaps(this.decor, {super.key});
+
+  final Object? decor;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = InteractionHost.of(context);
+    return LayoutBuilder(
+      builder: (context, room) => Stack(
+        children: [
+          for (final item in decor.list('items'))
+            if (host?.forTap(item.text('id')) case final interaction?)
+              Positioned.fromRect(
+                rect: Rect.fromCenter(
+                  center: Offset((item.number('x') ?? 0) / 100 * room.maxWidth, (item.number('y') ?? 0) / 100 * room.maxHeight),
+                  width: max(48, item.number('size') ?? 60),
+                  height: max(48, item.number('size') ?? 60),
+                ),
+                child: Tappable(
+                  item.text('id'),
+                  label: interaction.label ?? (interaction.end == 'none' ? 'Play' : 'Continue'),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A background in parts, from back to front. If one can't load, [whole] is shown instead.
+class BackgroundLayers extends StatefulWidget {
+  const BackgroundLayers(this.layers, {super.key, required this.whole});
+
+  final List<Object?> layers;
+  final Widget whole;
+
+  @override
+  State<BackgroundLayers> createState() => _BackgroundLayersState();
+}
+
+class _BackgroundLayersState extends State<BackgroundLayers> {
+  bool _failed = false;
+
+  @override
+  void didUpdateWidget(BackgroundLayers oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!sameJson(oldWidget.layers, widget.layers)) _failed = false;
+  }
+
+  void _fail() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && !_failed) setState(() => _failed = true);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return widget.whole;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final layer in widget.layers)
+          Moved(
+            'layer:${layer.text('id') ?? ''}',
+            child: Image(
+              image: SavedImage(layer.text('url') ?? ''),
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) {
+                _fail();
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}

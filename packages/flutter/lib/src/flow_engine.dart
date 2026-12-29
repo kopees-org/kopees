@@ -97,6 +97,15 @@ abstract final class FlowEngine {
     return state.copy(screenId: target, history: [...state.history, target]);
   }
 
+  /// Opens a screen by its id. An unknown one changes nothing.
+  static FlowSession open(KopeesFlow flow, FlowSession before, String target) {
+    if (before.completed) return before;
+    if (target == complete) return before.copy(completed: true);
+    if (flow.screen(target) == null || target == before.screenId) return before;
+    if (before.history.length >= flow.screens.length * 2) return before.copy(completed: true);
+    return before.copy(screenId: target, history: [...before.history, target]);
+  }
+
   static FlowSession back(FlowSession before) {
     if (before.history.length <= 1) return before;
     final history = before.history.sublist(0, before.history.length - 1);

@@ -173,6 +173,18 @@ class FlowRun extends ChangeNotifier {
     if (session.completed) _finish(now.flow, session);
   }
 
+  /// Opens a screen by its id, as an interaction can.
+  void show(String target, String from) {
+    final now = _open;
+    if (now == null || now.session.screenId != from) return;
+    final session = FlowEngine.open(now.flow, now.session, target);
+    if (identical(session, now.session)) return;
+    _waiting = Stopwatch()..start();
+    _leftBy = const {};
+    _show((flow: now.flow, session: session, visit: now.visit + 1, labels: now.labels));
+    if (session.completed) _finish(now.flow, session);
+  }
+
   /// Does nothing on the first screen, where there is nothing to go back to.
   void back(String from) {
     final now = _open;

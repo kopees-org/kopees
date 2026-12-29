@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../drawings.dart';
 import '../json.dart';
 import 'drawing.dart';
+import 'interactions.dart';
 import 'look.dart';
 import 'motion.dart';
 
@@ -199,40 +200,43 @@ class _MovingStickerState extends State<_MovingSticker> with TickerProviderState
     return Positioned(
       left: left,
       top: top,
-      child: AnimatedBuilder(
-        animation: _all,
-        child: widget.decor.flag('playful')
-            ? Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (_) => _down(),
-                onPointerMove: (event) => setState(() => _pulled += event.delta),
-                onPointerUp: (_) => _up(),
-                onPointerCancel: (_) => _up(),
-                child: sticker,
-              )
-            : IgnorePointer(child: sticker),
-        builder: (context, child) {
-          double wave(double amount, int waves) => sin((_round.value * waves + _path.phase) * 2 * pi) * amount;
-          var place = _pulled * _back.value;
-          var turn = rotate;
-          if (!still) {
-            turn += sin((_round.value + _path.phase + 0.2) * 2 * pi) * _path.turn.abs();
-            // From its own place to the edge, then from the other edge back to that place.
-            final along = (_path.phase + _round.value) % 1;
-            final share = widget.motion == 'fall' ? along : 1 - along;
-            place += Offset(
-              wave(_path.sway, passing ? 2 : 1),
-              passing ? share * (widget.room.height + _size * 2) - _size * 1.5 : wave(7, 1),
+      child: Moved(
+        'sticker:${item.text('id') ?? ''}',
+        child: AnimatedBuilder(
+          animation: _all,
+          child: widget.decor.flag('playful')
+              ? Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (_) => _down(),
+                  onPointerMove: (event) => setState(() => _pulled += event.delta),
+                  onPointerUp: (_) => _up(),
+                  onPointerCancel: (_) => _up(),
+                  child: sticker,
+                )
+              : IgnorePointer(child: sticker),
+          builder: (context, child) {
+            double wave(double amount, int waves) => sin((_round.value * waves + _path.phase) * 2 * pi) * amount;
+            var place = _pulled * _back.value;
+            var turn = rotate;
+            if (!still) {
+              turn += sin((_round.value + _path.phase + 0.2) * 2 * pi) * _path.turn.abs();
+              // From its own place to the edge, then from the other edge back to that place.
+              final along = (_path.phase + _round.value) % 1;
+              final share = widget.motion == 'fall' ? along : 1 - along;
+              place += Offset(
+                wave(_path.sway, passing ? 2 : 1),
+                passing ? share * (widget.room.height + _size * 2) - _size * 1.5 : wave(7, 1),
+              );
+            }
+            return Transform.translate(
+              offset: place,
+              child: Transform.rotate(
+                angle: turn * pi / 180,
+                child: Transform.scale(scale: max(0, _shown.value), child: child),
+              ),
             );
-          }
-          return Transform.translate(
-            offset: place,
-            child: Transform.rotate(
-              angle: turn * pi / 180,
-              child: Transform.scale(scale: max(0, _shown.value), child: child),
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }

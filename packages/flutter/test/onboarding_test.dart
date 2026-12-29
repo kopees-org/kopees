@@ -231,6 +231,122 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a tap moves other things, then opens the next screen', (tester) async {
+    final handle = tester.ensureSemantics();
+    final screens = [
+      {
+        'id': 'one',
+        'blocks': [heading('sky', 'Sunset'), heading('sun', 'Sun')],
+        'interactions': [
+          {
+            'id': 'set',
+            'tapId': 'sky',
+            'steps': [
+              {'kind': 'block', 'id': 'sun', 'y': 25, 'durationMs': 2000, 'easing': 'linear'},
+              {'kind': 'cta', 'opacity': 0, 'withPrevious': true},
+              {'kind': 'moon', 'id': 'from the future', 'y': 3},
+            ],
+            'then': 'screen',
+            'screenId': 'three',
+          },
+        ],
+      },
+      {
+        'id': 'two',
+        'blocks': [heading('b', 'Second')],
+      },
+      {
+        'id': 'three',
+        'blocks': [heading('c', 'Night')],
+      },
+    ];
+    await open(tester, flowOf(screens));
+    final before = tester.getCenter(text('Sun'));
+    expect(tester.getSemantics(text('Sunset')), isSemantics(isButton: true, hasTapAction: true));
+    await tester.tap(text('Sunset'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getCenter(text('Sun')).dy - before.dy, closeTo(844 * 0.125, 2));
+    // A second tap doesn't start it over.
+    await tester.tap(text('Sunset'));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(tester.getCenter(text('Sun')).dy - before.dy, closeTo(844 * 0.2375, 2));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Night'), findsOneWidget);
+    await close(tester);
+    handle.dispose();
+  });
+
+  testWidgets('the main button and a sticker play first, and an opening hides things from the first frame', (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'decor': {
+            'items': [
+              {'id': 'star', 'sticker': 'star', 'x': 50, 'y': 20, 'size': 60},
+            ],
+          },
+          'interactions': [
+            {
+              'id': 'go',
+              'on': 'cta',
+              'steps': [
+                {'kind': 'sticker', 'id': 'star', 'rotate': 360, 'durationMs': 1000},
+              ],
+            },
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+          'decor': {
+            'items': [
+              {'id': 'star', 'sticker': 'star', 'x': 50, 'y': 20, 'size': 60},
+            ],
+          },
+          'interactions': [
+            {
+              'id': 'in',
+              'on': 'open',
+              'steps': [
+                {'kind': 'block', 'id': 'b', 'opacity': 0, 'durationMs': 0},
+                {'kind': 'block', 'id': 'b', 'opacity': 100, 'delayMs': 500},
+              ],
+            },
+            {'id': 'star', 'tapId': 'star', 'label': 'Wish', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'three',
+          'blocks': [heading('c', 'Third')],
+        },
+      ]),
+    );
+    await tester.tap(text('Continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(text('First'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(text('Second'), findsOneWidget);
+    double seen() => tester
+        .widgetList<Opacity>(find.ancestor(of: text('Second'), matching: find.byType(Opacity)))
+        .fold(1, (all, each) => all * each.opacity);
+    expect(seen(), 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(seen(), 1);
+    await tester.tapAt(const Offset(195, 844 * 0.2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Third'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('asks for a permission once, and goes on', (tester) async {
     final asked = <KopeesPermission>[];
     final flow = flowOf([

@@ -7,6 +7,7 @@ import 'package:kopees/src/flow.dart';
 import 'package:kopees/src/flow_engine.dart';
 import 'package:kopees/src/flow_images.dart';
 import 'package:kopees/src/fonts.dart';
+import 'package:kopees/src/interaction.dart';
 import 'package:kopees/src/json.dart';
 import 'package:kopees/src/number_picker.dart';
 import 'package:kopees/src/shapes.dart';
@@ -102,6 +103,44 @@ void main() {
         expect(FlowEngine.progress(flow, state), closeTo(step.number('progress')!, 1e-9), reason: reason);
         expect(print(state.answers), step['all'], reason: reason);
       }
+    }
+  });
+
+  test('plays interactions like core', () {
+    final cases = fixture('logic-cases');
+    for (final (index, each) in cases.list('interactions').indexed) {
+      final interaction = Interaction(each['interaction']);
+      expect(interaction.end, each['end']);
+      expect(interaction.totalMs, each.number('totalMs'));
+      expect(
+        [for (final step in interaction.steps) (step.target, step.startMs, step.endMs)],
+        [for (final step in each.list('times')) (step.text('target'), step.number('startMs'), step.number('endMs'))],
+      );
+      for (final pose in each.list('poses')) {
+        for (final (key, from) in [('rest', const Pose()), ('from', const Pose(x: 5, y: -5, scale: 0.5, rotate: 45, opacity: 80))]) {
+          final found = interaction.pose(pose.text('target')!, pose.number('ms')!, from).numbers;
+          for (final (number, part) in ['x', 'y', 'scale', 'rotate', 'opacity'].indexed) {
+            expect(
+              found[number],
+              closeTo(pose[key].number(part)!, 1e-3),
+              reason: 'interaction $index, ${pose['target']} at ${pose['ms']}: $part',
+            );
+          }
+        }
+      }
+      final short = interaction.reduced(const {});
+      expect(short.totalMs, lessThanOrEqualTo(Interaction.reducedMs));
+      for (final target in interaction.targets) {
+        expect(short.pose(target, double.infinity).numbers, interaction.pose(target, double.infinity).numbers);
+      }
+    }
+    final flows = fixtureFlows();
+    for (final each in cases.list('opened')) {
+      final flow = KopeesFlow.checked(flows[each.text('key')]);
+      final state = FlowEngine.open(flow, FlowSession.start(flow), each.text('screenId')!);
+      expect(state.screenId, each['at']);
+      expect(state.completed, each.flag('completed'));
+      expect(state.history, each['history']);
     }
   });
 
@@ -220,7 +259,15 @@ bool near(DrawnShape a, DrawnShape b) {
     ...switch (shape) {
       DrawnOval(:final cx, :final cy, :final rx, :final ry) => [1, cx, cy, rx, ry],
       DrawnRect(:final x, :final y, :final width, :final height, :final corners) => [
-        2, x, y, width, height, corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft, //
+        2,
+        x,
+        y,
+        width,
+        height,
+        corners.topLeft,
+        corners.topRight,
+        corners.bottomRight,
+        corners.bottomLeft, //
       ],
       DrawnTriangle(:final x, :final y, :final length, :final base) => [3, x, y, length, base],
       DrawnLine(:final points, :final width) => [

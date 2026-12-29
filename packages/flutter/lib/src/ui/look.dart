@@ -73,6 +73,7 @@ class FlowActions {
     required this.next,
     required this.back,
     required this.complete,
+    required this.show,
     required this.ask,
     required this.setMode,
     required this.open,
@@ -82,6 +83,9 @@ class FlowActions {
   final void Function({bool skipping}) next;
   final void Function() back;
   final void Function() complete;
+
+  /// Opens a screen by its id.
+  final void Function(String screenId) show;
   final void Function(String permission) ask;
   final void Function(KopeesColorMode mode) setMode;
   final void Function(String url) open;

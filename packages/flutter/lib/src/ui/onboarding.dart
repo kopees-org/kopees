@@ -14,6 +14,7 @@ import '../json.dart';
 import '../options.dart';
 import 'blocks.dart';
 import 'decor.dart';
+import 'interactions.dart';
 import 'layout.dart';
 import 'look.dart';
 import 'media.dart';
@@ -113,6 +114,7 @@ class _KopeesOnboardingState extends State<KopeesOnboarding> {
       _run.back(screenId);
     },
     complete: _run.completeNow,
+    show: (target) => _run.show(target, screenId),
     ask: (type) => _ask(type, screenId),
     setMode: (mode) {
       _vibrate();
@@ -248,66 +250,74 @@ class _Screen extends StatelessWidget {
     Widget stickers() => StickersView(key: visit, decor, theme, touched: touched);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _bars,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FillView(screen['backgroundFill'] ?? theme.fill, theme.background),
-          if (screen['backgroundMedia'] case final background?) BackgroundMedia(key: visit, background, options),
-          if (hasPattern) PatternView(decor, theme),
-          if (decor != null && !decor.flag('playful')) stickers(),
-          // Clear of the status bar, the navigation bar and the keyboard.
-          OpenPadding(
-            padding: padding.copyWith(bottom: max(padding.bottom, keyboard)),
-            child: LayoutBuilder(
-              builder: (context, room) {
-                final flow = FlowContext(
-                  theme: theme,
-                  mode: mode,
-                  ink: FlowContext.color(screen, 'inkColor'),
-                  copy: FlowCopy(answers: session.answers, attributes: session.attributes, labels: now.labels),
-                  options: options,
-                  width: room.maxWidth,
-                  actions: actions,
-                );
-                List<Object?> inSlot(String slot) => [
-                  for (final block in screen.list('blocks'))
-                    if ((block.text('slot') ?? 'body') == slot) block,
-                ];
-                final footer = inSlot('footer');
-                final hasButton = !screen.flag('hideCta');
-                return OpenFlex(
-                  direction: Axis.vertical,
-                  children: [
-                    _TopBar(
-                      screen: screen,
-                      header: inSlot('header'),
-                      hasBefore: session.history.length > 1,
-                      progress: FlowEngine.progress(now.flow, session),
-                      flow: flow,
-                      dismiss: dismiss,
-                    ),
-                    Expanded(child: _Content(key: visit, screen, inSlot('body'), flow)),
-                    if (hasButton || footer.isNotEmpty)
-                      OpenPadding(
-                        padding: const EdgeInsets.fromLTRB(FlowContext.side, 10, FlowContext.side, 18),
-                        child: OpenFlex(
-                          direction: Axis.vertical,
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 10,
-                          children: [
-                            if (hasButton) _MainButton(key: visit, screen, ready: FlowEngine.isValid(screen, session.answers), flow),
-                            ..._blocks(footer, BlockSlot.footer, flow),
-                          ],
-                        ),
+      child: InteractionHost(
+        screen: screen,
+        visit: now.visit,
+        ready: FlowEngine.isValid(screen, session.answers),
+        actions: actions,
+        touched: touched,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            FillView(screen['backgroundFill'] ?? theme.fill, theme.background),
+            if (screen['backgroundMedia'] case final background?) BackgroundMedia(key: visit, background, options),
+            if (hasPattern) PatternView(decor, theme),
+            if (decor != null && !decor.flag('playful')) stickers(),
+            // Clear of the status bar, the navigation bar and the keyboard.
+            OpenPadding(
+              padding: padding.copyWith(bottom: max(padding.bottom, keyboard)),
+              child: LayoutBuilder(
+                builder: (context, room) {
+                  final flow = FlowContext(
+                    theme: theme,
+                    mode: mode,
+                    ink: FlowContext.color(screen, 'inkColor'),
+                    copy: FlowCopy(answers: session.answers, attributes: session.attributes, labels: now.labels),
+                    options: options,
+                    width: room.maxWidth,
+                    actions: actions,
+                  );
+                  List<Object?> inSlot(String slot) => [
+                    for (final block in screen.list('blocks'))
+                      if ((block.text('slot') ?? 'body') == slot) block,
+                  ];
+                  final footer = inSlot('footer');
+                  final hasButton = !screen.flag('hideCta');
+                  return OpenFlex(
+                    direction: Axis.vertical,
+                    children: [
+                      _TopBar(
+                        screen: screen,
+                        header: inSlot('header'),
+                        hasBefore: session.history.length > 1,
+                        progress: FlowEngine.progress(now.flow, session),
+                        flow: flow,
+                        dismiss: dismiss,
                       ),
-                  ],
-                );
-              },
+                      Expanded(child: _Content(key: visit, screen, inSlot('body'), flow)),
+                      if (hasButton || footer.isNotEmpty)
+                        OpenPadding(
+                          padding: const EdgeInsets.fromLTRB(FlowContext.side, 10, FlowContext.side, 18),
+                          child: OpenFlex(
+                            direction: Axis.vertical,
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 10,
+                            children: [
+                              if (hasButton) _MainButton(key: visit, screen, ready: FlowEngine.isValid(screen, session.answers), flow),
+                              ..._blocks(footer, BlockSlot.footer, flow),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-          // These can be touched, so they lie in front.
-          if (decor.flag('playful')) stickers(),
-        ],
+            // These can be touched, so they lie in front.
+            if (decor.flag('playful')) stickers(),
+            if (decor != null && screen.list('interactions').isNotEmpty) StickerTaps(decor),
+          ],
+        ),
       ),
     );
   }
@@ -528,36 +538,39 @@ class _MainButton extends StatelessWidget {
     );
     return Transform.translate(
       offset: Offset(style.number('offsetX') ?? 0, style.number('offsetY') ?? 0),
-      child: Align(
-        alignment: placeOf(style.text('horizontalAlign')),
-        heightFactor: 1,
-        child: ElementMotion(
-          style['animation'],
-          // As one picture, so the label isn't dimmed twice.
-          child: Opacity(
-            opacity: ((style.number('opacity') ?? 100) / 100 * (ready ? 1 : 0.45)).clamp(0, 1),
-            child: Pressable(
-              label: label,
-              scale: switch (style['animation'].text('tapEffect')) {
-                'bounce' => 0.93,
-                'scale' => 0.96,
-                _ => 1,
-              },
-              enabled: ready,
-              onTap: flow.actions.next,
-              child: Container(
-                width: mode == 'fixed'
-                    ? style.number('widthPx')
-                    : hug
-                    ? null
-                    : double.infinity,
-                height: height,
-                decoration: box(
-                  FlowContext.color(style, 'backgroundColor') ?? theme.primary,
-                  min(height / 2, style.number('cornerRadius') ?? theme.radius),
+      child: Moved(
+        'cta',
+        child: Align(
+          alignment: placeOf(style.text('horizontalAlign')),
+          heightFactor: 1,
+          child: ElementMotion(
+            style['animation'],
+            // As one picture, so the label isn't dimmed twice.
+            child: Opacity(
+              opacity: ((style.number('opacity') ?? 100) / 100 * (ready ? 1 : 0.45)).clamp(0, 1),
+              child: Pressable(
+                label: label,
+                scale: switch (style['animation'].text('tapEffect')) {
+                  'bounce' => 0.93,
+                  'scale' => 0.96,
+                  _ => 1,
+                },
+                enabled: ready,
+                onTap: InteractionHost.of(context)?.tapMainButton ?? flow.actions.next,
+                child: Container(
+                  width: mode == 'fixed'
+                      ? style.number('widthPx')
+                      : hug
+                      ? null
+                      : double.infinity,
+                  height: height,
+                  decoration: box(
+                    FlowContext.color(style, 'backgroundColor') ?? theme.primary,
+                    min(height / 2, style.number('cornerRadius') ?? theme.radius),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: hug ? 28 : 16),
+                  child: Center(widthFactor: hug ? 1 : null, child: text),
                 ),
-                padding: EdgeInsets.symmetric(horizontal: hug ? 28 : 16),
-                child: Center(widthFactor: hug ? 1 : null, child: text),
               ),
             ),
           ),
