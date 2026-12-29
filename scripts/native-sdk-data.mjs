@@ -130,6 +130,26 @@ const oldFlows = ['v1-demo', 'v1-minimal'].map((name) => ({
   flow: JSON.parse(readFileSync(resolve(root, `packages/core/test/fixtures/flows/${name}.json`), 'utf8')),
 }));
 
+/** No template has these, so the cases get a flow with them. */
+const picture = { kind: 'image_url', url: 'https://example.com/still.webp', video: { url: 'https://example.com/clip.mp4' } };
+const motion = {
+  key: 'motion',
+  name: 'Motion',
+  flow: {
+    ...core.DEMO_FLOW,
+    entryScreenId: 'one',
+    screens: [
+      { id: 'one', name: 'One', blocks: [{ id: 'm', type: 'media', media: picture }] },
+      {
+        id: 'two',
+        name: 'Two',
+        backgroundMedia: { media: { ...picture, video: { ...picture.video, loop: false } } },
+        blocks: [{ id: 'm', type: 'media', media: { kind: 'lottie_url', url: 'https://example.com/wave.json', stillUrl: 'https://example.com/wave.webp' } }],
+      },
+    ],
+  },
+};
+
 const files = {
   'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift(shared),
   'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
@@ -137,7 +157,7 @@ const files = {
   'examples/flutter-demo/assets/flows.json': `${JSON.stringify(flows)}\n`,
   // The Android and Flutter tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
-  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows]))}\n`,
+  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion]))}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/logic-cases.json': `${JSON.stringify(logicCases(flows))}\n`,
 };
 

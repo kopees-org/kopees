@@ -15,6 +15,7 @@ import '../storage.dart';
 import '../transport.dart';
 import 'drawing.dart';
 import 'look.dart';
+import 'motion_media.dart';
 
 /// A picture from the web, kept on the phone for the next time.
 @immutable
@@ -170,20 +171,25 @@ class MediaView extends StatelessWidget {
         return IllustrationView(media.text('name') ?? '', media.number('height') ?? 160, flow);
       case 'image_url':
         final address = FlowImages.address(media, width * 2, flow.options.nextImageBaseUrl);
-        return framed(RemoteImage(address, fills: media.text('fit') != 'contain'));
+        final fills = media.text('fit') != 'contain';
+        final picture = RemoteImage(address, fills: fills);
+        final video = media['video'];
+        if (video == null) return framed(picture);
+        return framed(
+          Stack(
+            fit: StackFit.expand,
+            children: [
+              picture,
+              VideoLayer(key: ValueKey(video.text('url')), video, flow.options, picture: address, fills: fills),
+            ],
+          ),
+        );
       case 'device_asset':
         final image = flow.options.image(media.text('assetKey') ?? '');
         if (image == null) return const SizedBox.shrink();
         return framed(Image(image: image, fit: BoxFit.contain, excludeFromSemantics: true, errorBuilder: _nothing));
       case 'lottie_url' || 'lottie_asset':
-        final animation = KopeesLottie(
-          url: media.text('url'),
-          asset: media.text('assetKey'),
-          loop: media.flag('loop'),
-          speed: media.number('speed') ?? 1,
-          height: height,
-        );
-        return flow.options.lottie?.call(context, animation) ?? const SizedBox.shrink();
+        return AnimationMedia(key: ValueKey(media.text('url')), media, flow.options);
       default:
         return const SizedBox.shrink();
     }
@@ -255,6 +261,14 @@ class BackgroundMedia extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             ?picture,
+            // Like the other SDKs, a blurred background keeps still.
+            if (media['video'] case final video? when blur <= 0)
+              VideoLayer(
+                key: ValueKey(video.text('url')),
+                video,
+                options,
+                picture: FlowImages.address(media, FlowImages.backgroundWidth, options.nextImageBaseUrl),
+              ),
             if (shade > 0)
               // Light at the top, so the picture shows, and full strength at the bottom, behind the text.
               DecoratedBox(

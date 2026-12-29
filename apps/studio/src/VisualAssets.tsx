@@ -10,6 +10,7 @@ import {
   type Theme,
   type VisualMedia,
 } from '@kopees/core';
+import { MotionPicture } from './MotionPicture';
 import { SvgShape } from './StickerArt';
 
 export const ICON_3D_CATALOG: Array<{ name: Icon3DName; label: string }> = [
@@ -234,19 +235,28 @@ export function MediaRenderer({
     case 'image_url':
       return (
         <div className="media-img-wrap" style={{ width: media.width, maxWidth: '100%' }}>
-          <img
-            src={media.url}
-            alt={media.alt}
-            width={media.width}
-            height={media.height}
-            loading="lazy"
-            style={{
-              width: '100%',
-              height: media.height,
-              objectFit: media.fit,
-              borderRadius: theme.radius,
-              display: 'block',
-            }}
+          <MotionPicture
+            key={media.url}
+            video={media.video}
+            style={{ objectFit: media.fit, borderRadius: theme.radius }}
+            picture={(onSettled) => (
+              <img
+                src={media.url}
+                alt={media.alt}
+                width={media.width}
+                height={media.height}
+                loading="lazy"
+                style={{
+                  width: '100%',
+                  height: media.height,
+                  objectFit: media.fit,
+                  borderRadius: theme.radius,
+                  display: 'block',
+                }}
+                onLoad={onSettled}
+                onError={onSettled}
+              />
+            )}
           />
           {media.cacheWithNextImage && (
             <span className="media-chip" translate="no">
@@ -282,6 +292,10 @@ export function MediaRenderer({
 
     case 'lottie_url':
     case 'lottie_asset':
+      // Studio has no Lottie player, so it shows what phones show until the animation is there.
+      if (media.stillUrl) {
+        return <img src={media.stillUrl} alt="" loading="lazy" style={{ width: '100%', height: media.height, objectFit: 'contain', display: 'block' }} />;
+      }
       return (
         <div
           className="media-lottie-card"

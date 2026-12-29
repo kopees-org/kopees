@@ -47,6 +47,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 /** Loads pictures once, and keeps them for the screens that follow. */
 internal object ImageStore {
@@ -84,9 +85,27 @@ internal object ImageStore {
         return task.await()
     }
 
+    /** A file from the web, kept on the phone, or null when it can't be loaded. For videos, which play from a file. */
+    suspend fun file(context: Context, address: String): File? {
+        val folder = File(context.applicationContext.cacheDir, "kopees-videos")
+        return withContext(Dispatchers.IO) {
+            val file = File(folder, nameOf(address))
+            if (System.currentTimeMillis() - file.lastModified() !in 0..FRESH_MILLIS) {
+                runCatching { fetch(address)?.let { save(folder, file, it) } }
+            }
+            file.takeIf { it.exists() }
+        }
+    }
+
+    /** Whether a file can be loaded. */
+    suspend fun answers(address: String): Boolean = withContext(Dispatchers.IO) { runCatching { fetch(address) }.getOrNull() != null }
+
+    private fun nameOf(address: String) =
+        address.encodeToByteArray().fold(0xcbf29ce484222325uL) { hash, byte -> (hash xor byte.toUByte().toULong()) * 0x100000001b3uL }.toString(16)
+
     /** From the phone when it's there and not old, and otherwise from the web. */
     private fun read(folder: File, address: String): Bitmap? {
-        val file = File(folder, address.encodeToByteArray().fold(0xcbf29ce484222325uL) { hash, byte -> (hash xor byte.toUByte().toULong()) * 0x100000001b3uL }.toString(16))
+        val file = File(folder, nameOf(address))
         val saved = { runCatching { file.takeIf { it.exists() }?.readBytes()?.let(::decode) }.getOrNull() }
         if (System.currentTimeMillis() - file.lastModified() in 0..FRESH_MILLIS) saved()?.let { return it }
         val bytes = runCatching { fetch(address) }.getOrNull() ?: return saved()
@@ -195,16 +214,18 @@ internal fun MediaView(media: KopeesValue, context: FlowContext) {
         "emoji" -> FlowText(media.text("value").orEmpty(), 48.0, context.theme.textPrimary)
         "icon3d" -> Icon3D(media.text("name").orEmpty(), media.num("size") ?: 88.0)
         "illustration" -> IllustrationView(media.text("name").orEmpty(), media.num("height") ?: 160.0, context)
-        "image_url" -> RemoteImage(
-            FlowImages.address(media.text("url").orEmpty(), media.flag("cacheWithNextImage"), context.options.nextImageBaseUrl, width * 2),
-            frame.described(media.text("alt")), media.text("fit") != "contain",
-        )
+        "image_url" -> {
+            val address = FlowImages.address(media.text("url").orEmpty(), media.flag("cacheWithNextImage"), context.options.nextImageBaseUrl, width * 2)
+            val fills = media.text("fit") != "contain"
+            Box(frame.described(media.text("alt"))) {
+                RemoteImage(address, Modifier.fillMaxSize(), fills)
+                VideoLayer(media["video"], address, fills, Modifier.fillMaxSize())
+            }
+        }
         "device_asset" -> context.options.image(media.text("assetKey").orEmpty())?.let {
             Image(it, null, frame.described(media.text("alt")), contentScale = ContentScale.Fit)
         }
-        "lottie_url", "lottie_asset" -> context.options.lottie?.invoke(
-            KopeesLottie(media.text("url"), media.text("assetKey"), media.flag("loop"), media.num("speed") ?: 1.0, height),
-        )
+        "lottie_url", "lottie_asset" -> Animation(media, height, context.options.lottie)
     }
 }
 
@@ -234,7 +255,8 @@ internal fun BackgroundMedia(background: KopeesValue, options: KopeesOptions) {
     Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         val whole = if (blur > 0) Modifier.fillMaxSize().blur(blur.dp) else Modifier.fillMaxSize()
         if (media?.text("kind") == "image_url") {
-            val picture = remotePicture(FlowImages.address(media.text("url").orEmpty(), media.flag("cacheWithNextImage"), options.nextImageBaseUrl, FlowImages.BACKGROUND_WIDTH))
+            val address = FlowImages.address(media.text("url").orEmpty(), media.flag("cacheWithNextImage"), options.nextImageBaseUrl, FlowImages.BACKGROUND_WIDTH)
+            val picture = remotePicture(address)
             // Before Android 12 there is no blur, so a small copy is made big instead.
             val shown = remember(picture, blur) {
                 if (picture == null || blur <= 0 || Build.VERSION.SDK_INT >= 31) return@remember picture
@@ -242,6 +264,8 @@ internal fun BackgroundMedia(background: KopeesValue, options: KopeesOptions) {
                 Bitmap.createScaledBitmap(picture, (picture.width / share).toInt().coerceAtLeast(2), (picture.height / share).toInt().coerceAtLeast(2), true)
             }
             if (shown != null) Image(remember(shown) { shown.asImageBitmap() }, null, whole, contentScale = ContentScale.Crop)
+            // Like the other SDKs, a blurred background keeps still.
+            if (blur <= 0) VideoLayer(media["video"], address, true, Modifier.fillMaxSize())
         } else if (media?.text("kind") == "device_asset") {
             options.image(media.text("assetKey").orEmpty())?.let { Image(it, null, whole, contentScale = ContentScale.Crop) }
         }

@@ -124,7 +124,7 @@ public class KopeesOptions(
     public val requestPermission: (suspend (KopeesPermission) -> Boolean)? = null,
     /** A picture in the app, by the name used in the flow. Your drawables by default. */
     public val image: @Composable (name: String) -> Painter? = { drawable(it) },
-    /** Draws Lottie animations with the player your app uses. Without it, they are left out. */
+    /** Draws Lottie animations with the player your app uses. Without it, people see their still picture, if there is one. */
     public val lottie: (@Composable (KopeesLottie) -> Unit)? = null,
     /** Screens of your own, by the name used in the flow. */
     public val customScreens: Map<String, @Composable (KopeesCustomScreen) -> Unit> = emptyMap(),

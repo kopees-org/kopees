@@ -62,8 +62,8 @@ export function flowCases(flows) {
     const parsed = core.FlowSchema.parse(flow);
     return {
       key,
-      // Old flows aren't in flows.json.
-      ...(key.startsWith('v1-') ? { flow } : {}),
+      // Old flows, and the one for tests only, aren't in flows.json.
+      ...(key.startsWith('v1-') || key === 'motion' ? { flow } : {}),
       result: print(parsed),
       modes: Object.fromEntries(['light', 'dark'].map((mode) => [mode, print(core.resolveFlowForMode(parsed, mode))])),
       // Without its own themes, a flow gets a counterpart made from its one theme.

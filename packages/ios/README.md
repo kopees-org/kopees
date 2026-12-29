@@ -72,12 +72,14 @@ All of them are optional, in `KopeesOptions`:
 | `requestPermission` | Shows the system's question and returns whether the person said yes. Without it, the answer is no. |
 | `customScreens` | Your own SwiftUI views, by the name used in the flow. |
 | `image` | A picture in your app, by name. Your asset catalog by default. |
-| `lottie` | Draws Lottie animations with the player your app uses. Without it, they are left out. |
+| `lottie` | Draws Lottie animations with the player your app uses. Without it, people see the animation's still picture, if it has one. |
 | `haptics` | Small vibrations when something is picked. On by default. |
 | `loading` | Shown while the flow loads, for the time limit at most. |
 | `onDismiss` | Adds a close button. |
 | `onColorModeChange`, `onScreenTiming` | Tell your app about a switch to light or dark, and how long each screen took. |
 | `nextImageBaseURL` | Your Next.js site, to resize pictures that ask for it. |
+
+Videos need no option: the SDK plays them, without sound, after their still picture is there. With "Reduce Motion" on, people see the picture.
 
 ## Check your setup
 

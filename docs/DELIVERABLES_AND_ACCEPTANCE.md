@@ -279,7 +279,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] 10.1 Uploads per workspace, in its region, deleted with it.
 - [ ] 10.2 Higgsfield's API and developer terms checked for people adding their own API key.
 - [ ] 10.3 Generate pictures and motion in Studio with the workspace's own Higgsfield API key; the key stored encrypted and deleted when removed; results kept in the workspace's files.
-- [ ] 10.4 Video and Lottie in flows without slowing the first screen.
+- [x] 10.4 Video and Lottie in flows without slowing the first screen: the still picture first, and always with reduced motion on.
 
 ## Deliverable 22: Company, legal pages and go-live (launch plan, Phase 11)
 

@@ -99,10 +99,12 @@ struct MediaView: View {
         case "illustration":
             IllustrationView(name: media.text("name") ?? "", height: media.num("height") ?? 160, context: context)
         case "image_url":
-            RemoteImage(
-                url: FlowImages.address(media.text("url") ?? "", resized: media.flag("cacheWithNextImage"), by: context.options.nextImageBaseURL, width: width * 2),
-                fills: media.text("fit") != "contain"
-            )
+            let address = FlowImages.address(media.text("url") ?? "", resized: media.flag("cacheWithNextImage"), by: context.options.nextImageBaseURL, width: width * 2)
+            let fills = media.text("fit") != "contain"
+            ZStack {
+                RemoteImage(url: address, fills: fills)
+                if let video = media["video"] { VideoLayer(video: video, picture: address, fills: fills) }
+            }
             .frame(width: width, height: height)
             .clipShape(corners)
             .described(media.text("alt"))
@@ -111,12 +113,7 @@ struct MediaView: View {
                 PictureView(image: image, fills: false).frame(width: width, height: height).clipShape(corners).described(media.text("alt"))
             }
         case "lottie_url", "lottie_asset":
-            if let lottie = context.options.lottie {
-                lottie(KopeesLottie(
-                    url: media.text("url").flatMap(URL.init(string:)), asset: media.text("assetKey"),
-                    loop: media.flag("loop"), speed: media.num("speed") ?? 1, height: height
-                ))
-            }
+            AnimationView(media: media, height: height, player: context.options.lottie)
         default: EmptyView()
         }
     }
@@ -167,10 +164,10 @@ struct BackgroundMedia: View {
         ZStack {
             Group {
                 if media?.text("kind") == "image_url" {
-                    RemoteImage(
-                        url: FlowImages.address(media?.text("url") ?? "", resized: media?.flag("cacheWithNextImage") ?? false, by: options.nextImageBaseURL, width: FlowImages.backgroundWidth),
-                        fills: true
-                    )
+                    let address = FlowImages.address(media?.text("url") ?? "", resized: media?.flag("cacheWithNextImage") ?? false, by: options.nextImageBaseURL, width: FlowImages.backgroundWidth)
+                    RemoteImage(url: address, fills: true)
+                    // Like the other SDKs, a blurred background keeps still.
+                    if blur <= 0, let video = media?["video"] { VideoLayer(video: video, picture: address) }
                 } else if media?.text("kind") == "device_asset", let image = options.image(media?.text("assetKey") ?? "") {
                     PictureView(image: image, fills: true)
                 }

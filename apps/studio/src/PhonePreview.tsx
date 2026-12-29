@@ -45,6 +45,7 @@ import {
 import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
 import { VectorIcon } from './VectorIcons';
 import { DecorLayer, FONT_STACKS, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
+import { MotionPicture } from './MotionPicture';
 import { MediaRenderer } from './VisualAssets';
 import { ShapeArt } from './ShapeArt';
 import { DrawSurface, SelectionBox, withChange, type ElementChange } from './SelectionBox';
@@ -786,12 +787,21 @@ export function PhonePreview({
                 }}
               >
                 {screen.backgroundMedia.media.kind === 'image_url' ? (
-                  <img
-                    src={screen.backgroundMedia.media.url}
-                    alt=""
-                    width={device.width}
-                    height={device.height}
+                  <MotionPicture
+                    key={screen.backgroundMedia.media.url}
+                    video={screen.backgroundMedia.blurPx > 0 ? undefined : screen.backgroundMedia.media.video}
                     className="phone-bg-img"
+                    picture={(onSettled) => (
+                      <img
+                        src={screen.backgroundMedia?.media.kind === 'image_url' ? screen.backgroundMedia.media.url : ''}
+                        alt=""
+                        width={device.width}
+                        height={device.height}
+                        className="phone-bg-img"
+                        onLoad={onSettled}
+                        onError={onSettled}
+                      />
+                    )}
                   />
                 ) : (
                   <div className="phone-bg-vector-fill">

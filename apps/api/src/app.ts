@@ -44,7 +44,7 @@ import {
   type AgentServices,
 } from './agent/index.js';
 import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
-import { FILE_LIMITS, FileError, filePath, isFileName, respondWithFile, saveFile, type FileStore } from './files.js';
+import { FILE_LIMITS, FileError, filePath, isFileName, partOf, respondWithFile, saveFile, type FileStore } from './files.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { registerStudioSpeed } from './studioSpeed.js';
@@ -370,7 +370,7 @@ export function createApiApp(options: ApiOptions = {}) {
 
   // Phones load these without a key, and Studio from another address. So this comes before the
   // caller is looked up, and before the headers that keep other answers to their own address.
-  app.get('/v1/files/:workspace/:file', (c) => respondWithFile(c, options.files));
+  app.get('/v1/files/:workspace/:file', async (c) => partOf(await respondWithFile(c, options.files), c.req.header('Range')));
 
   app.use('*', secureHeaders());
   app.use(

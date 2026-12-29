@@ -61,12 +61,14 @@ All of them are optional, in `KopeesOptions`:
 | `requestPermission` | Shows the system's question and returns whether the person said yes. Without it, the answer is no. |
 | `customScreens` | Your own composables, by the name used in the flow. |
 | `image` | A picture in your app, by name. Your drawables by default. If you shrink resources, [keep](https://developer.android.com/build/shrink-code#keep-resources) the ones only a flow names. |
-| `lottie` | Draws Lottie animations with the player your app uses. Without it, they are left out. |
+| `lottie` | Draws Lottie animations with the player your app uses. Without it, people see the animation's still picture, if it has one. |
 | `haptics` | Small vibrations when something is picked. On by default. |
 | `loading` | Shown while the flow loads, for the time limit at most. |
 | `onDismiss` | Adds a close button. |
 | `onColorModeChange`, `onScreenTiming` | Tell your app about a switch to light or dark, and how long each screen took. |
 | `nextImageBaseUrl` | Your Next.js site, to resize pictures that ask for it. |
+
+Videos need no option: the SDK plays them, without sound, after their still picture is there. When animations are off on the phone, people see the picture.
 
 ## Check your setup
 

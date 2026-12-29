@@ -376,11 +376,37 @@ The component gets `answers`, `props`, `onNext()` and `onSetAnswer(key, value)`.
 | `emoji` | `value` |
 | `icon3d` | `name`: `rocket`, `shield`, `sparkle`, `trophy`, `bell`, `brain`, `flame`, `heart`, `compass`, `crown`, `chart` or `lock`. And `size` |
 | `illustration` | `name`: `focus_orbit`, `growth_wave`, `calm_meadow`, `celebration_burst`, `security_vault` or `roadmap_steps`. And `height` |
-| `image_url` | `url`, `alt`, `width`, `height`, `fit` (`cover` or `contain`) |
+| `image_url` | `url`, `alt`, `width`, `height`, `fit` (`cover` or `contain`). And `video`, see below |
 | `device_asset` | `assetKey`, a picture inside your app from the SDK's `assetResolver`. And `alt`, `width`, `height` |
-| `lottie_url`, `lottie_asset` | `url` or `assetKey`, `loop`, `speed`, `height`. Your app draws it with `renderLottie` |
+| `lottie_url`, `lottie_asset` | `url` or `assetKey`, `loop`, `speed`, `height`. Your app draws it with `renderLottie`. And `stillUrl`, see below |
 
 Describe pictures in `alt`, because screen readers say it.
+
+### Motion that doesn't slow a screen
+
+A picture can hold a short video, also as a screen's background:
+
+```json
+{
+  "id": "hero",
+  "type": "media",
+  "media": {
+    "kind": "image_url",
+    "url": "https://cdn.example.com/run-still.webp",
+    "alt": "Someone running at sunrise",
+    "width": 320,
+    "height": 260,
+    "video": { "url": "https://cdn.example.com/run.mp4", "loop": true }
+  }
+}
+```
+
+The screen opens with the picture. The video starts to load only after the picture is there, and takes its place when it can play. The picture stays when the video can't be loaded, when the background is blurred, when the phone's "reduce motion" setting is on, and in apps with an older SDK. So use a frame of the video as the picture: Studio makes one when you add a video.
+
+- Use MP4 with H.264, which every phone plays, and keep clips short. The iOS and Android SDKs leave out videos above 20 MB. Videos play without sound.
+- The iOS and Android SDKs play videos themselves. In React Native and Flutter, your app passes a player: `renderVideo` or `video`. Without one, people see the picture.
+
+For an animation, `stillUrl` is the address of a picture that's shown until the animation has loaded, and in its place when it can't be loaded, when "reduce motion" is on, or when the app has no Lottie player. Without `stillUrl`, a looping animation plays once when "reduce motion" is on.
 
 ### Stickers
 
