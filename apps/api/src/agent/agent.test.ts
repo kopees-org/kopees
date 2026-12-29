@@ -160,6 +160,15 @@ describe('agent tools', () => {
 });
 
 describe('compactToolResult', () => {
+  it('shows the agent stickers, text color, interactions and the parts of a background', async () => {
+    const workspace = newWorkspace();
+    await executeMcpTool('load_flow_template', { template: 'hiking' }, workspace);
+    await executeMcpTool('update_screen', { screenId: 'welcome', decor: { items: [{ id: 'bird', sticker: '🐦' }] } }, workspace);
+    const { data } = JSON.parse(compactToolResult(await executeMcpTool('get_screen_details', { screenId: 'welcome' }, workspace)));
+    expect(data.screen).toMatchObject({ inkColor: '#FFFFFF', decor: { items: [{ id: 'bird' }] }, interactions: [{ tapId: 'welcome_2' }, { on: 'cta' }] });
+    expect(data.backgroundParts).toHaveLength(3);
+  });
+
   it('shrinks list_layers and screen mutations while preserving block IDs and non-default overrides', async () => {
     const workspace = newWorkspace();
     const layers = await executeMcpTool('list_layers', { screenId: 'welcome' }, workspace);

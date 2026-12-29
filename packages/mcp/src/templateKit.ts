@@ -1,7 +1,9 @@
 import {
   CURRENT_SCHEMA_VERSION,
   FlowSchema,
+  type BackgroundLayer,
   type BlockInput,
+  type InteractionInput,
   type DecorItem,
   type Flow,
   type NumberPicker,
@@ -93,6 +95,18 @@ export const photoUrl = (name: Photo, width: number, height: number) => `https:/
  * them). jsDelivr serves them from the repository, so a file that a template uses must keep its name.
  */
 export const artUrl = (file: string) => `https://cdn.jsdelivr.net/gh/kopees-org/kopees@main/packages/mcp/art/${file}`;
+
+/** Our own pictures that also exist in parts, from back to front, so an interaction can move one of them. */
+const PICTURE_PARTS: Record<string, Array<[id: string, name: string, file: string]>> = {
+  'valley.jpg': [['sky', 'Sky', 'valley-sky.jpg'], ['sun', 'Sun', 'valley-sun.webp'], ['hills', 'Hills', 'valley-hills.webp']],
+  'valley-night.jpg': [['sky', 'Sky', 'valley-sky-night.jpg'], ['sun', 'Moon', 'valley-sun-night.webp'], ['hills', 'Hills', 'valley-hills-night.webp']],
+};
+
+/** The parts of one of our pictures, or undefined for a picture that has none. */
+export function pictureParts(url: string | undefined): BackgroundLayer[] | undefined {
+  const file = url?.startsWith(artUrl('')) ? url.slice(artUrl('').length) : '';
+  return PICTURE_PARTS[file]?.map(([id, name, part]) => ({ id, name, url: artUrl(part) }));
+}
 
 /** A picture behind a whole screen in one color mode, and the colors that go with it. */
 export interface Scene {
@@ -201,6 +215,8 @@ export const ask = (permissionType: 'push' | 'location', allowLabel: string, ski
 
 export interface Step {
   id: string;
+  /** Things that move. The scene is then drawn from its parts. */
+  interactions?: InteractionInput[];
   name: string;
   cta?: string;
   /** Where the content sits. Questions start at the top, so the title doesn't move between them. */
@@ -256,7 +272,7 @@ export function toTemplate({ light, dark, starts = 'light', radius, cards = 'non
       ...(paint ? { backgroundFill: { kind: 'solid' as const, color: paint.bg }, inkColor: paint.ink } : null),
       ...(step.scene ? {
         backgroundFill: { kind: 'solid' as const, color: step.scene[mode].bg },
-        backgroundMedia: { media: { kind: 'image_url' as const, url: artUrl(step.scene[mode].file), alt: '', cacheWithNextImage: false }, overlayOpacity: step.scene.shade ?? 0, blurPx: step.scene.blur ?? 0 },
+        backgroundMedia: { media: { kind: 'image_url' as const, url: artUrl(step.scene[mode].file), alt: '', cacheWithNextImage: false }, ...(step.interactions ? { layers: pictureParts(artUrl(step.scene[mode].file)) } : null), overlayOpacity: step.scene.shade ?? 0, blurPx: step.scene.blur ?? 0 },
         inkColor: step.scene[mode].ink,
       } : null),
       ...(step.photo ? { backgroundFill: { kind: 'solid' as const, color: step.photo[2] }, inkColor: '#FFFFFF' } : null),
@@ -282,6 +298,7 @@ export function toTemplate({ light, dark, starts = 'light', radius, cards = 'non
       ctaLabel: step.cta ?? cta,
       // Loaders move on by themselves, and permission blocks have their own buttons.
       hideCta: moves,
+      ...(step.interactions ? { interactions: step.interactions } : null),
       blocks: step.parts.map((part, i) => {
         const block = { ...part, id: `${step.id}_${i + 1}` } as BlockInput;
         const own = (mode: 'light' | 'dark') => buttonOn(step, mode);

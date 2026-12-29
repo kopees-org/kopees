@@ -1,3 +1,4 @@
+import type { InteractionInput } from '@kopees/core';
 import { artUrl, ask, chips, counting, lead, number, photoCards, pickOne, reviews, title, type Draft, type Part, type Scene } from './templateKit.js';
 
 /**
@@ -49,6 +50,14 @@ const scene = (name: string, light: Omit<Scene, 'file'>, dark: Omit<Scene, 'file
 const ROOM = scene('room', { bg: '#D9AE80', ink: '#33160D' }, { bg: '#261310', ink: '#FFE9D6' });
 const GLASS = scene('glass', { bg: '#D3CBDF', ink: '#1B1242' }, { bg: '#0B0D18', ink: '#F6F4FF' });
 const VALLEY = scene('valley', { bg: '#7A4F4C', ink: '#FFFFFF', button: '#FFD9B0', buttonText: '#2A1A2B' }, { bg: '#1A2136', ink: '#FFFFFF', button: '#DDE5FF', buttonText: '#10162A' });
+/** The sun sets behind the hills, then the next screen opens. By a tap on the title or the main button. */
+const SUNSET: InteractionInput[] = (['tap', 'cta'] as const).map((on) => ({
+  id: `sunset_${on}`,
+  on,
+  ...(on === 'tap' ? { tapId: 'welcome_2' } : null),
+  steps: [{ kind: 'layer', id: 'sun', y: 24, durationMs: on === 'tap' ? 3200 : 1100, easing: 'ease_in_out' }],
+  then: 'next',
+}));
 const TEMPLE = scene('temple', { bg: '#D9CBAC', ink: '#26231C' }, { bg: '#4A4E57', ink: '#FFFFFF' });
 const SILK = scene('silk', { bg: '#D9AEB2', ink: '#331A37' }, { bg: '#57294A', ink: '#FFF0F6' });
 
@@ -106,14 +115,14 @@ export const ART_DRAFTS: Draft[] = [
     kind: 'Hiking and trails',
     category: 'Health',
     description: 'Layers of mountains with real depth: the title stands behind a ridge. Golden evening by day, moonlight in dark mode.',
-    highlights: ['Title behind a mountain', 'Golden hour and moonlight', 'Distance ruler'],
+    highlights: ['Title behind a mountain', 'Tap for a sunset', 'Golden hour and moonlight', 'Distance ruler'],
     back: 'chevron',
     radius: 18,
     pill: 18,
     light: { bg: '#F6E4DA', surface: '#FFF6F0', picked: '#F7D3BE', border: '#E3C3B4', button: '#2C2142', buttonText: '#FFF1E4', text: '#2A1A2B', muted: '#69505F', accent: '#8F3A2C' },
     dark: { bg: '#10162A', surface: '#1E2741', picked: '#34436C', border: '#36426A', button: '#DDE5FF', buttonText: '#10162A', text: '#F2F4FF', muted: '#B3BEDD', accent: '#A9BEFF' },
     steps: [
-      { id: 'welcome', name: 'Welcome', cta: 'Find my first trail', at: 'top', motion: 'fade', scene: VALLEY, gap: 0, parts: [gap(108), words('FARLIGHT', 64, { align: 'center', weight: '800', color: '#FFFFFF' }), ridge(-164), { type: 'subtext', text: 'Quiet trails at their best hour.', align: 'center', fontSize: 20, fontWeight: '600', textColor: '#FFFFFF', layout: { offsetY: 2 } }] },
+      { id: 'welcome', name: 'Welcome', cta: 'Find my first trail', at: 'top', motion: 'fade', scene: VALLEY, gap: 0, interactions: SUNSET, parts: [gap(108), words('FARLIGHT', 64, { align: 'center', weight: '800', color: '#FFFFFF' }), ridge(-164), { type: 'subtext', text: 'Quiet trails at their best hour.', align: 'center', fontSize: 20, fontWeight: '600', textColor: '#FFFFFF', layout: { offsetY: 2 } }] },
       { id: 'walk', name: 'A good walk', gap: 20, scene: { ...VALLEY, blur: 12, shade: 25 }, parts: [words('What makes a good walk?', 38, { weight: '800' }), plainChips('walk', [['view', 'A big view'], ['water', 'Water nearby'], ['forest', 'Deep forest'], ['alone', 'Nobody around'], ['climb', 'A real climb'], ['dog', 'Good for dogs']])] },
       { id: 'distance', name: 'Distance', at: 'center', gap: 26, parts: [words('How far feels good?', 38, { align: 'center', weight: '800' }), number('distance', 'Distance', { style: 'ruler', min: 1, max: 40, step: 1, initial: 12, unit: 'km' })] },
       { id: 'level', name: 'Experience', gap: 18, parts: [words('How do you feel about hills?', 36, { weight: '800' }), plainList('level', [['flat', 'I like it flat', 'Paths, rivers and forests'], ['some', 'A few are fine', 'If there’s a view at the top'], ['steep', 'The steeper, the better', 'Ridges, rocks and early starts']])], when: [['level', 'steep', 'safety']], then: 'places' },

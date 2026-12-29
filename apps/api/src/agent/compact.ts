@@ -107,6 +107,10 @@ function compactScreen(screen: Screen): Record<string, unknown> {
   if (ctaStyle) out.ctaStyle = ctaStyle;
   if (screen.backgroundFill) out.backgroundFill = screen.backgroundFill;
   if (screen.backgroundMedia) out.backgroundMedia = screen.backgroundMedia;
+  // Without these, the agent can't know about stickers, or words it can't read on its own background.
+  if (screen.inkColor) out.inkColor = screen.inkColor;
+  if (screen.decor) out.decor = screen.decor;
+  if (screen.interactions?.length) out.interactions = screen.interactions;
   if (screen.modes && (screen.modes.light || screen.modes.dark)) out.modes = screen.modes;
   out.blocks = screen.blocks.map(compactBlock);
   out.next = screen.next;
@@ -195,6 +199,7 @@ function compactData(tool: string, raw: unknown, flow: Flow | undefined, graphIs
       return {
         index: raw.index,
         screen: screen ? compactScreen(screen) : raw.screen,
+        ...(raw.backgroundParts ? { backgroundParts: raw.backgroundParts } : null),
       };
     }
 

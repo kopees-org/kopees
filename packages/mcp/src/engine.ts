@@ -22,6 +22,14 @@ import {
   inferThemeMode,
   interpolateCopy,
   optionLabelsOf,
+  INTERACTION_ENDS,
+  INTERACTION_TARGETS,
+  INTERACTION_TRIGGERS,
+  InteractionSchema,
+  InteractionStepSchema,
+  interactionEnd,
+  interactionProblems,
+  interactionTimeline,
   isScreenValid,
   resolveBlockForMode,
   resolveScreenForMode,
@@ -56,6 +64,7 @@ import {
   type ScreenTemplateKind,
   type ThemePresetId,
 } from './catalog.js';
+import { pictureParts } from './templateKit.js';
 import { FLOW_TEMPLATE_KEYS } from './templates.js';
 import type {
   AgentActivityEntry,
@@ -138,6 +147,12 @@ const FlowTemplateEnum = z.enum([
   'creator_pro',
 ]);
 
+/** The parts a background has, or could have because it's one of our own pictures. */
+function partsOf(background: Screen['backgroundMedia'] | null) {
+  if (background?.layers) return background.layers;
+  return background?.media.kind === 'image_url' ? pictureParts(background.media.url) : undefined;
+}
+
 function formatZodError(err: z.ZodError): string {
   return err.issues
     .map((issue) => `${issue.path.length ? issue.path.join('.') + ': ' : ''}${issue.message}`)
@@ -148,6 +163,7 @@ function validateFlowOrThrow(candidate: Flow): Flow {
   // Deep-scan media URLs for dangerous protocols before Zod validation (including Light/Dark mode overrides)
   for (const screen of candidate.screens) {
     validateSafeMedia(screen.backgroundMedia?.media);
+    for (const look of [screen, screen.modes?.light, screen.modes?.dark]) look?.backgroundMedia?.layers?.forEach((layer) => assertSafeMediaUrl(layer.url));
     for (const mode of ['light', 'dark'] as const) {
       const sMode = screen.modes?.[mode];
       if (sMode?.backgroundMedia && sMode.backgroundMedia !== null) {
@@ -772,7 +788,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'read_only',
     description:
-      'Get the complete JSON definition of a screen including every layer/block, layout settings, header toggles, background media, CTA style, animation, and branching rules.',
+      'Get the complete JSON definition of a screen including every layer/block, layout settings, header toggles, background media, CTA style, animation, interactions, and branching rules. backgroundParts lists the parts of the background that an interaction can move as layers.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('ID of the screen to inspect (omit or pass entry screen ID)'),
     }),
@@ -781,9 +797,10 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     handler: async (args, adapter) => {
       const snap = await adapter.getSnapshot();
       const { screen, index } = requireScreen(snap.flow, args.screenId);
+      const parts = partsOf(screen.backgroundMedia) ?? partsOf(screen.modes?.light?.backgroundMedia) ?? partsOf(screen.modes?.dark?.backgroundMedia);
       return {
         summary: `Inspected screen "${screen.name}" (${screen.blocks.length} layers)`,
-        data: { index, screen },
+        data: { index, screen, ...(parts ? { backgroundParts: parts.map(({ id, name }) => ({ id, name })) } : null) },
       };
     },
   }),
@@ -1735,6 +1752,87 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       return {
         summary: `Updated transition animation on "${screen.name}"`,
         data: { revision: updated.revision, screenId: screen.id, animation: screen.animation },
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'set_screen_interactions',
+    title: 'Set Tap Actions & Timelines',
+    category: 'prototype',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      'Make things on a screen move after a tap, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in.',
+    inputSchema: z.object({
+      screenId: z.string().min(1),
+      interactions: z
+        .array(
+          InteractionSchema.extend({
+            id: z.string().min(1).max(64).optional().describe('Left out: made for you'),
+            on: z.enum(INTERACTION_TRIGGERS).default('tap').describe('tap: on tapId. cta: the main button, which goes on after the steps. open: by itself when the screen opens'),
+            tapId: z.string().max(64).optional().describe('Block id or decor sticker id to tap'),
+            steps: z
+              .array(InteractionStepSchema.extend({ kind: z.enum(INTERACTION_TARGETS).describe('What moves. cta is the main button and has no id') }))
+              .max(24)
+              .default([]),
+            then: z.enum(INTERACTION_ENDS).default('none').describe('What happens after the last step. screen opens screenId'),
+          }),
+        )
+        .max(12),
+    }),
+    exampleArgs: {
+      screenId: 'welcome',
+      interactions: [
+        {
+          on: 'tap',
+          tapId: 'welcome_title',
+          steps: [
+            { kind: 'block', id: 'welcome_media', y: 30, durationMs: 3000, easing: 'ease_in_out' },
+            { kind: 'block', id: 'welcome_media', opacity: 0, durationMs: 1200, delayMs: 1800, withPrevious: true },
+          ],
+          then: 'next',
+        },
+      ],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, adapter, actor) => {
+      const snap = await adapter.getSnapshot();
+      const flowCopy = structuredClone(snap.flow);
+      const { screen } = requireScreen(flowCopy, args.screenId);
+      const taken = new Set(args.interactions.map((i) => i.id));
+      const interactions = args.interactions.map((interaction, index) => {
+        if (interaction.id) return { ...interaction, id: interaction.id };
+        let number = index + 1;
+        while (taken.has(`interaction_${number}`)) number++;
+        taken.add(`interaction_${number}`);
+        return { ...interaction, id: `interaction_${number}` };
+      });
+      if (interactions.length > 0) screen.interactions = interactions;
+      else delete screen.interactions;
+      if (interactions.some((i) => i.steps.some((s) => s.kind === 'layer'))) {
+        for (const look of [screen, screen.modes?.light, screen.modes?.dark]) {
+          const parts = partsOf(look?.backgroundMedia);
+          if (look?.backgroundMedia && !look.backgroundMedia.layers && parts) look.backgroundMedia.layers = parts;
+        }
+      }
+      const problems = interactionProblems(flowCopy, screen);
+      if (problems.length > 0) throw new Error(problems.join(' '));
+      const validated = validateFlowOrThrow(flowCopy);
+      const updated = await adapter.commitFlow(validated, {
+        summary: `Set ${interactions.length} interaction(s) on "${screen.name}"`,
+        actor,
+        studioPatch: { selectedScreenId: screen.id, inspectorTab: 'prototype' },
+      });
+      return {
+        summary: `Set ${interactions.length} interaction(s) on "${screen.name}"`,
+        data: {
+          revision: updated.revision,
+          screenId: screen.id,
+          interactions: interactions.map((i) => {
+            const { steps, totalMs } = interactionTimeline(i);
+            return { id: i.id, on: i.on, tapId: i.tapId, then: interactionEnd(i), totalMs, steps: steps.map((s) => ({ target: s.target, startMs: s.startMs, endMs: s.endMs })) };
+          }),
+        },
       };
     },
   }),

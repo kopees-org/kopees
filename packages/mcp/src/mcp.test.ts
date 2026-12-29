@@ -18,7 +18,7 @@ describe('@kopees/mcp safe action engine', () => {
   });
 
   it('exposes 40 well-typed tools across all Kopees domains', () => {
-    expect(MCP_TOOL_CATALOG.length).toBe(44);
+    expect(MCP_TOOL_CATALOG.length).toBe(45);
     const names = new Set(MCP_TOOL_CATALOG.map((t) => t.name));
     expect(names.size).toBe(MCP_TOOL_CATALOG.length);
   });
@@ -285,7 +285,7 @@ describe('@kopees/mcp safe action engine', () => {
 
     try {
       const tools = await client.listTools();
-      expect(tools.tools.length).toBe(44);
+      expect(tools.tools.length).toBe(45);
       expect(tools.tools.some((t) => t.name === 'apply_theme_preset')).toBe(true);
 
       const callRes = await client.callTool({
@@ -515,5 +515,40 @@ describe('@kopees/mcp safe action engine', () => {
     for (const template of ['demo', 'blank', 'saas_sprint', 'wellness_ai', 'creator_pro']) {
       expect((await executeMcpTool('load_flow_template', { template }, adapter)).ok, template).toBe(true);
     }
+  });
+
+  it('makes the sun of a picture set after a tap, in both color modes', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    await executeMcpTool('load_flow_template', { template: 'hiking' }, adapter);
+    const flow = structuredClone((await adapter.getSnapshot()).flow);
+    // As in flows made before the picture had parts.
+    const [welcome] = flow.screens;
+    delete welcome!.interactions;
+    delete welcome!.backgroundMedia!.layers;
+    delete welcome!.modes!.dark!.backgroundMedia!.layers;
+    await executeMcpTool('import_flow_json', { flow }, adapter);
+
+    const details = await executeMcpTool('get_screen_details', { screenId: 'welcome' }, adapter);
+    expect(details.data).toMatchObject({ backgroundParts: [{ id: 'sky' }, { id: 'sun' }, { id: 'hills' }] });
+    const sunset = { on: 'tap', tapId: 'welcome_2', steps: [{ kind: 'layer', id: 'sun', y: 24, durationMs: 3000 }], then: 'next' };
+    const result = await executeMcpTool('set_screen_interactions', { screenId: 'welcome', interactions: [sunset] }, adapter);
+    expect(result.error).toBeUndefined();
+    expect(result.data).toMatchObject({ interactions: [{ id: 'interaction_1', totalMs: 3000, then: 'next' }] });
+    const changed = result.flow!.screens[0]!;
+    expect(changed.backgroundMedia!.layers!.map((l) => l.id)).toEqual(['sky', 'sun', 'hills']);
+    expect(changed.modes!.dark!.backgroundMedia!.layers![1]!.url).toContain('night');
+
+    const wrong = await executeMcpTool('set_screen_interactions', { screenId: 'welcome', interactions: [{ ...sunset, tapId: 'nope' }] }, adapter);
+    expect(wrong.ok).toBe(false);
+    expect(wrong.error).toContain('nope');
+    const cleared = await executeMcpTool('set_screen_interactions', { screenId: 'welcome', interactions: [] }, adapter);
+    expect(cleared.flow!.screens[0]!.interactions).toBeUndefined();
+  });
+
+  it('refuses unsafe addresses in background layers', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    const media = { kind: 'image_url', url: 'https://example.com/a.jpg', alt: '' };
+    const result = await executeMcpTool('update_screen', { screenId: 'welcome', backgroundMedia: { media, layers: [{ id: 'a', url: 'javascript:alert(1)' }] } }, adapter);
+    expect(result.ok).toBe(false);
   });
 });

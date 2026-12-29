@@ -73,6 +73,43 @@ Rules in `next` are checked in order and the first match wins. A rule without `w
 
 Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. In the tables, **bold** fields are required.
 
+## Interactions
+
+A screen's `interactions` move things after a tap, with the main button, or when the screen opens, and can then go to another screen. This sun sets behind the hills when someone taps the title:
+
+```json
+{
+  "backgroundMedia": {
+    "media": { "kind": "image_url", "url": "https://example.com/valley.jpg" },
+    "layers": [
+      { "id": "sky", "url": "https://example.com/sky.jpg" },
+      { "id": "sun", "url": "https://example.com/sun.webp" },
+      { "id": "hills", "url": "https://example.com/hills.webp" }
+    ]
+  },
+  "interactions": [
+    {
+      "id": "sunset",
+      "on": "tap",
+      "tapId": "title",
+      "steps": [{ "kind": "layer", "id": "sun", "y": 24, "durationMs": 3200 }],
+      "then": "next"
+    }
+  ]
+}
+```
+
+| Property | What it does |
+|---|---|
+| `on` | `tap` (on the block or sticker in `tapId`), `cta` (the main button) or `open` (by itself) |
+| `steps` | Up to 24 movements, one after another |
+| `then` | `none`, `next`, `back`, `skip`, `complete`, or `screen` with a `screenId`. After `cta`, `none` also goes on |
+| `label` | What screen readers say for a sticker that can be tapped |
+
+A step moves one thing: `kind` is `block`, `sticker`, `layer` or `cta`, and `id` is its id. `x` and `y` are in percent of the screen, from the thing's own place. `scale`, `rotate` (degrees) and `opacity` (percent) are measured from how it normally looks. `durationMs`, `delayMs` and `easing` (`ease_out`, `ease_in_out`, `spring` or `linear`) time it, and `withPrevious` starts it together with the step before. An interaction ends after 20 seconds at most.
+
+`backgroundMedia.layers` holds the background in parts, from back to front. All have the size of the whole picture in `media`, which older SDKs show instead. Older SDKs also leave interactions out, so keep the main button, or another button that goes on. For people who switched animations off, things fade to how they end instead of moving.
+
 ## Fonts and letters
 
 `theme.headingFont` is the font of headings, buttons and big numbers, and `theme.bodyFont` that of all other text. `textStyle` changes one heading, subtext, badge or button, or the main button through `ctaStyle.textStyle`:
