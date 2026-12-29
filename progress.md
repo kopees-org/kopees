@@ -1704,4 +1704,5 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The lawyer is fine with the drafts as written** (2026-12-29), so their suggestions are now the text: liability up to what was paid in the last 12 months, the laws of Ontario, 48 hours to report a data problem, and payment records for six years.
 - **Three paragraphs are new,** because the draft had no text there: how our providers in the United States are covered, the choices in the EU's standard clauses, and what their annexes are. They stay marked until the lawyer has read them.
 - **app.kopees.com passes the three legal pages on** to the landing page, as it does with the pricing page.
+- **Managed Payments is set up for real sales,** and Stripe says it's ready to use. Payments are still off.
 - **Still offline:** the date and the street address are missing, and the maintainer hasn't said yes to publishing.

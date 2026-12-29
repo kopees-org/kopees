@@ -79,7 +79,7 @@ Working notes for a new session:
 | **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **✅ Built and published, with Flutter too** |
 | **7** | **An editor that feels like a design tool** | **🟡 7.1 to 7.3 are live. Left: 7.4, the everyday improvements** |
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
-| **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Left: taxes and real payments** |
+| **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Stripe is ready to sell and handle sales tax. Left: the live key and one real purchase and refund** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
 | **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer is fine with them as written (2026-12-29). Left: their OK on three new paragraphs about data transfers, which the draft had left empty, the postal code, and the OK to publish** |
 
@@ -129,7 +129,7 @@ Working notes for a new session:
 | 2026-12-27 | **AI media uses people's own Higgsfield API key,** added to their workspace. Kopees doesn't buy or resell credits. The API has its own dollar balance, so the credits of a normal Higgsfield plan don't work with it. |
 | 2026-12-29 | **AI pictures and motion with Higgsfield come after launch.** People will sign in to their own Higgsfield account instead of adding an API key, if Higgsfield agrees. This replaces the decision of 2026-12-27 to use API keys. |
 | 2026-12-29 | **Kopees launches with the paid plans,** Pro at $19 and Team at $49 a month, next to the free one. |
-| 2026-12-29 | **Stripe handles sales tax,** with its [Managed Payments](https://docs.stripe.com/payments/managed-payments): Stripe is the seller, through Link, and collects and pays the tax in the countries it covers. It takes [3.5% of each payment](https://stripe.com/en-ca/managed-payments/pricing) on top of its card fees. It accepts the account in test mode; whether it does for real payments shows when the maintainer turns it on. |
+| 2026-12-29 | **Stripe handles sales tax,** with its [Managed Payments](https://docs.stripe.com/payments/managed-payments): Stripe is the seller, through Link, and collects and pays the tax in the countries it covers. It takes [3.5% of each payment](https://stripe.com/en-ca/managed-payments/pricing) on top of its card fees. The maintainer has set it up for real payments: Stripe says it's ready to use, and becomes active with the first sale. |
 | 2026-12-29 | **"Kopees" isn't registered as a business name for now.** The business stays under the maintainer's own name, as a sole proprietor. |
 | 2026-12-29 | **Refunds:** a full refund within 14 days of the first payment. After that only if we end the plan without the customer having broken the terms, or the law asks for it. |
 | 2026-12-27 | **Kopees is run by a sole proprietor** in Toronto, Ontario, under their own name. This replaces "Kopees Inc.", which was never registered. |
@@ -407,7 +407,7 @@ The hosted version gets paid plans. Self-hosting stays free, complete and withou
 | 9.3 | **Plans and limits in the API:** each workspace has a plan, usage is counted, and limits are enforced on the server | Tests for every limit. Reaching one never breaks onboarding in a live app. |
 | 9.4 | **Stripe, in test mode:** checkout, the customer portal (change card, cancel, invoices), webhooks that check their signature and can arrive twice or out of order | A test subscription can be bought, changed, cancelled, and fail to renew, and the plan follows each time. |
 | 9.5 | **Pages:** pricing on the landing page, Billing in workspace settings for owners, and a clear message when a limit is near | Tried in a browser on a computer and a phone. |
-| 9.6 | **Taxes:** GST/HST and sales tax for customers elsewhere | Handled by Stripe's Managed Payments (decided 2026-12-29). Stripe has accepted the account for it, and we know what's left for the maintainer: income tax, and sales in places it doesn't cover. |
+| 9.6 | **Taxes:** GST/HST and sales tax for customers elsewhere | Handled by Stripe's Managed Payments (decided 2026-12-29). 🟡 Set up for real payments, and Stripe says it's ready to use. Left: the first sale, which makes it active, and to know what's left for the maintainer: income tax, and sales in places it doesn't cover. |
 | 9.7 | **Real payments,** switched on for the launch, together with the pricing page and the legal pages (`docs/PAYMENTS.md`, "Going live") | One real purchase and refund by the maintainer. |
 
 What the free plan has to get right:
