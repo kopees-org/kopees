@@ -3170,6 +3170,8 @@ export function App() {
                   onSelect: () => setAgentOpen(true),
                   panel: (
                     <AgentPanel
+                      key={draftId ?? 'none'}
+                      draftId={draftId}
                       status={agentStatus}
                       live={mcpLiveConnected}
                       turns={agentTurnHooks as AgentTurnHooks<unknown>}

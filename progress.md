@@ -1731,7 +1731,16 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Self-review, fixed:** Studio's preview saved a switch without a key, and a permission switch, under other names than the SDKs do. Clearing a switch's key in Studio saved an empty key.
 - **Not done:** the code for Swift, Kotlin and Dart was compared with the SDKs' own types, not compiled. The React Native types were compiled.
 
-### Iteration 148: fonts and text styles
+### Iteration 148: conversation history for the AI agent
+
+- **Why:** Studio kept one chat per browser and sent it along with every flow, so the agent answered about texts from another flow. There was also no way back to an earlier chat.
+- **Chats belong to a flow** and are saved in the workspace (`agent_chats`, migration 0018). The Agent tab has a History list with search, rename and delete. Only the open chat is sent with a message.
+- **The old chat of a browser** isn't uploaded. It's in the list as "Your chat from before", and joins a flow's chats only when someone continues it.
+- **Switching flows during a reply** no longer puts the finished flow on the canvas of the other one.
+- **Privacy page:** it said chats stay in the browser. It now says what is saved, who sees it and for how long.
+- **Before deploying:** apply migration 0018, and deploy the site together with the API and Studio.
+
+### Iteration 149: fonts and text styles
 
 - **Text section in Studio:** headings, subtexts, badges, buttons and the main button have a font, weight, size, italic, underline, strikethrough, capitals and letter spacing. The Theme tab sets one font for headings and buttons and one for all other text.
 - **Font menu:** about 2,000 free Google fonts (OFL or Apache licenses, so apps may use them), each shown in its own letters, with search, kinds and keyboard control.

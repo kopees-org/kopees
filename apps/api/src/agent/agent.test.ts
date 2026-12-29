@@ -13,6 +13,9 @@ import {
   AGENT_EXCLUDED_TOOLS,
   AGENT_SYSTEM_PROMPT,
   DEFAULT_AGENT_DAILY_LIMIT,
+  CHAT_LIMITS,
+  InMemoryAgentChatStore,
+  SqlAgentChatStore,
   InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
   monthStart,
@@ -814,3 +817,58 @@ describe('/v1/agent memory and attachment routes', () => {
   });
 });
 
+
+describe('saved conversations', () => {
+  const turn = (id: string, user = 'Add a quiz') => ({ id, user, assistant: 'Done.', steps: [], status: 'done' as const });
+  const stores = {
+    memory: async () => new InMemoryAgentChatStore(),
+    sql: async () => new SqlAgentChatStore(await openMigratedNodeSqlite(':memory:')),
+  };
+
+  for (const [name, open] of Object.entries(stores)) {
+    it(`keeps chats apart by workspace and flow (${name})`, async () => {
+      const store = await open();
+      await store.save('ws_a', { id: 'c1', draftId: 'food', title: 'Quiz', turns: [turn('t1')] });
+      await store.save('ws_a', { id: 'c2', draftId: 'hike', title: 'Sunset', turns: [turn('t1')] });
+      expect((await store.list('ws_a', 'hike')).map((c) => c.id)).toEqual(['c2']);
+      expect(await store.list('ws_b', 'hike')).toEqual([]);
+      expect(await store.get('ws_b', 'c2')).toBeNull();
+      expect(await store.rename('ws_b', 'c2', 'Mine')).toBe(false);
+      await store.delete('ws_b', 'c2');
+
+      expect(await store.rename('ws_a', 'c2', 'Slow sunset')).toBe(true);
+      const again = await store.save('ws_a', { id: 'c2', draftId: 'food', title: 'Sunset', turns: [turn('t1'), turn('t2')] });
+      expect(again).toMatchObject({ draftId: 'hike', title: 'Slow sunset', turnCount: 2 });
+      expect((await store.get('ws_a', 'c2'))!.turns.map((t) => t.id)).toEqual(['t1', 't2']);
+      await store.delete('ws_a', 'c2');
+      expect(await store.get('ws_a', 'c2')).toBeNull();
+    });
+
+    it(`keeps the newest chats of a flow (${name})`, async () => {
+      const store = await open();
+      for (let i = 0; i <= CHAT_LIMITS.chatsPerFlow; i += 1) {
+        await store.save('ws', { id: `c${String(i).padStart(3, '0')}`, draftId: 'd', title: 't', turns: [turn('t')] });
+      }
+      expect(await store.list('ws', 'd')).toHaveLength(CHAT_LIMITS.chatsPerFlow);
+    });
+  }
+
+  it('serves them to the workspace only, and refuses what Studio could not show', async () => {
+    const app = appWith({ model: scriptedModel([]), usage: new InMemoryAgentUsageStore(), chats: new InMemoryAgentChatStore(), dailyLimit: 5 });
+    const put = (id: string, body: unknown) => app.request(`/v1/agent/chats/${id}`, { ...authed(body), method: 'PUT' });
+    expect((await put('c1', { draft: 'hike', title: 'Sunset', turns: [{ ...turn('t1'), extra: 1 }] })).status).toBe(200);
+    expect((await put('c1', { draft: 'hike', title: 'Sunset', turns: [{ id: 't1' }] })).status).toBe(400);
+    expect((await put('no%20spaces', { draft: 'hike', title: 'Sunset', turns: [turn('t1')] })).status).toBe(400);
+    const long = Array.from({ length: 7 }, (_, i) => ({ ...turn(`t${i}`), assistant: 'x'.repeat(100_000) }));
+    expect((await put('c2', { draft: 'hike', title: 'Long', turns: long })).status).toBe(413);
+
+    const list = (await (await app.request('/v1/agent/chats?draft=hike', authed())).json()) as { chats: unknown[] };
+    expect(list.chats).toHaveLength(1);
+    const chat = (await (await app.request('/v1/agent/chats/c1', authed())).json()) as { turns: unknown[] };
+    expect(chat.turns).toEqual([turn('t1')]);
+    expect((await app.request('/v1/agent/chats?draft=hike')).status).toBe(401);
+    expect((await app.request('/v1/agent/chats/c1', { ...authed({ title: 'New name' }), method: 'PATCH' })).status).toBe(204);
+    expect((await app.request('/v1/agent/chats/c1', { ...authed(), method: 'DELETE' })).status).toBe(204);
+    expect((await app.request('/v1/agent/chats/c1', authed())).status).toBe(404);
+  });
+});

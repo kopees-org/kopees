@@ -25,6 +25,9 @@ import {
   type AgentStopReason,
   type AgentStreamEvent,
 } from './agentClient';
+import { activeDraft } from '../draftSync';
+import { ChatHistory } from './ChatHistory';
+import { useAgentChat } from './useAgentChat';
 import {
   diffFlowScreens,
   formatScreenFocusPrompt,
@@ -93,10 +96,9 @@ interface AgentPanelProps {
   screens?: ScreenFocusTarget[];
   /** Jump Studio's canvas to a screen from the review list. */
   onSelectScreen?: (screenId: string) => void;
+  /** The open flow. Its chats are listed under History; without it, chats aren't saved. */
+  draftId?: string | null;
 }
-
-const CHAT_STORAGE = 'kopees.agent.chat';
-const MAX_STORED_TURNS = 30;
 
 /** A paperclip (local: the shared icon set is being edited elsewhere). */
 const IconAttach = () => (
@@ -129,25 +131,6 @@ const STOP_NOTES: Partial<Record<AgentStopReason, string>> = {
   refusal: 'The agent declined this request.',
   max_tokens: 'The reply was cut off. Try a smaller request.',
 };
-
-function loadTurns(): AgentTurn[] {
-  try {
-    const raw = window.localStorage.getItem(CHAT_STORAGE);
-    const turns = raw ? (JSON.parse(raw) as AgentTurn[]) : [];
-    // A reply that was running when the page closed can't resume.
-    return turns.map((t) => (t.status === 'running' ? { ...t, status: 'done', stopReason: 'aborted' } : t));
-  } catch {
-    return [];
-  }
-}
-
-function saveTurns(turns: AgentTurn[]): void {
-  try {
-    window.localStorage.setItem(CHAT_STORAGE, JSON.stringify(turns.slice(-MAX_STORED_TURNS)));
-  } catch {
-    // Storage full or blocked: the chat just isn't remembered.
-  }
-}
 
 /** Earlier turns as plain text, the way the API expects them. */
 export function historyOf(turns: AgentTurn[]): AgentHistoryMessage[] {
@@ -220,8 +203,10 @@ export function AgentPanel({
   selectedScreenId,
   screens,
   onSelectScreen,
+  draftId = null,
 }: AgentPanelProps) {
-  const [turns, setTurns] = useState<AgentTurn[]>(loadTurns);
+  const { turns, setTurns, chatId, loading, saveProblem, openChat, openOldChat, startChat, saveNow } = useAgentChat(draftId);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -243,7 +228,6 @@ export function AgentPanel({
   const remaining = status.remaining ?? 0;
   const outOfQuota = status.limit !== undefined && remaining <= 0;
 
-  useEffect(() => saveTurns(turns), [turns]);
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
@@ -272,7 +256,11 @@ export function AgentPanel({
       const files = pending;
       const targets = focusScreens;
       const userText = text.trim() || (files.length ? 'Take a look at the attached file(s).' : '');
-      if (!userText || running || outOfQuota || !live) return;
+      if (!userText || running || loading || outOfQuota || !live) return;
+      setHistoryOpen(false);
+      // The reply belongs to this flow, also when another one is opened before it ends.
+      const sentTo = activeDraft();
+      const stillOpen = () => activeDraft() === sentTo;
       const messageForApi = formatScreenFocusPrompt(targets, userText);
       const id = `turn_${Date.now().toString(36)}`;
       const history = historyOf(turns.filter((t) => t.status !== 'running'));
@@ -328,7 +316,7 @@ export function AgentPanel({
           if (event.type === 'flow') {
             latestFlow = event.flow;
             latestRevision = event.revision;
-            hooks.applyFlow?.(event.flow, event.revision, event.studioState);
+            if (stillOpen()) hooks.applyFlow?.(event.flow, event.revision, event.studioState);
           } else if (event.type === 'done') {
             if (event.flow) latestFlow = event.flow;
             latestRevision = event.revision;
@@ -354,13 +342,15 @@ export function AgentPanel({
 
       const final = current;
       const didChange = Boolean(final.changed || latestFlow);
-      const diffPair = await hooks.endTurn(token, didChange, latestFlow, latestRevision);
+      // Another flow is on the canvas now: this one's changes are in its draft on the server.
+      const diffPair = await hooks.endTurn(token, didChange && stillOpen(), latestFlow, latestRevision);
       if (diffPair && didChange) {
         const screenChanges = diffFlowScreens(diffPair.before, diffPair.after);
         if (screenChanges.length > 0) {
           update((t) => ({ ...t, screenChanges }));
         }
       }
+      saveNow(current);
       setAnnouncement(
         final.status === 'error'
           ? `The agent hit a problem: ${final.error ?? ''}`
@@ -371,7 +361,7 @@ export function AgentPanel({
       onTurnFinished();
       inputRef.current?.focus();
     },
-    [running, outOfQuota, live, turns, hooks, onTurnFinished, pending, focusScreens],
+    [running, loading, outOfQuota, live, turns, setTurns, saveNow, hooks, onTurnFinished, pending, focusScreens],
   );
 
   const addFiles = useCallback(
@@ -412,6 +402,7 @@ export function AgentPanel({
   const toggleMemory = async () => {
     const next = !memoryOpen;
     setMemoryOpen(next);
+    if (next) setHistoryOpen(false);
     if (next) setMemoryFiles(await fetchAgentMemory());
   };
 
@@ -426,10 +417,25 @@ export function AgentPanel({
 
   const newChat = () => {
     if (running) return;
-    setTurns([]);
+    startChat();
+    leaveChat();
+    inputRef.current?.focus();
+  };
+
+  const leaveChat = () => {
+    setHistoryOpen(false);
     setFocusScreens([]);
-    tokensRef.current.clear();
     setConfirmPublish(false);
+  };
+
+  const pickChat = async (id: string) => {
+    if (running) return;
+    if (!(await openChat(id))) {
+      setAnnouncement("Couldn't open that chat.");
+      return;
+    }
+    leaveChat();
+    setAnnouncement('Opened the chat.');
     inputRef.current?.focus();
   };
 
@@ -541,6 +547,18 @@ export function AgentPanel({
           <button
             type="button"
             className="ghost-sm-btn"
+            aria-expanded={historyOpen}
+            aria-controls="agent-history"
+            onClick={() => {
+              setHistoryOpen(!historyOpen);
+              setMemoryOpen(false);
+            }}
+          >
+            History
+          </button>
+          <button
+            type="button"
+            className="ghost-sm-btn"
             aria-expanded={memoryOpen}
             aria-controls="agent-memory"
             onClick={() => void toggleMemory()}
@@ -552,6 +570,20 @@ export function AgentPanel({
           </button>
         </span>
       </div>
+
+      {historyOpen && (
+        <ChatHistory
+          draftId={draftId}
+          openId={chatId}
+          busy={running}
+          onOpen={(id) => void pickChat(id)}
+          onOpenOld={() => {
+            openOldChat();
+            leaveChat();
+          }}
+          onDeleted={(id) => id === chatId && startChat()}
+        />
+      )}
 
       {memoryOpen && (
         <section id="agent-memory" className="agent-memory" aria-label="What the agent remembers">
@@ -593,9 +625,11 @@ export function AgentPanel({
       )}
 
       <div className="agent-log" ref={logRef} aria-label="Conversation with the agent">
-        {turns.length === 0 && (
+        {loading && <p className="agent-note">Opening your last chat…</p>}
+        {turns.length === 0 && !loading && (
           <div className="agent-empty">
             <p>Describe a change and the agent edits this flow for you. You can accept or decline each screen afterwards.</p>
+            <p>Chats are saved with this flow, and everyone in the workspace can see them.</p>
             <ul className="agent-suggestions" aria-label="Suggestions">
               {SUGGESTIONS.map((s) => (
                 <li key={s}>
@@ -823,6 +857,7 @@ export function AgentPanel({
           void send(draft);
         }}
       >
+        {saveProblem && <p className="agent-note is-error">{saveProblem}</p>}
         {!live && <p className="agent-note">Reconnecting to your workspace… The agent needs a live connection.</p>}
         {outOfQuota && (
           <p className="agent-note">

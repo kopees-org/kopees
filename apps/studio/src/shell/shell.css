@@ -1037,6 +1037,7 @@ body.is-resizing-panel {
 
 .agent-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--ui-gap-2);
@@ -1045,6 +1046,7 @@ body.is-resizing-panel {
 }
 
 .agent-quota {
+  white-space: nowrap;
   color: var(--text-secondary);
   font-size: var(--ui-text-xs);
 }
@@ -1253,6 +1255,8 @@ body.is-resizing-panel {
 
 .agent-head-actions {
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: var(--ui-gap-1);
 }
 
@@ -1568,6 +1572,68 @@ body.is-resizing-panel {
 
 .agent-review-badge.is-declined {
   color: var(--text-secondary);
+}
+
+.agent-history-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap-1);
+  padding: var(--ui-gap-1) var(--ui-gap-2);
+  border-radius: var(--ui-radius-sm);
+}
+
+.agent-history-row.is-open {
+  background: var(--panel-elevated);
+}
+
+.agent-history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--ui-text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-history-open:disabled {
+  cursor: default;
+}
+
+.agent-history-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-history-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+}
+
+.agent-history-actions {
+  display: inline-flex;
+  gap: var(--ui-gap-1);
+  flex-shrink: 0;
+}
+
+.agent-history-field {
+  flex: 1;
+  min-width: 0;
+  padding: var(--ui-gap-1) var(--ui-gap-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius-sm);
+  background: var(--panel-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--ui-text-xs);
 }
 
 .agent-memory > .ghost-sm-btn {
