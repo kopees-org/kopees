@@ -49,6 +49,7 @@ flowchart LR
   LOOP -- "messages.stream (cached tools + prompt)" --> CLAUDE["Anthropic API"]
   LOOP -- "executeMcpTool (no publish, traffic, campaigns, undo or paywall)" --> LIVE
   LOOP -- "memory_20250818" --> MEM[("D1 / SQLite agent_memory")]
+  U -- "GET/PUT/PATCH/DELETE /v1/agent/chats" --> CHATS[("D1 / SQLite agent_chats")]
   LOOP -- "quota and tokens" --> USAGE[("D1 / SQLite agent_usage")]
   LOOP -- "SSE: text, tool_call, tool_result, flow, done" --> U
 ```
@@ -56,6 +57,7 @@ flowchart LR
 - **Shared tool executor:** the agent converts `MCP_TOOL_DEFINITIONS` to sorted, cache-stable Claude tools (`tools.ts`), excluding `publish_flow_ota`, the flow library, traffic and campaign tools, `undo_last_change`, `redo_last_change`, and legacy `paywall_handoff` creation. Tool outputs are compacted (`compact.ts`) and `validate_flow` includes `validateFlowGraph` issues (`publishReady`).
 - **In-band canvas sync & per-screen review:** after each mutating tool call (and on `done`), `/v1/agent/chat` streams the updated `flow` directly to Studio so the canvas never goes stale even if the separate workspace `EventSource` reconnects. Studio pauses outbound `PUT /v1/workspace` sync while a turn is running, collapses the turn into one undo step, and diffs changed screens so the user can accept, decline, or request follow-up edits per screen.
 - **Attachments & workspace memory:** users can attach images, PDFs or text files (validated in `attachments.ts`, sent before the prompt text). Persistent workspace notes live in `agent_memory` (D1 or SQLite) behind Claude's `memory_20250818` tool and can be inspected or cleared via `GET`/`DELETE /v1/agent/memory`.
+- **Saved conversations:** Studio saves each chat to `agent_chats` (`chats.ts`), grouped by flow (draft) and shared by the workspace, and lists them under History in the Agent tab. Only the open chat is sent with a message, so what was said about one flow never reaches another. The 200 newest chats of a flow are kept. Attached files are not saved, only their names. Workspaces with a data region keep chats in their Durable Object, like the notes.
 - **Limits & isolation:** turns run inside each workspace's Durable Object (one concurrent turn per workspace; `409` if busy), with per-turn tool/model/time limits and a per-workspace daily quota in `agent_usage` (`429` at limit; turns that fail before reaching the model are refunded).
 
 ## The flow schema is the contract

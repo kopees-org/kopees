@@ -204,7 +204,7 @@ To turn it on, set `ANTHROPIC_API_KEY`:
 
 - **Locally:** add `ANTHROPIC_API_KEY=sk-ant-…` to `.env.local` (gitignored; `npm run dev` loads it).
 - **Node / Docker:** pass `ANTHROPIC_API_KEY` in the API container or process environment.
-- **Cloudflare:** `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY` (and apply migrations `0004_agent_usage.sql` and `0005_agent_memory.sql` if using D1).
+- **Cloudflare:** `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY` (and apply migrations `0004_agent_usage.sql`, `0005_agent_memory.sql` and `0018_agent_chats.sql` if using D1).
 
 Optional tuning:
 - `AGENT_DAILY_LIMIT` — replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.

@@ -1730,3 +1730,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **"May be missing"** is worked out from the flow: skip buttons, branches, optional questions and switches nobody touched. Screens nobody can reach are left out.
 - **Self-review, fixed:** Studio's preview saved a switch without a key, and a permission switch, under other names than the SDKs do. Clearing a switch's key in Studio saved an empty key.
 - **Not done:** the code for Swift, Kotlin and Dart was compared with the SDKs' own types, not compiled. The React Native types were compiled.
+
+### Iteration 148: conversation history for the AI agent
+
+- **Why:** Studio kept one chat per browser and sent it along with every flow, so the agent answered about texts from another flow. There was also no way back to an earlier chat.
+- **Chats belong to a flow** and are saved in the workspace (`agent_chats`, migration 0018). The Agent tab has a History list with search, rename and delete. Only the open chat is sent with a message.
+- **The old chat of a browser** isn't uploaded. It's in the list as "Your chat from before", and joins a flow's chats only when someone continues it.
+- **Switching flows during a reply** no longer puts the finished flow on the canvas of the other one.
+- **Privacy page:** it said chats stay in the browser. It now says what is saved, who sees it and for how long.
+- **Before deploying:** apply migration 0018, and deploy the site together with the API and Studio.
