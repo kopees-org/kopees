@@ -1681,6 +1681,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Fixed:** Stripe showed the price in the visitor's own currency, with a conversion fee in it. It's in US dollars now, except with Managed Payments, which always converts.
 - **Tax:** Stripe accepts a payment page with Stripe Tax and with Managed Payments. No payment was made with either.
 
+### Iteration 141: payments in the legal drafts
+
+- **Terms:** plans, paying, taxes, renewal, canceling, changing plan, refunds, failed payments, going over a limit and price changes, each checked against what the code does.
+- **Privacy policy:** what we store about a plan, what Stripe gets, and that payment records stay as long as tax law asks.
+- **Only once plans are sold:** this text is left out of the built site without `PRICING=1`, like the pricing page. So the free version can launch before the open questions about payments are answered.
+- **Still open, marked in the drafts:** the street address, the refund rule, who the seller is, the limit on liability, the transfer basis for the EU, and a lawyer's check. The pages stay offline until then.
+
 ### Iteration 142: ready for real payments
 
 - **Decided by the maintainer:** launch with Pro and Team on sale, and let Stripe handle sales tax with Managed Payments. The seller stays a sole proprietor under their own name.
