@@ -150,6 +150,34 @@ const motion = {
   },
 };
 
+/** Fonts and text styles, which the templates don't all use. */
+const file = (family, weight, italic = false) => ({ family, weight, italic, url: `https://example.com/${family}-${weight}${italic ? 'i' : ''}.ttf` });
+const letters = {
+  key: 'letters',
+  name: 'Letters',
+  flow: {
+    ...core.DEMO_FLOW,
+    theme: { ...core.DEMO_FLOW.theme, headingFont: 'Lora', bodyFont: 'Inter', font: 'serif', backStyle: 'chevron' },
+    themes: undefined,
+    fonts: [file('Lora', 700), file('Lora', 400, true), file('Inter', 400), { family: 'Inter', url: 'https://example.com/plain.ttf' }],
+    entryScreenId: 'one',
+    screens: [
+      {
+        id: 'one',
+        name: 'One',
+        blocks: [
+          { id: 'h', type: 'heading', text: 'Hello there', textStyle: { family: 'Lora', weight: 900, italic: true, decoration: 'underline', letterSpacing: -2.5, case: 'title' }, modes: { dark: { textStyle: { family: 'mono' } } } },
+          { id: 's', type: 'subtext', text: 'Small', textStyle: { decoration: 'line_through', case: 'upper' }, modes: { light: { textStyle: null } } },
+          { id: 'b', type: 'badge', text: 'New', textStyle: { letterSpacing: 12 } },
+          { id: 'go', type: 'button', label: 'Go', textStyle: { family: 'rounded', case: 'lower' } },
+        ],
+        ctaStyle: { textStyle: { weight: 300 } },
+        modes: { dark: { ctaStyle: { textStyle: null } } },
+      },
+    ],
+  },
+};
+
 const files = {
   'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift(shared),
   'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
@@ -157,7 +185,7 @@ const files = {
   'examples/flutter-demo/assets/flows.json': `${JSON.stringify(flows)}\n`,
   // The Android and Flutter tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
-  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion]))}\n`,
+  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion, letters]))}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/logic-cases.json': `${JSON.stringify(logicCases(flows))}\n`,
 };
 

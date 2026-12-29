@@ -55,7 +55,7 @@ public class KopeesSetupReport internal constructor(public val ok: Boolean, publ
  */
 public class KopeesClient internal constructor(
     private val userId: String,
-    private val configuration: KopeesConfiguration,
+    internal val configuration: KopeesConfiguration,
     private val phone: Phone,
     private val transport: Transport,
 ) {

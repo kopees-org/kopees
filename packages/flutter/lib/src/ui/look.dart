@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../color_modes.dart';
 import '../flow_engine.dart';
 import '../flow_run.dart';
+import '../fonts.dart';
 import '../json.dart';
 import '../options.dart';
 import 'layout.dart';
@@ -29,7 +30,9 @@ class FlowTheme {
       accent = _color(json, 'accent'),
       fill = json['backgroundFill'],
       radius = json.number('radius') ?? 14,
-      font = json.text('font'),
+      buttonFont = json.text('headingFont'),
+      font = json.text('headingFont') ?? json.text('font'),
+      bodyFont = json.text('bodyFont'),
       backStyle = json.text('backStyle');
 
   static Rgba _color(Object? json, String key) => Rgba.of(json.text(key) ?? '#000000');
@@ -45,7 +48,13 @@ class FlowTheme {
   final Rgba accent;
   final Object? fill;
   final double radius;
+
+  /// The font of headings, the main button and big numbers.
   final String? font;
+
+  /// Buttons inside the content never followed `font`, so flows from before `headingFont` look the same.
+  final String? buttonFont;
+  final String? bodyFont;
   final String? backStyle;
 
   /// The color of a drawing: one of the theme's, or its own.
@@ -168,11 +177,33 @@ double _spacingOf(String letters, double size) {
   return (family: family, tracking: letters == null ? 0 : _spacingOf(letters, size));
 }
 
+/// The fonts text can be drawn with.
+class FlowFonts extends InheritedWidget {
+  const FlowFonts({super.key, required this.loaded, required this.body, required super.child});
+
+  final List<FontFile> loaded;
+
+  /// The font of ordinary text.
+  final String? body;
+
+  /// The name of a text's font, and its file when there is one.
+  static ({String? family, FontFile? file}) find(BuildContext context, String? family, String weight, {bool italic = false}) {
+    final fonts = context.dependOnInheritedWidgetOfExactType<FlowFonts>();
+    final wanted = family ?? fonts?.body;
+    if (fonts == null || wanted == null) return (family: wanted, file: null);
+    return (family: wanted, file: Fonts.pick(fonts.loaded, wanted, double.tryParse(weight) ?? 400, italic: italic));
+  }
+
+  @override
+  bool updateShouldNotify(FlowFonts old) => old.loaded != loaded || old.body != body;
+}
+
 /// The height of a line of 1 point, when a flow doesn't say. On Android with the room apps there usually leave around letters.
 double _ownLine(String? font) => Platform.isIOS ? (font == 'condensed' ? 1.366 : 1.1934) : (font == 'serif' ? 1.362 : 1.327);
 
 /// [grow] is how much bigger the phone's settings make text. Flutter leaves the space between letters as it is.
 TextStyle flowStyle(
+  BuildContext context,
   double size,
   Rgba color, {
   String weight = '400',
@@ -181,8 +212,11 @@ TextStyle flowStyle(
   double spacing = 0,
   bool evenNumbers = false,
   double grow = 1,
+  bool italic = false,
+  String? decoration,
 }) {
-  final (:family, :tracking) = _letters(font, size * grow);
+  final (family: wanted, :file) = FlowFonts.find(context, font, weight, italic: italic);
+  final (:family, :tracking) = file == null ? _letters(wanted, size * grow) : (family: file.name, tracking: 0.0);
   final weightValue = (int.tryParse(weight) ?? 400).clamp(100, 900);
   return TextStyle(
     // Nothing from the app's own text style.
@@ -190,14 +224,26 @@ TextStyle flowStyle(
     color: color.color,
     fontSize: size,
     // Android has no rounded letters of its own, so that style is at least medium.
-    fontWeight: FontWeight.values[(max(weightValue, Platform.isAndroid && font == 'rounded' ? 500 : 100) / 100).round() - 1],
+    // Each file is one weight, which the phone shouldn't thicken once more.
+    fontWeight: file != null
+        ? FontWeight.w400
+        : FontWeight.values[(max(weightValue, Platform.isAndroid && wanted == 'rounded' ? 500 : 100) / 100).round() - 1],
+    fontStyle: italic && !(file?.italic ?? false) ? FontStyle.italic : FontStyle.normal,
     fontFamily: family,
     letterSpacing: tracking + spacing * grow,
     // Always set, so a symbol from another font doesn't make a line higher.
-    height: line == null ? _ownLine(font) : line / size,
+    height: line != null
+        ? line / size
+        : file == null
+        ? _ownLine(wanted)
+        : null,
     leadingDistribution: TextLeadingDistribution.even,
     textBaseline: TextBaseline.alphabetic,
-    decoration: TextDecoration.none,
+    decoration: switch (decoration) {
+      'underline' => TextDecoration.underline,
+      'line_through' => TextDecoration.lineThrough,
+      _ => TextDecoration.none,
+    },
     fontFeatures: evenNumbers ? const [ui.FontFeature.tabularFigures()] : null,
   );
 }
@@ -222,6 +268,7 @@ class FlowText extends StatelessWidget {
     this.evenNumbers = false,
     this.grows = true,
     this.isHeading = false,
+    this.style,
   });
 
   final String text;
@@ -248,19 +295,31 @@ class FlowText extends StatelessWidget {
   /// Screen readers say it's a heading, and can jump to it.
   final bool isHeading;
 
+  /// What the flow changes about this one text.
+  final Object? style;
+
   @override
   Widget build(BuildContext context) {
+    final look = this.style;
+    final letters = look.text('case');
+    final text = Fonts.inCase(this.text, letters);
+    final font = look.text('family') ?? this.font;
+    final weight = look.number('weight')?.toInt().toString() ?? this.weight;
+    final share = look.number('letterSpacing');
     final style = flowStyle(
+      context,
       size,
       color,
       weight: weight,
       line: line,
       font: font,
-      spacing: spacing,
+      spacing: share == null ? spacing : size * share / 100,
       evenNumbers: evenNumbers,
       grow: grows ? growthOf(context, size) : 1,
+      italic: look.flag('italic'),
+      decoration: look.text('decoration'),
     );
-    final mark = this.mark;
+    final mark = this.mark == null ? null : (text: Fonts.inCase(this.mark!.text, letters), color: this.mark!.color);
     final from = mark == null || mark.text.isEmpty ? -1 : text.indexOf(mark.text);
     final view = Text.rich(
       from < 0
@@ -287,7 +346,8 @@ class FlowText extends StatelessWidget {
       overflow: lines == null ? TextOverflow.clip : TextOverflow.ellipsis,
     );
     // iOS takes the room a low line saves from the top of the letters, not from both sides.
-    final saved = size * _ownLine(font) - (line ?? double.infinity);
+    final (family: shown, :file) = FlowFonts.find(context, font, weight, italic: look.flag('italic'));
+    final saved = file != null ? 0 : size * _ownLine(shown) - (line ?? double.infinity);
     final placed = Platform.isIOS && saved > 0 ? Lifted(by: saved / 2 * (grows ? growthOf(context, size) : 1), child: view) : view;
     return isHeading ? Semantics(header: true, child: placed) : placed;
   }

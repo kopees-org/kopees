@@ -117,6 +117,7 @@ class _Block {
             font: theme.font,
             mark: highlight == null ? null : (text: highlight, color: own('highlightColor') ?? theme.accent),
             isHeading: true,
+            style: block['textStyle'],
           ),
         );
       case 'subtext':
@@ -129,11 +130,18 @@ class _Block {
             weight: block.text('fontWeight') ?? '400',
             align: block.text('align'),
             line: jsRound(size * (block.number('lineHeight') ?? 1.48)),
+            style: block['textStyle'],
           ),
         );
       case 'badge':
         return _placed(
-          _badge(t(block.text('text')), own('textColor') ?? accent, own('bgColor') ?? surface, own('borderColor') ?? border),
+          _badge(
+            t(block.text('text')),
+            own('textColor') ?? accent,
+            own('bgColor') ?? surface,
+            own('borderColor') ?? border,
+            block['textStyle'],
+          ),
           block.text('align'),
         );
       case 'media':
@@ -353,7 +361,15 @@ class _Block {
             children: [
               if (block.text('icon') case final icon?) FlowText(_glyph(icon, flow.mode), size, color),
               Flexible(
-                child: FlowText(t(block.text('label')), size, color, weight: '700', align: 'center'),
+                child: FlowText(
+                  t(block.text('label')),
+                  size,
+                  color,
+                  weight: '700',
+                  align: 'center',
+                  font: theme.buttonFont,
+                  style: block['textStyle'],
+                ),
               ),
             ],
           ),
@@ -691,7 +707,14 @@ class _Block {
               height: 52,
               alignment: Alignment.center,
               decoration: box(FlowContext.color(layout, 'backgroundColor') ?? theme.primary, min(26, theme.radius)),
-              child: FlowText(allow, 16, FlowContext.color(layout, 'textColor') ?? theme.primaryText, weight: '700', align: 'center'),
+              child: FlowText(
+                allow,
+                16,
+                FlowContext.color(layout, 'textColor') ?? theme.primaryText,
+                weight: '700',
+                align: 'center',
+                font: theme.buttonFont,
+              ),
             ),
           ),
         ),
@@ -730,10 +753,10 @@ class _Block {
 
 // Small parts
 
-Widget _badge(String text, Rgba color, Rgba fill, Rgba line) => Container(
+Widget _badge(String text, Rgba color, Rgba fill, Rgba line, [Object? style]) => Container(
   decoration: box(fill, 999, line, 1),
   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-  child: FlowText(text, 11, color, weight: '700', spacing: 0.8),
+  child: FlowText(text, 11, color, weight: '700', spacing: 0.8, style: style),
 );
 
 /// A drawn phone around a picture.

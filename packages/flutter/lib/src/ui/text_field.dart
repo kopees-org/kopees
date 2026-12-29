@@ -78,7 +78,7 @@ class _FlowTextFieldState extends State<FlowTextField> implements TextSelectionG
                     key: editableTextKey,
                     controller: _controller,
                     focusNode: _focus,
-                    style: flowStyle(16, widget.color, grow: growthOf(context, 16)),
+                    style: flowStyle(context, 16, widget.color, grow: growthOf(context, 16)),
                     cursorColor: widget.cursor.color,
                     backgroundCursorColor: widget.muted.color,
                     selectionColor: widget.cursor.opacity(0.3).color,

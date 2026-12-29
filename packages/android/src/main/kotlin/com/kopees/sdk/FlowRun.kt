@@ -1,8 +1,15 @@
 package com.kopees.sdk
 
 import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What a person's onboarding ended with. */
 public class KopeesResult internal constructor(public val answers: Map<String, KopeesValue>, public val flowId: String, public val variantId: String)
@@ -17,7 +24,7 @@ public class KopeesScreenTiming internal constructor(
 )
 
 /** One person going through a flow: what's on screen, their answers, and what analytics hears. Main thread only. */
-internal class FlowRun(val client: KopeesClient) {
+internal class FlowRun(val client: KopeesClient, private val loadFont: suspend (FontFile) -> LoadedFont? = { null }) {
     enum class Input {
         Choice,
 
@@ -34,6 +41,14 @@ internal class FlowRun(val client: KopeesClient) {
     private val state = MutableStateFlow<Shown?>(null)
     val shown: StateFlow<Shown?> = state
 
+    private val fontsThere = MutableStateFlow<List<LoadedFont>>(emptyList())
+
+    /** The flow's fonts that are there. Later ones join when they arrive. */
+    val fonts: StateFlow<List<LoadedFont>> = fontsThere
+
+    /** Not tied to the wait, so a slow font still arrives. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private var source = KopeesLoadedFlow.Source.Fallback
     private var startedAt = now()
     private val typedKeys = HashSet<String>()
@@ -47,8 +62,12 @@ internal class FlowRun(val client: KopeesClient) {
 
     suspend fun load(placement: String, fallback: KopeesFlow, attributes: Map<String, KopeesValue>) {
         if (state.value != null) return
-        waitingSince = now()
+        val opened = now()
+        waitingSince = opened
         val loaded = client.loadFlow(placement, fallback)
+        if (state.value != null) return
+        // Fonts get what's left of the time.
+        loadFonts(loaded.flow, opened + client.configuration.timeoutMillis - now())
         if (state.value != null) return
         source = loaded.source
         startedAt = now()
@@ -56,6 +75,16 @@ internal class FlowRun(val client: KopeesClient) {
         // A saved flow is the latest when the server said nothing changed.
         val which = if (loaded.source == KopeesLoadedFlow.Source.Fallback) "bundled" else if (loaded.problem != null) "saved" else "latest"
         client.track("flow_started", loaded.flow, properties = mapOf("shown" to which))
+    }
+
+    private suspend fun loadFonts(flow: KopeesFlow, wait: Long) {
+        val files = flow.json.list("fonts").map(::FontFile)
+        if (files.isEmpty()) return
+        val all = files.map { file ->
+            scope.launch { runCatching { loadFont(file) }.getOrNull()?.let { font -> fontsThere.update { it + font } } }
+        }
+        // Even when the time is up, fonts on the phone get a moment.
+        withTimeoutOrNull(max(50, wait)) { all.joinAll() }
     }
 
     private val open: Shown? get() = state.value?.takeIf { !it.session.completed }

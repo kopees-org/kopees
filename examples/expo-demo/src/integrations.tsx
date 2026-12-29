@@ -1,13 +1,14 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import LottieView from 'lottie-react-native';
+import * as Font from 'expo-font';
 import * as Haptics from 'expo-haptics';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import type { LottieRenderProps, PermissionResult, VideoRenderProps } from '@kopees/react-native';
 
 export type Logger = (kind: 'info' | 'ok' | 'warn' | 'error', message: string) => void;
 
-/** The SDK has no native deps: the host app injects Lottie, video, haptics and permissions. */
+/** The SDK has no native deps: the host app injects Lottie, video, fonts, haptics and permissions. */
 export function renderLottie({ source, loop, speed, height }: LottieRenderProps) {
   return (
     <LottieView
@@ -42,6 +43,9 @@ function Video({ source, loop, fit, onReady }: VideoRenderProps) {
 }
 
 export const renderVideo = (props: VideoRenderProps) => <Video {...props} />;
+
+/** The fonts of a flow. Expo keeps the files on the phone. */
+export const loadFont = (name: string, url: string) => Font.loadAsync({ [name]: url });
 
 export function createHapticHandler(log: Logger) {
   return (kind: 'selection' | 'impact') => {

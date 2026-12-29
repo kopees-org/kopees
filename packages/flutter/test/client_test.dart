@@ -302,6 +302,28 @@ void main() {
     });
   });
 
+  test('a slow font never holds up the flow', () async {
+    server.start(offline);
+    final files = [
+      for (final name in ['good', 'slow', 'bad', 'broken']) {'family': name, 'weight': 700, 'url': 'https://example.com/$name.ttf'},
+    ];
+    final flow = KopeesFlow.checked({...fallback.json.fields, 'fonts': files});
+    final run = FlowRun(
+      client(timeout: 200),
+      loadFont: (font) async {
+        if (font.family == 'broken') throw StateError('no');
+        if (font.family == 'slow') await Future<void>.delayed(const Duration(milliseconds: 600));
+        return font.family != 'bad';
+      },
+    );
+    final watch = Stopwatch()..start();
+    await run.load('main', flow, const {});
+    expect(watch.elapsedMilliseconds, lessThan(500));
+    expect(run.shown, isNotNull);
+    expect(run.fonts.map((font) => font.family), ['good']);
+    await waitFor('the slow font', () => run.fonts.length == 2);
+  });
+
   test('a run through a flow', () async {
     server.start((request) => request.body != null ? const FlowAnswer(200) : offline(request));
     final run = FlowRun(client());

@@ -79,6 +79,7 @@ const CTA_KEYS: Array<keyof CtaStyle> = [
   'effect',
   'backgroundColor',
   'textColor',
+  'textStyle',
   'animation',
 ];
 
@@ -87,6 +88,7 @@ const NULLABLE_CTA_KEYS = new Set<keyof CtaStyle>([
   'cornerRadius',
   'backgroundColor',
   'textColor',
+  'textStyle',
   'animation',
 ]);
 
@@ -187,6 +189,13 @@ export function deriveOppositeTheme(base: Theme, targetMode: ColorMode): Theme {
     return structuredClone(base);
   }
 
+  /** What has nothing to do with light or dark. */
+  const letters: Partial<Theme> = {
+    ...(base.font && { font: base.font }),
+    ...(base.headingFont && { headingFont: base.headingFont }),
+    ...(base.bodyFont && { bodyFont: base.bodyFont }),
+    ...(base.backStyle && { backStyle: base.backStyle }),
+  };
   const primaryLum = getHexLuminance(base.primary);
   const accentLum = getHexLuminance(base.accent);
 
@@ -210,6 +219,7 @@ export function deriveOppositeTheme(base: Theme, targetMode: ColorMode): Theme {
       accent,
       radius: base.radius,
       cardEffect: base.cardEffect === 'glass' ? 'drop_shadow' : base.cardEffect,
+      ...letters,
     };
   }
 
@@ -232,6 +242,7 @@ export function deriveOppositeTheme(base: Theme, targetMode: ColorMode): Theme {
     accent,
     radius: base.radius,
     cardEffect: base.cardEffect,
+    ...letters,
   };
 }
 

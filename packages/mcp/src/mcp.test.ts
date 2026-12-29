@@ -18,7 +18,7 @@ describe('@kopees/mcp safe action engine', () => {
   });
 
   it('exposes 40 well-typed tools across all Kopees domains', () => {
-    expect(MCP_TOOL_CATALOG.length).toBe(44);
+    expect(MCP_TOOL_CATALOG.length).toBe(45);
     const names = new Set(MCP_TOOL_CATALOG.map((t) => t.name));
     expect(names.size).toBe(MCP_TOOL_CATALOG.length);
   });
@@ -285,7 +285,7 @@ describe('@kopees/mcp safe action engine', () => {
 
     try {
       const tools = await client.listTools();
-      expect(tools.tools.length).toBe(44);
+      expect(tools.tools.length).toBe(45);
       expect(tools.tools.some((t) => t.name === 'apply_theme_preset')).toBe(true);
 
       const callRes = await client.callTool({
@@ -515,5 +515,29 @@ describe('@kopees/mcp safe action engine', () => {
     for (const template of ['demo', 'blank', 'saas_sprint', 'wellness_ai', 'creator_pro']) {
       expect((await executeMcpTool('load_flow_template', { template }, adapter)).ok, template).toBe(true);
     }
+  });
+
+  it('finds fonts and sets them for the flow or one text', async () => {
+    const adapter = new InMemoryWorkspaceAdapter();
+    const found = await executeMcpTool('find_fonts', { query: 'playfair', kind: 'display' }, adapter);
+    expect(JSON.stringify(found.data)).toContain('"family":"Playfair Display"');
+
+    const themed = await executeMcpTool('update_theme_tokens', { headingFont: 'playfair display', bodyFont: 'Inter' }, adapter);
+    expect(themed.ok).toBe(true);
+    for (const theme of [themed.flow?.theme, themed.flow?.themes?.light, themed.flow?.themes?.dark]) {
+      if (theme) expect(theme).toMatchObject({ headingFont: 'Playfair Display', bodyFont: 'Inter' });
+    }
+    expect(themed.flow?.fonts?.map((f) => `${f.family} ${f.weight}`)).toEqual(expect.arrayContaining(['Playfair Display 700', 'Inter 400', 'Inter 600']));
+
+    const styled = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'bebas neue', case: 'upper' } } }, adapter);
+    expect(styled.flow?.screens[0]?.blocks.find((b) => b.id === 'welcome_title')).toMatchObject({ textStyle: { family: 'Bebas Neue', case: 'upper' } });
+
+    const unknown = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'Helvetica Neue' } } }, adapter);
+    expect(unknown.ok).toBe(false);
+    expect(unknown.error).toContain('find_fonts');
+
+    const back = await executeMcpTool('update_theme_tokens', { headingFont: 'system', bodyFont: 'system' }, adapter);
+    expect(back.flow?.theme).not.toHaveProperty('headingFont');
+    expect(back.flow?.fonts?.map((f) => f.family)).toEqual(['Bebas Neue']);
   });
 });

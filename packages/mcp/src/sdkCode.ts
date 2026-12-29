@@ -52,14 +52,16 @@ export function generateSdkSetup(
   switch (platform) {
     case 'react_native': {
       const assets = bundledAssets(flow);
+      const fonts = Boolean(flow.fonts?.length);
       return {
         language: 'tsx',
-        install: 'npm install @kopees/react-native @kopees/core',
+        install: `npm install @kopees/react-native @kopees/core${fonts ? ' expo-font' : ''}`,
         installNote: 'In your project folder.',
         offlineFlow: { command: save('onboarding.fallback.json'), note: 'Keep the file next to this component.' },
         code: lines(
           "import { OnboardingFlow } from '@kopees/react-native';",
           "import type { Flow } from '@kopees/core';",
+          fonts && "import * as Font from 'expo-font';",
           "import fallbackFlow from './onboarding.fallback.json';",
           '',
           'export function OnboardingScreen({ currentUser, onFinished }: {',
@@ -74,6 +76,7 @@ export function generateSdkSetup(
           '      userId={currentUser.id}',
           '      fallback={fallbackFlow as unknown as Flow}',
           '      colorScheme="system"',
+          fonts && '      loadFont={(name, url) => Font.loadAsync({ [name]: url })}',
           assets.length > 0 && '      // Point each name at the file in your app.',
           assets.length > 0 && '      assetResolver={{',
           ...assets.map((name) => `        ${text(name)}: require(${text(`./${name}`)}),`),

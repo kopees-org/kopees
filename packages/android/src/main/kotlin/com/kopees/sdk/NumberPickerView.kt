@@ -54,9 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
@@ -232,7 +230,7 @@ private fun Ruler(picker: NumberPicker, value: Double, tall: Boolean, colors: Pi
         }
     }
     val measurer = rememberTextMeasurer(24)
-    val style = TextStyle(fontSize = fixedSp(12.0), fontWeight = FontWeight.Bold, color = colors.text.color)
+    val style = flowStyle(12.0, "700", colors.text, grows = false)
     Canvas(modifier.scrollable(scroll, if (tall) Orientation.Vertical else Orientation.Horizontal, reverseDirection = !tall, flingBehavior = stops)) {
         val step = at / tick
         val middle = if (tall) center.y else center.x
