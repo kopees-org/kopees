@@ -1756,7 +1756,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
 - **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
 
-### Iteration 151: the AI agent uses the brand assets
+### Iteration 152: the AI agent uses the brand assets
 
 - The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
 - The privacy and data processing pages say that Anthropic receives the assets.
