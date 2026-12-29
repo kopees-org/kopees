@@ -1061,6 +1061,12 @@ export const ConditionSchema = z.object({
   key: z.string().min(1).max(64),
   op: ConditionOperatorSchema.default('eq'),
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  /**
+   * Asks for a number from `atLeast` up to, but not including, `below`, instead of `op` and `value`.
+   * Older SDKs don't know these. They see an `eq` without a value, which no answer equals, so they go on to the next rule.
+   */
+  atLeast: z.number().optional(),
+  below: z.number().optional(),
 });
 
 export const TransitionRuleSchema = z.object({
@@ -1087,8 +1093,28 @@ export const StickyNoteSchema = z.object({
 
 export type StickyNote = z.infer<typeof StickyNoteSchema>;
 
+/** One picture of a layered background. It covers the screen like the background itself. */
+/**
+ * How far something moves when people tilt the phone, in percent of the screen's width. Parts that
+ * are further away move less, and below 0 they move the other way.
+ */
+const TiltSchema = z.number().min(-20).max(20).optional();
+
+export const BackgroundLayerSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().max(80).optional(),
+  url: z.string().url(),
+  tilt: TiltSchema,
+});
+export type BackgroundLayer = z.infer<typeof BackgroundLayerSchema>;
+
 export const ScreenBackgroundMediaSchema = z.object({
   media: VisualMediaSchema,
+  /**
+   * The same picture in parts, from back to front, so an interaction can move one of them. All have
+   * the size of `media`. They're drawn instead of it; older SDKs draw `media`.
+   */
+  layers: z.array(BackgroundLayerSchema).max(6).optional(),
   overlayOpacity: z.number().min(0).max(90).default(45),
   blurPx: z.number().min(0).max(24).default(0),
 });
@@ -1106,6 +1132,7 @@ export const DecorItemSchema = z.object({
   opacity: z.number().min(0).max(100).default(100),
   /** Its own way to move, such as a bowl that stays while the food falls. */
   motion: z.enum(['still', 'float', 'fall', 'rise']).optional(),
+  tilt: TiltSchema,
 });
 export type DecorItem = z.infer<typeof DecorItemSchema>;
 
@@ -1156,6 +1183,77 @@ export const ScreenModeOverridesSchema = z.object({
 
 export type ScreenModeOverrides = z.infer<typeof ScreenModeOverridesSchema>;
 
+/** What can move: an element, a sticker of the decoration, a part of the background, or the main button. */
+export const INTERACTION_TARGETS = ['block', 'sticker', 'layer', 'cta'] as const;
+export type InteractionTargetKind = (typeof INTERACTION_TARGETS)[number];
+
+export const InteractionStepSchema = z.object({
+  /** One of `INTERACTION_TARGETS`. A plain string, so an SDK that doesn't know a newer one skips the step. */
+  kind: z.string().min(1).max(40),
+  /** The id of the element, sticker or layer. The main button has none. */
+  id: z.string().max(64).optional(),
+  /** Where it goes, from its own place, in percent of the screen's width and height. */
+  x: z.number().min(-200).max(200).optional(),
+  y: z.number().min(-200).max(200).optional(),
+  /** 1 is its own size. */
+  scale: z.number().min(0).max(10).optional(),
+  /** Degrees from its own angle. */
+  rotate: z.number().min(-1440).max(1440).optional(),
+  /** In percent of its own opacity. */
+  opacity: z.number().min(0).max(100).optional(),
+  durationMs: z.number().int().min(0).max(10_000).default(400),
+  delayMs: z.number().int().min(0).max(10_000).default(0),
+  easing: ElementAnimationEasingSchema.default('ease_in_out'),
+  /** Together with the step before it, instead of after it. */
+  withPrevious: z.boolean().default(false),
+});
+export type InteractionStep = z.infer<typeof InteractionStepSchema>;
+
+/** A sound that plays when an interaction starts. */
+export const InteractionSoundSchema = z.object({
+  /** A built-in one (see `SOUNDS`), or the https address of an MP3 or M4A file. */
+  source: z.string().min(1).max(600),
+  /** In percent of the phone's own volume. */
+  volume: z.number().min(0).max(100).default(100),
+  delayMs: z.number().int().min(0).max(10_000).default(0),
+  /** Goes on until people leave the screen, such as rain. Otherwise it plays once, to its end. */
+  loop: z.boolean().default(false),
+});
+export type InteractionSound = z.infer<typeof InteractionSoundSchema>;
+
+/**
+ * What starts an interaction: a tap or a long press on an element or a sticker, a tap on the main
+ * button, the screen opening, a swipe anywhere on the screen, an answer to a question, or shaking the phone.
+ */
+export const INTERACTION_TRIGGERS = ['tap', 'hold', 'cta', 'open', 'swipe', 'answer', 'shake'] as const;
+export const SWIPE_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
+export type SwipeDirection = (typeof SWIPE_DIRECTIONS)[number];
+/** What happens when the last step ends. */
+export const INTERACTION_ENDS = ['none', 'next', 'back', 'skip', 'complete', 'screen'] as const;
+
+/** Movements one after another, and where to go when they end. Older SDKs leave them out. */
+export const InteractionSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** One of `INTERACTION_TRIGGERS`. An SDK that doesn't know a newer one skips the interaction. */
+  on: z.string().min(1).max(40).default('tap'),
+  /** The element or sticker to tap or hold, or the question that is answered. */
+  tapId: z.string().max(64).optional(),
+  /** Which way to swipe. One of `SWIPE_DIRECTIONS`. */
+  direction: z.string().max(40).optional(),
+  /** The id of the option to pick, or `true` or `false` for a switch. Any answer when not set. */
+  value: z.string().max(200).optional(),
+  /** What screen readers say for a sticker that can be tapped. */
+  label: z.string().max(120).optional(),
+  steps: z.array(InteractionStepSchema).max(24).default([]),
+  sound: InteractionSoundSchema.optional(),
+  /** One of `INTERACTION_ENDS`. After a tap on the main button, `none` also goes on to the next screen. */
+  then: z.string().min(1).max(40).default('none'),
+  /** The screen to open when `then` is `screen`. */
+  screenId: z.string().max(64).optional(),
+});
+export type Interaction = z.infer<typeof InteractionSchema>;
+export type InteractionInput = z.input<typeof InteractionSchema>;
+
 const _ScreenSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(80),
@@ -1178,11 +1276,28 @@ const _ScreenSchema = z.object({
   disconnected: z.boolean().optional(),
   modes: ScreenModeOverridesSchema.optional(),
   next: z.array(TransitionRuleSchema).default([]),
+  interactions: z.array(InteractionSchema).max(12).optional(),
 });
 
 export type Screen = z.infer<typeof _ScreenSchema>;
 export type ScreenInput = z.input<typeof _ScreenSchema>;
 export const ScreenSchema: z.ZodType<Screen, z.ZodTypeDef, ScreenInput> = _ScreenSchema;
+
+/**
+ * A number worked out from answers, such as a BMI or a quiz score. Copy and rules use it as
+ * `calc.<key>`. Whether the formula makes sense is checked by `calculationProblems`, not here.
+ */
+export const CalculationSchema = z.object({
+  key: z.string().min(1).max(40),
+  /** Answer keys and earlier calculations with + - * / ^ ( ) and min, max, round, abs: `weight / (height / 100) ^ 2`. */
+  formula: z.string().min(1).max(300),
+  decimals: z.number().int().min(0).max(4).default(1),
+  /** What each option of a question counts for, by answer key and option id. Several picked options add up. */
+  points: z.record(z.record(z.number())).optional(),
+  /** Words for the result, from low to high: the first whose `below` is above it. Leave `below` out for the rest. */
+  labels: z.array(z.object({ below: z.number().optional(), text: z.string().min(1).max(120) })).max(12).optional(),
+});
+export type Calculation = z.infer<typeof CalculationSchema>;
 
 const _FlowSchema = z
   .object({
@@ -1197,6 +1312,7 @@ const _FlowSchema = z
     /** The files of the fonts this flow uses. `withFontFiles` fills in those of the font list. */
     fonts: z.array(FontFileSchema).max(60).optional(),
     entryScreenId: z.string().min(1),
+    calculations: z.array(CalculationSchema).max(20).optional(),
     screens: z.array(ScreenSchema).min(1).max(30),
     notes: z.array(StickyNoteSchema).max(40).optional(),
     updatedAt: z.string().datetime().optional(),

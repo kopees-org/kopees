@@ -63,7 +63,7 @@ export function flowCases(flows) {
     return {
       key,
       // Old flows, and the one for tests only, aren't in flows.json.
-      ...(key.startsWith('v1-') || key === 'motion' || key === 'letters' ? { flow } : {}),
+      ...(key.startsWith('v1-') || key === 'motion' || key === 'letters' || key === 'interactive' ? { flow } : {}),
       result: print(parsed),
       modes: Object.fromEntries(['light', 'dark'].map((mode) => [mode, print(core.resolveFlowForMode(parsed, mode))])),
       // Without its own themes, a flow gets a counterpart made from its one theme.
@@ -168,8 +168,45 @@ export function logicCases(flows) {
   const cased = ['hello big WORLD', "it's  a\ntwo-part été ßa", '😀 ok', ''].flatMap((text) => [undefined, 'upper', 'lower', 'title'].map((letters) => ({ text, ...(letters && { case: letters }), result: core.inCase(text, letters) })));
   const colors = ['#fff', '#000000', '#54C07F', '#FFD84D', '#8E5BFF', '#777777', '#11223344'];
 
+  const step = (target, more) => ({ kind: target.split(':')[0], id: target.split(':')[1], ...more });
+  const interactions = [
+    { steps: [] },
+    { on: 'cta', steps: [step('layer:sun', { y: 45, scale: 1.2, durationMs: 3200 }), step('cta', { opacity: 0, durationMs: 300, delayMs: 100, withPrevious: true }), step('block:h', { x: -20, easing: 'ease_out' })] },
+    // Takes over from a step that still runs, goes past its end, and ends below nothing.
+    { steps: [step('block:h', { x: 100, rotate: 360, durationMs: 1000, easing: 'linear' }), step('block:h', { x: 0, durationMs: 800, delayMs: 400, easing: 'spring', withPrevious: true }), step('block:h', { scale: 0, opacity: 0, easing: 'spring', durationMs: 500 })] },
+    { on: 'open', sound: { source: 'rain', volume: 30, loop: true }, steps: [step('block:h', { opacity: 0, y: 10, durationMs: 0 }), step('block:h', { opacity: 100, y: 0, delayMs: 200 })], then: 'next' },
+    { sound: { source: 'https://example.com/a.mp3', delayMs: 250 }, steps: [] },
+    { sound: { source: '../secret' }, steps: [] },
+    { steps: Array.from({ length: 3 }, (_, i) => step('sticker:s', { rotate: i * 90, durationMs: 9000 })) },
+  ].map((given) => {
+    const interaction = core.InteractionSchema.parse({ id: 'i', ...given });
+    const { steps, totalMs } = core.interactionTimeline(interaction);
+    const from = { x: 5, y: -5, scale: 0.5, rotate: 45, opacity: 80 };
+    const targets = [...new Set(steps.map((s) => s.target))];
+    return {
+      interaction,
+      end: core.interactionEnd(interaction),
+      totalMs,
+      sound: interaction.sound && core.soundUrl(interaction.sound.source) ? { url: core.soundUrl(interaction.sound.source), volume: interaction.sound.volume / 100, delayMs: interaction.sound.delayMs, loop: interaction.sound.loop } : null,
+      times: steps.map(({ target, startMs, endMs }) => ({ target, startMs, endMs })),
+      poses: targets.flatMap((target) => [0, 90, 400, 777, 1250, 3300, 60000].map((ms) => ({ target, ms, rest: near(core.poseAt(steps, target, ms)), from: near(core.poseAt(steps, target, ms, from)) }))),
+    };
+  });
+  const opened = parsed.slice(0, 2).flatMap(({ key, flow }) =>
+    [flow.screens.at(-1).id, flow.screens[0].id, 'nowhere', core.COMPLETE_TARGET].map((screenId) => {
+      const { currentScreenId, completed, history } = core.openScreenSession(flow, core.createFlowSession(flow), screenId);
+      return { key, screenId, at: currentScreenId, completed, history };
+    }),
+  );
+
   return {
     sessions,
+    interactions,
+    opened,
+    swipes: [[80, 10], [-80, 10], [5, -60], [5, 60], [20, 0], [60, 55], [48, 32], [-47, 0]].map(([dx, dy]) => ({ dx, dy, direction: core.swipeDirection(dx, dy) ?? null })),
+    answered: answeredCases(),
+    calculated: calculatedCases(),
+    motion: motionCases(),
     copy: { answers, attributes, labels, cases: copy },
     conditions,
     pickers,
@@ -185,4 +222,109 @@ export function logicCases(flows) {
     drift: [1, 2, 3, 5].flatMap((n) => [0, 1].map((lane) => ({ n, lane, result: core.driftOrder(Array.from({ length: n }, (_, i) => i), lane, 4) }))),
     numbers: [0, -0, 1, -1.5, 0.1, 1e21, 1.5e-7, 0.000001, 0.0000012, 123456789012, 1e20, 5e-324, 1 / 3].map((n) => ({ n, result: String(n) })),
   };
+}
+
+/** Formulas, points, words for a result, and rules for a range of numbers. */
+function calculatedCases() {
+  const options = ['a', 'b', 'true'].map((id) => ({ id, label: id }));
+  const formulas = [
+    '1 + 2 * 3', '(1 + 2) * 3', '10 - 3 - 2', '100 / 10 / 2', '2 ^ 3 ^ 2', '-2 ^ 2', '2 ^ -1', '2 * -3', 'min(4, 2, 3) + max(1, 5) + round(2.5) + abs(-1)', '1 / 3', '2 / 3', '-1 / 3', '0 * -1',
+    'w / (h / 100) ^ 2', '[goal-w] - w', 'typed * 2', 'words + 1', 'nobody', 'max(nobody, 1)', 'min(1, nobody)', '1 / 0', '(0 - 1) ^ 0.5', 'one', 'many', 'on + off + shown', 'round(-2.5)', 'round(1 / 0)', '9 ^ 999',
+    '1 +', '1 2', '(1', '1)', ')', '', ' ', 'sqrt(2)', 'abs(1, 2)', 'min()', '1.5.2', '.5', '1,2', 'w ? 1 : 2', '[]', '[w', '[[w]', '[w[]', ' w\n+ 1 ', '1e3', 'é', '--2', '+2',
+  ].filter((formula) => formula !== '');
+  const flow = core.FlowSchema.parse({
+    id: 'calculated', name: 'C', placement: 'p', entryScreenId: 's',
+    calculations: [
+      { key: 'bmi', formula: 'w / (h / 100) ^ 2', labels: [{ below: 18.5, text: 'Low' }, { below: 25, text: 'Mid' }, { text: 'High' }] },
+      { key: 'score', formula: 'one + many * 2 + on', decimals: 0, points: { one: { a: 1.5, b: -4 }, many: { a: 1, b: 2 }, on: { true: 10 } }, labels: [{ below: 0, text: 'Below zero' }] },
+      { key: 'later', formula: 'score + bmi', decimals: 3 },
+      { key: 'broken', formula: 'score +' },
+    ],
+    screens: [
+      {
+        id: 's', name: 'S',
+        blocks: [
+          { id: 'h', type: 'text_input', answerKey: 'h', picker: { min: 100, max: 220, initial: 171 } },
+          { id: 'one', type: 'quiz_single', answerKey: 'one', options },
+          { id: 'many', type: 'quiz_multi', answerKey: 'many', minSelect: 0, options },
+          { id: 'on', type: 'switch', label: 'On', answerKey: 'on', defaultChecked: true },
+          { id: 'shown', type: 'switch', label: 'Shown' },
+        ],
+        next: [{ when: { key: 'calc.bmi', below: 18.5 }, target: 'low' }, { when: { key: 'calc.score', atLeast: 5 }, target: 'high' }],
+      },
+      ...['mid', 'low', 'high'].map((id) => ({ id, name: id, blocks: [{ id: 'gap', type: 'spacer' }] })),
+    ],
+  });
+  const given = { w: 70, h: 175, 'goal-w': '65,5', typed: ' 3.25 ', words: 'three', one: 'a', many: ['a', 'b'], on: true, off: false };
+  const sets = [{}, { w: 70 }, { w: 50, h: 180 }, { w: '95', one: 'a', many: [] }, { w: 60, one: 'b', many: ['b', 'nope'], on: false }, { w: 71.3, one: 'a', many: ['a', 'b'], 'calc.old': 1, 'calc.bmi': 3 }];
+  const ranges = [{ atLeast: 18, below: 25 }, { atLeast: 18 }, { below: 0 }, { below: 25, op: 'exists' }];
+  return {
+    formulas: formulas.map((formula) => ({ formula, value: core.withResults({ ...flow, calculations: [{ key: 'x', formula, decimals: 4 }] }, given)['calc.x'] ?? null })),
+    given,
+    flow,
+    sets: sets.map((answers) => {
+      const state = core.advanceSession(flow, { ...core.createFlowSession(flow), answers });
+      return { answers, shown: core.withResults(flow, answers, flow.screens[0]), at: state.currentScreenId, all: state.answers };
+    }),
+    ranges: ranges.flatMap((range) => [17, 18, 24.9, 25, -1, '20', ' 20,5 ', 'x', '', true, ['20'], null].map((value) => {
+      const condition = { key: 'age', op: 'eq', ...range };
+      return { condition, value, result: core.evaluateCondition(condition, value === null ? {} : { age: value }) };
+    })),
+  };
+}
+
+/** What the phone's sensor says, and the shakes and tilts found in it. */
+function motionCases() {
+  const upright = { x: 0, y: 1, z: 0 };
+  const jolt = { x: 3, y: 1, z: 0.4 };
+  const each = (count, gap, at) => Array.from({ length: count }, (_, i) => [i * gap, at(i)]);
+  const runs = [
+    each(8, 20, () => upright),
+    each(40, 50, (i) => (i % 2 ? jolt : upright)),
+    each(12, 20, (i) => (i < 6 ? jolt : { x: -2.5, y: 0.5, z: 0 })),
+    each(6, 600, () => jolt),
+    each(60, 100, (i) => (i < 3 ? upright : { x: -0.4, y: 0.8, z: 0.45 })),
+    each(20, 20, (i) => ({ x: Math.sin(i), y: Math.cos(i), z: 0.1 * i })),
+  ];
+  return runs.map((run) => {
+    const read = core.createMotionReader();
+    return run.map(([atMs, pull]) => {
+      const { shaken, tilt } = read(pull, atMs);
+      return { atMs, ...pull, shaken, tiltX: Math.round(tilt.x * 1e6) / 1e6, tiltY: Math.round(tilt.y * 1e6) / 1e6 };
+    });
+  });
+}
+
+/** Which interaction starts when an answer changes. */
+function answeredCases() {
+  const options = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+  const flow = core.FlowSchema.parse({
+    id: 'answered',
+    name: 'Answered',
+    placement: 'p',
+    entryScreenId: 's',
+    screens: [{
+      id: 's',
+      name: 'S',
+      blocks: [
+        { id: 'one', type: 'quiz_single', answerKey: 'one', options },
+        { id: 'many', type: 'quiz_multi', answerKey: 'many', options },
+        { id: 'on', type: 'switch', label: 'On', answerKey: 'on' },
+        { id: 'name', type: 'text_input', answerKey: 'name' },
+      ],
+      interactions: [
+        { id: 'one_b', on: 'answer', tapId: 'one', value: 'b' },
+        { id: 'one_any', on: 'answer', tapId: 'one' },
+        { id: 'many_b', on: 'answer', tapId: 'many', value: 'b' },
+        { id: 'on_true', on: 'answer', tapId: 'on', value: 'true' },
+        { id: 'name_any', on: 'answer', tapId: 'name' },
+      ],
+    }],
+  });
+  const screen = flow.screens[0];
+  const changes = [
+    [{}, { one: 'a' }], [{}, { one: 'b' }], [{ one: 'a' }, { one: 'b' }], [{ one: 'b' }, { one: 'b', many: ['a'] }], [{ many: ['a'] }, { many: ['a', 'b'] }],
+    [{ many: ['a', 'b'] }, { many: ['b'] }], [{}, { on: true }], [{ on: true }, { on: false }], [{}, { name: 'Ada' }], [{ one: 'a' }, {}],
+  ];
+  return { screen, changes: changes.map(([before, after]) => ({ before, after, id: core.interactionForAnswer(screen, before, after)?.id ?? null })) };
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/semantics.dart';
@@ -228,6 +229,312 @@ void main() {
     expect(opened, Uri.parse('https://example.com/'));
     await tap(tester, text('Dark'));
     expect(opened, KopeesColorMode.dark);
+    await close(tester);
+  });
+
+  testWidgets('a tap moves other things, then opens the next screen', (tester) async {
+    final handle = tester.ensureSemantics();
+    final screens = [
+      {
+        'id': 'one',
+        'blocks': [heading('sky', 'Sunset'), heading('sun', 'Sun')],
+        'interactions': [
+          {
+            'id': 'set',
+            'tapId': 'sky',
+            'steps': [
+              {'kind': 'block', 'id': 'sun', 'y': 25, 'durationMs': 2000, 'easing': 'linear'},
+              {'kind': 'cta', 'opacity': 0, 'withPrevious': true},
+              {'kind': 'moon', 'id': 'from the future', 'y': 3},
+            ],
+            'then': 'screen',
+            'screenId': 'three',
+          },
+        ],
+      },
+      {
+        'id': 'two',
+        'blocks': [heading('b', 'Second')],
+      },
+      {
+        'id': 'three',
+        'blocks': [heading('c', 'Night')],
+      },
+    ];
+    await open(tester, flowOf(screens));
+    final before = tester.getCenter(text('Sun'));
+    // As in the test of labels below: `isSemantics` is too new for Flutter 3.35.
+    // ignore: deprecated_member_use
+    expect(tester.getSemantics(text('Sunset')), containsSemantics(isButton: true, hasTapAction: true));
+    await tester.tap(text('Sunset'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getCenter(text('Sun')).dy - before.dy, closeTo(844 * 0.125, 2));
+    // A second tap doesn't start it over.
+    await tester.tap(text('Sunset'));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(tester.getCenter(text('Sun')).dy - before.dy, closeTo(844 * 0.2375, 2));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Night'), findsOneWidget);
+    await close(tester);
+    handle.dispose();
+  });
+
+  testWidgets('shaking starts an interaction, and tilting moves things', (tester) async {
+    final phone = StreamController<(double, double, double)>.broadcast(sync: true);
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'decor': {
+            'motion': 'still',
+            'items': [
+              {'id': 'sun', 'sticker': '☀️', 'x': 50, 'y': 20, 'size': 40, 'tilt': 10},
+            ],
+          },
+          'interactions': [
+            {'id': 'shake', 'on': 'shake', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+        },
+      ]),
+      options: KopeesOptions(accelerometer: () => phone.stream),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final before = tester.getCenter(text('☀️'));
+    phone.add((0, 9.8, 0));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    phone.add((-9.8, 0, 0));
+    await tester.pump();
+    expect(tester.getCenter(text('☀️')).dx - before.dx, closeTo(39, 1));
+    for (var i = 0; i < 3; i++) {
+      phone.add((30, 9.8, 0));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Second'), findsOneWidget);
+    expect(phone.hasListener, isFalse);
+    await close(tester);
+    await phone.close();
+  });
+
+  testWidgets('sounds start with their interaction, and loops end with the screen', (tester) async {
+    final heard = <String>[];
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'interactions': [
+            {
+              'id': 'rain',
+              'on': 'open',
+              'steps': <Object>[],
+              'sound': {'source': 'rain', 'volume': 30, 'loop': true},
+            },
+            {
+              'id': 'pop',
+              'tapId': 'a',
+              'then': 'next',
+              'steps': <Object>[],
+              'sound': {'source': 'https://example.com/pop.mp3', 'delayMs': 200},
+            },
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+        },
+      ]),
+      options: KopeesOptions(
+        playSound: (sound) {
+          final name = sound.url.split('/').last;
+          heard.add('$name ${sound.volume} ${sound.loop}');
+          return () => heard.add('$name stops');
+        },
+      ),
+    );
+    expect(heard, ['rain.m4a 0.3 true']);
+    await tester.tap(text('First'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(heard.last, 'rain.m4a stops');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(heard.last, 'pop.mp3 1.0 false');
+    await close(tester);
+    expect(heard, hasLength(3));
+  });
+
+  testWidgets('a swipe, a long press and an answer start their interactions', (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'interactions': [
+            {'id': 'up', 'on': 'swipe', 'direction': 'up', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+          'interactions': [
+            {'id': 'hold', 'on': 'hold', 'tapId': 'b', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'three',
+          'blocks': [
+            {
+              'id': 'q',
+              'type': 'quiz_single',
+              'answerKey': 'q',
+              'options': [
+                {'id': 'x', 'label': 'Ex'},
+                {'id': 'y', 'label': 'Why'},
+              ],
+            },
+          ],
+          'interactions': [
+            {'id': 'why', 'on': 'answer', 'tapId': 'q', 'value': 'y', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'four',
+          'blocks': [heading('d', 'Fourth')],
+        },
+      ]),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await tester.drag(text('First'), const Offset(0, 90));
+    await settle();
+    expect(text('First'), findsOneWidget, reason: 'the other way does nothing');
+    await tester.drag(text('First'), const Offset(0, -90));
+    await settle();
+    expect(text('Second'), findsOneWidget);
+    await tester.tap(text('Second'));
+    await settle();
+    expect(text('Second'), findsOneWidget, reason: 'a tap is not a long press');
+    await tester.longPress(text('Second'));
+    await settle();
+    await tester.tap(text('Ex'));
+    await settle();
+    expect(text('Why'), findsOneWidget, reason: 'another answer does nothing');
+    await tester.tap(text('Why'));
+    await settle();
+    expect(text('Fourth'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a tap reaches a title behind another element', (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [
+            heading('title', 'Behind'),
+            heading('front', 'In front', {'offsetY': -40}),
+          ],
+          'interactions': [
+            {'id': 'go', 'tapId': 'title', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+        },
+      ]),
+    );
+    expect(tester.getRect(text('In front')).overlaps(tester.getRect(text('Behind'))), isTrue);
+    await tester.tapAt(tester.getRect(text('In front')).intersect(tester.getRect(text('Behind'))).center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Second'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the main button and a sticker play first, and an opening hides things from the first frame', (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'decor': {
+            'items': [
+              {'id': 'star', 'sticker': 'star', 'x': 50, 'y': 20, 'size': 60},
+            ],
+          },
+          'interactions': [
+            {
+              'id': 'go',
+              'on': 'cta',
+              'steps': [
+                {'kind': 'sticker', 'id': 'star', 'rotate': 360, 'durationMs': 1000},
+              ],
+            },
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+          'decor': {
+            'items': [
+              {'id': 'star', 'sticker': 'star', 'x': 50, 'y': 20, 'size': 60},
+            ],
+          },
+          'interactions': [
+            {
+              'id': 'in',
+              'on': 'open',
+              'steps': [
+                {'kind': 'block', 'id': 'b', 'opacity': 0, 'durationMs': 0},
+                {'kind': 'block', 'id': 'b', 'opacity': 100, 'delayMs': 500},
+              ],
+            },
+            {'id': 'star', 'tapId': 'star', 'label': 'Wish', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'three',
+          'blocks': [heading('c', 'Third')],
+        },
+      ]),
+    );
+    await tester.tap(text('Continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(text('First'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(text('Second'), findsOneWidget);
+    double seen() => tester
+        .widgetList<Opacity>(find.ancestor(of: text('Second'), matching: find.byType(Opacity)))
+        .fold(1, (all, each) => all * each.opacity);
+    expect(seen(), 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(seen(), 1);
+    await tester.tapAt(const Offset(195, 844 * 0.2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Third'), findsOneWidget);
     await close(tester);
   });
 

@@ -73,6 +73,99 @@ Rules in `next` are checked in order and the first match wins. A rule without `w
 
 Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. In the tables, **bold** fields are required.
 
+## Interactions
+
+A screen's `interactions` move things after a tap, a long press, a swipe or an answer, with the main button, or when the screen opens, and can then go to another screen. This sun sets behind the hills when someone taps the title:
+
+```json
+{
+  "backgroundMedia": {
+    "media": { "kind": "image_url", "url": "https://example.com/valley.jpg" },
+    "layers": [
+      { "id": "sky", "url": "https://example.com/sky.jpg" },
+      { "id": "sun", "url": "https://example.com/sun.webp" },
+      { "id": "hills", "url": "https://example.com/hills.webp" }
+    ]
+  },
+  "interactions": [
+    {
+      "id": "sunset",
+      "on": "tap",
+      "tapId": "title",
+      "steps": [{ "kind": "layer", "id": "sun", "y": 24, "durationMs": 3200 }],
+      "then": "next"
+    }
+  ]
+}
+```
+
+| Property | What it does |
+|---|---|
+| `on` | `tap` or `hold` (half a second) on the block or sticker in `tapId`, `swipe` in a `direction`, `answer` to the quiz or switch in `tapId`, `shake` (the whole phone), `cta` (the main button) or `open` (by itself) |
+| `direction` | For `swipe`: `up`, `down`, `left` or `right`. A drag that scrolls or moves a slider doesn't count |
+| `value` | For `answer`: the option's id, or `true` or `false` for a switch. Without it, any answer counts |
+| `steps` | Up to 24 movements, one after another |
+| `sound` | A sound that starts with it: see [Sounds](#sounds) |
+| `then` | `none`, `next`, `back`, `skip`, `complete`, or `screen` with a `screenId`. After `cta`, `none` also goes on |
+| `label` | What screen readers say for a sticker that can be tapped |
+
+A step moves one thing: `kind` is `block`, `sticker`, `layer` or `cta`, and `id` is its id. `x` and `y` are in percent of the screen, from the thing's own place. `scale`, `rotate` (degrees) and `opacity` (percent) are measured from how it normally looks. `durationMs`, `delayMs` and `easing` (`ease_out`, `ease_in_out`, `spring` or `linear`) time it, and `withPrevious` starts it together with the step before. An interaction ends after 20 seconds at most.
+
+`backgroundMedia.layers` holds the background in parts, from back to front. All have the size of the whole picture in `media`, which older SDKs show instead. Older SDKs also leave interactions out, so keep the main button, or another button that goes on. For people who switched animations off, things fade to how they end instead of moving.
+
+## Sounds
+
+An interaction can have a `sound`. With `on` set to `open` and `loop` to `true`, it is the sound of the whole screen:
+
+```json
+{ "interactions": [{ "id": "rain", "on": "open", "sound": { "source": "rain", "volume": 30, "loop": true } }] }
+```
+
+| Field | Values |
+|---|---|
+| `source` | A built-in one, or the https address of an MP3 or M4A file: `tap`, `pop`, `tick`, `whoosh`, `chime`, `success`, `sparkle`, `bell`, `drum`, `rain`, `waves`, `wind`, `heartbeat` |
+| `volume` | 0 to 100, in percent of the phone's own volume |
+| `delayMs` | How long it waits, up to 10 seconds |
+| `loop` | Goes on until people leave the screen. Otherwise it plays once, to its end |
+
+The iOS and Android SDKs play sounds by themselves. A phone on silent stays silent, and other apps' music goes on. React Native and Flutter apps [connect a player](../packages/react-native/README.md#sounds) first (`onPlaySound`, `playSound`). SDKs up to 0.2.0 play none.
+
+The built-in sounds are made by `scripts/make-sounds.mjs`, so they are free to use, like the rest of the package.
+
+## Shaking and tilting
+
+An interaction with `on` set to `shake` starts when people shake the phone. To let a sticker or a background layer follow the phone when people tilt it, give it a `tilt` from -20 to 20: how far it moves, in percent of the screen's width. Give what is near more than what is far, such as 1 for the sky and 5 for the hills. Below 0, it moves the other way.
+
+The iOS and Android SDKs feel this by themselves, without asking people for a permission. React Native and Flutter apps [connect the sensor](../packages/react-native/README.md#shaking-and-tilting) first (`watchMotion`, `accelerometer`). SDKs up to 0.2.0 don't react. With reduced motion, nothing follows the phone. Not everyone can shake a phone, so keep the main button too.
+
+## Calculated results
+
+A flow's `calculations` work out numbers from answers while people go through it:
+
+```json
+{
+  "calculations": [
+    {
+      "key": "bmi",
+      "formula": "weight / (height / 100) ^ 2",
+      "decimals": 1,
+      "labels": [{ "below": 18.5, "text": "Below average" }, { "below": 25, "text": "Average" }, { "text": "Above average" }]
+    },
+    { "key": "score", "formula": "mood + habits", "decimals": 0, "points": { "mood": { "good": 3, "bad": 0 }, "habits": { "run": 1, "swim": 2 } } }
+  ]
+}
+```
+
+- **Show one** in any text with `{{calc.bmi | your BMI}}`, and its words with `{{calc.bmi.label}}`. It follows the answers on the screen as they change.
+- **Formulas** take answer keys, earlier calculations, numbers, `+ - * / ^ ( )` and `min`, `max`, `round`, `abs`. Write a key with other characters in square brackets: `[goal-weight]`.
+- **Quiz answers** need `points` per option. Several picked options add up, and an option without points counts 0. A switch counts 1 or 0.
+- **A result is missing** until every answer it needs is there, or when it isn't a number, such as after dividing by 0. Texts then show their fallback.
+- **The app** gets results with the answers in `onComplete`, as `calc.bmi` and `calc.bmi.label`.
+
+**Rules for a range of numbers:** a rule in `next` can ask for a number from `atLeast` up to, but not including, `below`: `{ "when": { "key": "calc.bmi", "atLeast": 18.5, "below": 25 }, "target": "average" }`. Either limit can be left out. It works for results and for answers that are numbers.
+
+SDKs up to 0.2.0 show the fallback instead of a result and pass over these rules, so give both a fallback that makes sense.
+
 ## Fonts and letters
 
 `theme.headingFont` is the font of headings, buttons and big numbers, and `theme.bodyFont` that of all other text. `textStyle` changes one heading, subtext, badge or button, or the main button through `ctaStyle.textStyle`:

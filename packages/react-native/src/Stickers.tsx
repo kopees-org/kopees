@@ -1,5 +1,5 @@
 import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, PanResponder, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import {
   STICKERS,
   STICKER_BOX,
@@ -15,6 +15,8 @@ import {
   type Theme,
 } from '@kopees/core';
 import { ReduceMotionContext } from './motion.js';
+import { Interactive } from './Interactions.js';
+import { useTilt } from './phoneMotion.js';
 import { Shape } from './Shape.js';
 
 const EDGE = 4.5;
@@ -128,6 +130,7 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
     [],
   );
 
+  const tilt = useTilt(item.tilt, width);
   const reach = height + item.size * 2;
   const start = passing ? path.phase : 0;
   const falls = motion === 'fall' ? [0, 1] : [1, 0];
@@ -151,7 +154,7 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
 
   return (
     <Animated.View
-      {...(decor.playful ? pan.panHandlers : null)}
+      {...(decor.playful ? { ...pan.panHandlers, onTouchStart: (e: GestureResponderEvent) => e.stopPropagation() } : null)}
       style={{
         position: 'absolute',
         left: (item.x / 100) * width - item.size / 2,
@@ -159,9 +162,13 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
         transform: decor.playful ? drag.getTranslateTransform() : [],
       }}
     >
-      <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
-        <Sticker sticker={item.sticker} size={item.size} theme={theme} outline={decor.outline} />
-      </Animated.View>
+      <Interactive target={`sticker:${item.id}`}>
+        <Animated.View style={tilt}>
+        <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
+          <Sticker sticker={item.sticker} size={item.size} theme={theme} outline={decor.outline} />
+        </Animated.View>
+        </Animated.View>
+      </Interactive>
     </Animated.View>
   );
 }

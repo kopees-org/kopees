@@ -23,6 +23,9 @@ internal object FlowImages {
                 found.add(address(url, value.flag("cacheWithNextImage"), base, width))
                 return
             }
+            // A background in parts is drawn from its parts.
+            val layers = if (background) value.list("layers") else emptyList()
+            if (layers.isNotEmpty()) return layers.forEach { layer -> layer.text("url")?.let(found::add) }
             for (own in listOf("photo", "stillUrl")) value.text(own)?.let(found::add)
             for ((key, child) in fields) if (key != "modes") collect(child, background || key == "backgroundMedia")
         }

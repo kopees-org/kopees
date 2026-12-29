@@ -4,6 +4,8 @@ import { DEMO_FLOW, FlowSchema, validateFlowGraph } from '@kopees/core';
 import { executeMcpTool } from '@kopees/mcp';
 import { AGENT_EVAL_CASES, demoFlowWithOrphanScreen, runEvalCase, runEvalSuite } from '../agent.eval.js';
 import { createApiApp } from '../app.js';
+import { InMemoryBrandStore } from '../brand.js';
+import { MemoryFileStore, saveFile } from '../files.js';
 import { openMigratedNodeSqlite } from '../db/nodeSqlite.js';
 import { InMemoryKeyStore } from '../keys.js';
 import { inMemoryWorkspaceRepo } from '../tenancy.js';
@@ -158,6 +160,15 @@ describe('agent tools', () => {
 });
 
 describe('compactToolResult', () => {
+  it('shows the agent stickers, text color, interactions and the parts of a background', async () => {
+    const workspace = newWorkspace();
+    await executeMcpTool('load_flow_template', { template: 'hiking' }, workspace);
+    await executeMcpTool('update_screen', { screenId: 'welcome', decor: { items: [{ id: 'bird', sticker: '🐦' }] } }, workspace);
+    const { data } = JSON.parse(compactToolResult(await executeMcpTool('get_screen_details', { screenId: 'welcome' }, workspace)));
+    expect(data.screen).toMatchObject({ inkColor: '#FFFFFF', decor: { items: [{ id: 'bird' }] }, interactions: [{ tapId: 'welcome_2' }, { on: 'cta' }] });
+    expect(data.backgroundParts).toHaveLength(3);
+  });
+
   it('shrinks list_layers and screen mutations while preserving block IDs and non-default overrides', async () => {
     const workspace = newWorkspace();
     const layers = await executeMcpTool('list_layers', { screenId: 'welcome' }, workspace);
@@ -870,5 +881,42 @@ describe('saved conversations', () => {
     expect((await app.request('/v1/agent/chats/c1', { ...authed({ title: 'New name' }), method: 'PATCH' })).status).toBe(204);
     expect((await app.request('/v1/agent/chats/c1', { ...authed(), method: 'DELETE' })).status).toBe(204);
     expect((await app.request('/v1/agent/chats/c1', authed())).status).toBe(404);
+  });
+});
+
+describe('brand assets in a reply', () => {
+  it('lists them for the model and shows it a picture, only from its own workspace', async () => {
+    const files = new MemoryFileStore();
+    const brand = new InMemoryBrandStore();
+    const add = async (workspaceId: string, name: string) => {
+      const bytes = new Uint8Array([...Buffer.from(PNG_1PX, 'base64'), ...Buffer.from(name)]);
+      const { file } = await saveFile(files, workspaceId, bytes, `${name}.png`);
+      await brand.put(workspaceId, { file, role: 'logo', name, note: '', width: 1, height: 1, addedAt: '2026-12-29' });
+      return file;
+    };
+    const [mine, theirs] = [await add('default', 'Farlight logo'), await add('ws_other', 'Secret logo')];
+    const model = scriptedModel([
+      async () => message([toolUse('a', 'view_brand_asset', { file: mine }), toolUse('b', 'view_brand_asset', { file: theirs })], 'tool_use'),
+      reply('Placed it.'),
+    ]);
+    const app = createApiApp({ studioApiKey: 'test_secret', requireAuth: true, files, brand, agent: { model, usage: new InMemoryAgentUsageStore(), dailyLimit: 5 } });
+    const events = await readSse(await app.request('https://api.example.com/v1/agent/chat', authed({ message: 'Use our logo' })));
+
+    const sent = JSON.stringify(model.requests[0]!.messages.at(-1));
+    expect(sent).toContain('https://api.example.com/v1/files/default/');
+    expect(sent).toContain('Farlight logo');
+    expect(sent).not.toContain('Secret logo');
+    const results = events.filter((e) => e.type === 'tool_result');
+    expect(results).toMatchObject([{ ok: true, summary: 'Looked at “Farlight logo”' }, { ok: false }]);
+    const blocks = model.requests[1]!.messages.at(-1)!.content as Array<{ content: unknown }>;
+    expect(blocks[0]!.content).toMatchObject([{ type: 'image' }, { type: 'text' }]);
+    expect(blocks[1]!.content).toMatch(/No brand asset/);
+  });
+
+  it('leaves them out where the server has none', async () => {
+    const model = scriptedModel([reply('Hi.')]);
+    await run(model);
+    expect(model.requests[0]!.tools.some((t) => 'name' in t && t.name === 'view_brand_asset')).toBe(false);
+    expect(JSON.stringify(model.requests[0]!.messages)).not.toContain('brand_assets');
   });
 });

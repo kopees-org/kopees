@@ -15,7 +15,7 @@ import { ART_DRAFTS } from './artTemplates.js';
 import { FLOW_TEMPLATES, FLOW_TEMPLATE_KEYS } from './templates.js';
 
 /** Our own pictures, in packages/mcp/art. */
-const OUR_ART = /"https:\/\/cdn\.jsdelivr\.net\/gh\/kopees-org\/kopees@main\/packages\/mcp\/art\/([\w-]+\.(?:jpg|png))"/g;
+const OUR_ART = /"https:\/\/cdn\.jsdelivr\.net\/gh\/kopees-org\/kopees@main\/packages\/mcp\/art\/([\w-]+\.(?:jpg|webp|png))"/g;
 const artOf = (flow: Flow) => new Set([...JSON.stringify(flow).matchAll(OUR_ART)].map((m) => m[1]!));
 const ART_FOLDER = join(import.meta.dirname, '../art');
 /** Templates led by one picture or by type, instead of stickers. */
@@ -69,7 +69,7 @@ describe('flow templates', () => {
   it('has every picture it uses, and uses every picture it has', () => {
     const used = new Set(FLOW_TEMPLATES.flatMap((t) => [...artOf(t.flow)]));
     for (const file of used) expect(existsSync(join(ART_FOLDER, file)), file).toBe(true);
-    expect([...used].sort()).toEqual(readdirSync(ART_FOLDER).filter((f) => /\.(jpg|png)$/.test(f)).sort());
+    expect([...used].sort()).toEqual(readdirSync(ART_FOLDER).filter((f) => /\.(jpg|webp|png)$/.test(f)).sort());
   });
 
   describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { key, flow }) => {

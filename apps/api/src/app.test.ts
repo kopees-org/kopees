@@ -132,7 +132,7 @@ describe('@kopees/api', () => {
     expect(infoRes.status).toBe(200);
     const info = (await infoRes.json()) as { name: string; toolCount: number };
     expect(info.name).toBe('kopees');
-    expect(info.toolCount).toBe(45);
+    expect(info.toolCount).toBe(47);
 
     // MCP JSON-RPC tools/list
     const listRes = await app.request('/mcp', {
@@ -151,7 +151,7 @@ describe('@kopees/api', () => {
     });
     expect(listRes.status).toBe(200);
     const listJson = (await listRes.json()) as { result: { tools: Array<{ name: string }> } };
-    expect(listJson.result.tools.length).toBe(45);
+    expect(listJson.result.tools.length).toBe(47);
 
     // MCP JSON-RPC tools/call mutating the live workspace theme
     const callRes = await app.request('/mcp', {

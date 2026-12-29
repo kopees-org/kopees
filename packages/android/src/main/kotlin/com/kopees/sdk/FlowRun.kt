@@ -127,6 +127,17 @@ internal class FlowRun(val client: KopeesClient, private val loadFont: suspend (
         if (session.completed) finish(now.flow, session)
     }
 
+    /** Opens a screen by its id, as an interaction can. */
+    fun show(target: String, from: String) {
+        val now = open?.takeIf { it.session.screenId == from } ?: return
+        val session = FlowEngine.open(now.flow, now.session, target)
+        if (session == now.session) return
+        waitingSince = now()
+        leftBy = emptyMap()
+        state.value = now.copy(session = session, visit = now.visit + 1)
+        if (session.completed) finish(now.flow, session)
+    }
+
     /** False on the first screen, where there is nothing to go back to. */
     fun back(from: String): Boolean {
         val now = open?.takeIf { it.session.screenId == from && it.session.history.size > 1 } ?: return false
@@ -146,7 +157,7 @@ internal class FlowRun(val client: KopeesClient, private val loadFont: suspend (
 
     private fun finish(flow: KopeesFlow, session: FlowSession) {
         client.track("flow_completed", flow, properties = mapOf("durationMs" to max(0, now() - startedAt)) + leftBy)
-        onComplete(KopeesResult(session.answers, flow.id, flow.variantId))
+        onComplete(KopeesResult(Calculations.withResults(flow, session.answers, flow.screen(session.screenId)), flow.id, flow.variantId))
     }
 
     fun permissionAnswered(type: String, granted: Boolean, from: String) {

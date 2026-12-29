@@ -4,10 +4,10 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for [Kopees](
 
 ## What the tools cover
 
-45 tools, listed by `npx -y @kopees/mcp --list-tools`:
+47 tools, listed by `npx -y @kopees/mcp --list-tools`:
 
 - **Flows:** list, create, open and archive the workspace's flows, load a template, import JSON, undo and redo.
-- **Screens and elements:** add, edit, reorder, duplicate and remove; layout, animation, transitions, theme, fonts and flow-map notes.
+- **Screens and elements:** add, edit, reorder, duplicate and remove; layout, animation, tap actions, transitions, calculated results, theme, fonts and flow-map notes.
 - **Checks:** validate a flow, simulate it, read its analytics, and generate the SDK code.
 - **Live apps:** publish, set each flow's share of users, and start, change or end campaigns. These need `confirm: true`.
 

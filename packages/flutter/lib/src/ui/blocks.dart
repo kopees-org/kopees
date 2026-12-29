@@ -13,6 +13,7 @@ import '../options.dart';
 import '../shapes.dart';
 import 'cards.dart';
 import 'drawing.dart';
+import 'interactions.dart';
 import 'layout.dart';
 import 'look.dart';
 import 'media.dart';
@@ -55,12 +56,17 @@ class BlockView extends StatelessWidget {
     );
     if (opacity < 1) view = Opacity(opacity: opacity, child: view);
     if (!header) view = Align(alignment: placeOf(layout.text('horizontalAlign')), heightFactor: 1, child: view);
+    view = Tappable(block.text('id'), hasOwnTap: _hasOwnTap(block), child: view);
+    if (InteractionHost.of(context)?.letsTapsThrough(block) ?? false) view = IgnorePointer(child: view);
+    view = Moved('block:${block.text('id') ?? ''}', child: view);
     return Layered(
       layer: Shapes.layerOf(block),
       child: Transform.translate(offset: Offset(layout.number('offsetX') ?? 0, layout.number('offsetY') ?? 0), child: view),
     );
   }
 }
+
+bool _hasOwnTap(Object? block) => block.text('type') == 'button' || block.text('type') == 'icon';
 
 Widget _column(List<Widget> children, {double gap = 12, CrossAxisAlignment align = CrossAxisAlignment.start}) =>
     Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: align, spacing: gap, children: children);
@@ -253,6 +259,8 @@ class _Block {
   // Buttons and switches
 
   void _act() {
+    final host = InteractionHost.of(context);
+    if (host?.forTap(block.text('id')) case final interaction?) return host!.tap(interaction);
     final actions = flow.actions;
     switch (block.text('action')) {
       case 'none':
@@ -785,9 +793,31 @@ Widget _phoneFrame(Widget picture) {
 }
 
 const _glyphs = {
-  'sun': '☀', 'moon': '☾', 'arrow_right': '→', 'arrow_left': '←', 'chevron_right': '›', 'chevron_left': '‹', 'close': '✕', 'check': '✓', //
-  'skip_forward': '⏭', 'bell': '🔔', 'sparkles': '✦', 'star': '★', 'heart': '♥', 'shield': '🛡', 'lock': '🔒', 'settings': '⚙', 'info': 'ⓘ',
-  'help': '?', 'user': '👤', 'home': '⌂', 'bolt': '⚡', 'flame': '🔥', 'globe': '🌐', 'eye': '◉', 'share': '↗',
+  'sun': '☀',
+  'moon': '☾',
+  'arrow_right': '→',
+  'arrow_left': '←',
+  'chevron_right': '›',
+  'chevron_left': '‹',
+  'close': '✕',
+  'check': '✓', //
+  'skip_forward': '⏭',
+  'bell': '🔔',
+  'sparkles': '✦',
+  'star': '★',
+  'heart': '♥',
+  'shield': '🛡',
+  'lock': '🔒',
+  'settings': '⚙',
+  'info': 'ⓘ',
+  'help': '?',
+  'user': '👤',
+  'home': '⌂',
+  'bolt': '⚡',
+  'flame': '🔥',
+  'globe': '🌐',
+  'eye': '◉',
+  'share': '↗',
 };
 
 String _glyph(String? name, KopeesColorMode mode) =>

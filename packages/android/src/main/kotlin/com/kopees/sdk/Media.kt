@@ -254,25 +254,33 @@ internal fun BackgroundMedia(background: KopeesValue, options: KopeesOptions) {
     val shade = (background.num("overlayOpacity") ?: 0.0) / 100
     Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         val whole = if (blur > 0) Modifier.fillMaxSize().blur(blur.dp) else Modifier.fillMaxSize()
-        if (media?.text("kind") == "image_url") {
-            val address = FlowImages.address(media.text("url").orEmpty(), media.flag("cacheWithNextImage"), options.nextImageBaseUrl, FlowImages.BACKGROUND_WIDTH)
-            val picture = remotePicture(address)
-            // Before Android 12 there is no blur, so a small copy is made big instead.
-            val shown = remember(picture, blur) {
-                if (picture == null || blur <= 0 || Build.VERSION.SDK_INT >= 31) return@remember picture
-                val share = (blur * 1.2).coerceAtLeast(1.0) * picture.width / 400
-                Bitmap.createScaledBitmap(picture, (picture.width / share).toInt().coerceAtLeast(2), (picture.height / share).toInt().coerceAtLeast(2), true)
-            }
-            if (shown != null) Image(remember(shown) { shown.asImageBitmap() }, null, whole, contentScale = ContentScale.Crop)
-            // Like the other SDKs, a blurred background keeps still.
-            if (blur <= 0) VideoLayer(media["video"], address, true, Modifier.fillMaxSize())
-        } else if (media?.text("kind") == "device_asset") {
-            options.image(media.text("assetKey").orEmpty())?.let { Image(it, null, whole, contentScale = ContentScale.Crop) }
-        }
+        val layers = background.list("layers")
+        if (layers.isEmpty()) WholeBackground(media, blur, whole, options)
+        else BackgroundLayers(layers, whole) { WholeBackground(media, blur, whole, options) }
         if (shade > 0) {
             // Light at the top, so the picture shows, and full strength at the bottom, behind the text.
             val colors = listOf(Color.Black.copy(alpha = max(0.12, shade * 0.55).toFloat()), Color.Black.copy(alpha = shade.toFloat()))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colors)))
         }
+    }
+}
+
+/** The picture in one piece. */
+@Composable
+private fun WholeBackground(media: KopeesValue?, blur: Double, whole: Modifier, options: KopeesOptions) {
+    if (media?.text("kind") == "image_url") {
+        val address = FlowImages.address(media.text("url").orEmpty(), media.flag("cacheWithNextImage"), options.nextImageBaseUrl, FlowImages.BACKGROUND_WIDTH)
+        val picture = remotePicture(address)
+        // Before Android 12 there is no blur, so a small copy is made big instead.
+        val shown = remember(picture, blur) {
+            if (picture == null || blur <= 0 || Build.VERSION.SDK_INT >= 31) return@remember picture
+            val share = (blur * 1.2).coerceAtLeast(1.0) * picture.width / 400
+            Bitmap.createScaledBitmap(picture, (picture.width / share).toInt().coerceAtLeast(2), (picture.height / share).toInt().coerceAtLeast(2), true)
+        }
+        if (shown != null) Image(remember(shown) { shown.asImageBitmap() }, null, whole, contentScale = ContentScale.Crop)
+        // Like the other SDKs, a blurred background keeps still.
+        if (blur <= 0) VideoLayer(media["video"], address, true, Modifier.fillMaxSize())
+    } else if (media?.text("kind") == "device_asset") {
+        options.image(media.text("assetKey").orEmpty())?.let { Image(it, null, whole, contentScale = ContentScale.Crop) }
     }
 }

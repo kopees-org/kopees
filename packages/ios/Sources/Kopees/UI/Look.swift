@@ -75,6 +75,8 @@ struct FlowActions {
     var next: (_ skipping: Bool) -> Void
     var back: () -> Void
     var complete: () -> Void
+    /// Opens a screen by its id.
+    var show: (_ screenId: String) -> Void
     var ask: (_ permission: String) -> Void
     var setMode: (KopeesColorMode) -> Void
     var open: (_ url: String) -> Void

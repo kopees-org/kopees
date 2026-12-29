@@ -14,6 +14,7 @@ import '../options.dart';
 import '../storage.dart';
 import '../transport.dart';
 import 'drawing.dart';
+import 'interactions.dart';
 import 'look.dart';
 import 'motion_media.dart';
 
@@ -197,8 +198,18 @@ class MediaView extends StatelessWidget {
 }
 
 const _iconEmoji = {
-  'rocket': '🚀', 'shield': '🛡️', 'sparkle': '✨', 'trophy': '🏆', 'bell': '🔔', 'brain': '🧠', //
-  'flame': '🔥', 'heart': '🤍', 'compass': '🧭', 'crown': '👑', 'chart': '📈', 'lock': '🔒',
+  'rocket': '🚀',
+  'shield': '🛡️',
+  'sparkle': '✨',
+  'trophy': '🏆',
+  'bell': '🔔',
+  'brain': '🧠', //
+  'flame': '🔥',
+  'heart': '🤍',
+  'compass': '🧭',
+  'crown': '👑',
+  'chart': '📈',
+  'lock': '🔒',
 };
 
 class _Icon3D extends StatelessWidget {
@@ -247,27 +258,41 @@ class BackgroundMedia extends StatelessWidget {
     Widget? picture;
     if (image != null) {
       picture = Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: _nothing);
-      if (blur > 0) {
-        final sigma = blur * 0.57735 + 0.5;
-        picture = ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
-          child: picture,
-        );
-      }
     }
+    final layers = background.list('layers');
+    Widget blurred(Widget picture) {
+      if (blur <= 0) return picture;
+      final sigma = blur * 0.57735 + 0.5;
+      return ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
+        child: picture,
+      );
+    }
+
+    final whole = [
+      if (picture != null) layers.isEmpty ? blurred(picture) : picture,
+      // Like the other SDKs, a blurred background keeps still.
+      if (media['video'] case final video? when blur <= 0)
+        VideoLayer(
+          key: ValueKey(video.text('url')),
+          video,
+          options,
+          picture: FlowImages.address(media, FlowImages.backgroundWidth, options.nextImageBaseUrl),
+        ),
+    ];
     return ExcludeSemantics(
       child: ClipRect(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ?picture,
-            // Like the other SDKs, a blurred background keeps still.
-            if (media['video'] case final video? when blur <= 0)
-              VideoLayer(
-                key: ValueKey(video.text('url')),
-                video,
-                options,
-                picture: FlowImages.address(media, FlowImages.backgroundWidth, options.nextImageBaseUrl),
+            if (layers.isEmpty)
+              ...whole
+            else
+              blurred(
+                BackgroundLayers(
+                  layers,
+                  whole: Stack(fit: StackFit.expand, children: whole),
+                ),
               ),
             if (shade > 0)
               // Light at the top, so the picture shows, and full strength at the bottom, behind the text.

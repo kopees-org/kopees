@@ -307,7 +307,7 @@ After launch (put off on 2026-12-29):
 
 - [x] Logo, app icon, icons and images kept per workspace, with a name and a note, and shared by its flows.
 - [x] Added, changed, used and removed in the editor, under Assets → Brand.
-- [ ] The Studio agent gets the list with every message and can look at each picture.
+- [x] The Studio agent gets the list with every message and can look at each picture.
 
 ## Deliverable 25: Fonts and text styles
 
@@ -317,3 +317,27 @@ After launch (put off on 2026-12-29):
 - [x] The MCP tools and the AI agent can find and set fonts.
 - [ ] SDKs released with fonts.
 - [ ] Own font files uploaded in Studio.
+
+## Deliverable 26: Scenes and interactions
+
+- [x] Movement after a tap, a long press, a swipe or an answer, with the main button, or when a screen opens, and then to any screen.
+- [x] Backgrounds with parts that move on their own.
+- [x] Played by the React Native, iOS, Android and Flutter SDKs and Studio's preview, and edited in Studio's inspector.
+- [x] The MCP tools and the AI agent can make them.
+- [ ] SDKs released with interactions.
+
+## Deliverable 27: Calculated results
+
+- [x] Numbers worked out from answers, with words for each range, shown in texts and passed to the app.
+- [x] Branching on ranges of numbers.
+- [x] The same results in the React Native, iOS, Android and Flutter SDKs and Studio's preview.
+- [x] Edited in Studio, and made by the MCP tools and the AI agent.
+- [ ] SDKs released with calculated results.
+
+## Deliverable 28: Sounds, shaking and tilting
+
+- [x] Sounds with an interaction or for a whole screen, built in or from an own file.
+- [x] Interactions that start with a shake, and stickers and background layers that follow the phone.
+- [x] In the React Native, iOS, Android and Flutter SDKs and Studio, and made by the MCP tools and the AI agent.
+- [ ] Listened to and tried on real phones.
+- [ ] SDKs released with them.

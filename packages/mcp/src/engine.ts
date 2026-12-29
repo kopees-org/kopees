@@ -23,6 +23,19 @@ import {
   isPhoneFont,
   interpolateCopy,
   optionLabelsOf,
+  INTERACTION_ENDS,
+  INTERACTION_TARGETS,
+  INTERACTION_TRIGGERS,
+  SWIPE_DIRECTIONS,
+  InteractionSchema,
+  InteractionSoundSchema,
+  InteractionStepSchema,
+  SOUND_NAMES,
+  interactionEnd,
+  interactionProblems,
+  calculationProblems,
+  CalculationSchema,
+  interactionTimeline,
   isScreenValid,
   resolveBlockForMode,
   resolveScreenForMode,
@@ -39,6 +52,7 @@ import {
   type VisualMedia,
   SPLIT_PLATFORMS,
   type SplitPlatform,
+  withTilt,
 } from '@kopees/core';
 import { FONT_KINDS, LISTED_FONTS, listedFont, withFontFiles } from '@kopees/core/fonts';
 import { z } from 'zod';
@@ -59,6 +73,7 @@ import {
   type ScreenTemplateKind,
   type ThemePresetId,
 } from './catalog.js';
+import { pictureParts } from './templateKit.js';
 import { FLOW_TEMPLATE_KEYS } from './templates.js';
 import type {
   AgentActivityEntry,
@@ -141,6 +156,20 @@ const FlowTemplateEnum = z.enum([
   'creator_pro',
 ]);
 
+/** The parts a background has, or could have because it's one of our own pictures. */
+function partsOf(background: Screen['backgroundMedia'] | null) {
+  if (background?.layers) return background.layers;
+  return background?.media.kind === 'image_url' ? pictureParts(background.media.url) : undefined;
+}
+
+/** Gives a background made of our own pictures its parts as layers, so they can move. */
+function fillLayers(screen: Screen) {
+  for (const look of [screen, screen.modes?.light, screen.modes?.dark]) {
+    const parts = partsOf(look?.backgroundMedia);
+    if (look?.backgroundMedia && !look.backgroundMedia.layers && parts) look.backgroundMedia.layers = parts;
+  }
+}
+
 function formatZodError(err: z.ZodError): string {
   return err.issues
     .map((issue) => `${issue.path.length ? issue.path.join('.') + ': ' : ''}${issue.message}`)
@@ -151,12 +180,14 @@ function validateFlowOrThrow(candidate: Flow): Flow {
   // Deep-scan media URLs for dangerous protocols before Zod validation (including Light/Dark mode overrides)
   for (const screen of candidate.screens) {
     validateSafeMedia(screen.backgroundMedia?.media);
+    for (const look of [screen, screen.modes?.light, screen.modes?.dark]) look?.backgroundMedia?.layers?.forEach((layer) => assertSafeMediaUrl(layer.url));
     for (const mode of ['light', 'dark'] as const) {
       const sMode = screen.modes?.[mode];
       if (sMode?.backgroundMedia && sMode.backgroundMedia !== null) {
         validateSafeMedia(sMode.backgroundMedia.media);
       }
     }
+    for (const { sound } of screen.interactions ?? []) if (sound?.source.includes(':')) assertSafeMediaUrl(sound.source);
     for (const block of screen.blocks) {
       if ('media' in block && block.media) {
         validateSafeMedia(block.media);
@@ -352,6 +383,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           placement: snap.flow.placement,
           variantId: snap.flow.variantId,
           version: snap.flow.version,
+          ...(snap.flow.calculations && { calculations: snap.flow.calculations }),
           entryScreenId: snap.flow.entryScreenId,
           valid: validation.success,
           warnings,
@@ -792,7 +824,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'read_only',
     description:
-      'Get the complete JSON definition of a screen including every layer/block, layout settings, header toggles, background media, CTA style, animation, and branching rules.',
+      'Get the complete JSON definition of a screen including every layer/block, layout settings, header toggles, background media, CTA style, animation, interactions, and branching rules. backgroundParts lists the parts of the background that an interaction can move as layers.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('ID of the screen to inspect (omit or pass entry screen ID)'),
     }),
@@ -801,9 +833,10 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     handler: async (args, adapter) => {
       const snap = await adapter.getSnapshot();
       const { screen, index } = requireScreen(snap.flow, args.screenId);
+      const parts = partsOf(screen.backgroundMedia) ?? partsOf(screen.modes?.light?.backgroundMedia) ?? partsOf(screen.modes?.dark?.backgroundMedia);
       return {
         summary: `Inspected screen "${screen.name}" (${screen.blocks.length} layers)`,
-        data: { index, screen },
+        data: { index, screen, ...(parts ? { backgroundParts: parts.map(({ id, name }) => ({ id, name })) } : null) },
       };
     },
   }),
@@ -873,7 +906,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill and inkColor, decor (a pattern plus stickers that float, fall or rise), full-screen backgroundMedia, or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
+      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill and inkColor, decor (a pattern plus stickers that float, fall or rise), full-screen backgroundMedia, tilts (what follows the phone when people tilt it), or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('ID of the screen to edit'),
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" mode to edit mode-specific overrides'),
@@ -898,6 +931,11 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       decor: ScreenDecorSchema.nullable()
         .optional()
         .describe(`Pattern and stickers around the content; replaces the whole decor, null clears it. x and y are percents of the screen. A sticker is an emoji, an https image or one of: ${STICKER_NAMES.join(', ')}`),
+      tilts: z
+        .array(z.object({ kind: z.enum(['layer', 'sticker']), id: z.string().min(1).max(64), tilt: z.number().min(-20).max(20) }))
+        .max(40)
+        .optional()
+        .describe('What follows the phone when people tilt it, and how far, in percent of the screen width; 0 stops it. A layer is one of backgroundParts in get_screen_details; a sticker is a decor item'),
       canvasPos: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
     }),
     exampleArgs: {
@@ -952,13 +990,23 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         return next;
       };
 
-      const updatedScreen = args.colorMode
+      let updatedScreen = args.colorMode
         ? (() => {
             const prevResolved = resolveScreenForMode(rawScreen, args.colorMode);
             const nextResolved = applyPatch(prevResolved);
             return applyScreenDiffToMode(rawScreen, prevResolved, nextResolved, args.colorMode);
           })()
         : applyPatch(rawScreen);
+
+      if (args.tilts?.some((one) => one.kind === 'layer')) fillLayers(updatedScreen);
+      const { modes } = updatedScreen;
+      const looks = [updatedScreen, modes?.light, modes?.dark];
+      const known = (kind: string) => new Set(looks.flatMap((look): Array<{ id: string }> => (kind === 'layer' ? look?.backgroundMedia?.layers : look?.decor?.items) ?? []).map((part) => part.id));
+      for (const { kind, id, tilt } of args.tilts ?? []) {
+        const ids = known(kind);
+        if (!ids.has(id)) throw new Error(`There is no ${kind} "${id}" on screen "${updatedScreen.name}". ${ids.size ? `There are: ${[...ids].join(', ')}.` : 'It has none.'}`);
+        updatedScreen = withTilt(updatedScreen, `${kind}:${id}`, tilt);
+      }
 
       flowCopy.screens[index] = updatedScreen;
 
@@ -1730,7 +1778,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'prototype',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Configure conditional branching rules and default next targets on a screen. Use target "__complete__" to finish the flow and hand control back to the app (onComplete).',
+      'Configure conditional branching rules and default next targets on a screen. Use target "__complete__" to finish the flow and hand control back to the app (onComplete). For numbers, give when {key, atLeast?, below?}: from atLeast up to, but not including, below. A calculation is the key "calc.<key>", and its words are "calc.<key>.label".',
     inputSchema: z.object({
       screenId: z.string().min(1),
       transitions: z
@@ -1759,6 +1807,57 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       return {
         summary: `Updated branching rules on "${screen.name}" (${args.transitions.length} rule(s))`,
         data: { revision: updated.revision, screenId: screen.id, next: screen.next },
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'set_flow_calculations',
+    title: 'Set Calculated Results',
+    category: 'prototype',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      'Work out numbers from answers while people go through the flow: a BMI, a quiz score, savings per year. Replaces all calculations of the flow, so send the ones to keep too; an empty list removes them. Show a result in any text with {{calc.<key> | fallback}} and its words with {{calc.<key>.label | fallback}}, and branch on it with set_screen_transitions. A result is missing until every answer it needs is there, so ask those questions first and make them required.',
+    inputSchema: z.object({
+      calculations: z
+        .array(
+          CalculationSchema.extend({
+            key: z.string().min(1).max(40).describe('Letters, numbers and underscores. Not the key of an answer'),
+            formula: z.string().min(1).max(300).describe('Answer keys and earlier calculations with + - * / ^ ( ) and min, max, round, abs. Write a key with other characters in square brackets: [goal-weight]. A switch counts 1 or 0'),
+            points: z.record(z.record(z.number())).optional().describe('Needed for quiz answers: answer key, then option id, then what it counts. Options left out count 0, and several picked ones add up'),
+          }),
+        )
+        .max(20),
+    }),
+    exampleArgs: {
+      calculations: [
+        {
+          key: 'calm_score',
+          formula: 'goal * 10',
+          decimals: 0,
+          points: { goal: { calm: 1, study: 2, deep_work: 3 } },
+          labels: [{ below: 15, text: 'Easy does it' }, { text: 'Full speed' }],
+        },
+      ],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, adapter, actor) => {
+      const snap = await adapter.getSnapshot();
+      const flowCopy = structuredClone(snap.flow);
+      const before = new Set(calculationProblems(flowCopy).map((p) => p.message));
+      if (args.calculations.length > 0) flowCopy.calculations = args.calculations;
+      else delete flowCopy.calculations;
+      const validated = validateFlowOrThrow(flowCopy);
+      const problems = calculationProblems(validated).map((p) => p.message).filter((message) => !before.has(message));
+      if (problems.length > 0) throw new Error(problems.join(' '));
+      const updated = await adapter.commitFlow(validated, {
+        summary: `Updated the calculated results (${args.calculations.length})`,
+        actor,
+        studioPatch: { inspectorTab: 'prototype' },
+      });
+      return {
+        summary: `Set ${args.calculations.length} calculated result(s)`,
+        data: { revision: updated.revision, calculations: validated.calculations ?? [] },
       };
     },
   }),
@@ -1793,6 +1892,85 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       return {
         summary: `Updated transition animation on "${screen.name}"`,
         data: { revision: updated.revision, screenId: screen.id, animation: screen.animation },
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'set_screen_interactions',
+    title: 'Set Tap Actions & Timelines',
+    category: 'prototype',
+    safetyLevel: 'safe_draft_edit',
+    description:
+      'Make things on a screen move after a tap, a long press, a swipe, a picked answer, a shake of the phone, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in. A sound starts with the interaction; with on "open" and loop true it is the sound of the whole screen, such as rain.',
+    inputSchema: z.object({
+      screenId: z.string().min(1),
+      interactions: z
+        .array(
+          InteractionSchema.extend({
+            id: z.string().min(1).max(64).optional().describe('Left out: made for you'),
+            on: z.enum(INTERACTION_TRIGGERS).default('tap').describe('tap or hold (a long press): on tapId. swipe: anywhere, in direction. answer: when someone answers the question tapId. cta: the main button, which goes on after the steps. open: by itself when the screen opens. shake: when people shake the phone'),
+            tapId: z.string().max(64).optional().describe('Block id or decor sticker id to tap or hold. For answer: the quiz or switch block'),
+            direction: z.enum(SWIPE_DIRECTIONS).optional().describe('For swipe'),
+            value: z.string().max(200).optional().describe('For answer: the option id, or "true" or "false" for a switch. Left out: any answer'),
+            steps: z
+              .array(InteractionStepSchema.extend({ kind: z.enum(INTERACTION_TARGETS).describe('What moves. cta is the main button and has no id') }))
+              .max(24)
+              .default([]),
+            sound: InteractionSoundSchema.extend({ source: z.string().min(1).max(600).describe(`One of ${SOUND_NAMES.join(', ')}, or the https address of an MP3 or M4A file`) }).optional(),
+            then: z.enum(INTERACTION_ENDS).default('none').describe('What happens after the last step. screen opens screenId'),
+          }),
+        )
+        .max(12),
+    }),
+    exampleArgs: {
+      screenId: 'welcome',
+      interactions: [
+        {
+          on: 'tap',
+          tapId: 'welcome_title',
+          steps: [
+            { kind: 'block', id: 'welcome_media', y: 30, durationMs: 3000, easing: 'ease_in_out' },
+            { kind: 'block', id: 'welcome_media', opacity: 0, durationMs: 1200, delayMs: 1800, withPrevious: true },
+          ],
+          then: 'next',
+        },
+      ],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, adapter, actor) => {
+      const snap = await adapter.getSnapshot();
+      const flowCopy = structuredClone(snap.flow);
+      const { screen } = requireScreen(flowCopy, args.screenId);
+      const taken = new Set(args.interactions.map((i) => i.id));
+      const interactions = args.interactions.map((interaction, index) => {
+        if (interaction.id) return { ...interaction, id: interaction.id };
+        let number = index + 1;
+        while (taken.has(`interaction_${number}`)) number++;
+        taken.add(`interaction_${number}`);
+        return { ...interaction, id: `interaction_${number}` };
+      });
+      if (interactions.length > 0) screen.interactions = interactions;
+      else delete screen.interactions;
+      if (interactions.some((i) => i.steps.some((s) => s.kind === 'layer'))) fillLayers(screen);
+      const problems = interactionProblems(flowCopy, screen);
+      if (problems.length > 0) throw new Error(problems.join(' '));
+      const validated = validateFlowOrThrow(flowCopy);
+      const updated = await adapter.commitFlow(validated, {
+        summary: `Set ${interactions.length} interaction(s) on "${screen.name}"`,
+        actor,
+        studioPatch: { selectedScreenId: screen.id, inspectorTab: 'prototype' },
+      });
+      return {
+        summary: `Set ${interactions.length} interaction(s) on "${screen.name}"`,
+        data: {
+          revision: updated.revision,
+          screenId: screen.id,
+          interactions: interactions.map((i) => {
+            const { steps, totalMs } = interactionTimeline(i);
+            return { id: i.id, on: i.on, tapId: i.tapId, then: interactionEnd(i), totalMs, sound: i.sound?.source, steps: steps.map((s) => ({ target: s.target, startMs: s.startMs, endMs: s.endMs })) };
+          }),
+        },
       };
     },
   }),

@@ -19,6 +19,8 @@ const ISSUE_LABELS: Record<FlowGraphIssue['code'], string> = {
   dead_end_screen: 'Dead End',
   missing_target: 'Missing Target',
   sample_reviews: 'Example Reviews',
+  interaction: 'Interaction',
+  calculation: 'Calculated Result',
 };
 
 export function PublishErrorModal({

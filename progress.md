@@ -1772,3 +1772,36 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Browsers that kept a wrong page** get unstuck with the next deploy. Every built file has a new name once (a ten-character hash), and the page that names them is never cached.
 - **Checked** with the three Cloudflare configs on the local runtime: existing files keep their headers and 304 answers, missing ones are a 404 with `no-store`, and no file name is the same as in the live build.
 - **Not checked:** a real deploy. In the first seconds a page can still load without its styles, but the next load is right.
+
+### Iteration 153: the AI agent uses the brand assets
+
+- The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
+- The privacy and data processing pages say that Anthropic receives the assets.
+
+### Iteration 154: scenes people can touch
+
+- **Why:** the maintainer asked the AI agent for a sun that sets when people tap the title, and it couldn't. No setting covered it.
+- **Interactions:** things on a screen move after a tap, a long press, a swipe or an answer, with the main button, or when the screen opens. Then the flow can go to any screen. Backgrounds can have parts that move on their own, such as sky, sun and hills.
+- **Everywhere:** React Native, iOS, Android, Flutter and Studio play them with the same times and curves, tested against the same cases. Studio's inspector edits them and plays them on request.
+- **For the agent:** the `set_screen_interactions` tool, and advice on building scenes from parts. Twelve unusual requests are built in tests with nothing but the tools.
+- **Found while testing:** a picture lying over the title caught the tap. What only shows something now lets taps through.
+- **Safe:** older SDKs leave interactions out, so Studio warns when a screen can only be left through one. Typed text and sliders don't start anything.
+- **Not yet:** sounds, shaking and tilting, calculated results, and rules with "more than" or "less than".
+
+### Iteration 155: calculated results and number ranges
+
+- **Results from answers:** a flow can work out numbers with a formula, such as a BMI, a quiz score from points per option, or yearly savings, and give each range its own words. Texts show them while people move a slider, rules branch on them, and the app gets them with the answers.
+- **Number ranges in rules:** from a number up to, but not including, another. SDKs up to 0.2.0 pass over such a rule and go on to the next one.
+- **Same everywhere:** the formula reader is written in TypeScript, Swift, Kotlin and Dart without dependencies, and shared test cases compare all of them, including broken formulas.
+- **In Studio:** Prototype → Calculated Results, and "in range" in branching rules. Mistakes in a formula are explained there and before publishing. The Output panel lists the results.
+- **For the agent:** the `set_flow_calculations` tool.
+- **Checked:** all test suites, and a BMI flow in Studio's preview. **Not checked:** a real phone, and the agent with a real model.
+
+### Iteration 156: sounds, shaking and tilting
+
+- **Sounds:** an interaction can play one of 13 built-in sounds or an own file, once or for as long as the screen is open. The built-in ones are made by a script, so nobody else's license applies. They are served from this repo, so they only play once this is on `main`.
+- **Shaking and tilting:** a shake can start an interaction, and stickers and background layers can follow the phone. All SDKs find shakes and tilts with the same numbers, tested against the same cases.
+- **Per platform:** iOS and Android do it by themselves and ask people for no permission. The React Native and Flutter SDKs have no native code, so apps pass a player and a sensor. The READMEs show how.
+- **Polite:** a silent phone stays silent, other apps' music goes on, the sensor is only read on screens that need it, and reduced motion switches tilting off.
+- **In Studio:** sound fields, "The phone is shaken" with a button to try it, and tilt per layer and sticker. In the preview, the pointer tilts the phone.
+- **Checked:** all test suites and Studio's preview. **Not checked:** how the sounds sound to a person, and shaking, tilting and sound on real phones.

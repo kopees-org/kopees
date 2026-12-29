@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -120,6 +121,8 @@ public class KopeesOptions(
     public val attributes: Map<String, Any?> = emptyMap(),
     /** Small vibrations when something is picked. */
     public val haptics: Boolean = true,
+    /** Sounds that a flow plays. A phone on silent stays silent. */
+    public val sounds: Boolean = true,
     /** Shows the system's question and returns whether the person said yes. Without it, the answer is no. */
     public val requestPermission: (suspend (KopeesPermission) -> Boolean)? = null,
     /** A picture in the app, by the name used in the flow. Your drawables by default. */
@@ -220,7 +223,7 @@ public fun KopeesOnboarding(
         }
         val loaded by run.fonts.collectAsState()
         val fonts = remember(loaded, theme) { FlowFonts(loaded, theme.bodyFont) }
-        CompositionLocalProvider(LocalReduceMotion provides phoneReducesMotion(), LocalFlowFonts provides fonts) {
+        CompositionLocalProvider(LocalReduceMotion provides phoneReducesMotion(), LocalFlowFonts provides fonts, LocalSounds provides rememberSounds()) {
             Screen(remember(screen, mode) { ColorModes.resolve(screen, mode) }, now, FlowEngine.progress(now.flow, session), theme, mode, options, actions, dismiss)
         }
     }
@@ -249,6 +252,7 @@ private fun rememberActions(run: FlowRun, screenId: String, options: KopeesOptio
             run.back(screenId)
         },
         complete = { run.completeNow() },
+        show = { target -> run.show(target, screenId) },
         ask = { type ->
             // A second tap while the system's question is up must not skip a screen.
             if (!isAsking) {
@@ -298,7 +302,55 @@ private fun StatusBarIcons(light: Boolean) {
 @Composable
 private fun Screen(
     screen: KopeesValue, now: FlowRun.Shown, progress: Double, theme: FlowTheme, mode: KopeesColorMode, options: KopeesOptions, actions: FlowActions, dismiss: (() -> Unit)?,
-) = Box(Modifier.fillMaxSize()) {
+) {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
+    val player = remember(now.visit) { InteractionPlayer(screen) }
+    val ready = FlowEngine.isValid(screen, now.session.answers)
+    SideEffect {
+        player.onEnd = { interaction ->
+            when (interaction.end) {
+                // Like the main button: a question on the screen still needs its answer.
+                "next" -> if (ready) actions.next(false)
+                "skip" -> actions.next(true)
+                "back" -> actions.back()
+                "complete" -> actions.complete()
+                "screen" -> actions.show(interaction.screenId.orEmpty())
+            }
+        }
+    }
+    val sounds = LocalSounds.current.takeIf { options.sounds }
+    DisposableEffect(player, sounds) {
+        player.onSound = { sounds?.play(it) }
+        sounds?.load(player.sounds)
+        onDispose { sounds?.leaveScreen() }
+    }
+    LaunchedEffect(player) { player.open(this, reduceMotion) }
+    val answers = now.session.answers
+    val before = remember(now.visit) { arrayOf(answers) }
+    LaunchedEffect(player, answers) {
+        val reaction = player.forAnswer(before[0], answers)
+        before[0] = answers
+        // In the screen's own scope: the next answer doesn't stop it.
+        if (reaction != null) player.play(reaction, scope, reduceMotion)
+    }
+    val tapped = { interaction: Interaction ->
+        if ((interaction.end != "next" || ready) && player.play(interaction, scope, reduceMotion) && options.haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+    val tilt = rememberTilt(tilts = !reduceMotion && MotionReader.followsTilt(screen), shake = player.forShake?.let { { tapped(it) } })
+    CompositionLocalProvider(LocalInteractions provides player, LocalTapped provides tapped, LocalTilt provides tilt) {
+        val swiped = rememberUpdatedState { x: Double, y: Double -> player.forSwipe(Interaction.swipeDirection(x, y))?.let(tapped) ?: Unit }
+        val swipes = if (player.listensToSwipes) Modifier.swipes(remember { { x, y -> swiped.value(x, y) } }) else Modifier
+        ScreenParts(screen, now, progress, theme, mode, options, actions, dismiss, player, ready, swipes) { interaction -> player.play(interaction, scope, reduceMotion) }
+    }
+}
+
+@Composable
+private fun ScreenParts(
+    screen: KopeesValue, now: FlowRun.Shown, progress: Double, theme: FlowTheme, mode: KopeesColorMode, options: KopeesOptions, actions: FlowActions, dismiss: (() -> Unit)?,
+    player: InteractionPlayer, ready: Boolean, swipes: Modifier, play: (Interaction) -> Boolean,
+) = Box(Modifier.fillMaxSize().then(swipes).onSizeChanged { player.size = it }) {
     val view = LocalView.current
     StatusBarIcons(light = (screen.text("inkColor")?.let(Rgba::of) ?: theme.textPrimary).color.luminance() > 0.5f)
     val decor = screen["decor"]
@@ -313,8 +365,9 @@ private fun Screen(
     // Clear of the status bar, the navigation bar and the keyboard.
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val session = now.session
+        val answers = remember(now) { Calculations.withResults(now.flow, session.answers, now.flow.screen(session.screenId)) }
         val context = FlowContext(
-            theme, mode, screen.text("inkColor")?.let(Rgba::of), FlowCopy(session.answers, session.attributes, now.labels), options, maxWidth.value.toDouble(), actions,
+            theme, mode, screen.text("inkColor")?.let(Rgba::of), FlowCopy(answers, session.attributes, now.labels), options, maxWidth.value.toDouble(), actions,
         )
         val blocks = screen.list("blocks").groupBy { it.text("slot") ?: "body" }
         val footer = blocks["footer"].orEmpty()
@@ -323,7 +376,10 @@ private fun Screen(
             Content(screen, blocks["body"].orEmpty(), now.visit, context)
             if (!screen.flag("hideCta") || footer.isNotEmpty()) {
                 Column(Modifier.padding(start = FlowContext.SIDE.dp, top = 10.dp, end = FlowContext.SIDE.dp, bottom = 18.dp), Arrangement.spacedBy(10.dp)) {
-                    if (!screen.flag("hideCta")) key(now.visit) { MainButton(screen, FlowEngine.isValid(screen, session.answers), context) }
+                    if (!screen.flag("hideCta")) key(now.visit) { MainButton(screen, ready, context) {
+                        // A second tap doesn't wait for the interaction to end.
+                        if (player.forMainButton?.let(play) != true) actions.next(false)
+                    } }
                     Blocks(footer, BlockSlot.Footer, context)
                 }
             }
@@ -331,6 +387,7 @@ private fun Screen(
     }
     // These can be touched, so they lie in front.
     if (decor?.flag("playful") == true) stickers()
+    StickerTaps(decor, player)
 }
 
 @Composable
@@ -405,10 +462,12 @@ private fun ColumnScope.Content(screen: KopeesValue, body: List<KopeesValue>, vi
     val align = screen.text("contentAlign")
     // A new one for each screen, so every screen starts at the top.
     key(visit) {
+        val scroll = rememberScrollState()
+        val swipesUpOrDown = LocalInteractions.current?.swipesUpOrDown == true
         // One layout for all, so an element's layer counts for pinned ones too.
         Layout(
             { Blocks(body, BlockSlot.Body, context) },
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenEntrance(screen["animation"])
+            Modifier.fillMaxSize().verticalScroll(scroll, enabled = !swipesUpOrDown || scroll.maxValue > 0).screenEntrance(screen["animation"])
                 .heightIn(min = room).padding(FlowContext.SIDE.dp, 20.dp).fillMaxWidth(),
         ) { elements, given ->
             val placed = elements.map { it.measure(given.copy(minWidth = 0, minHeight = 0)) }
@@ -435,7 +494,7 @@ private fun ColumnScope.Content(screen: KopeesValue, body: List<KopeesValue>, vi
 }
 
 @Composable
-private fun MainButton(screen: KopeesValue, ready: Boolean, context: FlowContext) {
+private fun MainButton(screen: KopeesValue, ready: Boolean, context: FlowContext, onClick: () -> Unit) {
     val theme = context.theme
     val style = screen["ctaStyle"]
     val height = style?.num("heightPx") ?: 52.0
@@ -450,10 +509,10 @@ private fun MainButton(screen: KopeesValue, ready: Boolean, context: FlowContext
     }
     Box(Modifier.fillMaxWidth(), placeOf(style?.text("horizontalAlign"))) {
         Box(
-            Modifier.elementMotion(style?.get("animation")).absoluteOffset((style?.num("offsetX") ?: 0.0).dp, (style?.num("offsetY") ?: 0.0).dp)
+            Modifier.moved("cta").elementMotion(style?.get("animation")).absoluteOffset((style?.num("offsetX") ?: 0.0).dp, (style?.num("offsetY") ?: 0.0).dp)
                 // As one picture, so the label isn't dimmed twice.
                 .alpha(((style?.num("opacity") ?: 100.0) / 100 * if (ready) 1.0 else 0.45).toFloat().coerceIn(0f, 1f))
-                .pressable(label, scale, ready) { context.actions.next(false) }
+                .pressable(label, scale, ready, onClick = onClick)
                 .then(if (fixed != null) Modifier.width(fixed.dp) else if (hug) Modifier else Modifier.fillMaxWidth()).height(height.dp)
                 .box(context.color(style, "backgroundColor") ?: theme.primary, min(height / 2, style?.num("cornerRadius") ?: theme.radius))
                 .padding(horizontal = if (hug) 28.dp else 16.dp),

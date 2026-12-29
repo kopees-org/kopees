@@ -10,6 +10,7 @@ import {
   pickerStepOf,
   pickerSteps,
   pickerSticker,
+  tiltCover,
   pickerValue,
   pickerValueAt,
   readableOn,
@@ -115,12 +116,19 @@ export const Sticker = memo(function Sticker({ sticker, size, outline = false }:
   );
 });
 
+/** Moves something with the phone. The preview sets `--tilt-x` and `--tilt-y`. */
+export function tiltStyle(tilt: number | undefined, width: number, covers = false): React.CSSProperties | undefined {
+  if (!tilt) return undefined;
+  const reach = `${(tilt / 100) * width}px`;
+  return { transform: `translate(calc(var(--tilt-x, 0) * ${reach}), calc(var(--tilt-y, 0) * ${reach})) scale(${covers ? tiltCover(tilt) : 1})`, transition: 'transform 160ms ease-out' };
+}
+
 /** How much bigger or smaller an element is drawn than its own pixels say. The phone preview is scaled. */
 const scaleOf = (el: HTMLElement): number => el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
 
 type Vars = React.CSSProperties & Record<`--${string}`, string | number>;
 
-function MovingSticker({ item, index, decor, reach, live }: { item: DecorItem; index: number; decor: ScreenDecor; reach: number; live: boolean }) {
+function MovingSticker({ item, index, decor, reach, width, live }: { item: DecorItem; index: number; decor: ScreenDecor; reach: number; width: number; live: boolean }) {
   const calm = useReducedMotion();
   const motion = item.motion ?? decor.motion;
   const still = calm || motion === 'still';
@@ -163,10 +171,14 @@ function MovingSticker({ item, index, decor, reach, live }: { item: DecorItem; i
       onPointerUp={() => { start.current = null; setPulled(null); }}
       onPointerCancel={() => { start.current = null; setPulled(null); }}
     >
+      <div data-moves={`sticker:${item.id}`}>
+      <div style={tiltStyle(item.tilt, width)}>
       <div className={passing ? 'decor-pass' : still ? '' : 'decor-float'}>
         <div className={still ? 'decor-still' : 'decor-sway'}>
           <Sticker sticker={item.sticker} size={item.size} outline={decor.outline} />
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );
@@ -187,7 +199,7 @@ export const DecorLayer = memo(function DecorLayer({ decor, part, width, height,
   }
   const passes = (item: DecorItem) => ['fall', 'rise'].includes(item.motion ?? decor.motion);
   const draw = (item: DecorItem) => (
-    <MovingSticker key={item.id} item={item} index={decor.items.indexOf(item)} decor={decor} reach={(height * decor.area) / 100} live={live} />
+    <MovingSticker key={item.id} item={item} index={decor.items.indexOf(item)} decor={decor} reach={(height * decor.area) / 100} width={width} live={live} />
   );
   return (
     <div className={`decor-layer ${decor.playful ? 'is-front' : ''}`} aria-hidden="true">

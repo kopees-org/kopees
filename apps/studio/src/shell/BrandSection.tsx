@@ -178,7 +178,7 @@ export function BrandSection({ query, onAddBrandAsset, onBrandBackground }: Bran
           void upload(files, role.current);
         }}
       />
-      {!query && <p className="brand-hint">Your logo, icons and pictures, for every flow. Click one to add it to the screen.</p>}
+      {!query && <p className="brand-hint">Your logo, icons and pictures, for every flow. Click one to add it to the screen. The AI agent uses them too.</p>}
       {query && shown.length === 0 && <p className="assets-empty">No brand assets match.</p>}
 
       <ul className="brand-grid" aria-label="Brand assets">

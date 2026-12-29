@@ -18,13 +18,17 @@ import {
   advanceSession,
   createFlowSession,
   interpolateCopy,
+  interactionEnd,
+  interactionTimeline,
+  poseAt,
   validateFlowGraph,
   type AnswerMap,
   type Block,
   type Flow,
+  type Interaction,
   type Screen,
 } from '@kopees/core';
-import { MCP_TOOL_DEFINITIONS } from '@kopees/mcp';
+import { MCP_TOOL_DEFINITIONS, buildFlowTemplate } from '@kopees/mcp';
 import {
   DEFAULT_AGENT_EFFORT,
   DEFAULT_AGENT_MODEL,
@@ -48,6 +52,7 @@ export type EvalCategory =
   | 'branching_and_tokens'
   | 'theme_and_motion'
   | 'flow_creation'
+  | 'scenes'
   | 'guardrails';
 
 export interface EvalCheckContext {
@@ -163,6 +168,23 @@ function checkBaselineEdit(ctx: EvalCheckContext, opts: { requireValidateCall?: 
   return failures;
 }
 
+/** Farlight as people made it before its picture had parts. */
+export function farlightFlow(): Flow {
+  const flow = structuredClone(buildFlowTemplate('hiking'));
+  for (const screen of flow.screens) {
+    delete screen.interactions;
+    for (const look of [screen, screen.modes?.light, screen.modes?.dark]) delete look?.backgroundMedia?.layers;
+  }
+  return flow;
+}
+
+/** The interaction with this trigger, or a failure. */
+function requireInteraction(screen: Screen | undefined, failures: string[], matches: (i: Interaction) => boolean, what: string): Interaction | undefined {
+  const found = screen?.interactions?.find(matches);
+  if (!found) failures.push(`Expected ${what} on "${screen?.id}", got ${JSON.stringify(screen?.interactions ?? [])}.`);
+  return found;
+}
+
 /** Builds a broken copy of DEMO_FLOW with an unreachable screen for repair testing. */
 export function demoFlowWithOrphanScreen(): Flow {
   const flow = structuredClone(DEMO_FLOW);
@@ -201,6 +223,107 @@ export function demoFlowWithOrphanScreen(): Flow {
 }
 
 export const AGENT_EVAL_CASES: EvalCase[] = [
+  // =========================================================================
+  // Scenes: requests no single setting covers
+  // =========================================================================
+  {
+    id: 'sunset-on-tap',
+    category: 'scenes',
+    description: 'A tap on the title makes the sun of the background set, then the next screen opens',
+    prompt: 'When farlight heading is taped have the sun asset drop slowly like a real sunset and navigate auto to next screen',
+    initialFlow: farlightFlow,
+    selectedScreenId: 'welcome',
+    check(ctx) {
+      const failures = checkBaselineEdit(ctx);
+      const welcome = findScreen(ctx.after, 'welcome');
+      const found = requireInteraction(welcome, failures, (i) => i.on === 'tap' && i.tapId === 'welcome_2', 'a tap on the title');
+      if (!found) return failures;
+      const { steps, totalMs } = interactionTimeline(found);
+      if (poseAt(steps, 'layer:sun', totalMs).y < 14) failures.push('Expected the sun to go behind the hills.');
+      if (totalMs < 2000) failures.push(`Expected a slow sunset, got ${totalMs} ms.`);
+      if (interactionEnd(found) !== 'next') failures.push(`Expected it to go to the next screen, got ${found.then}.`);
+      return failures;
+    },
+  },
+  {
+    id: 'rocket-takes-off',
+    category: 'scenes',
+    description: 'The main button launches the rocket off the screen before the next screen opens',
+    prompt: 'When someone presses the main button, make the rocket shake a bit, then shoot up out of the screen, and only then go on.',
+    selectedScreenId: 'welcome',
+    check(ctx) {
+      const failures = checkBaselineEdit(ctx);
+      const found = requireInteraction(findScreen(ctx.after, 'welcome'), failures, (i) => i.on === 'cta', 'an interaction with the main button');
+      if (!found) return failures;
+      const { steps, totalMs } = interactionTimeline(found);
+      if (steps.length < 3) failures.push('Expected a shake of several steps before the launch.');
+      if (poseAt(steps, 'block:welcome_media', totalMs).y > -40) failures.push('Expected the rocket to leave the screen at the top.');
+      if (!['next', 'screen'].includes(interactionEnd(found))) failures.push('Expected it to go on at the end.');
+      return failures;
+    },
+  },
+  {
+    id: 'staged-intro',
+    category: 'scenes',
+    description: 'An intro that reveals things one by one when the screen opens',
+    prompt: 'I want the welcome screen to open empty. After a second the headline fades in, then the rocket pops in with a bounce, and the button comes last.',
+    selectedScreenId: 'welcome',
+    check(ctx) {
+      const failures = checkBaselineEdit(ctx);
+      const found = requireInteraction(findScreen(ctx.after, 'welcome'), failures, (i) => i.on === 'open', 'an interaction when it opens');
+      if (!found) return failures;
+      const { steps, totalMs } = interactionTimeline(found);
+      const seen = (target: string, at: number) => {
+        const pose = poseAt(steps, target, at);
+        return pose.opacity > 50 && pose.scale > 0.5;
+      };
+      for (const target of ['block:welcome_title', 'block:welcome_media', 'cta']) {
+        if (seen(target, 300)) failures.push(`Expected ${target} to be hidden at first.`);
+        if (!seen(target, totalMs)) failures.push(`Expected ${target} to show in the end.`);
+      }
+      return failures;
+    },
+  },
+  {
+    id: 'secret-door',
+    category: 'scenes',
+    description: 'A tap on a new sticker opens a hidden screen that is not on the ordinary path',
+    prompt: 'Hide a little key sticker or emoji in a corner of the welcome screen. If people tap it, it spins once and takes them to a secret screen that says "You found it!", which then continues with the normal flow. Nobody should see that screen otherwise.',
+    selectedScreenId: 'welcome',
+    check(ctx) {
+      const failures = checkBaselineEdit(ctx);
+      const found = requireInteraction(findScreen(ctx.after, 'welcome'), failures, (i) => i.on === 'tap' && i.then === 'screen', 'a tap that opens a screen');
+      const secret = findScreen(ctx.after, found?.screenId ?? '');
+      if (!secret) return [...failures, 'Expected the secret screen.'];
+      if (!found!.steps.some((s) => Math.abs(s.rotate ?? 0) >= 360)) failures.push('Expected it to spin once.');
+      const usual = simulatePath(ctx.after, { goal: 'study', distractions: ['social'] });
+      if (!usual.completed || usual.path.includes(secret.id)) failures.push(`The secret screen is on the ordinary path: ${usual.path.join(' -> ')}.`);
+      return failures;
+    },
+  },
+  {
+    id: 'boat-on-calm',
+    category: 'scenes',
+    description: 'An answer sets something in motion on the same screen, and a swipe goes on',
+    prompt: 'On this quiz: the moment someone picks Calm, a little boat should sail across the bottom of the screen from left to right. The other answers do nothing special. Also let people swipe left to continue.',
+    selectedScreenId: 'goal_quiz',
+    check(ctx) {
+      const failures = checkBaselineEdit(ctx);
+      const quiz = findScreen(ctx.after, 'goal_quiz');
+      const sail = requireInteraction(quiz, failures, (i) => i.on === 'answer' && i.tapId === 'quiz_goal' && i.value === 'calm', 'an answer that starts it');
+      if (sail) {
+        const { steps, totalMs } = interactionTimeline(sail);
+        const boat = steps.find((s) => s.target.startsWith('sticker:') || s.target.startsWith('block:'))?.target;
+        if (!boat || poseAt(steps, boat, totalMs).x - poseAt(steps, boat, 0).x < 60) failures.push('Expected the boat to cross the screen.');
+        if (interactionEnd(sail) !== 'none') failures.push('Expected people to stay on the quiz.');
+      }
+      const swipe = requireInteraction(quiz, failures, (i) => i.on === 'swipe' && i.direction === 'left', 'a swipe to the left');
+      if (swipe && interactionEnd(swipe) !== 'next') failures.push('Expected the swipe to continue.');
+      if (quiz?.hideCta) failures.push('Expected the main button to stay.');
+      return failures;
+    },
+  },
+
   // =========================================================================
   // A. Copy & Element Editing (block.id preservation)
   // =========================================================================

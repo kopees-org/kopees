@@ -139,6 +139,18 @@ final class FlowRun: ObservableObject {
         self.session = FlowEngine.back(session)
     }
 
+    /// Opens a screen by its id, as an interaction can.
+    func open(_ target: String, from shown: String) {
+        guard let flow, let session, session.screenId == shown, !session.completed else { return }
+        let state = FlowEngine.open(flow, session, target)
+        guard state != session else { return }
+        waitingSince = (Date(), false)
+        leftBy = [:]
+        visit += 1
+        self.session = state
+        if state.completed { finish(state.answers) }
+    }
+
     /// Ends the flow here, whatever screens are left.
     func completeNow() {
         guard var session, !session.completed else { return }
@@ -152,7 +164,8 @@ final class FlowRun: ObservableObject {
         var properties: [String: KopeesValue] = ["durationMs": .number(max(0, (Date().timeIntervalSince(startedAt) * 1000).rounded()))]
         properties.merge(leftBy) { _, new in new }
         client.track("flow_completed", flow: flow, properties: properties)
-        onComplete(KopeesResult(answers: answers, flowId: flow.id, variantId: flow.variantId))
+        let shown = session.flatMap { flow.screen($0.screenId) }
+        onComplete(KopeesResult(answers: Calculations.withResults(flow, answers, shown), flowId: flow.id, variantId: flow.variantId))
     }
 
     func permissionAnswered(_ type: String, granted: Bool, from shown: String) {

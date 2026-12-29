@@ -21,6 +21,7 @@ enum FlowEngine {
     static func matches(_ condition: KopeesValue, _ answers: [String: KopeesValue], _ attributes: [String: KopeesValue]) -> Bool {
         let key = condition.text("key") ?? ""
         let actual = key.hasPrefix("attr.") ? attributes[String(key.dropFirst(5))] : answers[key]
+        if let fits = Calculations.inRange(condition, actual) { return fits }
         let value = condition["value"]
         switch condition.text("op") {
         case "exists":
@@ -66,10 +67,7 @@ enum FlowEngine {
             return state
         }
         // A picker left as it was still answers with the number it shows.
-        for block in screen.list("blocks") where block.text("type") == "text_input" {
-            guard let picker = block["picker"].map(NumberPicker.init), let key = block.text("answerKey"), state.answers[key]?.number == nil else { continue }
-            state.answers[key] = .number(picker.value(for: nil))
-        }
+        state.answers = Calculations.withResults(flow, Calculations.withPickedNumbers(screen, state.answers))
         let target = nextScreenId(flow, from: screen, state.answers, state.attributes)
         // The last check guards against rules that lead in circles.
         guard target != complete, flow.screen(target) != nil, state.history.count < flow.screens.count * 2 else {
@@ -78,6 +76,19 @@ enum FlowEngine {
         }
         state.screenId = target
         state.history.append(target)
+        return state
+    }
+
+    /// Opens a screen by its id. An unknown one changes nothing.
+    static func open(_ flow: KopeesFlow, _ before: FlowSession, _ target: String) -> FlowSession {
+        guard !before.completed, target == complete || (flow.screen(target) != nil && target != before.screenId) else { return before }
+        var state = before
+        if target == complete || state.history.count >= flow.screens.count * 2 {
+            state.completed = true
+        } else {
+            state.screenId = target
+            state.history.append(target)
+        }
         return state
     }
 

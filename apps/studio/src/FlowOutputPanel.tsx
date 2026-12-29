@@ -73,15 +73,31 @@ function JsonLine({ text, isNew }: { text: string; isNew: boolean }) {
 function FieldRow({ field, onSelect }: { field: AnswerField; onSelect: FlowOutputPanelProps['onSelectBlock'] }) {
   const values = valuesLabel(field);
   const [first] = field.askedOn;
+  const facts = (
+    <>
+      <span className="output-field-head">
+        <code translate="no">{field.key}</code>
+        <span className="output-field-type">{typeLabel(field)}</span>
+        {!field.always && <span className="output-field-maybe">May be missing</span>}
+      </span>
+      {values && <span className="output-field-values">{values}</span>}
+    </>
+  );
+  // A calculated result isn't asked on a screen, so there is nowhere to go.
+  if (!first) {
+    return (
+      <li>
+        <div className="output-field is-worked-out">
+          {facts}
+          <span className="output-field-screen">Worked out: {field.formula}</span>
+        </div>
+      </li>
+    );
+  }
   return (
     <li>
-      <button type="button" className="output-field" onClick={() => first && onSelect(first.screenId, first.blockId)}>
-        <span className="output-field-head">
-          <code translate="no">{field.key}</code>
-          <span className="output-field-type">{typeLabel(field)}</span>
-          {!field.always && <span className="output-field-maybe">May be missing</span>}
-        </span>
-        {values && <span className="output-field-values">{values}</span>}
+      <button type="button" className="output-field" onClick={() => onSelect(first.screenId, first.blockId)}>
+        {facts}
         <span className="output-field-screen">
           <span className="sr-only">Go to </span>
           {field.askedOn.map((a) => a.screenName).join(', ')}

@@ -28,16 +28,19 @@ describe('docs/BLOCKS.md', () => {
   });
 
   it('has examples that are valid', () => {
-    const examples = [...page.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { screens?: unknown });
+    const examples = [...page.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { screens?: unknown; interactions?: unknown; calculations?: unknown });
     expect(examples.length).toBeGreaterThan(1);
     for (const example of examples) {
-      const schema = example.screens ? FlowSchema : BlockSchema;
-      expect(schema.safeParse(example).error?.issues ?? []).toEqual([]);
+      const schema = example.screens || example.calculations ? FlowSchema : example.interactions ? core.ScreenSchema : BlockSchema;
+      // An example of a screen shows only the part it's about.
+      const whole = example.interactions ? { id: 'one', name: 'One', blocks: [{ id: 'title', type: 'heading', text: 'Hi' }], ...example } : example.calculations ? { ...core.DEMO_FLOW, ...example } : example;
+      expect(schema.safeParse(whole).error?.issues ?? []).toEqual([]);
     }
   });
 
-  it('names every built-in picture', () => {
+  it('names every built-in picture and sound', () => {
     for (const name of [...core.Icon3DNameSchema.options, ...core.IllustrationNameSchema.options]) expect(page).toContain(`\`${name}\``);
+    for (const name of core.SOUND_NAMES) expect(page).toContain(`\`${name}\``);
     expect(core.STICKER_NAMES).toContain('avocado');
   });
 });

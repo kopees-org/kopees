@@ -76,18 +76,24 @@ internal fun BlockView(block: KopeesValue, slot: BlockSlot, context: FlowContext
     val y = layout?.num("offsetY") ?: 0.0
     val opacity = (layout?.num("opacity") ?: 100.0) / 100
     Box((if (header) Modifier else Modifier.fillMaxWidth()).zIndex(Shapes.layerOf(block).toFloat()), placeOf(layout?.text("horizontalAlign"))) {
+        // A button starts its interaction itself, instead of its own action.
+        val hasOwnTap = block.text("type") == "button" || block.text("type") == "icon"
         Box(
-            Modifier.absoluteOffset(x.dp, y.dp)
+            Modifier.absoluteOffset(x.dp, y.dp).moved("block:${block.text("id").orEmpty()}").holdable(block.text("id")).then(if (hasOwnTap) Modifier else Modifier.tappable(block.text("id")))
                 // Fades as one picture, so what lies on a card isn't faded twice.
                 .then(if (opacity < 1) Modifier.alpha(max(0.0, opacity).toFloat()) else Modifier)
                 .then(if (fixed != null) Modifier.width(fixed.dp) else Modifier)
                 .padding(max(0.0, layout?.num("paddingX") ?: 0.0).dp, max(0.0, layout?.num("paddingY") ?: 0.0).dp)
                 .elementMotion(layout?.get("animation")),
-        ) { CompositionLocalProvider(LocalFillsWidth provides !hug) { Block(block, slot, context).Content() } }
+        ) { 
+            val interaction = if (hasOwnTap) LocalInteractions.current?.forTap(block.text("id")) else null
+            val tapped = LocalTapped.current
+            CompositionLocalProvider(LocalFillsWidth provides !hug) { Block(block, slot, context, interaction?.let { { tapped(it) } }).Content() }
+         }
     }
 }
 
-private class Block(val block: KopeesValue, val slot: BlockSlot, val context: FlowContext) {
+private class Block(val block: KopeesValue, val slot: BlockSlot, val context: FlowContext, val tap: (() -> Unit)?) {
     val theme = context.theme
     val layout = block["layout"]
     val ink = context.ink
@@ -209,6 +215,7 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
     // Buttons and switches
 
     private fun act() {
+        if (tap != null) return tap()
         val actions = context.actions
         when (block.text("action")) {
             "none" -> {}

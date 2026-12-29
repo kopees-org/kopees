@@ -99,6 +99,77 @@ class ParityTest {
     }
 
     @Test
+    fun calculations() {
+        val cases = fixture("logic-cases")["calculated"]!!
+        val json = cases["flow"]!!.map!!
+        for (test in cases.list("formulas")) {
+            val calculation = KopeesValue.Fields(mapOf("key" to KopeesValue.Text("x"), "formula" to test["formula"]!!, "decimals" to KopeesValue.Number(4.0)))
+            val flow = KopeesFlow(KopeesValue.Fields(json + ("calculations" to KopeesValue.Items(listOf(calculation)))))
+            assertEquals(test.text("formula"), test.num("value"), Calculations.withResults(flow, cases["given"]!!.map!!)["calc.x"]?.number)
+        }
+        val flow = KopeesFlow(cases["flow"]!!)
+        for (test in cases.list("sets")) {
+            val answers = test["answers"]!!.map!!
+            assertEquals(test["shown"]!!.map, Calculations.withResults(flow, answers, flow.screens[0]))
+            val state = FlowEngine.advance(flow, FlowSession(flow).copy(answers = answers))
+            assertEquals(test.text("at"), state.screenId)
+            assertEquals(test["all"]!!.map, state.answers)
+        }
+        for (test in cases.list("ranges")) {
+            val value = test["value"]?.takeIf { it != KopeesValue.Null }
+            assertEquals("$test", test.flag("result"), FlowEngine.matches(test["condition"]!!, if (value == null) emptyMap() else mapOf("age" to value), emptyMap()))
+        }
+    }
+
+    @Test
+    fun interactions() {
+        val cases = fixture("logic-cases")
+        cases.list("interactions").forEachIndexed { index, test ->
+            val interaction = Interaction.of(test["interaction"]!!)
+            assertEquals(test.text("end"), interaction.end)
+            assertEquals(test.num("totalMs")!!, interaction.totalMs, 0.0)
+            assertEquals(test["sound"]?.text("url")?.let { url -> Interaction.Sound(url, test["sound"]!!.num("volume")!!, test["sound"]!!.num("delayMs")!!, test["sound"]!!.flag("loop")) }, interaction.sound)
+            assertEquals(test.list("times").map { Triple(it.text("target"), it.num("startMs"), it.num("endMs")) }, interaction.steps.map { Triple(it.target, it.startMs, it.endMs) })
+            for (pose in test.list("poses")) for ((key, from) in listOf("rest" to Pose(), "from" to Pose(5.0, -5.0, 0.5, 45.0, 80.0))) {
+                val found = interaction.pose(pose.text("target")!!, pose.num("ms")!!, from)
+                val expected = pose[key]!!
+                for ((part, value) in listOf("x" to found.x, "y" to found.y, "scale" to found.scale, "rotate" to found.rotate, "opacity" to found.opacity)) {
+                    assertEquals("interaction $index, ${pose.text("target")} at ${pose.num("ms")}: $part", expected.num(part)!!, value, 1e-3)
+                }
+            }
+            val short = interaction.reduced(emptyMap())
+            assertTrue(short.totalMs <= Interaction.REDUCED_MS)
+            for (target in interaction.targets) assertEquals(interaction.pose(target, 1e9), short.pose(target, 1e9))
+        }
+        for (test in cases.list("swipes")) assertEquals(test.text("direction"), Interaction.swipeDirection(test.num("dx")!!, test.num("dy")!!))
+        val screen = cases["answered"]!!["screen"]!!
+        cases["answered"]!!.list("changes").forEachIndexed { index, test ->
+            val found = Interaction.forAnswer(screen.list("interactions").map(Interaction::of), screen, test["before"]!!.map!!, test["after"]!!.map!!)
+            assertEquals("change $index", test.text("id"), found?.id)
+        }
+        val flows = fixtureFlows()
+        for (test in cases.list("opened")) {
+            val flow = KopeesFlow(flows.getValue(test.text("key")!!))
+            val state = FlowEngine.open(flow, FlowSession(flow), test.text("screenId")!!)
+            assertEquals(test.text("at"), state.screenId)
+            assertEquals(test.flag("completed"), state.completed)
+            assertEquals(test.list("history").map { it.string }, state.history)
+        }
+    }
+
+    @Test
+    fun motion() {
+        fixture("logic-cases").list("motion").forEachIndexed { index, run ->
+            val reader = MotionReader()
+            for (step in run.list!!) {
+                assertEquals("run $index at ${step.num("atMs")}", step.flag("shaken"), reader.read(step.num("x")!!, step.num("y")!!, step.num("z")!!, step.num("atMs")!!))
+                assertEquals(step.num("tiltX")!!, reader.tilt.x, 1e-5)
+                assertEquals(step.num("tiltY")!!, reader.tilt.y, 1e-5)
+            }
+        }
+    }
+
+    @Test
     fun copyAndConditions() {
         val cases = fixture("logic-cases")
         val given = cases["copy"]!!

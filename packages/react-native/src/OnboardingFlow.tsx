@@ -2,6 +2,7 @@ import React, { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import {
   AccessibilityInfo,
   Animated,
+  Dimensions,
   Easing,
   Image,
   KeyboardAvoidingView,
@@ -38,7 +39,16 @@ import {
   interpolateCopy,
   isCutout,
   optionLabelsOf,
+  withResults,
+  interactionEnd,
+  HOLD_MS,
+  interactionForAnswer,
+  interactionForCta,
+  interactionForShake,
+  interactionForSwipe,
+  swipeDirection,
   isScreenValid,
+  openScreenSession,
   resolveFlowTheme,
   resolveScreenForMode,
   stickerKind,
@@ -50,6 +60,7 @@ import {
   type Flow,
   type FontFile,
   type FlowSessionState,
+  type Interaction,
   type Theme,
   type VectorIconName,
   type VisualMedia,
@@ -62,6 +73,10 @@ import { sameAnswersFor } from './blockAnswers.js';
 import { FeatureCards, ReviewCards } from './Cards.js';
 import { FontContext, Text, loadFonts, useLetters, type LoadFont } from './fonts.js';
 import { Illustration } from './Illustration.js';
+import type { PlaySound } from './sounds.js';
+import { PhoneMotion } from './phoneMotion.js';
+import type { WatchMotion } from './watchPhone.js';
+import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useHoldInteraction, useInteractions, useLetsTapsThrough, useTapInteraction } from './Interactions.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
 import type { ScreenInsets } from './androidInsets.js';
@@ -127,6 +142,10 @@ export interface OnboardingFlowProps {
   onRequestPermission?: (type: 'push' | 'att' | 'location') => Promise<PermissionResult>;
   onColorModeChange?: (mode: ColorMode) => void;
   onHaptic?: (kind: 'selection' | 'impact') => void;
+  /** Plays a sound with the player your app uses, and returns how to stop it. Without it, flows are silent. */
+  onPlaySound?: PlaySound;
+  /** Listens to the phone's accelerometer, for flows that react to shaking or tilting. Only called on screens that do. */
+  watchMotion?: WatchMotion;
   /**
    * Loads a font file under a name, for flows with fonts of their own. With expo-font:
    * `(name, url) => Font.loadAsync({ [name]: url })`. Without it, people see the phone's own letters.
@@ -196,6 +215,8 @@ export function OnboardingFlow({
   onRequestPermission,
   onColorModeChange,
   onHaptic,
+  onPlaySound,
+  watchMotion,
   loadFont,
   renderLoading,
   onComplete,
@@ -343,6 +364,14 @@ export function OnboardingFlow({
   const theme = useMemo(() => flow && resolveFlowTheme(flow, activeColorMode), [flow, activeColorMode]);
   const fonts = useMemo(() => ({ body: theme ? bodyFont(theme) : 'system', files: fontFiles }), [theme, fontFiles]);
   const resolvedScreen = useMemo(() => currentScreen && resolveScreenForMode(currentScreen, activeColorMode), [currentScreen, activeColorMode]);
+  const [size, setSize] = useState(() => Dimensions.get('window'));
+  const [bodyHeights, setBodyHeights] = useState({ view: 0, content: 0 });
+  const latestInteraction = useRef<{ onTap: (interaction: Interaction) => void; onEnd: (interaction: Interaction) => void } | null>(null);
+  const interactions = useInteractions(resolvedScreen, size, reduceMotion, (interaction) => latestInteraction.current?.onEnd(interaction), onPlaySound);
+  const interactionContext = useMemo(
+    () => ({ screen: resolvedScreen, styleOf: interactions.styleOf, onTap: (interaction: Interaction) => latestInteraction.current?.onTap(interaction) }),
+    [resolvedScreen, interactions],
+  );
   // Blocks get callbacks that never change and always run the newest code.
   const latestHandlers = useRef<BlockHandlers | null>(null);
   const handlers = useMemo<BlockHandlers>(
@@ -418,6 +447,8 @@ export function OnboardingFlow({
   };
   const progress = getFlowProgress(flow, session);
   const canContinue = isScreenValid(resolvedScreen, session.answers);
+  // With what the flow works out from them, for texts such as "Your BMI is {{calc.bmi}}".
+  const shownAnswers = withResults(flow, session.answers, currentScreen);
   const ctaStyle = resolvedScreen.ctaStyle;
   const ink = resolvedScreen.inkColor;
   const quietInk = ink ? softer(ink) : theme.textSecondary;
@@ -446,7 +477,10 @@ export function OnboardingFlow({
   const handleSetAnswer = (key: string, value: string | string[] | number | boolean, input?: AnswerInput) => {
     haptic('selection');
     const latest = latestSession.current ?? session;
-    updateSession({ ...latest, answers: { ...latest.answers, [key]: value } });
+    const answers = { ...latest.answers, [key]: value };
+    updateSession({ ...latest, answers });
+    const reaction = resolvedScreen && interactionForAnswer(resolvedScreen, latest.answers, answers);
+    if (reaction) interactions.play(reaction);
     const properties = answerEventProperties(key, value, input, typedKeys.current);
     if (!properties) return;
     client.track({
@@ -468,7 +502,7 @@ export function OnboardingFlow({
       properties: { durationMs: Math.max(0, Date.now() - startedAt.current), ...leftBy.current },
     });
     onComplete({
-      answers,
+      answers: withResults(flow, answers, currentScreen),
       flowId: flow.id,
       variantId: flow.variantId,
     });
@@ -515,6 +549,53 @@ export function OnboardingFlow({
     handleNext();
   };
 
+  const endInteraction = (interaction: Interaction) => {
+    switch (interactionEnd(interaction)) {
+      case 'next':
+        // Like the main button: a question on the screen still needs its answer.
+        if (isScreenValid(resolvedScreen, (latestSession.current ?? session).answers)) handleNext();
+        return;
+      case 'skip':
+        handleNext(undefined, 'skip');
+        return;
+      case 'back':
+        handleBack();
+        return;
+      case 'complete':
+        handleFinish((latestSession.current ?? session).answers);
+        return;
+      case 'screen': {
+        const latest = latestSession.current ?? session;
+        if (latest.currentScreenId !== session.currentScreenId || latest.completed) return;
+        const next = openScreenSession(flow, latest, interaction.screenId ?? '');
+        if (next === latest) return;
+        waitingSince.current = { at: Date.now(), first: false };
+        leftBy.current = null;
+        updateSession(next);
+        if (next.completed) handleFinish(next.answers);
+      }
+    }
+  };
+  latestInteraction.current = {
+    onEnd: endInteraction,
+    onTap: (interaction) => {
+      if (interactionEnd(interaction) === 'next' && !isScreenValid(resolvedScreen, (latestSession.current ?? session).answers)) return;
+      if (interactions.play(interaction)) haptic('selection');
+    },
+  };
+  const shaken = () => {
+    const interaction = interactionForShake(resolvedScreen);
+    if (interaction) latestInteraction.current?.onTap(interaction);
+  };
+  const ctaInteraction = interactionForCta(resolvedScreen);
+  const swipes = resolvedScreen.interactions?.filter((i) => i.on === 'swipe') ?? [];
+  // A finger that scrolls can't swipe, so a screen that listens to up or down doesn't scroll unless it has to.
+  const swipesUpOrDown = swipes.some((i) => i.direction === 'up' || i.direction === 'down');
+  const swiped = (dx: number, dy: number) => {
+    const interaction = interactionForSwipe(resolvedScreen, swipeDirection(dx, dy));
+    if (interaction) latestInteraction.current?.onTap(interaction);
+  };
+
   latestHandlers.current = {
     onSetAnswer: handleSetAnswer,
     onNext: handleNext,
@@ -526,7 +607,7 @@ export function OnboardingFlow({
   const blockProps = {
     theme,
     colorMode: activeColorMode,
-    answers: session.answers,
+    answers: shownAnswers,
     attributes: session.attributes,
     labels,
     nextImageBaseUrl,
@@ -537,22 +618,34 @@ export function OnboardingFlow({
     ...handlers,
   };
 
+  const background = resolvedScreen.backgroundMedia;
+  const flatBackground =
+    background?.media.kind === 'image_url' ? (
+      <BackgroundPicture key={resolvedScreen.id} media={background.media} blurPx={background.blurPx} nextImageBaseUrl={nextImageBaseUrl} />
+    ) : null;
+
   return (
     <ReduceMotionContext.Provider value={reduceMotion}>
     <VideoContext.Provider value={renderVideo}>
+    <InteractionContext.Provider value={interactionContext}>
+    <PhoneMotion screen={resolvedScreen} reduceMotion={reduceMotion} watch={watchMotion} onShake={shaken}>
     <FontContext.Provider value={fonts}>
-    <SafeArea insets={androidInsets} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
+    <SafeArea insets={androidInsets} onSwipe={swipes.length > 0 ? swiped : undefined} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
+      {resolvedScreen.interactions ? (
+        <View
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          onLayout={({ nativeEvent: { layout } }) => {
+            if (Math.abs(layout.width - size.width) > 1 || Math.abs(layout.height - size.height) > 1) setSize({ ...size, width: layout.width, height: layout.height });
+          }}
+        />
+      ) : null}
       {/* Optional Full-Screen Background Media Layer */}
       {resolvedScreen.backgroundMedia && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          {resolvedScreen.backgroundMedia.media.kind === 'image_url' && (
-            <BackgroundPicture
-              key={resolvedScreen.id}
-              media={resolvedScreen.backgroundMedia.media}
-              blurPx={resolvedScreen.backgroundMedia.blurPx}
-              nextImageBaseUrl={nextImageBaseUrl}
-            />
-          )}
+          {resolvedScreen.backgroundMedia.layers?.length ? (
+            <BackgroundLayers key={resolvedScreen.id} layers={resolvedScreen.backgroundMedia.layers} blurPx={resolvedScreen.backgroundMedia.blurPx} flat={flatBackground} />
+          ) : flatBackground}
           {resolvedScreen.backgroundMedia.media.kind === 'device_asset' &&
             assetResolver[resolvedScreen.backgroundMedia.media.assetKey] ? (
               <Image
@@ -667,6 +760,9 @@ export function OnboardingFlow({
           key={resolvedScreen.id}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          scrollEnabled={!swipesUpOrDown || bodyHeights.content > bodyHeights.view + 1}
+          onLayout={swipesUpOrDown ? ({ nativeEvent: { layout } }) => setBodyHeights((was) => ({ ...was, view: layout.height })) : undefined}
+          onContentSizeChange={swipesUpOrDown ? (_, content) => setBodyHeights((was) => ({ ...was, content })) : undefined}
         >
           <Animated.View
             style={{
@@ -687,6 +783,7 @@ export function OnboardingFlow({
         {(!resolvedScreen.hideCta || footerBlocks.length > 0) && (
           <View style={[styles.footer, { gap: 10 }]}>
             {!resolvedScreen.hideCta && (
+              <Interactive target="cta">
               <AnimatedElementWrapper
                 animation={ctaStyle?.animation}
                 triggerKey={resolvedScreen.id}
@@ -694,7 +791,10 @@ export function OnboardingFlow({
                 <Pressable
                   accessibilityRole="button"
                   disabled={!canContinue}
-                  onPress={() => handleNext()}
+                  onPress={() => {
+                    // A second tap doesn't wait for the interaction to end.
+                    if (!ctaInteraction || !interactions.play(ctaInteraction)) handleNext();
+                  }}
                   style={({ pressed }) => [
                     styles.ctaButton,
                     {
@@ -724,10 +824,11 @@ export function OnboardingFlow({
                   ]}
                 >
                   <Text hug font={headingFont(theme)} look={ctaStyle?.textStyle} style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
-                    {inCase(interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels), ctaStyle?.textStyle?.case)}
+                    {inCase(interpolateCopy(resolvedScreen.ctaLabel, shownAnswers, session.attributes, labels), ctaStyle?.textStyle?.case)}
                   </Text>
                 </Pressable>
               </AnimatedElementWrapper>
+              </Interactive>
             )}
             {footerBlocks.map((block) => (
               <MemoBlock key={block.id} block={block} inSlot="footer" {...blockProps} />
@@ -736,8 +837,11 @@ export function OnboardingFlow({
         )}
       </KeyboardAvoidingView>
       {decor?.playful ? <DecorLayer key={`decor-${resolvedScreen.id}`} part="stickers" decor={decor} theme={theme} onTouch={decorTouched} /> : null}
+      <StickerTaps size={size} />
     </SafeArea>
     </FontContext.Provider>
+    </PhoneMotion>
+    </InteractionContext.Provider>
     </VideoContext.Provider>
     </ReduceMotionContext.Provider>
   );
@@ -1036,8 +1140,13 @@ function BlockRenderer({
   onBack,
   onCompleteNow,
   onRequestPermission,
-  onAction,
+  onAction: runAction,
 }: BlockRendererProps) {
+  const tap = useTapInteraction(block.id);
+  const hold = useHoldInteraction(block.id);
+  const tapsThrough = useLetsTapsThrough(block);
+  const hasOwnTap = block.type === 'button' || block.type === 'icon';
+  const onAction: typeof runAction = (action, opts) => (tap && hasOwnTap ? tap() : runAction(action, opts));
   const t = (str: string) => interpolateCopy(str, answers, attributes, labels);
   const layout = block.layout;
   const alignSelf =
@@ -1241,6 +1350,8 @@ function BlockRenderer({
               onPress={() =>
                 onAction(block.action, { permissionType: block.permissionType, url: block.url })
               }
+              onLongPress={hold}
+              delayLongPress={HOLD_MS}
               style={{
                 minWidth: block.containerSize,
                 height: block.containerSize,
@@ -1377,6 +1488,8 @@ function BlockRenderer({
             onPress={() =>
               onAction(block.action, { permissionType: block.permissionType, url: block.url })
             }
+            onLongPress={hold}
+            delayLongPress={HOLD_MS}
             style={[
               styles.ctaButton,
               {
@@ -1923,10 +2036,13 @@ function BlockRenderer({
   })();
 
   return (
-    <View style={wrapperStyle} pointerEvents={block.type === 'spacer' ? 'none' : 'auto'}>
-      <AnimatedElementWrapper animation={layout?.animation} triggerKey={block.id}>
-        {content}
-      </AnimatedElementWrapper>
+    <View style={wrapperStyle} pointerEvents={tapsThrough || (block.type === 'spacer' && !tap && !hold) ? 'none' : 'auto'}>
+      {/* A button starts its interaction itself, instead of its own action. */}
+      <Interactive target={`block:${block.id}`} onTap={hasOwnTap ? undefined : tap} onHold={hasOwnTap ? undefined : hold}>
+        <AnimatedElementWrapper animation={layout?.animation} triggerKey={block.id}>
+          {content}
+        </AnimatedElementWrapper>
+      </Interactive>
     </View>
   );
 }

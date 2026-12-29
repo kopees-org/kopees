@@ -74,6 +74,7 @@ All of them are optional, in `KopeesOptions`:
 | `image` | A picture in your app, by name. Your asset catalog by default. |
 | `lottie` | Draws Lottie animations with the player your app uses. Without it, people see the animation's still picture, if it has one. |
 | `haptics` | Small vibrations when something is picked. On by default. |
+| `sounds` | Sounds that a flow plays. On by default. Silent mode silences them, and other apps' music goes on. |
 | `loading` | Shown while the flow loads, for the time limit at most. |
 | `onDismiss` | Adds a close button. |
 | `onColorModeChange`, `onScreenTiming` | Tell your app about a switch to light or dark, and how long each screen took. |

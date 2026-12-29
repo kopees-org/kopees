@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
 import type { SavedColorStyle } from './shell/colorMath';
 import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
@@ -45,6 +45,7 @@ import {
   type Screen,
   type SwitchAction,
   type Theme,
+  type Calculation,
   type TransitionRule,
   type VectorIconName,
 } from '@kopees/core';
@@ -76,6 +77,13 @@ import {
   type SelectionTarget,
 } from './PhonePreview';
 
+// Only the Prototype tab needs these.
+const loadLogicFields = () => import('./LogicFields');
+const InteractionFields = lazy(() => loadLogicFields().then((m) => ({ default: m.InteractionFields })));
+const RuleFields = lazy(() => loadLogicFields().then((m) => ({ default: m.RuleFields })));
+const TiltFields = lazy(() => loadLogicFields().then((m) => ({ default: m.TiltFields })));
+const CalculationFields = lazy(() => loadLogicFields().then((m) => ({ default: m.CalculationFields })));
+
 export type InspectorTab = 'design' | 'prototype' | 'theme' | 'code';
 export type EditModeScope = 'both' | ColorMode;
 
@@ -94,6 +102,8 @@ interface InspectorProps {
   onResetModeOverrides: (target: SelectionTarget, mode: ColorMode, fieldPath?: string) => void;
   onCopyModeOverrides: (target: SelectionTarget, fromMode: ColorMode, toMode: ColorMode) => void;
   onUpdateTheme: (updater: (t: Theme) => Theme) => void;
+  /** The numbers this flow works out from answers. They belong to the flow, not to the open screen. */
+  onUpdateCalculations?: (calculations: Calculation[] | undefined) => void;
   onAutoDeriveOppositeTheme: (targetMode: ColorMode) => void;
   onMoveBlock: (blockId: string, dir: -1 | 1) => void;
   onMoveLayer?: (blockId: string, move: LayerMove) => void;
@@ -101,6 +111,8 @@ interface InspectorProps {
   onDeleteBlock: (blockId: string) => void;
   onOpenAddElement: (placement?: ElementPlacementPreset) => void;
   onReplayAnimations?: () => void;
+  /** Plays one of the screen's interactions on the phone. */
+  onPlayInteraction?: (id: string) => void;
   /** The Agent tab, first in the strip. Absent when the server has no AI key configured. */
   agentTab?: { active: boolean; onSelect: () => void; panel: React.ReactNode };
   /** Saved color styles shared between Color Picker v2 and the Assets tab. */
@@ -584,6 +596,7 @@ export function Inspector({
   onResetModeOverrides,
   onCopyModeOverrides,
   onUpdateTheme,
+  onUpdateCalculations,
   onAutoDeriveOppositeTheme,
   onMoveBlock,
   onMoveLayer,
@@ -591,6 +604,7 @@ export function Inspector({
   onDeleteBlock,
   onOpenAddElement,
   onReplayAnimations,
+  onPlayInteraction,
   agentTab,
   savedColorStyles = [],
   onSaveColorStyle,
@@ -4862,6 +4876,27 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
               </div>
             </FigSection>
 
+            <FigSection id="interactions" title={<>Interactions ({rawScreen.interactions?.length ?? 0})</>}>
+              <Suspense fallback={null}>
+                <InteractionFields
+                  flow={flow}
+                  screen={rawScreen}
+                  tapId={selectedBlock?.id}
+                  onChange={(interactions) => onUpdateScreen((s) => ({ ...s, interactions }))}
+                  onPlay={onPlayInteraction}
+                />
+                <TiltFields screen={rawScreen} onUpdate={onUpdateScreen} />
+              </Suspense>
+            </FigSection>
+
+            {onUpdateCalculations && (
+              <FigSection id="calculations" title={<>Calculated Results ({flow.calculations?.length ?? 0})</>}>
+                <Suspense fallback={null}>
+                  <CalculationFields flow={flow} onChange={onUpdateCalculations} />
+                </Suspense>
+              </FigSection>
+            )}
+
             <FigSection
               id="branching-rules"
               title={<>Branching Rules ({screen.next.length})</>}
@@ -4884,125 +4919,9 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
               }
             >
 
-              {screen.next.length === 0 ? (
-                <div className="empty-card">
-                  Advances linearly to the next screen. Add a branch to route users conditionally.
-                </div>
-              ) : (
-                screen.next.map((rule, idx) => (
-                  <div key={idx} className="rule-card">
-                    <div className="rule-card-header">
-                      <span className="rule-badge">
-                        {rule.when ? `Condition ${idx + 1}` : 'Default Next'}
-                      </span>
-                      <button
-                        type="button"
-                        className="icon-btn danger"
-                        aria-label={`Remove rule ${idx + 1}`}
-                        onClick={() =>
-                          onUpdateScreen((s) => ({
-                            ...s,
-                            next: s.next.filter((_, i) => i !== idx),
-                          }))
-                        }
-                      >
-                        <IconTrash size={13} />
-                      </button>
-                    </div>
-
-                    {rule.when && (
-                      <div className="rule-cond-grid">
-                        <input
-                          aria-label={`Rule ${idx + 1} key`}
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder="goal…"
-                          value={rule.when.key}
-                          onChange={(e) =>
-                            onUpdateScreen((s) => ({
-                              ...s,
-                              next: s.next.map((r, i) =>
-                                i === idx && r.when
-                                  ? { ...r, when: { ...r.when, key: e.target.value } }
-                                  : r,
-                              ),
-                            }))
-                          }
-                        />
-                        <select
-                          aria-label={`Rule ${idx + 1} operator`}
-                          value={rule.when.op}
-                          onChange={(e) =>
-                            onUpdateScreen((s) => ({
-                              ...s,
-                              next: s.next.map((r, i) =>
-                                i === idx && r.when
-                                  ? {
-                                      ...r,
-                                      when: {
-                                        ...r.when,
-                                        op: e.target.value as 'eq' | 'neq' | 'contains' | 'exists',
-                                      },
-                                    }
-                                  : r,
-                              ),
-                            }))
-                          }
-                        >
-                          <option value="eq">equals</option>
-                          <option value="neq">not equals</option>
-                          <option value="contains">contains</option>
-                          <option value="exists">exists</option>
-                        </select>
-                        {rule.when.op !== 'exists' && (
-                          <input
-                            aria-label={`Rule ${idx + 1} value`}
-                            autoComplete="off"
-                            spellCheck={false}
-                            placeholder="calm…"
-                            value={String(rule.when.value ?? '')}
-                            onChange={(e) =>
-                              onUpdateScreen((s) => ({
-                                ...s,
-                                next: s.next.map((r, i) =>
-                                  i === idx && r.when
-                                    ? { ...r, when: { ...r.when, value: e.target.value } }
-                                    : r,
-                                ),
-                              }))
-                            }
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    <div className="field">
-                      <label htmlFor={`rule-tgt-${idx}`}>Navigate To</label>
-                      <select
-                        id={`rule-tgt-${idx}`}
-                        value={rule.target}
-                        onChange={(e) =>
-                          onUpdateScreen((s) => ({
-                            ...s,
-                            next: s.next.map((r, i) =>
-                              i === idx ? { ...r, target: e.target.value } : r,
-                            ),
-                          }))
-                        }
-                      >
-                        {flow.screens
-                          .filter((t) => t.id !== screen.id)
-                          .map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                        <option value={COMPLETE_TARGET}>Finish</option>
-                      </select>
-                    </div>
-                  </div>
-                ))
-              )}
+              <Suspense fallback={null}>
+                <RuleFields flow={flow} screen={screen} onChange={(next) => onUpdateScreen((s) => ({ ...s, next }))} />
+              </Suspense>
             </FigSection>
           </div>
         )}

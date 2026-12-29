@@ -1,13 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kopees/src/calculations.dart';
 import 'package:kopees/src/color_modes.dart';
 import 'package:kopees/src/drawings.dart';
 import 'package:kopees/src/flow.dart';
 import 'package:kopees/src/flow_engine.dart';
 import 'package:kopees/src/flow_images.dart';
 import 'package:kopees/src/fonts.dart';
+import 'package:kopees/src/interaction.dart';
 import 'package:kopees/src/json.dart';
+import 'package:kopees/src/motion_reader.dart';
 import 'package:kopees/src/number_picker.dart';
 import 'package:kopees/src/shapes.dart';
 
@@ -102,6 +105,98 @@ void main() {
         expect(FlowEngine.progress(flow, state), closeTo(step.number('progress')!, 1e-9), reason: reason);
         expect(print(state.answers), step['all'], reason: reason);
       }
+    }
+  });
+
+  test('works out results like core', () {
+    final cases = fixture('logic-cases')['calculated'];
+    for (final each in cases.list('formulas')) {
+      final flow = KopeesFlow.checked({
+        ...cases['flow'].fields,
+        'calculations': [
+          {'key': 'x', 'formula': each['formula'], 'decimals': 4},
+        ],
+      });
+      expect(Calculations.withResults(flow, cases['given'].fields)['calc.x'], each['value'], reason: each.text('formula'));
+    }
+    final flow = KopeesFlow.checked(cases['flow']);
+    for (final each in cases.list('sets')) {
+      final answers = each['answers'].fields;
+      expect(Calculations.withResults(flow, answers, flow.screens.first), each['shown']);
+      final state = FlowEngine.advance(flow, FlowSession.start(flow).copy(answers: answers));
+      expect(state.screenId, each['at']);
+      expect(state.answers, each['all']);
+    }
+    for (final each in cases.list('ranges')) {
+      final value = each['value'];
+      expect(FlowEngine.matches(each['condition'], {'age': ?value}, const {}), each.flag('result'), reason: '$each');
+    }
+  });
+
+  test('starts interactions like core', () {
+    final cases = fixture('logic-cases');
+    for (final each in cases.list('swipes')) {
+      expect(Interaction.swipeDirection(each.number('dx')!, each.number('dy')!), each['direction']);
+    }
+    final screen = cases['answered']['screen'];
+    final all = [for (final json in screen.list('interactions')) Interaction(json)];
+    for (final each in cases['answered'].list('changes')) {
+      expect(Interaction.forAnswer(all, screen, each['before'].fields, each['after'].fields)?.id, each['id'], reason: '$each');
+    }
+  });
+
+  test('finds shakes and tilts like core', () {
+    for (final (index, run) in fixture('logic-cases').list('motion').indexed) {
+      final reader = MotionReader();
+      for (final step in run! as List<Object?>) {
+        final shaken = reader.read(step.number('x')!, step.number('y')!, step.number('z')!, step.number('atMs')!);
+        expect(shaken, step['shaken'], reason: 'run $index at ${step['atMs']}');
+        expect(reader.tilt.x, closeTo(step.number('tiltX')!, 1e-5));
+        expect(reader.tilt.y, closeTo(step.number('tiltY')!, 1e-5));
+      }
+    }
+  });
+
+  test('plays interactions like core', () {
+    final cases = fixture('logic-cases');
+    for (final (index, each) in cases.list('interactions').indexed) {
+      final interaction = Interaction(each['interaction']);
+      expect(interaction.end, each['end']);
+      expect(interaction.totalMs, each.number('totalMs'));
+      final (sound, expected) = (interaction.sound, each['sound']);
+      expect(sound?.url, expected.text('url'));
+      expect(sound?.volume, expected.number('volume'));
+      expect(sound?.delayMs, expected.number('delayMs'));
+      expect(sound?.loops ?? false, expected.flag('loop'));
+      expect(
+        [for (final step in interaction.steps) (step.target, step.startMs, step.endMs)],
+        [for (final step in each.list('times')) (step.text('target'), step.number('startMs'), step.number('endMs'))],
+      );
+      for (final pose in each.list('poses')) {
+        for (final (key, from) in [('rest', const Pose()), ('from', const Pose(x: 5, y: -5, scale: 0.5, rotate: 45, opacity: 80))]) {
+          final found = interaction.pose(pose.text('target')!, pose.number('ms')!, from).numbers;
+          for (final (number, part) in ['x', 'y', 'scale', 'rotate', 'opacity'].indexed) {
+            expect(
+              found[number],
+              closeTo(pose[key].number(part)!, 1e-3),
+              reason: 'interaction $index, ${pose['target']} at ${pose['ms']}: $part',
+            );
+          }
+        }
+      }
+      final short = interaction.reduced(const {});
+      expect(short.totalMs, lessThanOrEqualTo(Interaction.reducedMs));
+      for (final target in interaction.targets) {
+        expect(short.pose(target, double.infinity).numbers, interaction.pose(target, double.infinity).numbers);
+      }
+    }
+    final flows = fixtureFlows();
+    for (final each in cases.list('opened')) {
+      final flow = KopeesFlow.checked(flows[each.text('key')]);
+      final state = FlowEngine.open(flow, FlowSession.start(flow), each.text('screenId')!);
+      expect(state.screenId, each['at']);
+      expect(state.completed, each.flag('completed'));
+      expect(state.history, each['history']);
     }
   });
 
@@ -220,7 +315,15 @@ bool near(DrawnShape a, DrawnShape b) {
     ...switch (shape) {
       DrawnOval(:final cx, :final cy, :final rx, :final ry) => [1, cx, cy, rx, ry],
       DrawnRect(:final x, :final y, :final width, :final height, :final corners) => [
-        2, x, y, width, height, corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft, //
+        2,
+        x,
+        y,
+        width,
+        height,
+        corners.topLeft,
+        corners.topRight,
+        corners.bottomRight,
+        corners.bottomLeft, //
       ],
       DrawnTriangle(:final x, :final y, :final length, :final base) => [3, x, y, length, base],
       DrawnLine(:final points, :final width) => [

@@ -3,7 +3,9 @@ import {
   getScreenOutgoingTransitions,
   interpolateCopy,
   pickerValue,
+  readFormula,
   resolveScreenForMode,
+  withResults,
   type AnswerMap,
   type Block,
   type Flow,
@@ -24,6 +26,8 @@ export interface AnswerField {
   range?: { min: number; max: number; step: number; unit: string };
   /** What a switch shows until someone touches it. Its key is missing until then. */
   untouched?: boolean;
+  /** The formula of a result the flow works out, instead of a question. */
+  formula?: string;
   /** Nobody can finish the flow without it. */
   always: boolean;
   example: string | string[] | number | boolean;
@@ -208,9 +212,21 @@ export function flowOutput(flow: Flow): FlowOutput {
   }
 
   const list = [...fields.values()].map((field) => ({ ...field, always: !canFinishWithout(flow, field.key) }));
+  const answers = withResults(flow, Object.fromEntries(list.map((f) => [f.key, f.example])));
+  for (const { key, formula, labels } of flow.calculations ?? []) {
+    const names = readFormula(formula).names;
+    const from = names.length > 0 ? `Worked out from ${names.join(', ')}` : 'Worked out by the flow';
+    const own = `calc.${key}`;
+    if (answers[own] === undefined) continue;
+    list.push({ key: own, kinds: ['number'], question: from, formula, options: [], always: false, example: answers[own], askedOn: [] });
+    const words = answers[`${own}.label`];
+    if (words === undefined || !labels) continue;
+    const options = [...new Set(labels.map((l) => l.text))].map((text) => ({ id: text, label: text }));
+    list.push({ key: `${own}.label`, kinds: ['choice'], question: `The words for ${own}`, options, formula, always: false, example: words, askedOn: [] });
+  }
   return {
     fields: list,
-    example: { answers: Object.fromEntries(list.map((f) => [f.key, f.example])), flowId: flow.id, variantId: flow.variantId },
+    example: { answers, flowId: flow.id, variantId: flow.variantId },
     ownScreens: [...ownScreens],
     asksPermission,
   };

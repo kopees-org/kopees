@@ -114,6 +114,8 @@ internal class FlowActions(
     val next: (skipping: Boolean) -> Unit,
     val back: () -> Unit,
     val complete: () -> Unit,
+    /** Opens a screen by its id. */
+    val show: (screenId: String) -> Unit,
     val ask: (permission: String) -> Unit,
     val setMode: (KopeesColorMode) -> Unit,
     val open: (url: String) -> Unit,

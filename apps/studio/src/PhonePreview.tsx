@@ -14,11 +14,22 @@ import {
   inferThemeMode,
   interpolateCopy,
   optionLabelsOf,
+  withResults,
   readableOn,
   isCutout,
   stickerKind,
   STICKERS,
+  interactionEnd,
+  interactionForCta,
+  interactionForAnswer,
+  interactionForHold,
+  interactionForShake,
+  interactionForSwipe,
+  interactionForTap,
+  swipeDirection,
+  letsTapsThrough,
   isScreenValid,
+  openScreenSession,
   resolveFlowTheme,
   resolveScreenForMode,
   type AnswerMap,
@@ -30,6 +41,7 @@ import {
   type ElementAnimation,
   type ElementAnimationEasing,
   type Flow,
+  type Interaction,
   type FontFile,
   type QuizOption,
   type FlowSessionState,
@@ -50,8 +62,9 @@ import {
 import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
 import { VectorIcon } from './VectorIcons';
 import { cssFamily, lettersOf, useFlowFonts } from './flowFonts';
-import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
+import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough, tiltStyle } from './StickerArt';
 import { MotionPicture } from './MotionPicture';
+import { useHold, usePreviewInteractions, type PlayRequest } from './previewInteractions';
 import { MediaRenderer } from './VisualAssets';
 import { ShapeArt } from './ShapeArt';
 import { DrawSurface, SelectionBox, withChange, type ElementChange } from './SelectionBox';
@@ -215,6 +228,8 @@ interface PhonePreviewProps {
   /** A right click on an element. */
   onElementMenu?: (blockId: string, at: { x: number; y: number }) => void;
   onSelectScreen?: (screenId: string) => void;
+  /** Plays one of the screen's interactions while editing. */
+  playRequest?: PlayRequest;
 }
 
 /** The pointer, and the keys that change how a drag works. */
@@ -251,6 +266,13 @@ interface ActiveDragState {
   activated: boolean;
 }
 
+/** Starts the interaction of a tapped element. Undefined while editing, or when it has none. */
+const TapContext = createContext<(id: string) => (() => void) | undefined>(() => undefined);
+/** Starts what a long press on an element does. */
+const HoldContext = createContext<(id: string) => (() => void) | undefined>(() => undefined);
+/** Whether a tap on an element is meant for what lies behind it. */
+const TapsThroughContext = createContext<(block: Block) => boolean>(() => false);
+
 function getBlockHeaderZone(block: Block): 'left' | 'center' | 'right' {
   if ('align' in block && block.align) return block.align;
   if (block.layout?.horizontalAlign) return block.layout.horizontalAlign;
@@ -282,6 +304,7 @@ export function PhonePreview({
   onChangeElement,
   onElementMenu,
   onSelectScreen,
+  playRequest,
 }: PhonePreviewProps) {
   const [session, setSession] = useState<FlowSessionState>(() => createFlowSession(flow));
   const [resizing, setResizing] = useState<{ blockId: string; change: ElementChange } | null>(null);
@@ -334,6 +357,18 @@ export function PhonePreview({
   const theme = resolveFlowTheme(flow, activeColorMode);
   const screen = rawScreen ? resolveScreenForMode(rawScreen, activeColorMode) : undefined;
 
+  const endInteraction = useRef<(interaction: Interaction) => void>(() => {});
+  const playInteraction = usePreviewInteractions({
+    root: phoneScreenRef,
+    screen,
+    size: { width: device.width, height: device.height },
+    live: interactive && !session.completed,
+    request: playRequest,
+    onEnd: (interaction) => endInteraction.current(interaction),
+  });
+  const [layersFailed, setLayersFailed] = useState<string | null>(null);
+  const swipe = useRef<{ from: { x: number; y: number } | null; done: boolean }>({ from: null, done: false });
+
   if (!screen) return null;
 
   const setColorMode = (nextMode: ColorMode) => {
@@ -365,6 +400,8 @@ export function PhonePreview({
       ...prev,
       answers: { ...prev.answers, [key]: value },
     }));
+    const reaction = interactionForAnswer(screen, session.answers, { ...session.answers, [key]: value });
+    if (reaction) playInteraction(reaction);
   };
 
   const handleNext = (overrideAnswers?: AnswerMap) => {
@@ -390,6 +427,59 @@ export function PhonePreview({
     if (!interactive) return;
     setSession((prev) => ({ ...prev, completed: true }));
   };
+
+  endInteraction.current = (interaction) => {
+    switch (interactionEnd(interaction)) {
+      case 'next':
+        if (canContinue) handleNext();
+        return;
+      case 'skip':
+        handleNext();
+        return;
+      case 'back':
+        handleBack();
+        return;
+      case 'complete':
+        handleCompleteNow();
+        return;
+      case 'screen':
+        setSession((prev) => openScreenSession(flow, prev, interaction.screenId ?? ''));
+    }
+  };
+  const starter = (interaction: Interaction | undefined) =>
+    interactive && interaction
+      ? () => {
+          if (interactionEnd(interaction) !== 'next' || canContinue) playInteraction(interaction);
+        }
+      : undefined;
+  const tapOn = (id: string) => starter(interactionForTap(screen, id));
+  const holdOn = (id: string) => starter(interactionForHold(screen, id));
+  const shake = !session.completed ? starter(interactionForShake(screen)) : undefined;
+  const swipeHandlers = interactive && !session.completed && screen.interactions?.some((i) => i.on === 'swipe')
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          swipe.current.done = false;
+          // What people drag or scroll sideways keeps its own movement.
+          const own = (e.target as Element).closest('input, textarea, [role="slider"], .cards-track, .is-playful');
+          swipe.current.from = own ? null : { x: e.clientX, y: e.clientY };
+        },
+        onPointerUp: (e: React.PointerEvent) => {
+          const { from } = swipe.current;
+          swipe.current.from = null;
+          const direction = from && swipeDirection((e.clientX - from.x) / scale, (e.clientY - from.y) / scale);
+          if (!direction) return;
+          swipe.current.done = true;
+          starter(interactionForSwipe(screen, direction))?.();
+        },
+        // The click that ends a swipe isn't a tap.
+        onClickCapture: (e: React.MouseEvent) => {
+          if (swipe.current.done && e.detail > 0) e.stopPropagation();
+        },
+      }
+    : null;
+  const ctaInteraction = interactive ? interactionForCta(screen) : undefined;
+  const layers = screen.backgroundMedia?.layers ?? [];
+  const layersKey = layers.map((l) => l.url).join(' ');
 
   const handleElementAction = (action: ElementAction, opts?: { url?: string }) => {
     switch (action) {
@@ -439,8 +529,9 @@ export function PhonePreview({
   const showFooterRegion = !screen.hideCta || footerBlocks.length > 0;
 
   const labels = optionLabelsOf(flow);
+  const answers = withResults(flow, session.answers, screen);
   const t = (str: string) =>
-    interpolateCopy(str, interactive ? session.answers : {}, session.attributes, labels);
+    interpolateCopy(str, interactive ? answers : {}, session.attributes, labels);
 
   const bezelPad = 12;
   const outerWidth = device.width + bezelPad * 2;
@@ -795,8 +886,12 @@ export function PhonePreview({
             ...(fontFiles.length > 0 ? { fontSynthesisWeight: 'none' } : null),
             ['--phone-heading-font' as string]: cssFamily(headingFont(theme)),
           }}
+          {...swipeHandlers}
           onClick={(e) => selectZone(e, { kind: 'frame' })}
         >
+          <TapContext.Provider value={tapOn}>
+          <HoldContext.Provider value={holdOn}>
+          <TapsThroughContext.Provider value={(block) => interactive && letsTapsThrough(screen, block)}>
           {/* Optional Full-Screen Background Media Layer (Image, Device Asset, Illustration, Lottie) */}
           {screen.backgroundMedia && (
             <div className="phone-bg-layer" aria-hidden="true">
@@ -809,7 +904,13 @@ export function PhonePreview({
                       : undefined,
                 }}
               >
-                {screen.backgroundMedia.media.kind === 'image_url' ? (
+                {layers.length > 0 && layersFailed !== layersKey ? (
+                  layers.map((part) => (
+                    <div key={part.id} data-moves={`layer:${part.id}`} className="phone-bg-part">
+                      <img src={part.url} alt="" width={device.width} height={device.height} className="phone-bg-img" style={tiltStyle(part.tilt, device.width, true)} onError={() => setLayersFailed(layersKey)} />
+                    </div>
+                  ))
+                ) : screen.backgroundMedia.media.kind === 'image_url' ? (
                   <MotionPicture
                     key={screen.backgroundMedia.media.url}
                     video={screen.backgroundMedia.blurPx > 0 ? undefined : screen.backgroundMedia.media.video}
@@ -876,7 +977,7 @@ export function PhonePreview({
                 from here.
               </p>
               <pre className="answers-dump" translate="no">
-                {JSON.stringify(session.answers, null, 2)}
+                {JSON.stringify(answers, null, 2)}
               </pre>
               <button
                 type="button"
@@ -938,7 +1039,7 @@ export function PhonePreview({
                       colorMode={activeColorMode}
                       theme={theme}
                       ink={ink}
-                      answers={session.answers}
+                      answers={answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={
@@ -980,7 +1081,7 @@ export function PhonePreview({
                         colorMode={activeColorMode}
                         theme={theme}
                         ink={ink}
-                        answers={session.answers}
+                        answers={answers}
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
                         isSelected={
@@ -1040,7 +1141,7 @@ export function PhonePreview({
                       colorMode={activeColorMode}
                       theme={theme}
                       ink={ink}
-                      answers={session.answers}
+                      answers={answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={
@@ -1112,7 +1213,7 @@ export function PhonePreview({
                       colorMode={activeColorMode}
                       theme={theme}
                       ink={ink}
-                      answers={session.answers}
+                      answers={answers}
                       interactive={interactive}
                       canDirectSelect={canDirectSelect}
                       isSelected={isBlockSelected}
@@ -1156,7 +1257,7 @@ export function PhonePreview({
                         colorMode={activeColorMode}
                         theme={theme}
                         ink={ink}
-                        answers={session.answers}
+                        answers={answers}
                         interactive={interactive}
                         canDirectSelect={canDirectSelect}
                         isSelected={isBlockSelected}
@@ -1187,6 +1288,7 @@ export function PhonePreview({
                     <div className="phone-footer-cta-row" style={{ justifyContent: ctaJustify, position: 'relative', zIndex: 0 }}>
                       <div
                         data-drag-id="cta"
+                        data-moves="cta"
                         className={`cta-wrap ${canDirectSelect ? 'selectable-zone' : ''} ${
                           canDirectSelect && selection.kind === 'cta' ? 'zone-selected' : ''
                         }`}
@@ -1264,7 +1366,8 @@ export function PhonePreview({
                                 selectZone(e, { kind: 'cta' });
                                 return;
                               }
-                              handleNext();
+                              // A second tap doesn't wait for the interaction to end.
+                              if (!ctaInteraction || !playInteraction(ctaInteraction)) handleNext();
                             }}
                             className="phone-cta"
                             style={{
@@ -1298,11 +1401,30 @@ export function PhonePreview({
             </>
           )}
 
+          {interactive && !session.completed && decor?.items.map((item) => {
+            const interaction = interactionForTap(screen, item.id) ?? interactionForHold(screen, item.id);
+            if (!interaction) return null;
+            const side = Math.max(44, item.size);
+            return (
+              <TouchArea
+                key={item.id}
+                label={interaction.label ?? (interactionEnd(interaction) === 'none' ? 'Play' : 'Continue')}
+                style={{ left: `${item.x}%`, top: `${item.y}%`, width: side, height: side, marginLeft: -side / 2, marginTop: -side / 2 }}
+                onTap={tapOn(item.id)}
+                onHold={holdOn(item.id)}
+              />
+            );
+          })}
+
           <div ref={bottomBarRef} className="os-bottom-bar" aria-hidden="true">
             <div className={`os-home-pill ${device.platform}`} />
           </div>
+          </TapsThroughContext.Provider>
+          </HoldContext.Provider>
+          </TapContext.Provider>
         </div>
       </div>
+      {shake && <button type="button" className="ghost-sm-btn phone-shake" onClick={shake}>Shake the phone</button>}
       {selectedBlock && !shapeTool && (
         <SelectionBox
           key={selectedBlock.id}
@@ -1362,7 +1484,7 @@ function PreviewBlock({
   t,
   onSetAnswer,
   onNext,
-  onTriggerAction,
+  onTriggerAction: runAction,
 }: {
   block: Block;
   slot: BlockSlot;
@@ -1387,6 +1509,14 @@ function PreviewBlock({
   onNext: (override?: AnswerMap) => void;
   onTriggerAction: (action: ElementAction, opts?: { url?: string }) => void;
 }) {
+  const tap = useContext(TapContext)(block.id);
+  const hold = useContext(HoldContext)(block.id);
+  const holdProps = useHold(hold);
+  const press = tap ?? hold;
+  const tapsThrough = useContext(TapsThroughContext)(block);
+  // A button starts its interaction itself, instead of its own action.
+  const hasOwnTap = block.type === 'button' || block.type === 'icon';
+  const onTriggerAction: typeof runAction = (action, opts) => (tap && hasOwnTap ? tap() : runAction(action, opts));
   const fontFiles = useContext(FontFiles);
   const [loaderStep, setLoaderStep] = useState(0);
 
@@ -1441,7 +1571,7 @@ function PreviewBlock({
     zIndex: elementLayer(block),
     ...(shape ? { flexShrink: 0 } : {}),
     // Shapes and spaces never take the taps of what's under them.
-    ...(block.type === 'spacer' && !canDirectSelect ? { pointerEvents: 'none' } : {}),
+    ...(block.type === 'spacer' && !canDirectSelect && !press ? { pointerEvents: 'none' } : {}),
     ...(inHeader
       ? {
           width:
@@ -2474,7 +2604,7 @@ function PreviewBlock({
       className={`block-zone ${canDirectSelect ? 'selectable-zone' : ''} ${
         isSelected ? 'zone-selected' : ''
       }`}
-      style={blockStyle}
+      style={tapsThrough ? { ...blockStyle, pointerEvents: 'none' } : blockStyle}
       onClick={onSelect}
     >
       {canDirectSelect && (
@@ -2492,8 +2622,22 @@ function PreviewBlock({
         />
       )}
       <div
-        className={canDirectSelect ? 'zone-preview-inert' : undefined}
+        data-moves={`block:${block.id}`}
+        className={canDirectSelect ? 'zone-preview-inert' : press && !hasOwnTap ? 'phone-tappable' : undefined}
         inert={canDirectSelect ? true : undefined}
+        {...holdProps}
+        {...(press && !hasOwnTap
+          ? {
+              role: 'button',
+              tabIndex: 0,
+              ...(tap ? { onClick: tap } : null),
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                e.preventDefault();
+                press();
+              },
+            }
+          : null)}
       >
         <ElementMotionShell
           animation={layout?.animation}
@@ -2503,6 +2647,25 @@ function PreviewBlock({
         </ElementMotionShell>
       </div>
     </div>
+  );
+}
+
+/** Stickers lie behind the content, so a touch on one lands on this, above everything. */
+function TouchArea({ label, style, onTap, onHold }: { label: string; style: React.CSSProperties; onTap?: () => void; onHold?: () => void }) {
+  const holdProps = useHold(onHold);
+  return (
+    <button
+      type="button"
+      className="sticker-tap"
+      aria-label={label}
+      style={style}
+      {...holdProps}
+      onClick={(e) => {
+        if (onTap) onTap();
+        // This click comes from the keyboard, which can't hold.
+        else if (e.detail === 0) onHold?.();
+      }}
+    />
   );
 }
 

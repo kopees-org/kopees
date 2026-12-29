@@ -27,6 +27,12 @@ abstract final class FlowImages {
         found.add(address(value, background ? backgroundWidth : (value.number('width') ?? 0) * 2, base));
         return;
       }
+      // A background in parts is drawn from its parts.
+      final layers = background ? value.list('layers') : const <Object?>[];
+      if (layers.isNotEmpty) {
+        found.addAll([for (final layer in layers) ?layer.text('url')]);
+        return;
+      }
       for (final own in ['photo', 'stillUrl']) {
         final picture = value.text(own);
         if (picture != null) found.add(picture);

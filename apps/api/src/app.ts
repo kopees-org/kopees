@@ -792,6 +792,10 @@ export function createApiApp(options: ApiOptions = {}) {
             history,
             attachments: attachments.attachments,
             memory: agent.memory ? workspaceMemoryTool(agent.memory, ws.id) : undefined,
+            brand:
+              options.brand && options.files
+                ? { brand: options.brand, files: options.files, workspaceId: ws.id, apiUrl: (options.auth?.baseUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '') }
+                : undefined,
             emit: send,
             signal: disconnect.signal,
             limits: agent.limits,

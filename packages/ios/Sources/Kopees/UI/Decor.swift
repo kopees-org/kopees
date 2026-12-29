@@ -56,6 +56,7 @@ private struct MovingSticker: View {
     @State private var shown = false
     @State private var drag = CGSize.zero
     @State private var isTouched = false
+    @Environment(\.interactions) private var player
 
     var body: some View {
         let still = reduceMotion || motion == "still"
@@ -74,6 +75,8 @@ private struct MovingSticker: View {
         }
         // Starts over when "Reduce Motion" is switched, or the phone is turned.
         .id("\(still) \(area.height)")
+        .tilted(by: item.num("tilt"), width: area.width)
+        .moved(by: "sticker:\(item.text("id") ?? "")")
         .opacity(here ? (item.num("opacity") ?? 100) / 100 : 0)
         .contentShape(Rectangle())
         .offset(drag)
@@ -89,6 +92,7 @@ private struct MovingSticker: View {
             .onChanged { value in
                 if !isTouched { touched() }
                 isTouched = true
+                player?.grabbedAt = value.startLocation
                 drag = value.translation
             }
             .onEnded { value in

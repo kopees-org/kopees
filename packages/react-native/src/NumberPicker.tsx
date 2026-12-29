@@ -138,6 +138,8 @@ function Slider({ picker, value, colors, onMove, onSettle }: { picker: Picker; v
   return (
     <View
       {...pan.panHandlers}
+      // Dragging this isn't a swipe on the screen.
+      onTouchStart={(e) => e.stopPropagation()}
       style={styles.slider}
       onLayout={({ nativeEvent: { layout } }) => {
         width.current = layout.width;
