@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from './demoFlow.js';
 import { createFlowSession, validateFlowGraph } from './engine.js';
-import { MAX_INTERACTION_MS, REST_POSE, interactionEnd, interactionForTap, interactionTimeline, openScreenSession, poseAt } from './interactions.js';
+import { MAX_INTERACTION_MS, REST_POSE, interactionEnd, interactionForTap, interactionTimeline, letsTapsThrough, openScreenSession, poseAt } from './interactions.js';
 import { FlowSchema, InteractionSchema, type Flow, type InteractionInput } from './schema.js';
 
 const first = DEMO_FLOW.screens[0]!;
@@ -97,5 +97,13 @@ describe('interactions', () => {
     expect(openScreenSession(DEMO_FLOW, start, last)).toMatchObject({ currentScreenId: last, history: [first.id, last] });
     expect(openScreenSession(DEMO_FLOW, start, 'gone')).toBe(start);
     expect(openScreenSession(DEMO_FLOW, start, '__complete__').completed).toBe(true);
+  });
+
+  it('lets a tap through what only shows something, when the screen has something to tap', () => {
+    const screen = structuredClone(DEMO_FLOW.screens[0]!);
+    const [badge, media] = screen.blocks;
+    expect(letsTapsThrough(screen, media!)).toBe(false);
+    screen.interactions = [InteractionSchema.parse({ id: 'i', tapId: badge!.id })];
+    expect([letsTapsThrough(screen, badge!), letsTapsThrough(screen, media!), letsTapsThrough(screen, { id: 'q', type: 'quiz_single' })]).toEqual([false, true, false]);
   });
 });

@@ -67,7 +67,7 @@ import { sameAnswersFor } from './blockAnswers.js';
 import { FeatureCards, ReviewCards } from './Cards.js';
 import { FontContext, Text, loadFonts, useLetters, type LoadFont } from './fonts.js';
 import { Illustration } from './Illustration.js';
-import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useInteractions, useTapInteraction } from './Interactions.js';
+import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useInteractions, useLetsTapsThrough, useTapInteraction } from './Interactions.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
 import type { ScreenInsets } from './androidInsets.js';
@@ -1106,6 +1106,7 @@ function BlockRenderer({
   onAction: runAction,
 }: BlockRendererProps) {
   const tap = useTapInteraction(block.id);
+  const tapsThrough = useLetsTapsThrough(block);
   const hasOwnTap = block.type === 'button' || block.type === 'icon';
   const onAction: typeof runAction = (action, opts) => (tap && hasOwnTap ? tap() : runAction(action, opts));
   const t = (str: string) => interpolateCopy(str, answers, attributes, labels);
@@ -1993,7 +1994,7 @@ function BlockRenderer({
   })();
 
   return (
-    <View style={wrapperStyle} pointerEvents={block.type === 'spacer' && !tap ? 'none' : 'auto'}>
+    <View style={wrapperStyle} pointerEvents={tapsThrough || (block.type === 'spacer' && !tap) ? 'none' : 'auto'}>
       {/* A button starts its interaction itself, instead of its own action. */}
       <Interactive target={`block:${block.id}`} onTap={hasOwnTap ? undefined : tap}>
         <AnimatedElementWrapper animation={layout?.animation} triggerKey={block.id}>

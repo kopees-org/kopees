@@ -5,10 +5,12 @@ import {
   STEP_CURVES,
   interactionEnd,
   interactionForTap,
+  letsTapsThrough,
   interactionTimeline,
   poseAt,
   stepTarget,
   type BackgroundLayer,
+  type Block,
   type Interaction,
   type Pose,
   type Screen,
@@ -146,6 +148,12 @@ export function useTapInteraction(blockId: string): (() => void) | undefined {
   const { screen, onTap } = useContext(InteractionContext);
   const interaction = screen && interactionForTap(screen, blockId);
   return interaction && (() => onTap(interaction));
+}
+
+/** Whether a tap on this element is meant for what lies behind it. */
+export function useLetsTapsThrough(block: Block): boolean {
+  const { screen } = useContext(InteractionContext);
+  return !!screen && letsTapsThrough(screen, block);
 }
 
 /** Lets an interaction move its children, and a tap on them start one. */

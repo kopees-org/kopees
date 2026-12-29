@@ -26,6 +26,7 @@ struct BlockView: View {
         BlockContent(block: block, slot: slot, context: context)
             .elementMotion(layout?["animation"])
             .modifier(Tappable(action: tap))
+            .allowsHitTesting(!(player?.letsTapsThrough(block) ?? false))
             .moved(by: "block:\(block.text("id") ?? "")")
             .environment(\.fillsWidth, !hug)
             .padding(.horizontal, layout?.num("paddingX") ?? 0)

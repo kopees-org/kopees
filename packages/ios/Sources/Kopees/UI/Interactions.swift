@@ -44,6 +44,12 @@ final class InteractionPlayer: ObservableObject {
     }
 
     func forTap(on id: String) -> Interaction? { all.first { $0.on == "tap" && $0.tapId == id } }
+
+    /// True when a tap on this element is meant for what lies behind it, such as a title behind a picture.
+    func letsTapsThrough(_ block: KopeesValue) -> Bool {
+        ["heading", "subtext", "badge", "media", "spacer"].contains(block.text("type")) && forTap(on: block.text("id") ?? "") == nil && all.contains { $0.on == "tap" }
+    }
+
     var forMainButton: Interaction? { all.first { $0.on == "cta" } }
 
     func open(reduceMotion: Bool) {

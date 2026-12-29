@@ -278,6 +278,35 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a tap reaches a title behind another element', (tester) async {
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [
+            heading('title', 'Behind'),
+            heading('front', 'In front', {'offsetY': -40}),
+          ],
+          'interactions': [
+            {'id': 'go', 'tapId': 'title', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+        },
+      ]),
+    );
+    expect(tester.getRect(text('In front')).overlaps(tester.getRect(text('Behind'))), isTrue);
+    await tester.tapAt(tester.getRect(text('In front')).intersect(tester.getRect(text('Behind'))).center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Second'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('the main button and a sticker play first, and an opening hides things from the first frame', (tester) async {
     await open(
       tester,

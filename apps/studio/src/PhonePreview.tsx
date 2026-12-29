@@ -21,6 +21,7 @@ import {
   interactionEnd,
   interactionForCta,
   interactionForTap,
+  letsTapsThrough,
   isScreenValid,
   openScreenSession,
   resolveFlowTheme,
@@ -261,6 +262,8 @@ interface ActiveDragState {
 
 /** Starts the interaction of a tapped element. Undefined while editing, or when it has none. */
 const TapContext = createContext<(id: string) => (() => void) | undefined>(() => undefined);
+/** Whether a tap on an element is meant for what lies behind it. */
+const TapsThroughContext = createContext<(block: Block) => boolean>(() => false);
 
 function getBlockHeaderZone(block: Block): 'left' | 'center' | 'right' {
   if ('align' in block && block.align) return block.align;
@@ -849,6 +852,7 @@ export function PhonePreview({
           onClick={(e) => selectZone(e, { kind: 'frame' })}
         >
           <TapContext.Provider value={tapOn}>
+          <TapsThroughContext.Provider value={(block) => interactive && letsTapsThrough(screen, block)}>
           {/* Optional Full-Screen Background Media Layer (Image, Device Asset, Illustration, Lottie) */}
           {screen.backgroundMedia && (
             <div className="phone-bg-layer" aria-hidden="true">
@@ -1377,6 +1381,7 @@ export function PhonePreview({
           <div ref={bottomBarRef} className="os-bottom-bar" aria-hidden="true">
             <div className={`os-home-pill ${device.platform}`} />
           </div>
+          </TapsThroughContext.Provider>
           </TapContext.Provider>
         </div>
       </div>
@@ -1465,6 +1470,7 @@ function PreviewBlock({
   onTriggerAction: (action: ElementAction, opts?: { url?: string }) => void;
 }) {
   const tap = useContext(TapContext)(block.id);
+  const tapsThrough = useContext(TapsThroughContext)(block);
   // A button starts its interaction itself, instead of its own action.
   const hasOwnTap = block.type === 'button' || block.type === 'icon';
   const onTriggerAction: typeof runAction = (action, opts) => (tap && hasOwnTap ? tap() : runAction(action, opts));
@@ -2555,7 +2561,7 @@ function PreviewBlock({
       className={`block-zone ${canDirectSelect ? 'selectable-zone' : ''} ${
         isSelected ? 'zone-selected' : ''
       }`}
-      style={blockStyle}
+      style={tapsThrough ? { ...blockStyle, pointerEvents: 'none' } : blockStyle}
       onClick={onSelect}
     >
       {canDirectSelect && (

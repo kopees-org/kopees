@@ -85,6 +85,12 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
 
   Interaction? forTap(String? id) => _all.where((each) => each.on == 'tap' && each.tapId == id).firstOrNull;
 
+  /// True when a tap on this element is meant for what lies behind it, such as a title behind a picture.
+  bool letsTapsThrough(Object? block) =>
+      const {'heading', 'subtext', 'badge', 'media', 'spacer'}.contains(block.text('type')) &&
+      forTap(block.text('id')) == null &&
+      _all.any((each) => each.on == 'tap');
+
   bool _play(Interaction interaction) {
     final before = _shown;
     // A tap while the opening still plays: the opening is over at once.

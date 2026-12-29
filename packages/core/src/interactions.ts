@@ -1,5 +1,5 @@
 import { COMPLETE_TARGET, getScreenById, type FlowSessionState } from './engine.js';
-import type { Flow, Interaction, InteractionStep, Screen } from './schema.js';
+import type { Block, Flow, Interaction, InteractionStep, Screen } from './schema.js';
 
 /** An interaction is cut off here, so nobody waits longer for the next screen. */
 export const MAX_INTERACTION_MS = 20_000;
@@ -88,6 +88,13 @@ export const interactionEnd = (interaction: Interaction): string => (interaction
 /** The interaction a tap on an element or a sticker starts. */
 export const interactionForTap = (screen: Screen, id: string): Interaction | undefined =>
   screen.interactions?.find((i) => i.on === 'tap' && i.tapId === id);
+
+/** Elements that only show something. */
+const SHOWS_ONLY: ReadonlySet<string> = new Set(['heading', 'subtext', 'badge', 'media', 'spacer']);
+
+/** True when a tap on this element is meant for what lies behind it, such as a title behind a picture. */
+export const letsTapsThrough = (screen: Screen, block: Pick<Block, 'id' | 'type'>): boolean =>
+  SHOWS_ONLY.has(block.type) && !interactionForTap(screen, block.id) && !!screen.interactions?.some((i) => i.on === 'tap');
 
 /** The interaction a tap on the main button starts, before the next screen opens. */
 export const interactionForCta = (screen: Screen): Interaction | undefined => screen.interactions?.find((i) => i.on === 'cta');
