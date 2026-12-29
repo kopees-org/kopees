@@ -149,6 +149,9 @@ REGIONS = "eu,us,apac"
 # EMAIL_FROM = "team@kopees.com"
 STUDIO_URL = "https://app.kopees.com"
 AUTH_BASE_URL = "https://api.kopees.com"
+# Paid plans (docs/PAYMENTS.md) stay off until the STRIPE_SECRET_KEY secret exists. Stripe sells them
+# and handles sales tax. Who sells them is a secret too, BILLING_SELLER, because it's a person's name.
+STRIPE_TAX = "managed"
 # OAuth client IDs are public. Their secrets are Worker secrets:
 #   npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.kopees.toml
 #   npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml

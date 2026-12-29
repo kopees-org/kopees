@@ -41,12 +41,29 @@ The name and address on invoices come from your Stripe account.
 
 ## Going live
 
-1. Finish your business details in Stripe, and decide how you handle tax.
-2. Apply the database migrations.
-3. Set `STRIPE_SECRET_KEY` with your live key. On Cloudflare: `npx wrangler secret put STRIPE_SECRET_KEY`.
-4. Run the setup once with the live key: `npm run stripe:setup -- --live`.
-5. In Stripe, add a [webhook](https://dashboard.stripe.com/webhooks) to `https://<your API>/v1/billing/webhook` with these events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Save its signing secret as `STRIPE_WEBHOOK_SECRET`.
-6. In Stripe's billing settings, turn on emails about failed payments, and choose to cancel a subscription after the last retry.
+`STRIPE_SECRET_KEY` is the switch: once the server has it, plans are on sale and the free plan's limits count. So it comes last. On Cloudflare, `wrangler secret put` works at once, without a deploy. It asks for the value, so the value isn't in your shell history.
+
+1. In Stripe, finish your business details. Check the name on card statements and the support email, which customers see.
+2. Decide how you handle tax, and set `STRIPE_TAX`. For `managed`, first turn on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe decides who can use it.
+3. In Stripe's billing settings, turn on emails about failed payments, and choose to cancel a subscription after the last retry. The terms promise both that the plan stays while Stripe retries and that it ends after that.
+4. Deploy the API with all database migrations applied.
+5. Create the products, prices and billing page with your live key. This asks for the key and forgets it afterwards:
+
+   ```bash
+   (printf 'Live key: '; read -rs STRIPE_SECRET_KEY; echo; export STRIPE_SECRET_KEY; npm run stripe:setup -- --live)
+   ```
+
+6. In Stripe, add a [webhook](https://dashboard.stripe.com/webhooks) to `https://<your API>/v1/billing/webhook` with these events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Save its signing secret as `STRIPE_WEBHOOK_SECRET`, and who sells the plans as `BILLING_SELLER`.
+7. Put your terms, refund rule and prices online. For kopees.com, `PRICING=1` before the deploy command adds the pricing page and what the terms and privacy policy say about paying.
+8. Set `STRIPE_SECRET_KEY`. Plans are now on sale. Buy one yourself, check that Stripe shows the webhook's events as delivered, and refund it.
+
+To stop selling, delete `STRIPE_SECRET_KEY`. That also turns off all limits, but doesn't cancel anyone's subscription: do that in Stripe.
+
+## Refunds
+
+Refund the payment in Stripe, and cancel the subscription there too: a refund alone leaves the plan running. If you cancel at once, the workspace moves to Free and nothing is deleted. Stripe keeps its fee for the payment.
+
+With Managed Payments, customers can also ask Stripe for a refund. Stripe can agree without asking you, for up to 60 days, and also when you don't answer its question about a customer within 48 hours. See [how it works](https://docs.stripe.com/payments/managed-payments/how-it-works).
 
 ## Changing prices or limits
 

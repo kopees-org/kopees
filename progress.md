@@ -1680,3 +1680,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Events:** the ones Stripe recorded, signed on the computer and sent to the webhook. Stripe hasn't sent any to a public server yet.
 - **Fixed:** Stripe showed the price in the visitor's own currency, with a conversion fee in it. It's in US dollars now, except with Managed Payments, which always converts.
 - **Tax:** Stripe accepts a payment page with Stripe Tax and with Managed Payments. No payment was made with either.
+
+### Iteration 142: ready for real payments
+
+- **Decided by the maintainer:** launch with Pro and Team on sale, and let Stripe handle sales tax with Managed Payments. The seller stays a sole proprietor under their own name.
+- **Managed Payments, tried in test mode:** paying, 13% HST for a customer in Ontario, moving to Team, and a refund. Buyers see "Sold through Link", and can pay in their own currency or in US dollars.
+- **Renewals, with Stripe's test clock:** a good one, and a card that starts failing. The plan stays while Stripe retries, then the workspace moves to Free.
+- **Billing and the pricing page** say who sells the plan, in which currency, and that the first payment is refunded in full within 14 days.
+- **Going live:** `docs/PAYMENTS.md` has the steps in an order where nothing is on sale until the last one. A refund alone doesn't end a plan, so it says to cancel too.
+- **Not done:** no real payment, and Stripe hasn't confirmed that this account can use Managed Payments for real sales.

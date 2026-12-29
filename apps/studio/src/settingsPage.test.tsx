@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from './AuthGate';
 import { PLANS } from '../../api/src/billing/plans';
 import type { BillingStatus, Plan, WorkspaceMember } from './apiConfig';
-import { PlanTable, peopleNotice, planSummary, usageRows } from './BillingSettings';
+import { PlanTable, peopleNotice, planSummary, priceNote, usageRows } from './BillingSettings';
 import { AccountPlan, deleteWorkspaceWarning, untilLabel } from './DeleteDialogs';
 import { AgentUsage, MemberList, SettingsPage, deletedPersonMessage } from './SettingsPage';
 import { assignableRoles, toSettingsSection, type SettingsSection } from './settingsSections';
@@ -131,6 +131,7 @@ describe('Billing', () => {
     enabled: true,
     testMode: false,
     seller: null,
+    soldByStripe: false,
     plans: PLANS as unknown as Plan[],
     plan: 'free',
     subscription: null,
@@ -153,6 +154,12 @@ describe('Billing', () => {
     expect(planSummary(billing({ plan: 'pro', subscription: { ...pro, endsAt: pro.periodEnd } })).hint).toContain('until June 15, 2027');
     expect(planSummary(billing({ plan: 'pro', subscription: { ...pro, status: 'past_due' } })).problem).toBe(true);
     expect(planSummary(billing({ plan: 'free', subscription: { ...pro, status: 'unpaid' } })).hint).toContain('Your flows stay live');
+  });
+
+  it('says whom people pay, and when the amount can be in their own currency', () => {
+    expect(priceNote(billing({ seller: 'Ada Example' }))).toContain('You pay Ada Example through Stripe.');
+    expect(priceNote(billing({ seller: 'Ada Example', soldByStripe: true }))).toContain('Ada Example sells through Link, by Stripe, which adds the tax');
+    expect(priceNote(billing())).not.toContain('own currency');
   });
 
   it('shows what is used of the limits, and warns before people run out', () => {
