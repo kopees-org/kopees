@@ -2,9 +2,13 @@
 # Deploy:  npm run deploy:site   (from the repo root)
 name = "kopees-site"
 compatibility_date = "2026-12-01"
+# Keeps browsers from storing "not found" for a year. Shared with Studio.
+main = "../studio/worker/assets.ts"
 
 # Cloudflare creates the kopees.com DNS record and certificate on the first deploy.
 routes = [{ pattern = "kopees.com", custom_domain = true }]
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/site/*"]
