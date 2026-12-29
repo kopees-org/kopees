@@ -2,7 +2,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Flow } from '@kopees/core';
 import { executeMcpTool, type StudioViewState } from '@kopees/mcp';
 import type { LiveWorkspaceService } from '../workspace.js';
+import type { BrandAsset } from '../brand.js';
 import { attachmentBlocks, type AgentAttachment } from './attachments.js';
+import { BRAND_TOOL_DEFINITION, brandContext, describeBrandTool, runBrandTool, type BrandToolScope } from './brand.js';
 import { compactToolResult, flowGraphIssues } from './compact.js';
 import { MEMORY_TOOL_DEFINITION, describeMemoryCommand, type workspaceMemoryTool } from './memory.js';
 import type { AgentModel } from './model.js';
@@ -80,6 +82,8 @@ export interface RunAgentTurnOptions {
   attachments?: AgentAttachment[];
   /** The workspace's memory tool (see memory.ts). Without it the agent has no memory tool. */
   memory?: ReturnType<typeof workspaceMemoryTool>;
+  /** The team's own pictures. Without it the agent can't see brand assets. */
+  brand?: BrandToolScope;
   emit: (event: AgentEvent) => void | Promise<void>;
   /** Aborts the turn (the client disconnected). */
   signal?: AbortSignal;
@@ -90,7 +94,16 @@ export interface RunAgentTurnOptions {
 
 const AGENT_TOOLS = buildAgentTools();
 /** Built once, so the tool list is byte-identical on every request and the cache keeps hitting. */
-const AGENT_TOOLS_WITH_MEMORY: Anthropic.Beta.BetaToolUnion[] = [...AGENT_TOOLS, MEMORY_TOOL_DEFINITION];
+const toolLists = new Map<string, Anthropic.Beta.BetaToolUnion[]>();
+function toolsFor(memory: boolean, brand: boolean): Anthropic.Beta.BetaToolUnion[] {
+  const key = `${memory}|${brand}`;
+  let tools = toolLists.get(key);
+  if (!tools) {
+    tools = [...AGENT_TOOLS, ...(brand ? [BRAND_TOOL_DEFINITION] : []), ...(memory ? [MEMORY_TOOL_DEFINITION] : [])];
+    toolLists.set(key, tools);
+  }
+  return tools;
+}
 
 /** Plain-text history, trimmed to the input limits, starting with a user message. */
 export function normalizeHistory(history: AgentHistoryMessage[] | undefined): Anthropic.Beta.BetaMessageParam[] {
@@ -131,17 +144,25 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
   const checkpoint = workspace.beginCheckpoint();
   const snapshot = await workspace.getSnapshot();
   let lastEmittedRevision = snapshot.revision;
+  let assets: BrandAsset[] = [];
+  try {
+    assets = (await options.brand?.brand.list(options.brand.workspaceId)) ?? [];
+  } catch (err) {
+    // The agent still works without them.
+    console.error('Reading brand assets failed', err);
+  }
+  const brandText = options.brand ? brandContext(assets, options.brand) : '';
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...normalizeHistory(options.history),
     {
       role: 'user',
       content: userContent(
-        `<studio_context>\n${describeStudioContext(snapshot)}\n</studio_context>\n\n${options.message.slice(0, AGENT_INPUT_LIMITS.messageChars)}`,
+        `<studio_context>\n${describeStudioContext(snapshot)}\n</studio_context>\n\n${brandText && `${brandText}\n\n`}${options.message.slice(0, AGENT_INPUT_LIMITS.messageChars)}`,
         options.attachments ?? [],
       ),
     },
   ];
-  const tools = options.memory ? AGENT_TOOLS_WITH_MEMORY : AGENT_TOOLS;
+  const tools = toolsFor(Boolean(options.memory), Boolean(options.brand));
 
   try {
     let modelCalls = 0;
@@ -209,6 +230,19 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
           const summary = describeMemoryCommand(use.input);
           try {
             const content = await options.memory.run(options.memory.parse(use.input));
+            await emit({ type: 'tool_result', id: use.id, name: use.name, ok: true, summary });
+            results.push({ type: 'tool_result', tool_use_id: use.id, content });
+          } catch (err) {
+            const error = err instanceof Error ? err.message : String(err);
+            await emit({ type: 'tool_result', id: use.id, name: use.name, ok: false, summary, error });
+            results.push({ type: 'tool_result', tool_use_id: use.id, is_error: true, content: error });
+          }
+          continue;
+        }
+        if (use.name === BRAND_TOOL_DEFINITION.name && options.brand) {
+          const summary = describeBrandTool(use.input, assets);
+          try {
+            const content = await runBrandTool(use.input, options.brand);
             await emit({ type: 'tool_result', id: use.id, name: use.name, ok: true, summary });
             results.push({ type: 'tool_result', tool_use_id: use.id, content });
           } catch (err) {

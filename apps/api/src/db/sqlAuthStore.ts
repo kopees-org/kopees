@@ -576,9 +576,10 @@ export class SqlAuthStore implements AuthStore {
   async eraseWorkspace(workspaceId: string): Promise<void> {
     const closed = 'EXISTS (SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NOT NULL)';
     await this.db.batch([
-      // These three tables don't reference `workspaces`. Every other one follows its row.
+      // These tables don't reference `workspaces`. Every other one follows its row.
       this.db.prepare(`DELETE FROM agent_usage WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
       this.db.prepare(`DELETE FROM agent_memory WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
+      this.db.prepare(`DELETE FROM brand_assets WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
       this.db.prepare(`DELETE FROM agent_chats WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
       this.db.prepare('DELETE FROM workspaces WHERE id = ? AND deleted_at IS NOT NULL').bind(workspaceId),
     ]);

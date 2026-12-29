@@ -74,6 +74,7 @@ import { SqlitePeopleLedger } from '../src/peopleLedger.js';
 import { partOf, respondWithFile, type FileStore } from '../src/files.js';
 import { R2FileStore } from './r2Files.js';
 import { isRegion, regionOf, type Region } from '../src/regions.js';
+import { SqlBrandStore } from '../src/brand.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit } from '../src/rateLimit.js';
 import { SqlAuthStore } from '../src/db/sqlAuthStore.js';
 import { SqlKeyStore } from '../src/db/sqlKeyStore.js';
@@ -224,12 +225,17 @@ function asSqlDatabase(db: D1Database): SqlDatabase {
   return db as unknown as SqlDatabase;
 }
 
-/** This object's own storage as a SqlDatabase, holding the agent's tables of migrations/0005 and 0018. */
+/** This object's own storage as a SqlDatabase, holding the tables of migrations/0005, 0018 and 0019. */
 function objectDatabase(sql: SqlStorage): SqlDatabase {
   sql.exec(
     `CREATE TABLE IF NOT EXISTS agent_memory (
        workspace_id TEXT NOT NULL, path TEXT NOT NULL, content TEXT NOT NULL, updated_at TEXT NOT NULL,
        PRIMARY KEY (workspace_id, path)
+     );
+     CREATE TABLE IF NOT EXISTS brand_assets (
+       workspace_id TEXT NOT NULL, file TEXT NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL,
+       width INTEGER, height INTEGER, added_at TEXT NOT NULL,
+       PRIMARY KEY (workspace_id, file)
      )`,
   );
   sql.exec(
@@ -577,6 +583,8 @@ export class KopeesHub extends DurableObject<Env> {
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
       files: filesFor(this.env, workspaceId),
+      // Names and notes are a team's content, so with a region they stay in this object.
+      brand: this.env.DB ? new SqlBrandStore(regionOf(workspaceId) ? objectDatabase(sql) : asSqlDatabase(this.env.DB)) : undefined,
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.
       agent: agentFromEnv(
         this.env,
