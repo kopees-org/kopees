@@ -34,7 +34,7 @@ stripe listen --forward-to localhost:8787/v1/billing/webhook
 |---|---|
 | `STRIPE_SECRET_KEY` | Turns plans on. Secret. |
 | `STRIPE_WEBHOOK_SECRET` | Checks that events come from Stripe. Secret. Without it, renewals and failed payments are noticed only when an owner comes back from Stripe's pages. |
-| `STRIPE_TAX` | `automatic`: [Stripe Tax](https://docs.stripe.com/tax) adds tax where you're registered. `managed`: [Managed Payments](https://docs.stripe.com/payments/managed-payments), where Stripe is the seller and handles tax. Empty: no tax is added. |
+| `STRIPE_TAX` | `automatic`: [Stripe Tax](https://docs.stripe.com/tax) adds tax where you're registered. `managed`: [Managed Payments](https://docs.stripe.com/payments/managed-payments), where Stripe is the seller and handles tax. With it, people see and pay the price in their own currency, at Stripe's rate. Empty: no tax is added. |
 | `BILLING_SELLER` | Who people pay, as Studio shows it. |
 
 The name and address on invoices come from your Stripe account.
