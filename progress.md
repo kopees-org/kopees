@@ -1721,3 +1721,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - **Decided by the maintainer:** 1 member on Free, 3 on Pro and 15 on Team, instead of 2, 5 and 20. The API, the Billing page and the pricing page say the same.
 - **Workspaces already over the limit** keep everyone. They can't invite more people until they choose a bigger plan or someone leaves.
+
+### Iteration 147: brand assets
+
+- **Why:** the maintainer wants a place in the editor for the app's logo, app icon, icons and images, so people and the AI agent can build screens with them.
+- **In the editor,** Assets → Brand has a place for the logo, the logo on dark and the app icon, and takes any number of files at once. The file's name decides what each one is, and people can change it. A click adds a picture to the open screen in its own shape. It can also go behind the whole screen.
+- **For the workspace:** every flow shares the list, up to 60 pictures, each with a name and a note. The pictures are ordinary uploads, so removing one from the list leaves the flows that use it alone.
+- **For the agent:** `agent/brand.ts` has the list as text, marked as data and at most 5,000 characters, and a tool to look at one picture. Connecting them to the chat is a change of its own.
+- **Found while testing:** "Farlight-logo.svg" counted as a logo for dark backgrounds, because "light" is in the name. Leaving a field by pressing Remove could bring the asset back, so changes now wait for each other. A Worker without D1 had no list, and now keeps it in the Durable Object.
+- **Checked:** build, type check and unused-code check, all 944 tests, Studio in a browser in dark and light, and the API on Cloudflare's local runtime with and without D1.
+- **Not checked:** a workspace with a region on real Cloudflare, Safari, and a real `.ico` file.
