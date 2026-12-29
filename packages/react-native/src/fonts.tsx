@@ -102,7 +102,18 @@ export function useLetters(style: StyleProp<TextStyle>, font?: string, look?: Fl
   return lettersOf(files, look?.family ?? font ?? body, StyleSheet.flatten(style) ?? {}, look);
 }
 
-/** A text in the flow's fonts. */
-export function Text({ font, look, style, ...rest }: TextProps & { font?: string; look?: FlowTextStyle }) {
-  return <PlainText {...rest} style={[style, useLetters(style, font, look)]} />;
+/**
+ * A text in the flow's fonts. Phones cut off what's outside a text's own width, and some letters reach
+ * past it. `hug` is for a short text that's only as wide as its letters, as on a button: it gets a hard
+ * space on both sides, which the margins take off again.
+ */
+export function Text({ font, look, hug, style, children, ...rest }: TextProps & { font?: string; look?: FlowTextStyle; hug?: boolean }) {
+  const letters = useLetters(style, font, look);
+  const isRoomy = hug && (letters.fontFamily?.startsWith('kopees_') || letters.fontStyle === 'italic');
+  const size = StyleSheet.flatten(style)?.fontSize ?? 14;
+  return (
+    <PlainText {...rest} style={[style, letters, isRoomy && { marginHorizontal: -size / 4 }]}>
+      {isRoomy ? <>{'\u00A0'}{children}{'\u00A0'}</> : children}
+    </PlainText>
+  );
 }
