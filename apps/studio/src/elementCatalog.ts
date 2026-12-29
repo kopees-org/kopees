@@ -241,7 +241,7 @@ export const ELEMENT_CATALOG: ElementDef[] = [
   },
 ];
 
-function makeId(prefix: string): string {
+export function makeId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36).slice(-4)}_${Math.random().toString(36).slice(2, 4)}`;
 }
 
