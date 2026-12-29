@@ -28,7 +28,11 @@ export default defineConfig({
     // Not `assets`: app.kopees.com serves this page next to Studio, which has its own.
     assetsDir: 'site',
     // `play` is the playable phone that the landing page opens in a frame.
-    rollupOptions: { input: ['index', 'play', ...(pricing ? ['pricing'] : []), ...(legal ? LEGAL_PAGES : [])].map((page) => path.resolve(here, `${page}.html`)) },
+    rollupOptions: {
+      input: ['index', 'play', ...(pricing ? ['pricing'] : []), ...(legal ? LEGAL_PAGES : [])].map((page) => path.resolve(here, `${page}.html`)),
+      // Ten characters, for the reason in apps/studio/vite.config.ts.
+      output: { entryFileNames: 'site/[name]-[hash:10].js', chunkFileNames: 'site/[name]-[hash:10].js', assetFileNames: 'site/[name]-[hash:10][extname]' },
+    },
   },
   server: { port: 5174 },
 });

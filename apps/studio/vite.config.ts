@@ -50,6 +50,11 @@ export default defineConfig(({ mode }) => {
         '@kopees/mcp/engine': path.resolve(import.meta.dirname, '../../packages/mcp/src/engine.ts'),
       },
     },
+    build: {
+      // Ten characters, not Vite's eight, gave every file a new name once. A browser could have kept
+      // a wrong page for a year under an old one (worker/assets.ts).
+      rollupOptions: { output: { entryFileNames: 'assets/[name]-[hash:10].js', chunkFileNames: 'assets/[name]-[hash:10].js', assetFileNames: 'assets/[name]-[hash:10][extname]' } },
+    },
     server: {
       port: 5173,
       // Keep the browser's Host header (localhost:5173), so the API builds sign-in redirect

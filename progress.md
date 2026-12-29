@@ -1764,3 +1764,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **MCP and the AI agent:** `find_fonts`, and fonts in the theme and element tools.
 - **Self-review, fixed:** Android didn't slant fonts that have no italics, iOS cut off the edge of slanted letters, and React Native cut off the last letter of a button in a handwritten font. These only showed on a simulator.
 - **Limits:** the files hold the letters of Western European languages only. Other letters show in the phone's font. Studio can't upload font files yet; own files work through the flow's `fonts`.
+
+### Iteration 152: a missing file is never kept by a browser
+
+- **Why:** right after a Studio deploy, a browser got Studio's page instead of the new style file, because some of Cloudflare's servers still had the old version. Files under `/assets` are cached for a year, so Studio stayed unstyled there until a forced reload. The landing page had the same problem with a cached 404.
+- **Now** `worker/assets.ts` answers a missing built file with a 404 and `no-store`, for Studio, the landing page and a self-hosted Studio on Cloudflare. The Docker setup already did this right.
+- **Browsers that kept a wrong page** get unstuck with the next deploy. Every built file has a new name once (a ten-character hash), and the page that names them is never cached.
+- **Checked** with the three Cloudflare configs on the local runtime: existing files keep their headers and 304 answers, missing ones are a 404 with `no-store`, and no file name is the same as in the live build.
+- **Not checked:** a real deploy. In the first seconds a page can still load without its styles, but the next load is right.
