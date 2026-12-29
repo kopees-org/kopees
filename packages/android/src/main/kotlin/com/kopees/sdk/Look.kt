@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -140,9 +141,11 @@ internal fun flowStyle(
     val letters = remember(file, family, fontWeight) { file?.letters ?: Fonts.ofPhone(family, fontWeight) }
     return TextStyle(
         color = color.color, fontSize = fontSize, fontFamily = letters,
-        // Each file is one weight. The phone may slant it when the font has no italics, but not thicken it.
-        fontWeight = if (file == null) fontWeight else FontWeight.Normal, fontSynthesis = if (file == null) null else FontSynthesis.Style,
-        fontStyle = if (italic && file?.file?.italic != true) FontStyle.Italic else null,
+        // Each file is one weight, which the phone shouldn't thicken once more.
+        fontWeight = if (file == null) fontWeight else FontWeight.Normal, fontSynthesis = if (file == null) null else FontSynthesis.None,
+        fontStyle = if (italic && file == null) FontStyle.Italic else null,
+        // A font without italics is slanted here: the phone only does that for its own.
+        textGeometricTransform = if (italic && file?.file?.italic == false) TextGeometricTransform(skewX = -0.25f) else null,
         textDecoration = when (decoration) {
             "underline" -> TextDecoration.Underline
             "line_through" -> TextDecoration.LineThrough
