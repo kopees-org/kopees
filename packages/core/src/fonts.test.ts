@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LISTED_FONTS, listedFont, listedFontFile, withFontFiles } from './fontList.js';
-import { DEMO_FLOW, FlowSchema, fontsUsed, inCase, pickFontFile, resolveFlowForMode, resolveFlowTheme, type Flow, type FontFile } from './index.js';
+import { DEMO_FLOW, FlowSchema, fontsUsed, inCase, pickFontFile, resolveFlowForMode, resolveFlowTheme, withFontsOf, withHeadingFont, type Flow, type FontFile } from './index.js';
 
 const flowWith = (change: Record<string, unknown>, theme: Record<string, unknown> = {}): Flow =>
   FlowSchema.parse({
@@ -74,5 +74,14 @@ describe('font files', () => {
     expect(listedFontFile('Bebas Neue', 800, true)).toMatchObject({ weight: 400, italic: false });
     expect(listedFontFile('No Such Font', 400)).toBeUndefined();
     for (const font of LISTED_FONTS) expect(font.weights.length, font.family).toBeGreaterThan(0);
+  });
+
+  it('changes the fonts of all themes at once, and leaves older apps the letters most like them', () => {
+    const themed = { ...DEMO_FLOW, themes: { light: { ...DEMO_FLOW.theme, primary: '#111111', font: 'mono' as const }, dark: DEMO_FLOW.theme } };
+    const next = withFontsOf(themed, { ...withHeadingFont(DEMO_FLOW.theme, 'Playfair Display', 'serif'), bodyFont: 'Inter' });
+    for (const theme of [next.theme, next.themes?.light, next.themes?.dark]) expect(theme).toMatchObject({ font: 'serif', headingFont: 'Playfair Display', bodyFont: 'Inter' });
+    expect(next.themes?.light?.primary).toBe('#111111');
+    expect(withHeadingFont(next.theme, 'system')).not.toHaveProperty('headingFont');
+    expect(withHeadingFont(next.theme, 'Bebas Neue', 'display')).not.toHaveProperty('font');
   });
 });

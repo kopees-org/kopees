@@ -4,6 +4,9 @@ import type { SavedColorStyle } from './shell/colorMath';
 import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
 import { FigSection } from './shell/FigSection';
 import { ShapeFields } from './ShapeFields';
+import { SizeInput, TextStyleFields } from './TextStyleFields';
+import { FontPicker } from './FontPicker';
+import { kindOf } from './flowFonts';
 import { LAYER_MOVES, layerRoom, type LayerMove } from './shell/layerOrder';
 import { shapeLabel } from './shell/shapeTools';
 import { formatShortcut } from './shell/shortcuts';
@@ -14,8 +17,12 @@ import {
   COMPLETE_TARGET,
   ELEMENT_OFFSET_X_LIMIT,
   ELEMENT_OFFSET_Y_LIMIT,
+  bodyFont,
+  fontsUsed,
   getBlockOverrideFields,
   getScreenOverrideFields,
+  headingFont,
+  withHeadingFont,
   resolveFlowTheme,
   resolveScreenForMode,
   type BackgroundFill,
@@ -33,7 +40,6 @@ import {
   type ElementLoopAnimation,
   type ElementTapEffect,
   type Flow,
-  type FontStyle,
   type FontWeight,
   type GradientStop,
   type Screen,
@@ -752,6 +758,10 @@ export function Inspector({
     }
   };
 
+  const textFonts = {
+    files: flow.fonts,
+    inFlow: [...new Set([...fontsUsed(flow).map((f) => f.family), ...(flow.fonts ?? []).map((f) => f.family)])].sort(),
+  };
   const activeLayout = selectedBlock?.layout ?? DEFAULT_LAYOUT;
   const activeCta = screen.ctaStyle ?? DEFAULT_CTA;
 
@@ -1951,6 +1961,215 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
             )}
 
             {/* INDEPENDENT POSITION, ALIGNMENT & DIMENSIONS (SELECTED BLOCK OR CTA) */}
+            {/* TEXT: what it says and how its letters look */}
+            {selection.kind === 'cta' && (
+              <FigSection id="text" title="Text">
+                <div className="field">
+                  <label htmlFor="cta-lbl">
+                    Button Text {renderModeTag('ctaLabel')}
+                  </label>
+                  <input
+                    id="cta-lbl"
+                    autoComplete="off"
+                    value={screen.ctaLabel}
+                    onChange={(e) => onUpdateScreen((s) => ({ ...s, ctaLabel: e.target.value }))}
+                  />
+                </div>
+                <TextStyleFields
+                  {...textFonts}
+                  value={activeCta.textStyle}
+                  weight={700}
+                  usual={headingFont(activeTheme)}
+                  fontTag={renderModeTag('ctaStyle.textStyle')}
+                  onChange={(style, weight) => updateCtaStyle((c) => ({ ...c, textStyle: weight === 700 ? style : { ...style, weight } }))}
+                />
+              </FigSection>
+            )}
+            {selectedBlock && ['heading', 'subtext', 'badge', 'button'].includes(selectedBlock.type) && (
+              <FigSection id="text" title="Text">
+                {(selectedBlock.type === 'heading' || selectedBlock.type === 'subtext') && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="txt-body">
+                        {selectedBlock.type === 'heading' ? 'Headline Text' : 'Subtext / Paragraph'}{' '}
+                        {renderModeTag('text')}
+                      </label>
+                      <textarea
+                        id="txt-body"
+                        rows={selectedBlock.type === 'heading' ? 2 : 3}
+                        placeholder="Supports {{answers.goal.label | focus}} tokens…"
+                        value={selectedBlock.text}
+                        onChange={(e) =>
+                          updateSelectedBlock((b) =>
+                            b.type === 'heading' || b.type === 'subtext'
+                              ? { ...b, text: e.target.value }
+                              : b,
+                          )
+                        }
+                      />
+                    </div>
+
+                    <TextStyleFields
+                      {...textFonts}
+                      value={selectedBlock.textStyle}
+                      weight={Number(selectedBlock.fontWeight)}
+                      usual={selectedBlock.type === 'heading' ? headingFont(activeTheme) : bodyFont(activeTheme)}
+                      fontTag={renderModeTag('textStyle')}
+                      weightTag={renderModeTag('fontWeight')}
+                      onChange={(style, weight) =>
+                        updateSelectedBlock((b) => {
+                          if (b.type !== 'heading' && b.type !== 'subtext') return b;
+                          // `fontWeight` goes from 400 to 800 and is all that older apps know.
+                          const near = Math.min(800, Math.max(400, Math.round(weight / 100) * 100));
+                          return { ...b, fontWeight: String(near) as FontWeight, textStyle: near === weight ? style : { ...style, weight } };
+                        })
+                      }
+                    >
+                      <div className="field">
+                        <span className="color-field-label">Size {renderModeTag(selectedBlock.type === 'heading' && selectedBlock.displaySize ? 'displaySize' : 'fontSize')}</span>
+                        <SizeInput
+                          value={(selectedBlock.type === 'heading' ? selectedBlock.displaySize : undefined) ?? selectedBlock.fontSize}
+                          max={selectedBlock.type === 'heading' ? 96 : 44}
+                          onChange={(size) =>
+                            updateSelectedBlock((b) =>
+                              b.type === 'heading'
+                                ? // Sizes over 44 have a field of their own, which older apps don't know.
+                                  { ...b, fontSize: Math.min(44, size), displaySize: size > 44 ? size : undefined }
+                                : b.type === 'subtext'
+                                  ? { ...b, fontSize: size }
+                                  : b,
+                            )
+                          }
+                        />
+                      </div>
+                    </TextStyleFields>
+
+                    <div className="field">
+                      <label htmlFor="txt-lh">
+                        Line Height (<span className="tabular">{selectedBlock.lineHeight.toFixed(2)}</span>){' '}
+                        {renderModeTag('lineHeight')}
+                      </label>
+                      <input
+                        id="txt-lh"
+                        type="range"
+                        min={1.0}
+                        max={1.8}
+                        step={0.05}
+                        value={selectedBlock.lineHeight}
+                        onChange={(e) =>
+                          updateSelectedBlock((b) =>
+                            b.type === 'heading' || b.type === 'subtext'
+                              ? { ...b, lineHeight: Number(e.target.value) }
+                              : b,
+                          )
+                        }
+                      />
+                    </div>
+
+                    <div className="color-field">
+                      <label htmlFor="txt-color">
+                        Text Color {renderModeTag('textColor')}
+                      </label>
+                      <div className="color-control">
+                        {selectedBlock.textColor && (
+                          <button
+                            type="button"
+                            className="ghost-sm-btn"
+                            onClick={() =>
+                              updateSelectedBlock((b) =>
+                                b.type === 'heading' || b.type === 'subtext'
+                                  ? { ...b, textColor: undefined }
+                                  : b,
+                              )
+                            }
+                          >
+                            Theme
+                          </button>
+                        )}
+                        <ColorPickerTrigger
+                          id="txt-color"
+                          value={
+                            selectedBlock.textColor ??
+                            (selectedBlock.type === 'heading'
+                              ? activeTheme.textPrimary
+                              : activeTheme.textSecondary)
+                          }
+                          onChange={(hex) =>
+                            updateSelectedBlock((b) =>
+                              b.type === 'heading' || b.type === 'subtext'
+                                ? { ...b, textColor: hex }
+                                : b,
+                            )
+                          }
+                          flowColors={activeFlowColors}
+                          savedStyles={savedColorStyles}
+                          onSaveStyle={onSaveColorStyle}
+                          onDeleteStyle={onDeleteColorStyle}
+                          ariaLabel="Text color"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {selectedBlock.type === 'badge' && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="badge-txt">
+                        Badge Text {renderModeTag('text')}
+                      </label>
+                      <input
+                        id="badge-txt"
+                        autoComplete="off"
+                        value={selectedBlock.text}
+                        onChange={(e) =>
+                          updateSelectedBlock((b) =>
+                            b.type === 'badge' ? { ...b, text: e.target.value } : b,
+                          )
+                        }
+                      />
+                    </div>
+                    <TextStyleFields
+                      {...textFonts}
+                      value={selectedBlock.textStyle}
+                      weight={700}
+                      usual={bodyFont(activeTheme)}
+                      fontTag={renderModeTag('textStyle')}
+                      onChange={(style, weight) => updateSelectedBlock((b) => (b.type === 'badge' ? { ...b, textStyle: weight === 700 ? style : { ...style, weight } } : b))}
+                    />
+                  </>
+                )}
+
+                {selectedBlock.type === 'button' && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="btn-lbl">
+                        Button Label {renderModeTag('label')}
+                      </label>
+                      <input
+                        id="btn-lbl"
+                        autoComplete="off"
+                        value={selectedBlock.label}
+                        onChange={(e) =>
+                          updateSelectedBlock((b) =>
+                            b.type === 'button' ? { ...b, label: e.target.value } : b,
+                          )
+                        }
+                      />
+                    </div>
+                    <TextStyleFields
+                      {...textFonts}
+                      value={selectedBlock.textStyle}
+                      weight={700}
+                      usual={activeTheme.headingFont ?? bodyFont(activeTheme)}
+                      fontTag={renderModeTag('textStyle')}
+                      onChange={(style, weight) => updateSelectedBlock((b) => (b.type === 'button' ? { ...b, textStyle: weight === 700 ? style : { ...style, weight } } : b))}
+                    />
+                  </>
+                )}
+              </FigSection>
+            )}
+
             {(selectedBlock || selection.kind === 'cta') && (
               <>
                 <FigSection
@@ -2372,20 +2591,9 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
             {/* CTA LABEL & COLORS */}
             {selection.kind === 'cta' && (
               <FigSection
-                id="cta-button-content-and-colors"
-                title={<>CTA Button Content &amp; Colors</>}
+                id="cta-button-colors"
+                title={<>Button Colors</>}
               >
-                <div className="field">
-                  <label htmlFor="cta-lbl">
-                    Button Text {renderModeTag('ctaLabel')}
-                  </label>
-                  <input
-                    id="cta-lbl"
-                    autoComplete="off"
-                    value={screen.ctaLabel}
-                    onChange={(e) => onUpdateScreen((s) => ({ ...s, ctaLabel: e.target.value }))}
-                  />
-                </div>
                 <div className="color-field">
                   <label htmlFor="cta-bg">
                     Button Fill {renderModeTag('ctaStyle.backgroundColor')}
@@ -2450,157 +2658,9 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 title={<>Element · <span className="code-badge" translate="no">{selectedShape ? shapeLabel(selectedShape.kind) : selectedBlock.type}</span></>}
               >
 
-                {/* HEADING / SUBTEXT TYPOGRAPHY & TEXT */}
-                {(selectedBlock.type === 'heading' || selectedBlock.type === 'subtext') && (
-                  <>
-                    <div className="field">
-                      <label htmlFor="txt-body">
-                        {selectedBlock.type === 'heading' ? 'Headline Text' : 'Subtext / Paragraph'}{' '}
-                        {renderModeTag('text')}
-                      </label>
-                      <textarea
-                        id="txt-body"
-                        rows={selectedBlock.type === 'heading' ? 2 : 3}
-                        placeholder="Supports {{answers.goal.label | focus}} tokens…"
-                        value={selectedBlock.text}
-                        onChange={(e) =>
-                          updateSelectedBlock((b) =>
-                            b.type === 'heading' || b.type === 'subtext'
-                              ? { ...b, text: e.target.value }
-                              : b,
-                          )
-                        }
-                      />
-                    </div>
-
-                    <div className="fig-grid-2">
-                      <label className="fig-num-input">
-                        <span>Size {renderModeTag('fontSize')}</span>
-                        <input
-                          aria-label="Font size in pixels"
-                          type="number"
-                          min={11}
-                          max={44}
-                          value={selectedBlock.fontSize}
-                          onChange={(e) =>
-                            updateSelectedBlock((b) =>
-                              b.type === 'heading' || b.type === 'subtext'
-                                ? { ...b, fontSize: Math.max(11, Math.min(44, Number(e.target.value) || 16)) }
-                                : b,
-                            )
-                          }
-                        />
-                      </label>
-                      <div className="field">
-                        <label htmlFor="txt-weight" className="sr-only">
-                          Font Weight
-                        </label>
-                        <select
-                          id="txt-weight"
-                          value={selectedBlock.fontWeight}
-                          onChange={(e) =>
-                            updateSelectedBlock((b) =>
-                              b.type === 'heading' || b.type === 'subtext'
-                                ? { ...b, fontWeight: e.target.value as FontWeight }
-                                : b,
-                            )
-                          }
-                        >
-                          <option value="400">Regular (400)</option>
-                          <option value="500">Medium (500)</option>
-                          <option value="600">Semibold (600)</option>
-                          <option value="700">Bold (700)</option>
-                          <option value="800">ExtraBold (800)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="field">
-                      <label htmlFor="txt-lh">
-                        Line Height (<span className="tabular">{selectedBlock.lineHeight.toFixed(2)}</span>){' '}
-                        {renderModeTag('lineHeight')}
-                      </label>
-                      <input
-                        id="txt-lh"
-                        type="range"
-                        min={1.0}
-                        max={1.8}
-                        step={0.05}
-                        value={selectedBlock.lineHeight}
-                        onChange={(e) =>
-                          updateSelectedBlock((b) =>
-                            b.type === 'heading' || b.type === 'subtext'
-                              ? { ...b, lineHeight: Number(e.target.value) }
-                              : b,
-                          )
-                        }
-                      />
-                    </div>
-
-                    <div className="color-field">
-                      <label htmlFor="txt-color">
-                        Text Color {renderModeTag('textColor')}
-                      </label>
-                      <div className="color-control">
-                        {selectedBlock.textColor && (
-                          <button
-                            type="button"
-                            className="ghost-sm-btn"
-                            onClick={() =>
-                              updateSelectedBlock((b) =>
-                                b.type === 'heading' || b.type === 'subtext'
-                                  ? { ...b, textColor: undefined }
-                                  : b,
-                              )
-                            }
-                          >
-                            Theme
-                          </button>
-                        )}
-                        <ColorPickerTrigger
-                          id="txt-color"
-                          value={
-                            selectedBlock.textColor ??
-                            (selectedBlock.type === 'heading'
-                              ? activeTheme.textPrimary
-                              : activeTheme.textSecondary)
-                          }
-                          onChange={(hex) =>
-                            updateSelectedBlock((b) =>
-                              b.type === 'heading' || b.type === 'subtext'
-                                ? { ...b, textColor: hex }
-                                : b,
-                            )
-                          }
-                          flowColors={activeFlowColors}
-                          savedStyles={savedColorStyles}
-                          onSaveStyle={onSaveColorStyle}
-                          onDeleteStyle={onDeleteColorStyle}
-                          ariaLabel="Text color"
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
                 {/* BADGE */}
                 {selectedBlock.type === 'badge' && (
                   <>
-                    <div className="field">
-                      <label htmlFor="badge-txt">
-                        Badge Text {renderModeTag('text')}
-                      </label>
-                      <input
-                        id="badge-txt"
-                        autoComplete="off"
-                        value={selectedBlock.text}
-                        onChange={(e) =>
-                          updateSelectedBlock((b) =>
-                            b.type === 'badge' ? { ...b, text: e.target.value } : b,
-                          )
-                        }
-                      />
-                    </div>
                     <div className="color-field">
                       <label htmlFor="badge-fg">
                         Text Color {renderModeTag('textColor')}
@@ -3294,21 +3354,6 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                 {/* ACTION BUTTON */}
                 {selectedBlock.type === 'button' && (
                   <>
-                    <div className="field">
-                      <label htmlFor="btn-lbl">
-                        Button Label {renderModeTag('label')}
-                      </label>
-                      <input
-                        id="btn-lbl"
-                        autoComplete="off"
-                        value={selectedBlock.label}
-                        onChange={(e) =>
-                          updateSelectedBlock((b) =>
-                            b.type === 'button' ? { ...b, label: e.target.value } : b,
-                          )
-                        }
-                      />
-                    </div>
                     <div className="fig-grid-2">
                       <div className="field">
                         <label htmlFor="btn-var">
@@ -5281,18 +5326,12 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
               ))}
 
               <div className="field">
-                <label htmlFor="tok-font">Lettering of headings and buttons</label>
-                <select
-                  id="tok-font"
-                  value={themeTabTheme.font ?? 'system'}
-                  onChange={(e) => onUpdateTheme((t) => ({ ...t, font: e.target.value === 'system' ? undefined : (e.target.value as FontStyle) }))}
-                >
-                  <option value="system">Standard</option>
-                  <option value="rounded">Rounded</option>
-                  <option value="serif">Serif</option>
-                  <option value="condensed">Condensed</option>
-                  <option value="mono">Typewriter</option>
-                </select>
+                <span className="color-field-label">Font of headings and buttons</span>
+                <FontPicker label="Font of headings and buttons" value={headingFont(themeTabTheme)} inFlow={textFonts.inFlow} onPick={(family = 'system') => onUpdateTheme((t) => withHeadingFont(t, family, kindOf(family)))} />
+              </div>
+              <div className="field">
+                <span className="color-field-label">Font of other text</span>
+                <FontPicker label="Font of other text" value={bodyFont(themeTabTheme)} inFlow={textFonts.inFlow} onPick={(family = 'system') => onUpdateTheme((t) => ({ ...t, bodyFont: family === 'system' ? undefined : family }))} />
               </div>
 
               <div className="field">

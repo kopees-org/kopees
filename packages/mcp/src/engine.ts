@@ -20,12 +20,15 @@ import {
   applyScreenDiffToMode,
   createFlowSession,
   inferThemeMode,
+  isPhoneFont,
   interpolateCopy,
   optionLabelsOf,
   isScreenValid,
   resolveBlockForMode,
   resolveScreenForMode,
   updateFlowThemeForMode,
+  withFontsOf,
+  withHeadingFont,
   validateFlowGraph,
   type Block,
   type ColorMode,
@@ -37,7 +40,7 @@ import {
   SPLIT_PLATFORMS,
   type SplitPlatform,
 } from '@kopees/core';
-import { withFontFiles } from '@kopees/core/fonts';
+import { FONT_KINDS, LISTED_FONTS, listedFont, withFontFiles } from '@kopees/core/fonts';
 import { z } from 'zod';
 import {
   DEFAULT_CTA_STYLE,
@@ -196,6 +199,23 @@ function validateFlowOrThrow(candidate: Flow): Flow {
   }
   for (const file of parsed.data.fonts ?? []) assertSafeMediaUrl(file.url);
   return withFontFiles(parsed.data);
+}
+
+/** A font by the name the list has for it. Throws when phones couldn't show it. */
+function requireFont(family: string, flow: Flow): string {
+  const name = family.trim();
+  if (isPhoneFont(name.toLowerCase())) return name.toLowerCase();
+  if (flow.fonts?.some((file) => file.family === name)) return name;
+  const listed = listedFont(name);
+  if (!listed) throw new Error(`There is no font "${name}". Look for one with find_fonts, or use a phone font: ${FontStyleSchema.options.join(', ')}.`);
+  return listed.family;
+}
+
+/** Checks the font in a `textStyle` that a tool got. */
+function withKnownFont<T>(patch: T, flow: Flow): T {
+  const style = (patch as { textStyle?: { family?: unknown } | null } | undefined)?.textStyle;
+  if (typeof style?.family !== 'string') return patch;
+  return { ...patch, textStyle: { ...style, family: requireFont(style.family, flow) } };
 }
 
 function requireScreen(flow: Flow, screenId: string): { screen: Screen; index: number } {
@@ -903,7 +923,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         if (args.ctaLabel !== undefined) next.ctaLabel = args.ctaLabel;
         if (args.hideCta !== undefined) next.hideCta = args.hideCta;
         if (args.ctaStyle !== undefined) {
-          next.ctaStyle = { ...(next.ctaStyle ?? DEFAULT_CTA_STYLE), ...args.ctaStyle };
+          next.ctaStyle = { ...(next.ctaStyle ?? DEFAULT_CTA_STYLE), ...withKnownFont(args.ctaStyle, snap.flow) };
         }
         if (args.backgroundFill !== undefined) {
           if (args.backgroundFill === null) delete next.backgroundFill;
@@ -1177,7 +1197,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       }
 
       const base = createMcpBlockByKind(args.kind as ElementBlockKind);
-      const props = args.props ?? {};
+      const props = withKnownFont(args.props ?? {}, snap.flow);
       const merged = {
         ...base,
         ...props,
@@ -1243,7 +1263,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       const { block, index } = requireBlock(screen, args.blockId);
 
       // Protect immutable identity fields
-      const safeUpdates = { ...args.updates };
+      const safeUpdates = { ...withKnownFont(args.updates, snap.flow) };
       delete safeUpdates.id;
       delete safeUpdates.type;
 
@@ -1533,7 +1553,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'theme',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), font (lettering of headings and buttons: system, rounded, serif, condensed, mono), backStyle (the back button: text, chevron, round), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
+      'Customize individual color tokens (background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent), global corner radius (0–32px), headingFont (headings, buttons and big numbers) and bodyFont (all other text): a phone font (system, rounded, serif, condensed, mono) or one from find_fonts, the same in light and dark mode, backStyle (the back button: text, chevron, round), and cardEffect (none, drop_shadow, inner_shadow, glass, background_blur). Optionally pass colorMode ("light" or "dark") to update Light or Dark Mode theme.',
     inputSchema: z.object({
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" theme slot to update'),
       background: HexColorInput.optional(),
@@ -1547,7 +1567,9 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       accent: HexColorInput.optional(),
       radius: z.number().min(0).max(32).optional(),
       cardEffect: EffectKindSchema.optional(),
-      font: FontStyleSchema.optional(),
+      headingFont: z.string().min(1).max(80).optional().describe('Font of headings, buttons and big numbers, such as "Playfair Display". "system" goes back to the phone\'s own'),
+      bodyFont: z.string().min(1).max(80).optional().describe('Font of all other text. "system" goes back to the phone\'s own'),
+      font: FontStyleSchema.optional().describe('Older name for a phone font in headings and the main button. Prefer headingFont'),
       backStyle: BackStyleSchema.optional().describe('The back button: the word "Back", a chevron, or a chevron on a round button.'),
     }),
     exampleArgs: {
@@ -1561,8 +1583,15 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     handler: async (args, adapter, actor) => {
       const snap = await adapter.getSnapshot();
       const { colorMode, ...tokenPatch } = args;
+      const { headingFont, bodyFont, ...tokens } = tokenPatch;
+      const heading = headingFont && requireFont(headingFont, snap.flow);
+      const body = bodyFont && requireFont(bodyFont, snap.flow);
       const patchTheme = (base: Theme): Theme => {
-        const nextTheme: Theme = { ...base, ...tokenPatch };
+        let nextTheme: Theme = { ...base, ...tokens };
+        if (tokens.font) delete nextTheme.headingFont;
+        if (heading) nextTheme = withHeadingFont(nextTheme, heading, listedFont(heading)?.kind);
+        if (body === 'system') delete nextTheme.bodyFont;
+        else if (body) nextTheme.bodyFont = body;
         if (
           tokenPatch.background &&
           (!nextTheme.backgroundFill || nextTheme.backgroundFill.kind === 'solid')
@@ -1584,7 +1613,8 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
                 : {}),
             };
           })();
-      const nextFlow = validateFlowOrThrow(candidateFlow);
+      const patched = colorMode ? candidateFlow.themes?.[colorMode] ?? candidateFlow.theme : candidateFlow.theme;
+      const nextFlow = validateFlowOrThrow(heading || body || tokens.font ? withFontsOf(candidateFlow, patched) : candidateFlow);
       const modeTag = colorMode ? ` (${colorMode} mode)` : '';
       const updated = await adapter.commitFlow(nextFlow, {
         summary: `Updated theme tokens (${Object.keys(tokenPatch).join(', ')})${modeTag}`,
@@ -1600,6 +1630,34 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           revision: updated.revision,
           theme: colorMode ? nextFlow.themes?.[colorMode] ?? nextFlow.theme : nextFlow.theme,
         },
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'find_fonts',
+    title: 'Find Fonts',
+    category: 'theme',
+    safetyLevel: 'read_only',
+    description:
+      'Search the 2,000 open-source fonts that flows can use, by name and kind (sans, serif, display, handwriting, mono). Returns each family with its weights and whether it has italics. Use a family in update_theme_tokens (headingFont, bodyFont) or in the textStyle of a heading, subtext, badge, button or ctaStyle. Phones download the files with the flow. Files have Western European letters only, so other alphabets show in the phone\'s own font.',
+    inputSchema: z.object({
+      query: z.string().max(80).optional().describe('Part of the name, such as "grotesk"'),
+      kind: z.enum(FONT_KINDS).optional(),
+      weight: z.number().int().min(100).max(900).optional().describe('Only fonts that have this weight'),
+      italic: z.boolean().optional().describe('true for only fonts with real italics'),
+      limit: z.number().int().min(1).max(100).optional().default(30),
+    }),
+    exampleArgs: { query: 'grotesk', kind: 'sans' },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async ({ query, kind, weight, italic, limit }) => {
+      const words = query?.trim().toLowerCase() ?? '';
+      const found = LISTED_FONTS.filter(
+        (f) => f.family.toLowerCase().includes(words) && (!kind || f.kind === kind) && (!weight || f.weights.includes(weight)) && (!italic || f.italic),
+      );
+      return {
+        summary: `${found.length} ${found.length === 1 ? 'font' : 'fonts'}${found.length > limit ? `, the first ${limit} shown` : ''}`,
+        data: { fonts: found.slice(0, limit), phoneFonts: FontStyleSchema.options },
       };
     },
   }),
