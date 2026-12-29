@@ -173,6 +173,7 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
         <div className="file-confirm" role="alertdialog" aria-label={`Delete ${asked.name}?`}>
           <p>
             Delete “{asked.name}” for good?
+            {asked.brand && ' It’s one of your brand assets.'}
             {asked.usedIn.length > 0 && ` These flows use it and will show a gap: ${asked.usedIn.join(', ')}.`}
           </p>
           <div>

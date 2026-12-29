@@ -583,8 +583,8 @@ export class KopeesHub extends DurableObject<Env> {
       allowedOrigins: this.env.STUDIO_URL ? [this.env.STUDIO_URL] : [],
       studioApiKey: this.env.STUDIO_API_KEY,
       files: filesFor(this.env, workspaceId),
-      // Names and notes are a team's content, so with a region they stay in this object.
-      brand: this.env.DB ? new SqlBrandStore(regionOf(workspaceId) ? objectDatabase(sql) : asSqlDatabase(this.env.DB)) : undefined,
+      // Names and notes are a team's content, so with a region they stay in this object. Without D1 too.
+      brand: new SqlBrandStore(this.env.DB && !regionOf(workspaceId) ? asSqlDatabase(this.env.DB) : objectDatabase(sql)),
       // Off without the ANTHROPIC_API_KEY secret. Daily turn counts live in D1 when it's bound.
       agent: agentFromEnv(
         this.env,
