@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useRef,
@@ -27,7 +29,6 @@ import {
 } from './agentClient';
 import { activeDraft } from '../draftSync';
 import { ChatHistory } from './ChatHistory';
-import { ReplyText } from './ReplyText';
 import { useAgentChat } from './useAgentChat';
 import {
   diffFlowScreens,
@@ -35,6 +36,9 @@ import {
   type ScreenChange,
   type ScreenFocusTarget,
 } from './screenDiff';
+
+/** Loaded with the first reply, so the editor doesn't wait for the Markdown parser. */
+const ReplyText = lazy(() => import('./ReplyText').then((m) => ({ default: m.ReplyText })));
 
 /** How Studio starts, applies, finishes and reverts an agent turn (App owns the flow and its undo history). */
 export interface AgentTurnHooks<Token> {
@@ -686,7 +690,11 @@ export function AgentPanel({
                   ))}
                 </ol>
               )}
-              {turn.assistant && <ReplyText text={turn.assistant} streaming={turn.status === 'running'} />}
+              {turn.assistant && (
+                <Suspense fallback={<p className="agent-msg">{turn.assistant}</p>}>
+                  <ReplyText text={turn.assistant} streaming={turn.status === 'running'} />
+                </Suspense>
+              )}
               {turn.status === 'running' && !turn.assistant && turn.steps.length === 0 && (
                 <p className="agent-thinking">Thinking…</p>
               )}

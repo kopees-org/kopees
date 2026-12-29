@@ -33,8 +33,7 @@ describe("an agent's reply", () => {
   it('shows no loose marks while a reply is still arriving', () => {
     const whole = 'Two ways:\n- **Sunset on Welcome:** see `sun` and [the guide](https://example.com/guide).\n- **Second:** *soon*';
     for (let end = 1; end <= whole.length; end++) {
-      const words = html(whole.slice(0, end), true).replace(/<[^>]*>/g, '');
-      expect(words, whole.slice(0, end)).not.toMatch(/\*\*|`|\]\(|\[/);
+      expect(html(whole.slice(0, end), true), whole.slice(0, end)).not.toMatch(/\*\*|`|\]\(|\[/);
     }
     expect(closeOpenMarks('```js\nconst a')).toBe('```js\nconst a\n```');
   });
