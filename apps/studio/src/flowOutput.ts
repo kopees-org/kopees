@@ -261,7 +261,8 @@ function variableNames(fields: AnswerField[]): Map<string, string> {
 
 const quoted = (text: string) => JSON.stringify(text);
 /** Kotlin and Dart read `$` in text as a variable. */
-const quotedDollar = (text: string) => quoted(text).replace(/\$/g, '\\$');
+const quotedDollar = (text: string) =>
+  `"${text.replace(/[\\"$]/g, '\\$&').replace(/[\u0000-\u001f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}"`;
 
 function tsType(field: AnswerField): string {
   const ids = field.options.map((o) => quoted(o.id)).join(' | ') || 'string';
@@ -327,7 +328,7 @@ export function answersCode(sdk: Sdk, { fields }: Pick<FlowOutput, 'fields'>): s
 const SDK_NAMES: Record<Sdk, string> = { 'react-native': 'React Native', ios: 'iOS (Swift)', android: 'Android (Kotlin)', flutter: 'Flutter (Dart)' };
 const CODE_LANGUAGE: Record<Sdk, string> = { 'react-native': 'tsx', ios: 'swift', android: 'kotlin', flutter: 'dart' };
 
-const cell = (text: string) => oneLine(text).replace(/\|/g, '\\|');
+const cell = (text: string) => oneLine(text).replace(/[\\|]/g, '\\$&');
 const fenced = (language: string, code: string) => ['```' + language, code, '```'].join('\n');
 
 /** Everything a coding agent needs to connect an app to this flow, as one Markdown text to paste. */

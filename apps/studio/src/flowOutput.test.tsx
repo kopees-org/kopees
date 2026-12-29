@@ -83,6 +83,12 @@ describe('code and text to copy', () => {
     expect(answersCode('flutter', output)).toContain('final answerClass = switch (result.answers["class"]) { final String value => value, _ => null };');
   });
 
+  it('keeps backslashes, quotes and pipes in keys and questions intact', () => {
+    const odd = flowOutput(flowOf({ id: 'a', blocks: [{ ...name, answerKey: 'a\\$"\n', label: 'This \\| that' }] }));
+    for (const sdk of ['android', 'flutter'] as const) expect(answersCode(sdk, odd)).toContain('["a\\\\\\$\\"\\u000a"]');
+    expect(agentBrief(DEMO_FLOW, odd, { sdk: 'ios', apiUrl: 'https://a.example', placement: 'p', key: null })).toContain('This \\\\\\| that');
+  });
+
   it('gives an agent the result, the answers and the setup', () => {
     for (const sdk of SDKS) {
       const brief = agentBrief(DEMO_FLOW, output, { sdk, apiUrl: 'https://api.example.com', placement: 'welcome', key: null });
