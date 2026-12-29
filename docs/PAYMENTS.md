@@ -44,7 +44,7 @@ The name and address on invoices come from your Stripe account.
 `STRIPE_SECRET_KEY` is the switch: once the server has it, plans are on sale and the free plan's limits count. So it comes last. On Cloudflare, `wrangler secret put` works at once, without a deploy. It asks for the value, so the value isn't in your shell history.
 
 1. In Stripe, finish your business details. Check the name on card statements and the support email, which customers see.
-2. Decide how you handle tax, and set `STRIPE_TAX`. For `managed`, first turn on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe decides who can use it.
+2. Decide how you handle tax, and set `STRIPE_TAX`. For `managed`, first turn on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe decides who can use it. Its settings also say whether Stripe refunds customers without asking you, which it does unless you change it.
 3. In Stripe's billing settings, turn on emails about failed payments, and choose to cancel a subscription after the last retry. The terms promise both that the plan stays while Stripe retries and that it ends after that.
 4. Deploy the API with all database migrations applied.
 5. Create the products, prices and billing page with your live key. This asks for the key and forgets it afterwards:
