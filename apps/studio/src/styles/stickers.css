@@ -162,4 +162,4 @@
 .interaction-move { display: flex; align-items: center; gap: 6px; }
 .interaction-move > .field { flex: 1; }
 .interaction-adds { display: flex; flex-wrap: wrap; gap: 4px; }
-.interaction-times { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.interaction-times { display: grid; gap: 6px; }
