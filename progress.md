@@ -1698,3 +1698,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Billing and the pricing page** say who sells the plan, in which currency, and that the first payment is refunded in full within 14 days.
 - **Going live:** `docs/PAYMENTS.md` has the steps in an order where nothing is on sale until the last one. A refund alone doesn't end a plan, so it says to cancel too.
 - **Not done:** no real payment, and Stripe hasn't confirmed that this account can use Managed Payments for real sales.
+
+### Iteration 143: products made by hand in Stripe
+
+- **Why:** Stripe's setup for Managed Payments asks for products before our setup command has run.
+- **`npm run stripe:setup`** now uses a product with the plan's name, and its price if the amount, currency and period fit. It adds the tax category, lookup keys and yearly prices, and never makes a second pair.
+- **Checked:** in Stripe's test mode with two products made without any of our details, twice in a row, and a Managed Payments page for one of their prices.

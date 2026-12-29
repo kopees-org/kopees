@@ -47,7 +47,7 @@ The name and address on invoices come from your Stripe account.
 2. Decide how you handle tax, and set `STRIPE_TAX`. For `managed`, first turn on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe decides who can use it. Its settings also say whether Stripe refunds customers without asking you, which it does unless you change it.
 3. In Stripe's billing settings, turn on emails about failed payments, and choose to cancel a subscription after the last retry. The terms promise both that the plan stays while Stripe retries and that it ends after that.
 4. Deploy the API with all database migrations applied.
-5. Create the products, prices and billing page with your live key. This asks for the key and forgets it afterwards:
+5. Create the products, prices and billing page with your live key. Products you already made in Stripe are used if they're named `Kopees Pro` and `Kopees Team`, and so are their prices if they fit. This asks for the key and forgets it afterwards:
 
    ```bash
    (printf 'Live key: '; read -rs STRIPE_SECRET_KEY; echo; export STRIPE_SECRET_KEY; npm run stripe:setup -- --live)
