@@ -189,7 +189,11 @@
   cursor: pointer;
 }
 
-.output-field:hover {
+.output-field.is-worked-out {
+  cursor: default;
+}
+
+button.output-field:hover {
   background: var(--panel-hover);
 }
 

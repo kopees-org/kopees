@@ -96,6 +96,15 @@ describe('number ranges', () => {
   });
 });
 
+describe('a flow without calculations', () => {
+  it('still parses, and its answers stay as they are', () => {
+    const { calculations: _, ...old } = input;
+    const parsed = FlowSchema.parse(old);
+    expect(parsed.calculations).toBeUndefined();
+    expect(withResults(parsed, { weight: '70' })).toEqual({ weight: '70' });
+  });
+});
+
 describe('calculationProblems', () => {
   it('finds nothing in a good flow', () => {
     expect(calculationProblems(flow)).toEqual([]);
