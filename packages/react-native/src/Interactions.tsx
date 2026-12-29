@@ -3,7 +3,9 @@ import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-nati
 import {
   REST_POSE,
   STEP_CURVES,
+  HOLD_MS,
   interactionEnd,
+  interactionForHold,
   interactionForTap,
   letsTapsThrough,
   interactionTimeline,
@@ -150,38 +152,54 @@ export function useTapInteraction(blockId: string): (() => void) | undefined {
   return interaction && (() => onTap(interaction));
 }
 
+export function useHoldInteraction(blockId: string): (() => void) | undefined {
+  const { screen, onTap } = useContext(InteractionContext);
+  const interaction = screen && interactionForHold(screen, blockId);
+  return interaction && (() => onTap(interaction));
+}
+
+/** How a long press works for people who use a screen reader: a double tap, when a tap does nothing else. */
+const activate = (action: () => void) => ({ accessibilityActions: [{ name: 'activate' }], onAccessibilityAction: action });
+
 /** Whether a tap on this element is meant for what lies behind it. */
 export function useLetsTapsThrough(block: Block): boolean {
   const { screen } = useContext(InteractionContext);
   return !!screen && letsTapsThrough(screen, block);
 }
 
-/** Lets an interaction move its children, and a tap on them start one. */
-export function Interactive({ target, onTap, children }: { target: string; onTap?: () => void; children: React.ReactNode }) {
+/** Lets an interaction move its children, and a tap or a long press on them start one. */
+export function Interactive({ target, onTap, onHold, children }: { target: string; onTap?: () => void; onHold?: () => void; children: React.ReactNode }) {
   const style = useContext(InteractionContext).styleOf(target);
-  const content = onTap ? <Pressable accessibilityRole="button" onPress={onTap}>{children}</Pressable> : children;
+  const content = onTap || onHold ? (
+    <Pressable accessibilityRole="button" onPress={onTap} onLongPress={onHold} delayLongPress={HOLD_MS} {...(onHold && !onTap ? activate(onHold) : null)}>{children}</Pressable>
+  ) : children;
   return style ? <Animated.View style={style}>{content}</Animated.View> : <>{content}</>;
 }
 
-/** Stickers lie behind the content, so a tap on one lands on an area of its size above everything. */
+/** Stickers lie behind the content, so a touch on one lands on an area of its size above everything. */
 export function StickerTaps({ size }: { size: Size }) {
   const { screen, onTap } = useContext(InteractionContext);
   const items = screen?.decor?.items ?? [];
-  const taps = (screen?.interactions ?? []).flatMap((interaction) => {
-    const item = interaction.on === 'tap' ? items.find((i) => i.id === interaction.tapId) : undefined;
-    return item ? [{ interaction, item }] : [];
+  const taps = items.flatMap((item) => {
+    const tap = screen && interactionForTap(screen, item.id);
+    const hold = screen && interactionForHold(screen, item.id);
+    const interaction = tap ?? hold;
+    return interaction ? [{ interaction, tap, hold, item }] : [];
   });
   if (taps.length === 0) return null;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {taps.map(({ interaction, item }) => {
+      {taps.map(({ interaction, tap, hold, item }) => {
         const side = Math.max(44, item.size);
         return (
           <Pressable
-            key={interaction.id}
+            key={item.id}
             accessibilityRole="button"
             accessibilityLabel={interaction.label ?? (interactionEnd(interaction) === 'none' ? 'Play' : 'Continue')}
-            onPress={() => onTap(interaction)}
+            onPress={tap && (() => onTap(tap))}
+            onLongPress={hold && (() => onTap(hold))}
+            delayLongPress={HOLD_MS}
+            {...(hold && !tap ? activate(() => onTap(hold)) : null)}
             style={{ position: 'absolute', left: (item.x / 100) * size.width - side / 2, top: (item.y / 100) * size.height - side / 2, width: side, height: side }}
           />
         );

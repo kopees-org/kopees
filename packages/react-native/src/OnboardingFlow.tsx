@@ -40,7 +40,11 @@ import {
   isCutout,
   optionLabelsOf,
   interactionEnd,
+  HOLD_MS,
+  interactionForAnswer,
   interactionForCta,
+  interactionForSwipe,
+  swipeDirection,
   isScreenValid,
   openScreenSession,
   resolveFlowTheme,
@@ -67,7 +71,7 @@ import { sameAnswersFor } from './blockAnswers.js';
 import { FeatureCards, ReviewCards } from './Cards.js';
 import { FontContext, Text, loadFonts, useLetters, type LoadFont } from './fonts.js';
 import { Illustration } from './Illustration.js';
-import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useInteractions, useLetsTapsThrough, useTapInteraction } from './Interactions.js';
+import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useHoldInteraction, useInteractions, useLetsTapsThrough, useTapInteraction } from './Interactions.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
 import type { ScreenInsets } from './androidInsets.js';
@@ -350,6 +354,7 @@ export function OnboardingFlow({
   const fonts = useMemo(() => ({ body: theme ? bodyFont(theme) : 'system', files: fontFiles }), [theme, fontFiles]);
   const resolvedScreen = useMemo(() => currentScreen && resolveScreenForMode(currentScreen, activeColorMode), [currentScreen, activeColorMode]);
   const [size, setSize] = useState(() => Dimensions.get('window'));
+  const [bodyHeights, setBodyHeights] = useState({ view: 0, content: 0 });
   const latestInteraction = useRef<{ onTap: (interaction: Interaction) => void; onEnd: (interaction: Interaction) => void } | null>(null);
   const interactions = useInteractions(resolvedScreen, size, reduceMotion, (interaction) => latestInteraction.current?.onEnd(interaction));
   const interactionContext = useMemo(
@@ -459,7 +464,10 @@ export function OnboardingFlow({
   const handleSetAnswer = (key: string, value: string | string[] | number | boolean, input?: AnswerInput) => {
     haptic('selection');
     const latest = latestSession.current ?? session;
-    updateSession({ ...latest, answers: { ...latest.answers, [key]: value } });
+    const answers = { ...latest.answers, [key]: value };
+    updateSession({ ...latest, answers });
+    const reaction = resolvedScreen && interactionForAnswer(resolvedScreen, latest.answers, answers);
+    if (reaction) interactions.play(reaction);
     const properties = answerEventProperties(key, value, input, typedKeys.current);
     if (!properties) return;
     client.track({
@@ -563,6 +571,13 @@ export function OnboardingFlow({
     },
   };
   const ctaInteraction = interactionForCta(resolvedScreen);
+  const swipes = resolvedScreen.interactions?.filter((i) => i.on === 'swipe') ?? [];
+  // A finger that scrolls can't swipe, so a screen that listens to up or down doesn't scroll unless it has to.
+  const swipesUpOrDown = swipes.some((i) => i.direction === 'up' || i.direction === 'down');
+  const swiped = (dx: number, dy: number) => {
+    const interaction = interactionForSwipe(resolvedScreen, swipeDirection(dx, dy));
+    if (interaction) latestInteraction.current?.onTap(interaction);
+  };
 
   latestHandlers.current = {
     onSetAnswer: handleSetAnswer,
@@ -597,7 +612,7 @@ export function OnboardingFlow({
     <VideoContext.Provider value={renderVideo}>
     <InteractionContext.Provider value={interactionContext}>
     <FontContext.Provider value={fonts}>
-    <SafeArea insets={androidInsets} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
+    <SafeArea insets={androidInsets} onSwipe={swipes.length > 0 ? swiped : undefined} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
       {resolvedScreen.interactions ? (
         <View
           pointerEvents="none"
@@ -727,6 +742,9 @@ export function OnboardingFlow({
           key={resolvedScreen.id}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          scrollEnabled={!swipesUpOrDown || bodyHeights.content > bodyHeights.view + 1}
+          onLayout={swipesUpOrDown ? ({ nativeEvent: { layout } }) => setBodyHeights((was) => ({ ...was, view: layout.height })) : undefined}
+          onContentSizeChange={swipesUpOrDown ? (_, content) => setBodyHeights((was) => ({ ...was, content })) : undefined}
         >
           <Animated.View
             style={{
@@ -1106,6 +1124,7 @@ function BlockRenderer({
   onAction: runAction,
 }: BlockRendererProps) {
   const tap = useTapInteraction(block.id);
+  const hold = useHoldInteraction(block.id);
   const tapsThrough = useLetsTapsThrough(block);
   const hasOwnTap = block.type === 'button' || block.type === 'icon';
   const onAction: typeof runAction = (action, opts) => (tap && hasOwnTap ? tap() : runAction(action, opts));
@@ -1312,6 +1331,8 @@ function BlockRenderer({
               onPress={() =>
                 onAction(block.action, { permissionType: block.permissionType, url: block.url })
               }
+              onLongPress={hold}
+              delayLongPress={HOLD_MS}
               style={{
                 minWidth: block.containerSize,
                 height: block.containerSize,
@@ -1448,6 +1469,8 @@ function BlockRenderer({
             onPress={() =>
               onAction(block.action, { permissionType: block.permissionType, url: block.url })
             }
+            onLongPress={hold}
+            delayLongPress={HOLD_MS}
             style={[
               styles.ctaButton,
               {
@@ -1994,9 +2017,9 @@ function BlockRenderer({
   })();
 
   return (
-    <View style={wrapperStyle} pointerEvents={tapsThrough || (block.type === 'spacer' && !tap) ? 'none' : 'auto'}>
+    <View style={wrapperStyle} pointerEvents={tapsThrough || (block.type === 'spacer' && !tap && !hold) ? 'none' : 'auto'}>
       {/* A button starts its interaction itself, instead of its own action. */}
-      <Interactive target={`block:${block.id}`} onTap={hasOwnTap ? undefined : tap}>
+      <Interactive target={`block:${block.id}`} onTap={hasOwnTap ? undefined : tap} onHold={hasOwnTap ? undefined : hold}>
         <AnimatedElementWrapper animation={layout?.animation} triggerKey={block.id}>
           {content}
         </AnimatedElementWrapper>

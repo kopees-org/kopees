@@ -1,5 +1,5 @@
 import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, PanResponder, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import {
   STICKERS,
   STICKER_BOX,
@@ -152,7 +152,7 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
 
   return (
     <Animated.View
-      {...(decor.playful ? pan.panHandlers : null)}
+      {...(decor.playful ? { ...pan.panHandlers, onTouchStart: (e: GestureResponderEvent) => e.stopPropagation() } : null)}
       style={{
         position: 'absolute',
         left: (item.x / 100) * width - item.size / 2,

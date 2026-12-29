@@ -4,7 +4,8 @@ import { Amount, Check, Choice, NumberField } from './LookFields';
 import { getDragAccessibleLabel } from './PhonePreview';
 import { IconPlay, IconPlus, IconTrash } from './icons';
 
-const TRIGGERS: Array<[string, string]> = [['tap', 'Something is tapped'], ['cta', 'The main button is tapped'], ['open', 'The screen opens']];
+const TRIGGERS: Array<[string, string]> = [['tap', 'Something is tapped'], ['hold', 'Something is pressed and held'], ['swipe', 'Someone swipes'], ['answer', 'An answer is picked'], ['cta', 'The main button is tapped'], ['open', 'The screen opens']];
+const DIRECTIONS: Array<[string, string]> = [['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right']];
 const ENDS: Array<[string, string]> = [
   ['none', 'Stay on this screen'], ['next', 'Go to the next screen'], ['screen', 'Open a screen…'], ['back', 'Go back'], ['skip', 'Skip'], ['complete', 'Finish the flow'],
 ];
@@ -22,7 +23,12 @@ function partsOf(screen: Screen) {
   });
   const stickers = unique(looks.flatMap((s) => s?.decor?.items ?? [])).map((i, n): [string, string] => [`sticker:${i.id}`, `Sticker ${n + 1}${i.sticker.startsWith('http') ? '' : `: ${i.sticker.replace(/_/g, ' ')}`}`]);
   const layers = unique(looks.flatMap((s) => s?.backgroundMedia?.layers ?? [])).map((l): [string, string] => [`layer:${l.id}`, `Background: ${l.name ?? l.id}`]);
-  return { tappable: [...blocks, ...stickers], movable: [...blocks, ...stickers, ...layers, ...(screen.hideCta ? [] : [['cta', 'Main button'] as [string, string]])] };
+  const questions = screen.blocks.flatMap((b) => {
+    if (b.type === 'text_input' || !('answerKey' in b) || !b.answerKey) return [];
+    const options: Array<[string, string]> = 'options' in b ? b.options.map((o) => [o.id, shorten(o.label)]) : [['true', 'On'], ['false', 'Off']];
+    return [{ id: b.id, name: blocks.find(([key]) => key === `block:${b.id}`)?.[1] ?? b.id, options }];
+  });
+  return { questions, tappable: [...blocks, ...stickers], movable: [...blocks, ...stickers, ...layers, ...(screen.hideCta ? [] : [['cta', 'Main button'] as [string, string]])] };
 }
 
 const MOVES = [
@@ -87,10 +93,18 @@ export function InteractionFields({ flow, screen, tapId, onChange, onPlay }: {
   onPlay?: (id: string) => void;
 }) {
   const interactions = screen.interactions ?? [];
-  const { tappable, movable } = partsOf(screen);
+  const { questions, tappable, movable } = partsOf(screen);
   const save = (next: Interaction[]) => onChange(next.length > 0 ? next : undefined);
   const change = (id: string, next: Interaction) => save(interactions.map((i) => (i.id === id ? next : i)));
   const firstPart = tapId ? `block:${tapId}` : tappable[0]?.[0];
+  /** The same interaction with another start, without what only the old start needs. */
+  const startsWith = (i: Interaction, on: string): Interaction => ({
+    ...i,
+    on,
+    tapId: on === 'answer' ? questions[0]?.id : on === 'tap' || on === 'hold' ? (i.on === 'tap' || i.on === 'hold' ? i.tapId : firstPart?.split(':').slice(1).join(':')) : undefined,
+    direction: on === 'swipe' ? 'up' : undefined,
+    value: undefined,
+  });
   const add = () => {
     let n = interactions.length + 1;
     while (interactions.some((i) => i.id === `interaction_${n}`)) n++;
@@ -114,9 +128,16 @@ export function InteractionFields({ flow, screen, tapId, onChange, onPlay }: {
               <button type="button" className="icon-btn danger" aria-label={`Remove interaction ${n + 1}`} onClick={() => save(interactions.filter((other) => other.id !== i.id))}><IconTrash size={13} /></button>
             </span>
           </div>
-          <Choice label="When" value={i.on} options={withCurrent(TRIGGERS, i.on)} onChange={(on) => change(i.id, { ...i, on, tapId: on === 'tap' ? (i.tapId ?? firstPart?.split(':').slice(1).join(':')) : undefined })} />
-          {i.on === 'tap' && (
-            <Choice label="What is tapped" value={i.tapId ?? ''} options={withCurrent(tappable.map(([key, name]) => [key.split(':').slice(1).join(':'), name]), i.tapId ?? '')} onChange={(id) => change(i.id, { ...i, tapId: id })} />
+          <Choice label="When" value={i.on} options={withCurrent(TRIGGERS.filter(([key]) => key !== 'answer' || questions.length > 0), i.on)} onChange={(on) => change(i.id, startsWith(i, on))} />
+          {i.on === 'swipe' && <Choice label="Which way" value={i.direction ?? ''} options={withCurrent(DIRECTIONS, i.direction ?? '')} onChange={(direction) => change(i.id, { ...i, direction })} />}
+          {i.on === 'answer' && (
+            <>
+              <Choice label="Question" value={i.tapId ?? ''} options={withCurrent(questions.map((q) => [q.id, q.name]), i.tapId ?? '')} onChange={(id) => change(i.id, { ...i, tapId: id, value: undefined })} />
+              <Choice label="Answer" value={i.value ?? ''} options={withCurrent([['', 'Any answer'], ...(questions.find((q) => q.id === i.tapId)?.options ?? [])], i.value ?? '')} onChange={(value) => change(i.id, { ...i, value: value || undefined })} />
+            </>
+          )}
+          {(i.on === 'tap' || i.on === 'hold') && (
+            <Choice label={i.on === 'tap' ? 'What is tapped' : 'What is held'} value={i.tapId ?? ''} options={withCurrent(tappable.map(([key, name]) => [key.split(':').slice(1).join(':'), name]), i.tapId ?? '')} onChange={(id) => change(i.id, { ...i, tapId: id })} />
           )}
           {i.steps.map((step, s) => (
             <StepFields

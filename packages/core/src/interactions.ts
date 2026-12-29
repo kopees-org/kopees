@@ -110,11 +110,16 @@ export const interactionForSwipe = (screen: Screen, direction: SwipeDirection | 
 const picks = (answer: AnswerMap[string] | undefined, value: string): boolean =>
   Array.isArray(answer) ? answer.includes(value) : answer !== undefined && String(answer) === value;
 
+/** The answer's key of a question people pick an answer to. Typed text and numbers change with every key, so they start nothing. */
+const pickedKey = (screen: Screen, id: string | undefined): string | undefined => {
+  const block = screen.blocks.find((b) => b.id === id);
+  return block && block.type !== 'text_input' && 'answerKey' in block ? block.answerKey : undefined;
+};
+
 /** The interaction that a changed answer starts. With `value`, only when that option was just picked. */
 export function interactionForAnswer(screen: Screen, before: AnswerMap, after: AnswerMap): Interaction | undefined {
   return screen.interactions?.find((i) => {
-    const block = i.on === 'answer' ? screen.blocks.find((b) => b.id === i.tapId) : undefined;
-    const key = block && 'answerKey' in block ? block.answerKey : undefined;
+    const key = i.on === 'answer' ? pickedKey(screen, i.tapId) : undefined;
     if (!key || after[key] === undefined) return false;
     if (i.value !== undefined) return picks(after[key], i.value) && !picks(before[key], i.value);
     return JSON.stringify(after[key]) !== JSON.stringify(before[key]);
@@ -175,8 +180,8 @@ export function interactionProblems(flow: Flow, screen: Screen): string[] {
     if (i.on === 'swipe' && !SWIPE_DIRECTIONS.some((d) => d === i.direction)) problems.push(`An interaction on “${screen.name}” starts with a swipe, but doesn't say which way.`);
     if (i.on === 'answer') {
       const block = screen.blocks.find((b) => b.id === i.tapId);
-      if (!block || !('answerKey' in block) || !block.answerKey) problems.push(`“${screen.name}” has an interaction on answers to “${i.tapId ?? ''}”, which isn't a question on the screen.`);
-      else if (i.value !== undefined && 'options' in block && !block.options.some((o) => o.id === i.value)) problems.push(`“${screen.name}” has an interaction on the option “${i.value}”, which the question doesn't have.`);
+      if (!pickedKey(screen, i.tapId)) problems.push(`“${screen.name}” has an interaction on answers to “${i.tapId ?? ''}”, which isn't a question with options or a switch on the screen.`);
+      else if (block && i.value !== undefined && 'options' in block && !block.options.some((o) => o.id === i.value)) problems.push(`“${screen.name}” has an interaction on the option “${i.value}”, which the question doesn't have.`);
     }
     for (const step of i.steps) {
       const known = step.kind in ids ? ids[step.kind as keyof typeof ids] : null;

@@ -20,7 +20,11 @@ import {
   STICKERS,
   interactionEnd,
   interactionForCta,
+  interactionForAnswer,
+  interactionForHold,
+  interactionForSwipe,
   interactionForTap,
+  swipeDirection,
   letsTapsThrough,
   isScreenValid,
   openScreenSession,
@@ -58,7 +62,7 @@ import { VectorIcon } from './VectorIcons';
 import { cssFamily, lettersOf, useFlowFonts } from './flowFonts';
 import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
 import { MotionPicture } from './MotionPicture';
-import { usePreviewInteractions, type PlayRequest } from './previewInteractions';
+import { useHold, usePreviewInteractions, type PlayRequest } from './previewInteractions';
 import { MediaRenderer } from './VisualAssets';
 import { ShapeArt } from './ShapeArt';
 import { DrawSurface, SelectionBox, withChange, type ElementChange } from './SelectionBox';
@@ -262,6 +266,8 @@ interface ActiveDragState {
 
 /** Starts the interaction of a tapped element. Undefined while editing, or when it has none. */
 const TapContext = createContext<(id: string) => (() => void) | undefined>(() => undefined);
+/** Starts what a long press on an element does. */
+const HoldContext = createContext<(id: string) => (() => void) | undefined>(() => undefined);
 /** Whether a tap on an element is meant for what lies behind it. */
 const TapsThroughContext = createContext<(block: Block) => boolean>(() => false);
 
@@ -359,6 +365,7 @@ export function PhonePreview({
     onEnd: (interaction) => endInteraction.current(interaction),
   });
   const [layersFailed, setLayersFailed] = useState<string | null>(null);
+  const swipe = useRef<{ from: { x: number; y: number } | null; done: boolean }>({ from: null, done: false });
 
   if (!screen) return null;
 
@@ -391,6 +398,8 @@ export function PhonePreview({
       ...prev,
       answers: { ...prev.answers, [key]: value },
     }));
+    const reaction = interactionForAnswer(screen, session.answers, { ...session.answers, [key]: value });
+    if (reaction) playInteraction(reaction);
   };
 
   const handleNext = (overrideAnswers?: AnswerMap) => {
@@ -435,12 +444,36 @@ export function PhonePreview({
         setSession((prev) => openScreenSession(flow, prev, interaction.screenId ?? ''));
     }
   };
-  const tapOn = (id: string) => {
-    const interaction = interactive ? interactionForTap(screen, id) : undefined;
-    return interaction && (() => {
-      if (interactionEnd(interaction) !== 'next' || canContinue) playInteraction(interaction);
-    });
-  };
+  const starter = (interaction: Interaction | undefined) =>
+    interactive && interaction
+      ? () => {
+          if (interactionEnd(interaction) !== 'next' || canContinue) playInteraction(interaction);
+        }
+      : undefined;
+  const tapOn = (id: string) => starter(interactionForTap(screen, id));
+  const holdOn = (id: string) => starter(interactionForHold(screen, id));
+  const swipeHandlers = interactive && !session.completed && screen.interactions?.some((i) => i.on === 'swipe')
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          swipe.current.done = false;
+          // What people drag or scroll sideways keeps its own movement.
+          const own = (e.target as Element).closest('input, textarea, [role="slider"], .cards-track, .is-playful');
+          swipe.current.from = own ? null : { x: e.clientX, y: e.clientY };
+        },
+        onPointerUp: (e: React.PointerEvent) => {
+          const { from } = swipe.current;
+          swipe.current.from = null;
+          const direction = from && swipeDirection((e.clientX - from.x) / scale, (e.clientY - from.y) / scale);
+          if (!direction) return;
+          swipe.current.done = true;
+          starter(interactionForSwipe(screen, direction))?.();
+        },
+        // The click that ends a swipe isn't a tap.
+        onClickCapture: (e: React.MouseEvent) => {
+          if (swipe.current.done && e.detail > 0) e.stopPropagation();
+        },
+      }
+    : null;
   const ctaInteraction = interactive ? interactionForCta(screen) : undefined;
   const layers = screen.backgroundMedia?.layers ?? [];
   const layersKey = layers.map((l) => l.url).join(' ');
@@ -849,9 +882,11 @@ export function PhonePreview({
             ...(fontFiles.length > 0 ? { fontSynthesisWeight: 'none' } : null),
             ['--phone-heading-font' as string]: cssFamily(headingFont(theme)),
           }}
+          {...swipeHandlers}
           onClick={(e) => selectZone(e, { kind: 'frame' })}
         >
           <TapContext.Provider value={tapOn}>
+          <HoldContext.Provider value={holdOn}>
           <TapsThroughContext.Provider value={(block) => interactive && letsTapsThrough(screen, block)}>
           {/* Optional Full-Screen Background Media Layer (Image, Device Asset, Illustration, Lottie) */}
           {screen.backgroundMedia && (
@@ -1362,18 +1397,17 @@ export function PhonePreview({
             </>
           )}
 
-          {interactive && !session.completed && screen.interactions?.map((interaction) => {
-            const item = interaction.on === 'tap' ? decor?.items.find((i) => i.id === interaction.tapId) : undefined;
-            if (!item) return null;
+          {interactive && !session.completed && decor?.items.map((item) => {
+            const interaction = interactionForTap(screen, item.id) ?? interactionForHold(screen, item.id);
+            if (!interaction) return null;
             const side = Math.max(44, item.size);
             return (
-              <button
-                key={interaction.id}
-                type="button"
-                className="sticker-tap"
-                aria-label={interaction.label ?? (interactionEnd(interaction) === 'none' ? 'Play' : 'Continue')}
+              <TouchArea
+                key={item.id}
+                label={interaction.label ?? (interactionEnd(interaction) === 'none' ? 'Play' : 'Continue')}
                 style={{ left: `${item.x}%`, top: `${item.y}%`, width: side, height: side, marginLeft: -side / 2, marginTop: -side / 2 }}
-                onClick={tapOn(item.id)}
+                onTap={tapOn(item.id)}
+                onHold={holdOn(item.id)}
               />
             );
           })}
@@ -1382,6 +1416,7 @@ export function PhonePreview({
             <div className={`os-home-pill ${device.platform}`} />
           </div>
           </TapsThroughContext.Provider>
+          </HoldContext.Provider>
           </TapContext.Provider>
         </div>
       </div>
@@ -1470,6 +1505,9 @@ function PreviewBlock({
   onTriggerAction: (action: ElementAction, opts?: { url?: string }) => void;
 }) {
   const tap = useContext(TapContext)(block.id);
+  const hold = useContext(HoldContext)(block.id);
+  const holdProps = useHold(hold);
+  const press = tap ?? hold;
   const tapsThrough = useContext(TapsThroughContext)(block);
   // A button starts its interaction itself, instead of its own action.
   const hasOwnTap = block.type === 'button' || block.type === 'icon';
@@ -1528,7 +1566,7 @@ function PreviewBlock({
     zIndex: elementLayer(block),
     ...(shape ? { flexShrink: 0 } : {}),
     // Shapes and spaces never take the taps of what's under them.
-    ...(block.type === 'spacer' && !canDirectSelect && !tap ? { pointerEvents: 'none' } : {}),
+    ...(block.type === 'spacer' && !canDirectSelect && !press ? { pointerEvents: 'none' } : {}),
     ...(inHeader
       ? {
           width:
@@ -2580,17 +2618,18 @@ function PreviewBlock({
       )}
       <div
         data-moves={`block:${block.id}`}
-        className={canDirectSelect ? 'zone-preview-inert' : tap && !hasOwnTap ? 'phone-tappable' : undefined}
+        className={canDirectSelect ? 'zone-preview-inert' : press && !hasOwnTap ? 'phone-tappable' : undefined}
         inert={canDirectSelect ? true : undefined}
-        {...(tap && !hasOwnTap
+        {...holdProps}
+        {...(press && !hasOwnTap
           ? {
               role: 'button',
               tabIndex: 0,
-              onClick: tap,
+              ...(tap ? { onClick: tap } : null),
               onKeyDown: (e: React.KeyboardEvent) => {
                 if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
                 e.preventDefault();
-                tap();
+                press();
               },
             }
           : null)}
@@ -2603,6 +2642,25 @@ function PreviewBlock({
         </ElementMotionShell>
       </div>
     </div>
+  );
+}
+
+/** Stickers lie behind the content, so a touch on one lands on this, above everything. */
+function TouchArea({ label, style, onTap, onHold }: { label: string; style: React.CSSProperties; onTap?: () => void; onHold?: () => void }) {
+  const holdProps = useHold(onHold);
+  return (
+    <button
+      type="button"
+      className="sticker-tap"
+      aria-label={label}
+      style={style}
+      {...holdProps}
+      onClick={(e) => {
+        if (onTap) onTap();
+        // This click comes from the keyboard, which can't hold.
+        else if (e.detail === 0) onHold?.();
+      }}
+    />
   );
 }
 

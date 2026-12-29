@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { REST_POSE, interactionTimeline, poseAt, type Interaction, type Pose, type Screen } from '@kopees/core';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { HOLD_MS, REST_POSE, interactionTimeline, poseAt, type Interaction, type Pose, type Screen } from '@kopees/core';
 import { useReducedMotion } from './StickerArt';
 
 /** Like the SDKs: with "reduce motion" on, things fade to how they end. */
@@ -21,6 +21,43 @@ function show(root: HTMLElement | null, target: string, pose: Pose | null, size:
     el.style.rotate = pose ? `${pose.rotate}deg` : '';
     el.style.opacity = pose ? String(pose.opacity / 100) : '';
   }
+}
+
+/** Further than this, a finger moves and doesn't hold. */
+const STILL_PX = 10;
+
+/** What to add to something that a long press works on. The click that ends the press does nothing. */
+export function useHold(action: (() => void) | undefined) {
+  const latest = useRef(action);
+  latest.current = action;
+  const press = useRef({ timer: 0, x: 0, y: 0, held: false });
+  useEffect(() => () => window.clearTimeout(press.current.timer), []);
+  const props = useMemo(() => {
+    const stop = () => window.clearTimeout(press.current.timer);
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        stop();
+        const timer = window.setTimeout(() => {
+          press.current.held = true;
+          latest.current?.();
+        }, HOLD_MS);
+        press.current = { timer, x: e.clientX, y: e.clientY, held: false };
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > STILL_PX) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onPointerLeave: stop,
+      onClickCapture: (e: React.MouseEvent) => {
+        if (!press.current.held) return;
+        press.current.held = false;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+    };
+  }, []);
+  return action ? props : null;
 }
 
 /** Plays a screen's interactions in the preview, with the times and curves the SDKs use. */
