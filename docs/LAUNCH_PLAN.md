@@ -55,7 +55,7 @@ Still open from earlier phases:
 
 4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). iOS 0.1.0 is published ([`kopees-ios`](https://github.com/kopees-org/kopees-ios), released with `scripts/release-ios.sh`). Flutter 0.1.0 is on [pub.dev](https://pub.dev/packages/kopees). Android 0.1.0 is on [Maven Central](https://central.sonatype.com/artifact/com.kopees/kopees-android), released with the "Release Android SDK" workflow. Every release still needs the maintainer's OK.
 
-Waiting on the maintainer (details below): the lawyer's answers to the marked facts (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
+Waiting on the maintainer (details below): the lawyer's OK on three new paragraphs about data transfers, the postal code and the OK to publish the legal pages (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -81,7 +81,7 @@ Working notes for a new session:
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
 | **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Left: taxes and real payments** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
-| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer has looked at them (2026-12-29). Left: their answers to the marked facts, the postal code, and the OK to publish** |
+| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer is fine with them as written (2026-12-29). Left: their OK on three new paragraphs about data transfers, which the draft had left empty, the postal code, and the OK to publish** |
 
 ### Open items waiting on the maintainer
 
@@ -93,7 +93,7 @@ Working notes for a new session:
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
 - **U.7b invites:** sending to any address through Cloudflare Email Service needs the **Workers Paid** plan on the kopees.com account (Free only sends to verified addresses), plus onboarding kopees.com as a sending domain. Until then Studio shows an invite link to copy. When both are done, uncomment `EMAIL` and `EMAIL_FROM` in `wrangler.kopees.toml` and deploy the API.
 - **Phase 3.5 sign-off:** the maintainer will sign off later.
-- **Company details (blocks the legal pages and paid plans):** the business is a sole proprietorship in Toronto, Ontario, under the maintainer's own name, and Stripe no longer says "Kopees Inc.". Still to do: a lawyer's check. Registering "Kopees" as a business name is put off (2026-12-27). See [Phase 11](#phase-11-company-legal-pages-and-go-live).
+- **Company details (blocks the legal pages and paid plans):** the business is a sole proprietorship in Toronto, Ontario, under the maintainer's own name, and Stripe no longer says "Kopees Inc.". A lawyer is fine with the legal drafts as written (2026-12-29). Registering "Kopees" as a business name is put off (2026-12-27). See [Phase 11](#phase-11-company-legal-pages-and-go-live).
 - **Typed answers in analytics:** a draft PR stops the SDK from sending typed text. It needs the maintainer's OK, then a release. Apps on 0.6 or older keep sending it until they update.
 - **Status page (decide later, 2026-12-23):** a hosted service, so it stays up when Kopees is down. Recommended: Instatus's free plan (15 checks, every 2 minutes, 200 subscribers; an own address costs $20 a month). UptimeRobot is cheaper with an own address ($10 a month), but its free checks run every 5 minutes. Better Stack's free plan is for personal projects only. Prices as of 2026-12-23. The maintainer creates the account.
 - **Request traces:** 1% of requests, or not at all. They count toward Cloudflare usage.
@@ -366,7 +366,7 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). zod 4: tried, and [proposed to wait](https://github.com/kopees-org/kopees/issues/130), because it adds 84 kB (compressed) to every app. One accepted warning until 2027-03-31, see `scripts/audit.mjs`.
 - **Product:** 🟡 a landing page (`apps/site`, live at [kopees.com](https://kopees.com) since 2026-12-26), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (drafts in `apps/site`; the build leaves them out until the maintainer's facts are filled in, and a lawyer should check them), a data processing agreement, a status page (service to be decided later), and `security.txt` (written, goes live with the site).
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
-- **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the marked facts and a lawyer's check.
+- **Data processing agreement:** 🟡 drafted (`apps/site/data-processing.html`). Left: the address, and a lawyer's OK on the clause choices and annexes for the EU and UK.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
 - Billing and media used to be out of launch scope. Since 2026-12-27 they are Phases 9 and 10.
 
@@ -450,7 +450,7 @@ Still open: Higgsfield recommends its API for building into a product, and descr
 ## Phase 11: Company, legal pages and go-live
 
 1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). **Decided on 2026-12-29: not for now.** The question is in the list for the lawyer. Stripe, invoices and the legal pages have to name the same business.
-2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. Still to add: the street address (when the pages go live, because this repository is public), and what the lawyer changes. Connecting Higgsfield is added when that is built, after launch. **A lawyer checks** them before they go live, above all: which privacy laws apply, given where the business is really run from; whether the EU's decision on Canada covers it; the transfer to providers in the United States; and the limit on liability, since a sole proprietor is personally liable. The build adds the pages once every marked fact is filled in.
+2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. Still to add: the street address (when the pages go live, because this repository is public), and the lawyer's OK on three paragraphs about data transfers that are new since their check. They are marked "proposed" in the drafts: one in the privacy policy, and two in the data processing agreement (the choices in the EU's standard clauses, and their annexes). Connecting Higgsfield is added when that is built, after launch. **A lawyer checks** them before they go live, above all: which privacy laws apply, given where the business is really run from; whether the EU's decision on Canada covers it; the transfer to providers in the United States; and the limit on liability, since a sole proprietor is personally liable. The build adds the pages once every marked fact is filled in.
 3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
 4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
 5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.

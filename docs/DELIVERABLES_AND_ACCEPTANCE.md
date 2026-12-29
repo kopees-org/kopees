@@ -228,7 +228,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] An owner can delete one app user's data everywhere, including archive files shared with other people and batches still on their way.
 - [x] That deployed to production (#129, 2026-12-23).
 - [x] App users' ids stay out of Cloudflare's request logs (#131).
-- [ ] Privacy policy, terms and data processing agreement: drafted; left are the marked facts and a lawyer's check.
+- [ ] Privacy policy, terms and data processing agreement: drafted, and a lawyer is fine with them as written; left are the address, three new paragraphs about data transfers for the lawyer, and publishing.
 
 ## Deliverable 17: Native SDKs (launch plan, Phase 6b)
 
