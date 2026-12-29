@@ -42,7 +42,8 @@ What depends on what:
 
 - **Schema changes go one at a time.** Phases 7, 8 and 10 can all add to the flow format. Each change reaches core, React Native, iOS, Android, Flutter, Studio and MCP in one pull request (`sdui-block-change`), so two at once would collide. Phase 7 goes first.
 - **Add elements before launch, not after.** An SDK that meets an element it doesn't know refuses the whole flow and shows the saved or bundled one. Today only 0.1.0 of the native SDKs is out and no one depends on it, so this is the cheapest moment. After the last change, all SDKs get a new release, and `CURRENT_SCHEMA_VERSION` is decided then.
-- **Legal pages need the company's details,** and paid plans need the legal pages. So Phase 11's first step can start now.
+- **Kopees launches with the paid plans** (2026-12-29). So the launch waits for everything paying needs: the legal pages, Stripe set up as the seller, real payments in Stripe, and one real purchase and refund.
+- **The legal pages need a lawyer's check,** and paid plans need the legal pages. That is likely to take the longest, so it starts first.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
@@ -54,7 +55,7 @@ Still open from earlier phases:
 
 4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). iOS 0.1.0 is published ([`kopees-ios`](https://github.com/kopees-org/kopees-ios), released with `scripts/release-ios.sh`). Flutter 0.1.0 is on [pub.dev](https://pub.dev/packages/kopees). Android 0.1.0 is on [Maven Central](https://central.sonatype.com/artifact/com.kopees/kopees-android), released with the "Release Android SDK" workflow. Every release still needs the maintainer's OK.
 
-Waiting on the maintainer (details below): the company's details (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
+Waiting on the maintainer (details below): a lawyer's check (Phase 11), Phase 3.5 sign-off after a real chat, and invite emails.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -78,9 +79,9 @@ Working notes for a new session:
 | **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **✅ Built and published, with Flutter too** |
 | **7** | **An editor that feels like a design tool** | **🟡 7.1 to 7.3 are live. Left: 7.4, the everyday improvements** |
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
-| **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. Left: taxes and real payments** |
+| **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Left: taxes and real payments** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
-| **11** | **Company, legal pages and go-live** | **Waiting for the company's details** |
+| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. Waiting for a lawyer's check** |
 
 ### Open items waiting on the maintainer
 
@@ -127,6 +128,10 @@ Working notes for a new session:
 | 2026-12-27 | Payments run on **Stripe**, on the maintainer's Canadian account. Subscriptions should cost little, and the free plan should be good enough that people stay, without giving away what costs us money for each use. |
 | 2026-12-27 | **AI media uses people's own Higgsfield API key,** added to their workspace. Kopees doesn't buy or resell credits. The API has its own dollar balance, so the credits of a normal Higgsfield plan don't work with it. |
 | 2026-12-29 | **AI pictures and motion with Higgsfield come after launch.** People will sign in to their own Higgsfield account instead of adding an API key, if Higgsfield agrees. This replaces the decision of 2026-12-27 to use API keys. |
+| 2026-12-29 | **Kopees launches with the paid plans,** Pro at $19 and Team at $49 a month, next to the free one. |
+| 2026-12-29 | **Stripe handles sales tax,** with its [Managed Payments](https://docs.stripe.com/payments/managed-payments): Stripe is the seller, through its company Link, and collects and pays the tax in the countries it covers. |
+| 2026-12-29 | **"Kopees" isn't registered as a business name for now.** The business stays under the maintainer's own name, as a sole proprietor. |
+| 2026-12-29 | **Refunds:** a full refund within 14 days of the first payment. After that only if we end the plan without the customer having broken the terms, or the law asks for it. |
 | 2026-12-27 | **Kopees is run by a sole proprietor** in Toronto, Ontario, under their own name. This replaces "Kopees Inc.", which was never registered. |
 | 2026-12-27 | kopees.com stays the home page, and people who aren't signed in see the same page at app.kopees.com. Signed-in people go straight to Studio. |
 
@@ -402,8 +407,8 @@ The hosted version gets paid plans. Self-hosting stays free, complete and withou
 | 9.3 | **Plans and limits in the API:** each workspace has a plan, usage is counted, and limits are enforced on the server | Tests for every limit. Reaching one never breaks onboarding in a live app. |
 | 9.4 | **Stripe, in test mode:** checkout, the customer portal (change card, cancel, invoices), webhooks that check their signature and can arrive twice or out of order | A test subscription can be bought, changed, cancelled, and fail to renew, and the plan follows each time. |
 | 9.5 | **Pages:** pricing on the landing page, Billing in workspace settings for owners, and a clear message when a limit is near | Tried in a browser on a computer and a phone. |
-| 9.6 | **Taxes:** GST/HST and sales tax for customers elsewhere | Set up in Stripe by the maintainer, after an accountant has confirmed what has to be collected where. |
-| 9.7 | **Real payments** | One real purchase and refund by the maintainer. |
+| 9.6 | **Taxes:** GST/HST and sales tax for customers elsewhere | Handled by Stripe's Managed Payments (decided 2026-12-29). Stripe has accepted the account for it, and we know what's left for the maintainer: income tax, and sales in places it doesn't cover. |
+| 9.7 | **Real payments,** switched on for the launch, together with the pricing page and the legal pages (`docs/PAYMENTS.md`, "Going live") | One real purchase and refund by the maintainer. |
 
 What the free plan has to get right:
 
@@ -444,8 +449,8 @@ Still open: Higgsfield recommends its API for building into a product, and descr
 
 ## Phase 11: Company, legal pages and go-live
 
-1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). Decide again before the first payment, and ask the lawyer about it. Stripe, invoices and the legal pages have to name the same business.
-2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. Still to add: the street address (when the pages go live, because this repository is public), and payments: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. Connecting Higgsfield is added when that is built, after launch. **A lawyer checks** them before they go live, above all: which privacy laws apply, given where the business is really run from; whether the EU's decision on Canada covers it; the transfer to providers in the United States; and the limit on liability, since a sole proprietor is personally liable. The build adds the pages once every marked fact is filled in.
+1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). **Decided on 2026-12-29: not for now.** The question is in the list for the lawyer. Stripe, invoices and the legal pages have to name the same business.
+2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. Still to add: the street address (when the pages go live, because this repository is public), and what the lawyer changes. Connecting Higgsfield is added when that is built, after launch. **A lawyer checks** them before they go live, above all: which privacy laws apply, given where the business is really run from; whether the EU's decision on Canada covers it; the transfer to providers in the United States; and the limit on liability, since a sole proprietor is personally liable. The build adds the pages once every marked fact is filled in.
 3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
 4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
 5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.
