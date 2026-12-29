@@ -1,5 +1,13 @@
 # @kopees/core
 
+## 0.12.0
+
+### Minor Changes
+
+- 8cc9508: Answer tiles show a PNG picture without the white edge that other pictures get, so 3D objects and other cut-outs stand on the tile itself.
+- 6ca52ff: Pictures and screen backgrounds can hold a short video (`video`), and Lottie animations a still picture (`stillUrl`). The picture shows first, and the video loads after it. The picture stays when the video can't be loaded, when "reduce motion" is on, and in apps with an older SDK. In React Native, pass `renderVideo` to play videos with the player your app uses. With "reduce motion" on, a looping Lottie animation now plays once.
+- aa3f63d: Flows can have shapes (rectangle, circle, triangle, diamond, hexagon, star, line and arrow) with a color, gradient, outline, size and turn, and a layer for each element that says which lies in front. Both are optional: flows without them look the same, and apps with an older SDK skip the shapes.
+
 ## 0.6.0
 
 ### Minor Changes

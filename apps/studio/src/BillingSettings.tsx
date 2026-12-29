@@ -112,6 +112,13 @@ function wentToStripe(): boolean {
   }
 }
 
+/** Whom people pay, and in which money. */
+export function priceNote({ seller, soldByStripe }: BillingStatus): string {
+  const price = 'Prices are in US dollars, for this workspace, before tax.';
+  if (soldByStripe) return `${price} ${seller ? `${seller} sells` : 'They’re sold'} through Link, by Stripe, which adds the tax and can charge you in your own currency.`;
+  return `${price} ${seller ? `You pay ${seller} through Stripe.` : 'Stripe handles the payment.'}`;
+}
+
 export function BillingSettings() {
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -172,7 +179,7 @@ export function BillingSettings() {
     );
   }
 
-  const { plans, plan, subscription, canManage, hasInvoices, testMode, seller } = billing;
+  const { plans, plan, subscription, canManage, hasInvoices, testMode } = billing;
   const name = plans.find((p) => p.id === (subscription?.plan ?? plan))?.name ?? 'No plan';
   const summary = planSummary(billing);
   const notice = peopleNotice(billing);
@@ -221,8 +228,7 @@ export function BillingSettings() {
           <p className="billing-small">
             {subscription && canManage && 'To switch plans or cancel, use “Manage plan”. '}
             {!canManage && 'Only an owner can change the plan. '}
-            Prices are in US dollars, for this workspace, before tax. {seller ? `You pay ${seller} through Stripe.` : 'Stripe handles the payment.'} You can
-            cancel at any time.
+            {priceNote(billing)} You can cancel at any time.
           </p>
         </>
       )}

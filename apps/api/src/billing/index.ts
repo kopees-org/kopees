@@ -86,6 +86,11 @@ export class Billing {
     return this.settings.seller;
   }
 
+  /** Stripe sells the plans itself (Managed Payments): it adds tax and can charge in local money. */
+  get soldByStripe(): boolean {
+    return this.settings.tax === 'managed';
+  }
+
   /** The workspace's plan, or null for the server's own workspace, which has none. */
   async planOf(workspaceId: string): Promise<PlanId | null> {
     if (workspaceId === DEFAULT_WORKSPACE_ID) return null;

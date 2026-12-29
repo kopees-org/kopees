@@ -127,7 +127,7 @@ describe('Plans', () => {
   it('start at Free, and a payment turns the plan on, however often Stripe says so', async () => {
     const { person, stripe, webhook } = await setup();
     const ada = await person('ada');
-    expect((await ada.call('GET', '/v1/billing')).body).toMatchObject({ enabled: true, testMode: true, seller: 'Kopees', plan: 'free', subscription: null, canManage: true, hasInvoices: false });
+    expect((await ada.call('GET', '/v1/billing')).body).toMatchObject({ enabled: true, testMode: true, seller: 'Kopees', soldByStripe: false, plan: 'free', subscription: null, canManage: true, hasInvoices: false });
 
     const page = await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'year' });
     expect(page).toEqual({ status: 200, body: { url: 'https://checkout.stripe.test/cs_1' } });
@@ -258,6 +258,8 @@ describe('Plans', () => {
       return [...stripe.calls.at(-1)!.params.keys()].filter((k) => /tax|managed|customer_update|adaptive/.test(k));
     };
     expect(await sentWith('automatic')).toEqual(['adaptive_pricing[enabled]', 'automatic_tax[enabled]', 'tax_id_collection[enabled]', 'customer_update[address]', 'customer_update[name]']);
+    const { person } = await setup({ STRIPE_TAX: 'managed' });
+    expect((await (await person('ada')).call('GET', '/v1/billing')).body.soldByStripe).toBe(true);
     expect(await sentWith('managed')).toEqual(['managed_payments[enabled]']);
     expect(await sentWith('')).toEqual(['adaptive_pricing[enabled]']);
   });

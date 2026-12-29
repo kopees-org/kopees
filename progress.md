@@ -1689,3 +1689,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Still open, marked in the drafts:** the street address, the limit on liability, the transfer basis for the EU, and a lawyer's check. The pages stay offline until then.
 - **Decided on 2026-12-29:** Kopees launches with the paid plans, and the first payment can be refunded in full within 14 days.
 - **Also decided then:** Stripe is the seller and handles sales tax (Managed Payments), and the business stays under the maintainer's own name. The terms and the privacy policy say what Stripe does.
+
+### Iteration 142: ready for real payments
+
+- **Decided by the maintainer:** launch with Pro and Team on sale, and let Stripe handle sales tax with Managed Payments. The seller stays a sole proprietor under their own name.
+- **Managed Payments, tried in test mode:** paying, 13% HST for a customer in Ontario, moving to Team, and a refund. Buyers see "Sold through Link", and can pay in their own currency or in US dollars.
+- **Renewals, with Stripe's test clock:** a good one, and a card that starts failing. The plan stays while Stripe retries, then the workspace moves to Free.
+- **Billing and the pricing page** say who sells the plan, in which currency, and that the first payment is refunded in full within 14 days.
+- **Going live:** `docs/PAYMENTS.md` has the steps in an order where nothing is on sale until the last one. A refund alone doesn't end a plan, so it says to cancel too.
+- **Not done:** no real payment, and Stripe hasn't confirmed that this account can use Managed Payments for real sales.

@@ -389,6 +389,8 @@ export interface BillingStatus {
   enabled: true;
   testMode: boolean;
   seller: string | null;
+  /** Stripe is the seller. It adds tax and can charge in the buyer's own currency. */
+  soldByStripe: boolean;
   plans: Plan[];
   /** Null when the workspace has no plan and no limits. */
   plan: Plan['id'] | null;

@@ -801,6 +801,7 @@ export function createApiApp(options: ApiOptions = {}) {
       enabled: true,
       testMode: on.testMode,
       seller: on.seller,
+      soldByStripe: on.soldByStripe,
       plans: PLANS,
       /** Null for the server's own workspace: it has no plan and no limits. */
       plan,
