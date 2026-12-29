@@ -1,8 +1,9 @@
 import React, { memo, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   ALT_UNIT_LABELS,
   formatPicked,
+  headingFont,
   pickerSteps,
   pickerSticker,
   pickerStepOf,
@@ -12,7 +13,7 @@ import {
   type NumberPicker as Picker,
   type Theme,
 } from '@kopees/core';
-import { fontOf } from './fonts.js';
+import { Text } from './fonts.js';
 import { Sticker } from './Stickers.js';
 
 const TICK = 10;
@@ -171,7 +172,7 @@ export function NumberPicker({ picker, answer, theme, colors, label, onMove, onS
 
   const readout = (
     <View style={styles.readout}>
-      <Text allowFontScaling={false} style={[styles.number, tall && { fontSize: 52, lineHeight: 60 }, { color: colors.text }, fontOf(theme.font)]}>{number}</Text>
+      <Text font={headingFont(theme)} allowFontScaling={false} style={[styles.number, tall && { fontSize: 52, lineHeight: 60 }, { color: colors.text }]}>{number}</Text>
       {unit ? <Text style={[styles.unit, { color: colors.muted }]}>{unit}</Text> : null}
     </View>
   );

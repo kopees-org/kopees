@@ -74,6 +74,7 @@ enum ColorModes {
         ]
         out["radius"] = base["radius"]
         out["cardEffect"] = light && base.text("cardEffect") == "glass" ? "drop_shadow" : base["cardEffect"]
+        for key in ["font", "headingFont", "bodyFont", "backStyle"] { out[key] = base[key] }
         return .object(out)
     }
 

@@ -1,7 +1,7 @@
 import React, { useContext, useState } from 'react';
-import { Animated, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { driftOrder, readableOn, type Block, type Theme } from '@kopees/core';
-import { fontOf } from './fonts.js';
+import { Animated, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { driftOrder, headingFont, readableOn, type Block, type Theme } from '@kopees/core';
+import { Text } from './fonts.js';
 import { ReduceMotionContext } from './motion.js';
 import { Sticker, useRounds } from './Stickers.js';
 
@@ -141,7 +141,7 @@ export function FeatureCards({ items, layout, look, dots }: { items: Feature[]; 
               />
             ) : <View style={big ? styles.centered : null}><Sticker sticker={item.sticker ?? item.icon} size={art} theme={look.theme} outline={Boolean(item.color)} /></View>}
             <View style={[{ gap: 4 }, wide && { flex: 1 }]}>
-              <Text style={[{ fontSize: big ? 26 : wide ? 19 : 16, lineHeight: big ? 31 : wide ? 24 : 20, fontWeight: '800', color }, fontOf(look.theme.font)]}>{look.t(item.title)}</Text>
+              <Text font={headingFont(look.theme)} style={{ fontSize: big ? 26 : wide ? 19 : 16, lineHeight: big ? 31 : wide ? 24 : 20, fontWeight: '800', color }}>{look.t(item.title)}</Text>
               {item.description ? <Text style={{ fontSize: big ? 16 : 13, lineHeight: big ? 22 : 18, color: item.color ? color : look.theme.textSecondary }}>{look.t(item.description)}</Text> : null}
             </View>
           </View>
@@ -169,7 +169,7 @@ export function ReviewCards({ items, layout, look, dots, stars }: { items: Revie
             style={[styles.card, { width: shown === 'marquee' ? 264 : width, padding: big ? 24 : 16, gap: big ? 16 : 10, borderRadius: look.radius + 6, backgroundColor: item.color ?? look.surface, borderColor: look.border, borderWidth: item.color ? 0 : 1 }]}
           >
             <Text accessibilityLabel="5 stars" style={{ color: item.color ? color : stars, fontSize: big ? 18 : 13, letterSpacing: 2 }}>★★★★★</Text>
-            <Text style={[{ color, fontSize: big ? 21 : 14, lineHeight: big ? 29 : 20, fontWeight: big ? '700' : '500' }, big && fontOf(look.theme.font)]}>“{look.t(item.quote)}”</Text>
+            <Text font={big ? headingFont(look.theme) : undefined} style={{ color, fontSize: big ? 21 : 14, lineHeight: big ? 29 : 20, fontWeight: big ? '700' : '500' }}>“{look.t(item.quote)}”</Text>
             <View style={styles.person}>
               <View style={[styles.avatar, { width: avatar, height: avatar, borderRadius: avatar / 2, backgroundColor: item.color ? '#FFFFFF' : AVATAR_COLORS[items.indexOf(item) % AVATAR_COLORS.length] }]}>
                 {item.sticker ? <Sticker sticker={item.sticker} size={avatar * 0.72} theme={look.theme} /> : <Text style={styles.initial}>{item.author.slice(0, 1)}</Text>}

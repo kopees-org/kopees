@@ -11,11 +11,12 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
+  Text as PlainText,
   TextInput,
   View,
   useColorScheme,
   type ImageSourcePropType,
+  type TextInputProps,
 } from 'react-native';
 import {
   ICON_3D_COLORS,
@@ -27,6 +28,9 @@ import {
   getBackgroundFillFallbackHex,
   getFlowProgress,
   getScreenById,
+  headingFont,
+  bodyFont,
+  inCase,
   goBackSession,
   mediaShadeCss,
   inferThemeMode,
@@ -44,6 +48,7 @@ import {
   type ElementAction,
   type ElementAnimation,
   type Flow,
+  type FontFile,
   type FlowSessionState,
   type Theme,
   type VectorIconName,
@@ -52,10 +57,10 @@ import {
   type QuizDisplay,
   type QuizOption,
 } from '@kopees/core';
-import { DEFAULT_API_URL, KopeesClient, type LoadFlowResult, type StorageAdapter } from './client.js';
+import { DEFAULT_API_URL, DEFAULT_TIMEOUT_MS, KopeesClient, type LoadFlowResult, type StorageAdapter } from './client.js';
 import { sameAnswersFor } from './blockAnswers.js';
 import { FeatureCards, ReviewCards } from './Cards.js';
-import { fontOf } from './fonts.js';
+import { FontContext, Text, loadFonts, useLetters, type LoadFont } from './fonts.js';
 import { Illustration } from './Illustration.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
@@ -69,6 +74,7 @@ import { Animation, VideoContext, VideoLayer, type VideoRenderProps } from './Mo
 import { EASING_CURVES, ReduceMotionContext, screenStart } from './motion.js';
 
 export type { VideoRenderProps } from './MotionMedia.js';
+export type { LoadFont } from './fonts.js';
 
 export type PermissionResult = 'granted' | 'denied';
 
@@ -121,6 +127,11 @@ export interface OnboardingFlowProps {
   onRequestPermission?: (type: 'push' | 'att' | 'location') => Promise<PermissionResult>;
   onColorModeChange?: (mode: ColorMode) => void;
   onHaptic?: (kind: 'selection' | 'impact') => void;
+  /**
+   * Loads a font file under a name, for flows with fonts of their own. With expo-font:
+   * `(name, url) => Font.loadAsync({ [name]: url })`. Without it, people see the phone's own letters.
+   */
+  loadFont?: LoadFont;
   /** Shown while the flow loads, for `timeoutMs` at most. Nothing is shown by default. */
   renderLoading?: () => React.ReactNode;
   onComplete: (result: {
@@ -185,6 +196,7 @@ export function OnboardingFlow({
   onRequestPermission,
   onColorModeChange,
   onHaptic,
+  loadFont,
   renderLoading,
   onComplete,
   onDismiss,
@@ -209,6 +221,9 @@ export function OnboardingFlow({
   const systemScheme = useColorScheme();
   const [userColorMode, setUserColorMode] = useState<ColorMode | null>(null);
   const [flow, setFlow] = useState<Flow | null>(null);
+  const [fontFiles, setFontFiles] = useState<readonly FontFile[]>([]);
+  const latestLoadFont = useRef(loadFont);
+  latestLoadFont.current = loadFont;
   const [session, setSession] = useState<FlowSessionState | null>(null);
   // The newest session, also between a tap and the redraw that follows it.
   const latestSession = useRef<FlowSessionState | null>(null);
@@ -233,8 +248,12 @@ export function OnboardingFlow({
 
   useEffect(() => {
     let active = true;
-    waitingSince.current = { at: Date.now(), first: true };
-    void client.loadFlow(placement, fallback).then(({ flow: loaded, source, diagnostics }) => {
+    const openedAt = Date.now();
+    waitingSince.current = { at: openedAt, first: true };
+    void client.loadFlow(placement, fallback).then(async ({ flow: loaded, source, diagnostics }) => {
+      if (!active) return;
+      // Fonts get what's left of the time. Later ones still show up once they're there.
+      await loadFonts(loaded, latestLoadFont.current, (timeoutMs ?? DEFAULT_TIMEOUT_MS) - (Date.now() - openedAt), (files) => active && setFontFiles(files));
       if (!active) return;
       flowSource.current = source;
       startedAt.current = Date.now();
@@ -322,6 +341,7 @@ export function OnboardingFlow({
   }, [flow, currentScreen?.id]);
 
   const theme = useMemo(() => flow && resolveFlowTheme(flow, activeColorMode), [flow, activeColorMode]);
+  const fonts = useMemo(() => ({ body: theme ? bodyFont(theme) : 'system', files: fontFiles }), [theme, fontFiles]);
   const resolvedScreen = useMemo(() => currentScreen && resolveScreenForMode(currentScreen, activeColorMode), [currentScreen, activeColorMode]);
   // Blocks get callbacks that never change and always run the newest code.
   const latestHandlers = useRef<BlockHandlers | null>(null);
@@ -520,6 +540,7 @@ export function OnboardingFlow({
   return (
     <ReduceMotionContext.Provider value={reduceMotion}>
     <VideoContext.Provider value={renderVideo}>
+    <FontContext.Provider value={fonts}>
     <SafeArea insets={androidInsets} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
       {/* Optional Full-Screen Background Media Layer */}
       {resolvedScreen.backgroundMedia && (
@@ -702,8 +723,8 @@ export function OnboardingFlow({
                     },
                   ]}
                 >
-                  <Text style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }, fontOf(theme.font)]}>
-                    {interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels)}
+                  <Text font={headingFont(theme)} look={ctaStyle?.textStyle} style={[styles.ctaText, { color: ctaStyle?.textColor ?? theme.primaryText }]}>
+                    {inCase(interpolateCopy(resolvedScreen.ctaLabel, session.answers, session.attributes, labels), ctaStyle?.textStyle?.case)}
                   </Text>
                 </Pressable>
               </AnimatedElementWrapper>
@@ -716,9 +737,15 @@ export function OnboardingFlow({
       </KeyboardAvoidingView>
       {decor?.playful ? <DecorLayer key={`decor-${resolvedScreen.id}`} part="stickers" decor={decor} theme={theme} onTouch={decorTouched} /> : null}
     </SafeArea>
+    </FontContext.Provider>
     </VideoContext.Provider>
     </ReduceMotionContext.Provider>
   );
+}
+
+/** A text field in the flow's fonts. */
+function Field({ style, ...rest }: TextInputProps) {
+  return <TextInput {...rest} style={[style, useLetters(style)]} />;
 }
 
 const noTouch = () => {};
@@ -1067,35 +1094,38 @@ function BlockRenderer({
   const openMuted = ink ? softer(ink) : theme.textSecondary;
   // The theme's accent may not show on a screen with its own color.
   const markColor = layout?.accentColor ?? ink ?? theme.accent;
-  const headingFont = fontOf(theme.font);
+  const titleFont = headingFont(theme);
+  // Buttons inside the content never followed `font`, so flows from before `headingFont` look the same.
+  const buttonFont = theme.headingFont;
   const look = { theme, surface: cardSurface, border: cardBorder, text: elText, radius: layout?.cornerRadius ?? theme.radius, t };
 
   const content = (() => {
     switch (block.type) {
       case 'heading': {
         const size = block.displaySize ?? block.fontSize;
-        const text = t(block.text);
-        const from = block.highlight ? text.indexOf(block.highlight) : -1;
-        const marked = block.highlight && from >= 0 ? block.highlight : '';
+        const letters = block.textStyle?.case;
+        const text = inCase(t(block.text), letters);
+        const highlight = inCase(block.highlight ?? '', letters);
+        const from = highlight ? text.indexOf(highlight) : -1;
+        const marked = from >= 0 ? highlight : '';
         const marker = block.highlightColor ?? theme.accent;
         return (
           <Text
             accessibilityRole="header"
-            style={[
-              {
-                fontSize: size,
-                fontWeight: block.fontWeight,
-                textAlign: block.align,
-                color: block.textColor ?? openText,
-                lineHeight: Math.round(size * block.lineHeight),
-              },
-              headingFont,
-            ]}
+            font={titleFont}
+            look={block.textStyle}
+            style={{
+              fontSize: size,
+              fontWeight: block.fontWeight,
+              textAlign: block.align,
+              color: block.textColor ?? openText,
+              lineHeight: Math.round(size * block.lineHeight),
+            }}
           >
             {marked ? (
               <>
                 {text.slice(0, from)}
-                <Text style={{ backgroundColor: marker, color: readableOn(marker) }}>{marked}</Text>
+                <PlainText style={{ backgroundColor: marker, color: readableOn(marker) }}>{marked}</PlainText>
                 {text.slice(from + marked.length)}
               </>
             ) : text}
@@ -1106,6 +1136,7 @@ function BlockRenderer({
       case 'subtext':
         return (
           <Text
+            look={block.textStyle}
             style={{
               fontSize: block.fontSize,
               fontWeight: block.fontWeight,
@@ -1114,7 +1145,7 @@ function BlockRenderer({
               lineHeight: Math.round(block.fontSize * block.lineHeight),
             }}
           >
-            {t(block.text)}
+            {inCase(t(block.text), block.textStyle?.case)}
           </Text>
         );
 
@@ -1136,8 +1167,8 @@ function BlockRenderer({
               },
             ]}
           >
-            <Text style={[styles.badgeText, { color: block.textColor ?? elAccent }]}>
-              {t(block.text)}
+            <Text look={block.textStyle} style={[styles.badgeText, { color: block.textColor ?? elAccent }]}>
+              {inCase(t(block.text), block.textStyle?.case)}
             </Text>
           </View>
         );
@@ -1365,8 +1396,8 @@ function BlockRenderer({
                 {getNativeIconGlyph(block.icon, colorMode)}
               </Text>
             ) : null}
-            <Text style={[styles.ctaText, { fontSize: isSmall ? 13 : 16, color: fg }]}>
-              {t(block.label)}
+            <Text font={buttonFont} look={block.textStyle} style={[styles.ctaText, { fontSize: isSmall ? 13 : 16, color: fg }]}>
+              {inCase(t(block.label), block.textStyle?.case)}
             </Text>
           </Pressable>
         );
@@ -1415,7 +1446,7 @@ function BlockRenderer({
             ) : (
               block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
             )}
-            <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: block.align }, headingFont]}>
+            <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText, textAlign: block.align }]}>
               {t(block.title)}
             </Text>
             {block.subtitle && (
@@ -1433,7 +1464,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.question ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.question)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.question)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: openMuted }]}>
@@ -1498,7 +1529,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.question ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.question)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.question)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: openMuted }]}>
@@ -1551,7 +1582,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 10 }}>
             {block.label ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.label)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.label)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: openMuted }]}>
@@ -1568,7 +1599,7 @@ function BlockRenderer({
                 onMove={(value) => onSetAnswer(block.answerKey, value, 'moving')}
                 onSettle={(value) => onSetAnswer(block.answerKey, value)}
               />
-            ) : <TextInput
+            ) : <Field
               accessibilityLabel={block.label ? t(block.label) : block.placeholder}
               value={
                 typeof answers[block.answerKey] === 'string'
@@ -1596,11 +1627,11 @@ function BlockRenderer({
           return (
             <View style={{ gap: 18 }}>
               <View accessible accessibilityLabel={`${block.rating.toFixed(1)} of 5 stars, ${block.ratingCountLabel}`} style={{ alignItems: 'center', gap: 2 }}>
-                <Text style={[styles.bigRating, { color: openText }, headingFont]}>{block.rating.toFixed(1)}</Text>
+                <Text font={titleFont} style={[styles.bigRating, { color: openText }]}>{block.rating.toFixed(1)}</Text>
                 <Text style={{ color: markColor, fontSize: 22, letterSpacing: 3 }}>{'★'.repeat(Math.round(block.rating))}</Text>
                 <Text style={{ color: openMuted, fontSize: 14, fontWeight: '600', marginTop: 4 }}>{block.ratingCountLabel}</Text>
               </View>
-              {block.headline ? <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, headingFont]}>{t(block.headline)}</Text> : null}
+              {block.headline ? <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }]}>{t(block.headline)}</Text> : null}
               <ReviewCards items={block.testimonials} layout={block.display} look={look} dots={openText} stars={elAccent} />
             </View>
           );
@@ -1612,7 +1643,7 @@ function BlockRenderer({
               {block.ratingCountLabel}
             </Text>
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.headline)}</Text>
             ) : null}
             {block.testimonials.map((item, idx) => (
               <View
@@ -1673,7 +1704,7 @@ function BlockRenderer({
               block.emoji && <Text style={styles.heroEmoji}>{block.emoji}</Text>
             )}
             {block.title ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, headingFont]}>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }]}>
                 {t(block.title)}
               </Text>
             ) : null}
@@ -1690,7 +1721,7 @@ function BlockRenderer({
                 { backgroundColor: layout?.backgroundColor ?? theme.primary, borderRadius: theme.radius, width: '100%' },
               ]}
             >
-              <Text style={[styles.ctaText, { color: layout?.textColor ?? theme.primaryText }]}>
+              <Text font={buttonFont} style={[styles.ctaText, { color: layout?.textColor ?? theme.primaryText }]}>
                 {t(block.allowLabel)}
               </Text>
             </Pressable>
@@ -1704,7 +1735,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 12 }}>
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.headline)}</Text>
             ) : null}
             {block.subtitle ? (
               <Text style={[styles.subtitle, { color: openMuted }]}>
@@ -1763,7 +1794,7 @@ function BlockRenderer({
               </View>
             )}
             {block.title ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, headingFont]}>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }]}>
                 {t(block.title)}
               </Text>
             ) : null}
@@ -1779,7 +1810,7 @@ function BlockRenderer({
         return (
           <View style={{ gap: 12 }}>
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.headline)}</Text>
             ) : null}
             <View style={{ gap: 8 }}>
               {block.rows.map((row) => (
@@ -1835,7 +1866,7 @@ function BlockRenderer({
               </View>
             )}
             {block.headline ? (
-              <Text accessibilityRole="header" style={[styles.title, { color: openText }, headingFont]}>{t(block.headline)}</Text>
+              <Text font={titleFont} accessibilityRole="header" style={[styles.title, { color: openText }]}>{t(block.headline)}</Text>
             ) : null}
             <View style={{ gap: 10 }}>
               {block.timeline.map((step) => (
@@ -2050,7 +2081,7 @@ function LoaderBlockView({
   return (
     <View style={{ gap: 14 }}>
       {block.title ? (
-        <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, fontOf(theme.font)]}>
+        <Text font={headingFont(theme)} accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }]}>
           {t(block.title)}
         </Text>
       ) : null}
@@ -2105,11 +2136,11 @@ function PercentLoader({ block, theme, openText, openMuted, markColor, trackColo
   const current = block.steps[Math.min(step, block.steps.length - 1)]!;
   return (
     <View style={{ gap: 18, alignItems: 'center' }}>
-      <Text accessibilityLabel={`${percent}%`} allowFontScaling={false} style={[styles.percent, { color: openText }, fontOf(theme.font)]}>{percent}%</Text>
+      <Text accessibilityLabel={`${percent}%`} font={headingFont(theme)} allowFontScaling={false} style={[styles.percent, { color: openText }]}>{percent}%</Text>
       <View style={[styles.percentTrack, { backgroundColor: trackColor }]}>
         <View style={{ width: `${percent}%`, height: '100%', borderRadius: 7, backgroundColor: markColor }} />
       </View>
-      {block.title ? <Text accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }, fontOf(theme.font)]}>{t(block.title)}</Text> : null}
+      {block.title ? <Text font={headingFont(theme)} accessibilityRole="header" style={[styles.title, { color: openText, textAlign: 'center' }]}>{t(block.title)}</Text> : null}
       <Text style={[styles.subtitle, { color: openMuted, textAlign: 'center' }]}>{t(current)}</Text>
     </View>
   );
