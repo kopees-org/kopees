@@ -74,6 +74,8 @@ If the wrong flow shows, look for lines starting with `[Kopees]` in your console
 | 426 | The flow needs a newer SDK. Update the SDK |
 | Can't reach the API | Check `apiUrl`, and `localhost` on a real phone |
 
+To see what your app gets back, open the flow in Studio and click **Output** above the phone. It lists every answer with its key, type and values, and updates as you edit. Play the flow to see real answers. **Copy for AI agent** gives you the setup, the answers and the code for your SDK as one text to paste into a coding agent.
+
 ## 5. Make it yours
 
 These are the names in React Native. The native SDKs have the same options in `KopeesOptions`, and save flows by themselves.

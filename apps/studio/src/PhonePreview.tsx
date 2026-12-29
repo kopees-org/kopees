@@ -33,6 +33,7 @@ import {
   type ShapeKind,
   type Theme,
 } from '@kopees/core';
+import type { PreviewRunStore } from './previewRun';
 import type { DevicePreset } from './devices';
 import {
   buildElementTransform,
@@ -194,6 +195,8 @@ interface PhonePreviewProps {
   onDragCommit?: (target: SelectionTarget, offsetX: number, offsetY: number) => void;
   onNudgeTarget?: (target: SelectionTarget, dx: number, dy: number) => void;
   dragPositionBus?: DragPositionBus;
+  /** Gets the preview's answers as they change, and null when it stops. */
+  previewRun?: PreviewRunStore;
   /** Show a grid while an element moves, and snap to it. */
   showGrid?: boolean;
   /** The shape tool that's on: the next drag on the phone draws one. */
@@ -264,6 +267,7 @@ export function PhonePreview({
   onDragCommit,
   onNudgeTarget,
   dragPositionBus,
+  previewRun,
   showGrid = false,
   shapeTool = null,
   onDrawShape,
@@ -293,6 +297,12 @@ export function PhonePreview({
       setSession(createFlowSession(flow));
     }
   }, [interactive, flow.id, resetSignal]);
+
+  const { answers: runAnswers, completed: runCompleted } = session;
+  useEffect(() => {
+    previewRun?.set(interactive ? { answers: runAnswers, completed: runCompleted } : null);
+  }, [previewRun, interactive, runAnswers, runCompleted]);
+  useEffect(() => () => previewRun?.set(null), [previewRun]);
 
   useEffect(() => {
     return () => {
@@ -1657,17 +1667,13 @@ function PreviewBlock({
       }
 
       case 'switch': {
-        const answerKey = block.answerKey?.trim() || `switch_${block.id}`;
+        const answerKey = block.answerKey ?? block.id;
         const isChecked =
           block.action === 'toggle_theme'
             ? colorMode === 'dark'
-            : block.action === 'set_answer'
-              ? typeof answers[answerKey] === 'boolean'
-                ? Boolean(answers[answerKey])
-                : block.defaultChecked
-              : typeof answers[`perm_${block.permissionType ?? 'push'}`] === 'boolean'
-                ? Boolean(answers[`perm_${block.permissionType ?? 'push'}`])
-                : block.defaultChecked;
+            : typeof answers[answerKey] === 'boolean'
+              ? Boolean(answers[answerKey])
+              : block.defaultChecked;
 
         const trackBg = isChecked
           ? block.activeTrackColor ?? theme.primary
@@ -1684,10 +1690,8 @@ function PreviewBlock({
           }
           if (block.action === 'toggle_theme') {
             onTriggerAction('toggle_theme');
-          } else if (block.action === 'set_answer') {
-            onSetAnswer(answerKey, !isChecked);
           } else {
-            onSetAnswer(`perm_${block.permissionType ?? 'push'}`, !isChecked);
+            onSetAnswer(answerKey, !isChecked);
           }
         };
 
