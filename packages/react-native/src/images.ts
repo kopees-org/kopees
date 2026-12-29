@@ -28,6 +28,14 @@ export function upcomingImages(flow: Flow, screenId: string, mode: ColorMode, ne
       uris.add(buildImageUri(media.url, media.cacheWithNextImage === true, nextImageBaseUrl, width));
       return;
     }
+    // A background in parts is drawn from its parts.
+    if (background && Array.isArray((value as { layers?: unknown }).layers)) {
+      const { layers } = value as { layers: Array<{ url: string }> };
+      if (layers.length > 0) {
+        for (const { url } of layers) uris.add(url);
+        return;
+      }
+    }
     // A photo on a card, and an animation's still picture, are asked for as they are.
     for (const own of ['photo', 'stillUrl'] as const) if (typeof media[own] === 'string') uris.add(media[own]);
     // `modes` holds the other color mode's overrides, which are already applied for this one.

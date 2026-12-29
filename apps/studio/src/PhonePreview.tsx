@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   advanceSession,
   backgroundFillCss,
@@ -15,7 +15,11 @@ import {
   isCutout,
   stickerKind,
   STICKERS,
+  interactionEnd,
+  interactionForCta,
+  interactionForTap,
   isScreenValid,
+  openScreenSession,
   resolveFlowTheme,
   resolveScreenForMode,
   type AnswerMap,
@@ -27,6 +31,7 @@ import {
   type ElementAnimation,
   type ElementAnimationEasing,
   type Flow,
+  type Interaction,
   type QuizOption,
   type FlowSessionState,
   type Shape,
@@ -46,6 +51,7 @@ import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer 
 import { VectorIcon } from './VectorIcons';
 import { DecorLayer, FONT_STACKS, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
 import { MotionPicture } from './MotionPicture';
+import { usePreviewInteractions, type PlayRequest } from './previewInteractions';
 import { MediaRenderer } from './VisualAssets';
 import { ShapeArt } from './ShapeArt';
 import { DrawSurface, SelectionBox, withChange, type ElementChange } from './SelectionBox';
@@ -204,6 +210,8 @@ interface PhonePreviewProps {
   /** A right click on an element. */
   onElementMenu?: (blockId: string, at: { x: number; y: number }) => void;
   onSelectScreen?: (screenId: string) => void;
+  /** Plays one of the screen's interactions while editing. */
+  playRequest?: PlayRequest;
 }
 
 /** The pointer, and the keys that change how a drag works. */
@@ -240,6 +248,9 @@ interface ActiveDragState {
   activated: boolean;
 }
 
+/** Starts the interaction of a tapped element. Undefined while editing, or when it has none. */
+const TapContext = createContext<(id: string) => (() => void) | undefined>(() => undefined);
+
 function getBlockHeaderZone(block: Block): 'left' | 'center' | 'right' {
   if ('align' in block && block.align) return block.align;
   if (block.layout?.horizontalAlign) return block.layout.horizontalAlign;
@@ -270,6 +281,7 @@ export function PhonePreview({
   onChangeElement,
   onElementMenu,
   onSelectScreen,
+  playRequest,
 }: PhonePreviewProps) {
   const [session, setSession] = useState<FlowSessionState>(() => createFlowSession(flow));
   const [resizing, setResizing] = useState<{ blockId: string; change: ElementChange } | null>(null);
@@ -313,6 +325,17 @@ export function PhonePreview({
     colorMode ?? uncontrolledColorMode ?? inferThemeMode(flow.theme);
   const theme = resolveFlowTheme(flow, activeColorMode);
   const screen = rawScreen ? resolveScreenForMode(rawScreen, activeColorMode) : undefined;
+
+  const endInteraction = useRef<(interaction: Interaction) => void>(() => {});
+  const playInteraction = usePreviewInteractions({
+    root: phoneScreenRef,
+    screen,
+    size: { width: device.width, height: device.height },
+    live: interactive && !session.completed,
+    request: playRequest,
+    onEnd: (interaction) => endInteraction.current(interaction),
+  });
+  const [layersFailed, setLayersFailed] = useState<string | null>(null);
 
   if (!screen) return null;
 
@@ -371,6 +394,34 @@ export function PhonePreview({
     if (!interactive) return;
     setSession((prev) => ({ ...prev, completed: true }));
   };
+
+  endInteraction.current = (interaction) => {
+    switch (interactionEnd(interaction)) {
+      case 'next':
+        if (canContinue) handleNext();
+        return;
+      case 'skip':
+        handleNext();
+        return;
+      case 'back':
+        handleBack();
+        return;
+      case 'complete':
+        handleCompleteNow();
+        return;
+      case 'screen':
+        setSession((prev) => openScreenSession(flow, prev, interaction.screenId ?? ''));
+    }
+  };
+  const tapOn = (id: string) => {
+    const interaction = interactive ? interactionForTap(screen, id) : undefined;
+    return interaction && (() => {
+      if (interactionEnd(interaction) !== 'next' || canContinue) playInteraction(interaction);
+    });
+  };
+  const ctaInteraction = interactive ? interactionForCta(screen) : undefined;
+  const layers = screen.backgroundMedia?.layers ?? [];
+  const layersKey = layers.map((l) => l.url).join(' ');
 
   const handleElementAction = (action: ElementAction, opts?: { url?: string }) => {
     switch (action) {
@@ -774,6 +825,7 @@ export function PhonePreview({
           }}
           onClick={(e) => selectZone(e, { kind: 'frame' })}
         >
+          <TapContext.Provider value={tapOn}>
           {/* Optional Full-Screen Background Media Layer (Image, Device Asset, Illustration, Lottie) */}
           {screen.backgroundMedia && (
             <div className="phone-bg-layer" aria-hidden="true">
@@ -786,7 +838,13 @@ export function PhonePreview({
                       : undefined,
                 }}
               >
-                {screen.backgroundMedia.media.kind === 'image_url' ? (
+                {layers.length > 0 && layersFailed !== layersKey ? (
+                  layers.map((part) => (
+                    <div key={part.id} data-moves={`layer:${part.id}`} className="phone-bg-part">
+                      <img src={part.url} alt="" width={device.width} height={device.height} className="phone-bg-img" onError={() => setLayersFailed(layersKey)} />
+                    </div>
+                  ))
+                ) : screen.backgroundMedia.media.kind === 'image_url' ? (
                   <MotionPicture
                     key={screen.backgroundMedia.media.url}
                     video={screen.backgroundMedia.blurPx > 0 ? undefined : screen.backgroundMedia.media.video}
@@ -1164,6 +1222,7 @@ export function PhonePreview({
                     <div className="phone-footer-cta-row" style={{ justifyContent: ctaJustify, position: 'relative', zIndex: 0 }}>
                       <div
                         data-drag-id="cta"
+                        data-moves="cta"
                         className={`cta-wrap ${canDirectSelect ? 'selectable-zone' : ''} ${
                           canDirectSelect && selection.kind === 'cta' ? 'zone-selected' : ''
                         }`}
@@ -1241,7 +1300,8 @@ export function PhonePreview({
                                 selectZone(e, { kind: 'cta' });
                                 return;
                               }
-                              handleNext();
+                              // A second tap doesn't wait for the interaction to end.
+                              if (!ctaInteraction || !playInteraction(ctaInteraction)) handleNext();
                             }}
                             className="phone-cta"
                             style={{
@@ -1274,9 +1334,26 @@ export function PhonePreview({
             </>
           )}
 
+          {interactive && !session.completed && screen.interactions?.map((interaction) => {
+            const item = interaction.on === 'tap' ? decor?.items.find((i) => i.id === interaction.tapId) : undefined;
+            if (!item) return null;
+            const side = Math.max(44, item.size);
+            return (
+              <button
+                key={interaction.id}
+                type="button"
+                className="sticker-tap"
+                aria-label={interaction.label ?? (interactionEnd(interaction) === 'none' ? 'Play' : 'Continue')}
+                style={{ left: `${item.x}%`, top: `${item.y}%`, width: side, height: side, marginLeft: -side / 2, marginTop: -side / 2 }}
+                onClick={tapOn(item.id)}
+              />
+            );
+          })}
+
           <div ref={bottomBarRef} className="os-bottom-bar" aria-hidden="true">
             <div className={`os-home-pill ${device.platform}`} />
           </div>
+          </TapContext.Provider>
         </div>
       </div>
       {selectedBlock && !shapeTool && (
@@ -1337,7 +1414,7 @@ function PreviewBlock({
   t,
   onSetAnswer,
   onNext,
-  onTriggerAction,
+  onTriggerAction: runAction,
 }: {
   block: Block;
   slot: BlockSlot;
@@ -1362,6 +1439,10 @@ function PreviewBlock({
   onNext: (override?: AnswerMap) => void;
   onTriggerAction: (action: ElementAction, opts?: { url?: string }) => void;
 }) {
+  const tap = useContext(TapContext)(block.id);
+  // A button starts its interaction itself, instead of its own action.
+  const hasOwnTap = block.type === 'button' || block.type === 'icon';
+  const onTriggerAction: typeof runAction = (action, opts) => (tap && hasOwnTap ? tap() : runAction(action, opts));
   const [loaderStep, setLoaderStep] = useState(0);
 
   useEffect(() => {
@@ -1415,7 +1496,7 @@ function PreviewBlock({
     zIndex: elementLayer(block),
     ...(shape ? { flexShrink: 0 } : {}),
     // Shapes and spaces never take the taps of what's under them.
-    ...(block.type === 'spacer' && !canDirectSelect ? { pointerEvents: 'none' } : {}),
+    ...(block.type === 'spacer' && !canDirectSelect && !tap ? { pointerEvents: 'none' } : {}),
     ...(inHeader
       ? {
           width:
@@ -2468,8 +2549,21 @@ function PreviewBlock({
         />
       )}
       <div
-        className={canDirectSelect ? 'zone-preview-inert' : undefined}
+        data-moves={`block:${block.id}`}
+        className={canDirectSelect ? 'zone-preview-inert' : tap && !hasOwnTap ? 'phone-tappable' : undefined}
         inert={canDirectSelect ? true : undefined}
+        {...(tap && !hasOwnTap
+          ? {
+              role: 'button',
+              tabIndex: 0,
+              onClick: tap,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                e.preventDefault();
+                tap();
+              },
+            }
+          : null)}
       >
         <ElementMotionShell
           animation={layout?.animation}

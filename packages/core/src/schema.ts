@@ -1087,8 +1087,21 @@ export const StickyNoteSchema = z.object({
 
 export type StickyNote = z.infer<typeof StickyNoteSchema>;
 
+/** One picture of a layered background. It covers the screen like the background itself. */
+export const BackgroundLayerSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().max(80).optional(),
+  url: z.string().url(),
+});
+export type BackgroundLayer = z.infer<typeof BackgroundLayerSchema>;
+
 export const ScreenBackgroundMediaSchema = z.object({
   media: VisualMediaSchema,
+  /**
+   * The same picture in parts, from back to front, so an interaction can move one of them. All have
+   * the size of `media`. They're drawn instead of it; older SDKs draw `media`.
+   */
+  layers: z.array(BackgroundLayerSchema).max(6).optional(),
   overlayOpacity: z.number().min(0).max(90).default(45),
   blurPx: z.number().min(0).max(24).default(0),
 });
@@ -1156,6 +1169,55 @@ export const ScreenModeOverridesSchema = z.object({
 
 export type ScreenModeOverrides = z.infer<typeof ScreenModeOverridesSchema>;
 
+/** What can move: an element, a sticker of the decoration, a part of the background, or the main button. */
+export const INTERACTION_TARGETS = ['block', 'sticker', 'layer', 'cta'] as const;
+export type InteractionTargetKind = (typeof INTERACTION_TARGETS)[number];
+
+export const InteractionStepSchema = z.object({
+  /** One of `INTERACTION_TARGETS`. A plain string, so an SDK that doesn't know a newer one skips the step. */
+  kind: z.string().min(1).max(40),
+  /** The id of the element, sticker or layer. The main button has none. */
+  id: z.string().max(64).optional(),
+  /** Where it goes, from its own place, in percent of the screen's width and height. */
+  x: z.number().min(-200).max(200).optional(),
+  y: z.number().min(-200).max(200).optional(),
+  /** 1 is its own size. */
+  scale: z.number().min(0).max(10).optional(),
+  /** Degrees from its own angle. */
+  rotate: z.number().min(-1440).max(1440).optional(),
+  /** In percent of its own opacity. */
+  opacity: z.number().min(0).max(100).optional(),
+  durationMs: z.number().int().min(0).max(10_000).default(400),
+  delayMs: z.number().int().min(0).max(10_000).default(0),
+  easing: ElementAnimationEasingSchema.default('ease_in_out'),
+  /** Together with the step before it, instead of after it. */
+  withPrevious: z.boolean().default(false),
+});
+export type InteractionStep = z.infer<typeof InteractionStepSchema>;
+
+/** What starts an interaction: a tap on an element or a sticker, a tap on the main button, or the screen opening. */
+export const INTERACTION_TRIGGERS = ['tap', 'cta', 'open'] as const;
+/** What happens when the last step ends. */
+export const INTERACTION_ENDS = ['none', 'next', 'back', 'skip', 'complete', 'screen'] as const;
+
+/** Movements one after another, and where to go when they end. Older SDKs leave them out. */
+export const InteractionSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** One of `INTERACTION_TRIGGERS`. An SDK that doesn't know a newer one skips the interaction. */
+  on: z.string().min(1).max(40).default('tap'),
+  /** The element or sticker to tap. */
+  tapId: z.string().max(64).optional(),
+  /** What screen readers say for a sticker that can be tapped. */
+  label: z.string().max(120).optional(),
+  steps: z.array(InteractionStepSchema).max(24).default([]),
+  /** One of `INTERACTION_ENDS`. After a tap on the main button, `none` also goes on to the next screen. */
+  then: z.string().min(1).max(40).default('none'),
+  /** The screen to open when `then` is `screen`. */
+  screenId: z.string().max(64).optional(),
+});
+export type Interaction = z.infer<typeof InteractionSchema>;
+export type InteractionInput = z.input<typeof InteractionSchema>;
+
 const _ScreenSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(80),
@@ -1178,6 +1240,7 @@ const _ScreenSchema = z.object({
   disconnected: z.boolean().optional(),
   modes: ScreenModeOverridesSchema.optional(),
   next: z.array(TransitionRuleSchema).default([]),
+  interactions: z.array(InteractionSchema).max(12).optional(),
 });
 
 export type Screen = z.infer<typeof _ScreenSchema>;

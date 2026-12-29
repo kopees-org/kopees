@@ -178,6 +178,32 @@ const letters = {
   },
 };
 
+/** Interactions and a background in parts, with a kind no SDK knows yet. */
+const layered = (n) => ({ media: { kind: 'image_url', url: `https://example.com/${n}.jpg` }, layers: ['sky', 'sun'].map((id) => ({ id, url: `https://example.com/${n}-${id}.webp` })) });
+const interactive = {
+  key: 'interactive',
+  name: 'Interactive',
+  flow: {
+    ...core.DEMO_FLOW,
+    entryScreenId: 'one',
+    screens: [
+      {
+        id: 'one',
+        name: 'One',
+        backgroundMedia: layered('day'),
+        modes: { dark: { backgroundMedia: layered('night') } },
+        blocks: [{ id: 'h', type: 'heading', text: 'Tap me' }],
+        interactions: [
+          { id: 'set', tapId: 'h', label: 'Sunset', steps: [{ kind: 'layer', id: 'sun', y: 45, durationMs: 3200 }, { kind: 'cta', opacity: 0, withPrevious: true }], then: 'screen', screenId: 'two' },
+          { id: 'later', on: 'shake', steps: [{ kind: 'camera', x: 3 }], then: 'confetti' },
+        ],
+      },
+      { id: 'two', name: 'Two', backgroundMedia: { ...layered('end'), layers: [] }, blocks: [{ id: 'h', type: 'heading', text: 'Night' }], interactions: [{ id: 'in', on: 'open', steps: [{ kind: 'block', id: 'h', opacity: 0, durationMs: 0 }, { kind: 'block', id: 'h', opacity: 100 }] }] },
+      { id: 'three', name: 'Three', backgroundMedia: layered('day'), blocks: [{ id: 'h', type: 'heading', text: 'End' }] },
+    ],
+  },
+};
+
 const files = {
   'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift(shared),
   'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
@@ -185,7 +211,7 @@ const files = {
   'examples/flutter-demo/assets/flows.json': `${JSON.stringify(flows)}\n`,
   // The Android and Flutter tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
-  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion, letters]))}\n`,
+  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion, letters, interactive]))}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/logic-cases.json': `${JSON.stringify(logicCases(flows))}\n`,
 };
 

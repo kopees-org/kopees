@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { InteractionFields } from './InteractionFields';
 import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
 import type { SavedColorStyle } from './shell/colorMath';
 import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
@@ -95,6 +96,8 @@ interface InspectorProps {
   onDeleteBlock: (blockId: string) => void;
   onOpenAddElement: (placement?: ElementPlacementPreset) => void;
   onReplayAnimations?: () => void;
+  /** Plays one of the screen's interactions on the phone. */
+  onPlayInteraction?: (id: string) => void;
   /** The Agent tab, first in the strip. Absent when the server has no AI key configured. */
   agentTab?: { active: boolean; onSelect: () => void; panel: React.ReactNode };
   /** Saved color styles shared between Color Picker v2 and the Assets tab. */
@@ -585,6 +588,7 @@ export function Inspector({
   onDeleteBlock,
   onOpenAddElement,
   onReplayAnimations,
+  onPlayInteraction,
   agentTab,
   savedColorStyles = [],
   onSaveColorStyle,
@@ -4813,6 +4817,16 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   </button>
                 )}
               </div>
+            </FigSection>
+
+            <FigSection id="interactions" title={<>Interactions ({rawScreen.interactions?.length ?? 0})</>}>
+              <InteractionFields
+                flow={flow}
+                screen={rawScreen}
+                tapId={selectedBlock?.id}
+                onChange={(interactions) => onUpdateScreen((s) => ({ ...s, interactions }))}
+                onPlay={onPlayInteraction}
+              />
             </FigSection>
 
             <FigSection

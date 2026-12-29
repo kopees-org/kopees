@@ -287,6 +287,7 @@ export function App() {
   };
   const [resetSignal, setResetSignal] = useState<number>(0);
   const [animationReplayKey, setAnimationReplayKey] = useState<number>(0);
+  const [playRequest, setPlayRequest] = useState<{ id: string; run: number }>();
   const singleStageRef = useRef<HTMLDivElement>(null);
 
   // Mouse wheel / trackpad pinch zoom on Single Device stage
@@ -3045,6 +3046,7 @@ export function App() {
                   interactive={interactive}
                   resetSignal={resetSignal}
                   animationReplayKey={animationReplayKey}
+                  playRequest={playRequest}
                   selection={selection}
                   onSelectTarget={handleSelectTarget}
                   onDragStart={pushHistorySnapshot}
@@ -3167,6 +3169,7 @@ export function App() {
           onDeleteBlock={deleteBlock}
           onOpenAddElement={openInsertPanel}
           onReplayAnimations={() => setAnimationReplayKey((n) => n + 1)}
+          onPlayInteraction={(id) => setPlayRequest((last) => ({ id, run: (last?.run ?? 0) + 1 }))}
           savedColorStyles={savedColorStyles}
           onSaveColorStyle={handleSaveColorStyle}
           onDeleteColorStyle={handleDeleteColorStyle}

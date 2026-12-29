@@ -15,6 +15,7 @@ import {
   type Theme,
 } from '@kopees/core';
 import { ReduceMotionContext } from './motion.js';
+import { Interactive } from './Interactions.js';
 import { Shape } from './Shape.js';
 
 const EDGE = 4.5;
@@ -159,9 +160,11 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
         transform: decor.playful ? drag.getTranslateTransform() : [],
       }}
     >
-      <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
-        <Sticker sticker={item.sticker} size={item.size} theme={theme} outline={decor.outline} />
-      </Animated.View>
+      <Interactive target={`sticker:${item.id}`}>
+        <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
+          <Sticker sticker={item.sticker} size={item.size} theme={theme} outline={decor.outline} />
+        </Animated.View>
+      </Interactive>
     </Animated.View>
   );
 }

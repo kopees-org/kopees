@@ -1,3 +1,4 @@
+import { interactionProblems } from './interactions.js';
 import { pickerValue } from './picker.js';
 import { SPLIT_PLATFORMS, type Block, type Condition, type ExperimentVariant, type Flow, type PlacementConfig, type PlatformWeights, type Screen } from './schema.js';
 
@@ -29,7 +30,8 @@ export interface FlowGraphIssue {
     | 'no_completion_path'
     | 'dead_end_screen'
     | 'missing_target'
-    | 'sample_reviews';
+    | 'sample_reviews'
+    | 'interaction';
   screenId?: string;
   screenName?: string;
   message: string;
@@ -126,6 +128,14 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
       rev.add(screen.id);
     }
 
+    // A screen can also be opened by an interaction. Whether its target exists is checked below.
+    for (const i of screen.interactions ?? []) {
+      const target = i.then === 'complete' ? COMPLETE_TARGET : i.then === 'screen' ? i.screenId : undefined;
+      if (!target || (target !== COMPLETE_TARGET && !screenById.has(target))) continue;
+      validTargets.push(target);
+      reverseMap.set(target, (reverseMap.get(target) ?? new Set<string>()).add(screen.id));
+    }
+
     outgoingMap.set(screen.id, validTargets);
   }
 
@@ -137,6 +147,10 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
       screenName: screen.name,
       message: `“${screen.name}” still has the template’s made-up reviews. Put in real ones and mark them as real, or remove the screen.`,
     });
+  }
+
+  for (const screen of flow.screens) {
+    for (const message of interactionProblems(flow, screen)) issues.push({ code: 'interaction', screenId: screen.id, screenName: screen.name, message });
   }
 
   // Forward BFS from entryScreenId -> detect unreachable / orphan screens

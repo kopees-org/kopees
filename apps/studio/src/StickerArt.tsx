@@ -163,10 +163,12 @@ function MovingSticker({ item, index, decor, reach, live }: { item: DecorItem; i
       onPointerUp={() => { start.current = null; setPulled(null); }}
       onPointerCancel={() => { start.current = null; setPulled(null); }}
     >
+      <div data-moves={`sticker:${item.id}`}>
       <div className={passing ? 'decor-pass' : still ? '' : 'decor-float'}>
         <div className={still ? 'decor-still' : 'decor-sway'}>
           <Sticker sticker={item.sticker} size={item.size} outline={decor.outline} />
         </div>
+      </div>
       </div>
     </div>
   );

@@ -63,7 +63,7 @@ export function flowCases(flows) {
     return {
       key,
       // Old flows, and the one for tests only, aren't in flows.json.
-      ...(key.startsWith('v1-') || key === 'motion' || key === 'letters' ? { flow } : {}),
+      ...(key.startsWith('v1-') || key === 'motion' || key === 'letters' || key === 'interactive' ? { flow } : {}),
       result: print(parsed),
       modes: Object.fromEntries(['light', 'dark'].map((mode) => [mode, print(core.resolveFlowForMode(parsed, mode))])),
       // Without its own themes, a flow gets a counterpart made from its one theme.
@@ -168,8 +168,38 @@ export function logicCases(flows) {
   const cased = ['hello big WORLD', "it's  a\ntwo-part été ßa", '😀 ok', ''].flatMap((text) => [undefined, 'upper', 'lower', 'title'].map((letters) => ({ text, ...(letters && { case: letters }), result: core.inCase(text, letters) })));
   const colors = ['#fff', '#000000', '#54C07F', '#FFD84D', '#8E5BFF', '#777777', '#11223344'];
 
+  const step = (target, more) => ({ kind: target.split(':')[0], id: target.split(':')[1], ...more });
+  const interactions = [
+    { steps: [] },
+    { on: 'cta', steps: [step('layer:sun', { y: 45, scale: 1.2, durationMs: 3200 }), step('cta', { opacity: 0, durationMs: 300, delayMs: 100, withPrevious: true }), step('block:h', { x: -20, easing: 'ease_out' })] },
+    // Takes over from a step that still runs, goes past its end, and ends below nothing.
+    { steps: [step('block:h', { x: 100, rotate: 360, durationMs: 1000, easing: 'linear' }), step('block:h', { x: 0, durationMs: 800, delayMs: 400, easing: 'spring', withPrevious: true }), step('block:h', { scale: 0, opacity: 0, easing: 'spring', durationMs: 500 })] },
+    { on: 'open', steps: [step('block:h', { opacity: 0, y: 10, durationMs: 0 }), step('block:h', { opacity: 100, y: 0, delayMs: 200 })], then: 'next' },
+    { steps: Array.from({ length: 3 }, (_, i) => step('sticker:s', { rotate: i * 90, durationMs: 9000 })) },
+  ].map((given) => {
+    const interaction = core.InteractionSchema.parse({ id: 'i', ...given });
+    const { steps, totalMs } = core.interactionTimeline(interaction);
+    const from = { x: 5, y: -5, scale: 0.5, rotate: 45, opacity: 80 };
+    const targets = [...new Set(steps.map((s) => s.target))];
+    return {
+      interaction,
+      end: core.interactionEnd(interaction),
+      totalMs,
+      times: steps.map(({ target, startMs, endMs }) => ({ target, startMs, endMs })),
+      poses: targets.flatMap((target) => [0, 90, 400, 777, 1250, 3300, 60000].map((ms) => ({ target, ms, rest: near(core.poseAt(steps, target, ms)), from: near(core.poseAt(steps, target, ms, from)) }))),
+    };
+  });
+  const opened = parsed.slice(0, 2).flatMap(({ key, flow }) =>
+    [flow.screens.at(-1).id, flow.screens[0].id, 'nowhere', core.COMPLETE_TARGET].map((screenId) => {
+      const { currentScreenId, completed, history } = core.openScreenSession(flow, core.createFlowSession(flow), screenId);
+      return { key, screenId, at: currentScreenId, completed, history };
+    }),
+  );
+
   return {
     sessions,
+    interactions,
+    opened,
     copy: { answers, attributes, labels, cases: copy },
     conditions,
     pickers,
