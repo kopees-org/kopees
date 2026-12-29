@@ -1687,3 +1687,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Privacy policy:** what we store about a plan, what Stripe gets, and that payment records stay as long as tax law asks.
 - **Only once plans are sold:** this text is left out of the built site without `PRICING=1`, like the pricing page. So the free version can launch before the open questions about payments are answered.
 - **Still open, marked in the drafts:** the street address, the refund rule, who the seller is, the limit on liability, the transfer basis for the EU, and a lawyer's check. The pages stay offline until then.
+
+### Iteration 142: ready for real payments
+
+- **Decided by the maintainer:** launch with Pro and Team on sale, and let Stripe handle sales tax with Managed Payments. The seller stays a sole proprietor under their own name.
+- **Managed Payments, tried in test mode:** paying, 13% HST for a customer in Ontario, moving to Team, and a refund. Buyers see "Sold through Link", and can pay in their own currency or in US dollars.
+- **Renewals, with Stripe's test clock:** a good one, and a card that starts failing. The plan stays while Stripe retries, then the workspace moves to Free.
+- **Billing and the pricing page** say who sells the plan, in which currency, and that the first payment is refunded in full within 14 days.
+- **Going live:** `docs/PAYMENTS.md` has the steps in an order where nothing is on sale until the last one. A refund alone doesn't end a plan, so it says to cancel too.
+- **Not done:** no real payment, and Stripe hasn't confirmed that this account can use Managed Payments for real sales.
