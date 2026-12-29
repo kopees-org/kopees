@@ -42,19 +42,19 @@ export const PLANS: readonly Plan[] = [
     id: 'free',
     name: 'Free',
     price: { month: 0, year: 0 },
-    limits: { people: 5_000, aiReplies: 10, liveFlows: 2, campaigns: 1, audiences: false, historyDays: 30, members: 2 },
+    limits: { people: 5_000, aiReplies: 10, liveFlows: 2, campaigns: 1, audiences: false, historyDays: 30, members: 1 },
   },
   {
     id: 'pro',
     name: 'Pro',
     price: { month: 19, year: 190 },
-    limits: { people: 50_000, aiReplies: 60, liveFlows: null, campaigns: null, audiences: true, historyDays: 365, members: 5 },
+    limits: { people: 50_000, aiReplies: 60, liveFlows: null, campaigns: null, audiences: true, historyDays: 365, members: 3 },
   },
   {
     id: 'team',
     name: 'Team',
     price: { month: 49, year: 490 },
-    limits: { people: 250_000, aiReplies: 200, liveFlows: null, campaigns: null, audiences: true, historyDays: null, members: 20 },
+    limits: { people: 250_000, aiReplies: 200, liveFlows: null, campaigns: null, audiences: true, historyDays: null, members: 15 },
   },
 ];
 

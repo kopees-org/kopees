@@ -37,6 +37,12 @@ export const IconCopy = ({ size = 14, className }: IconProps) => (
   </svg>
 );
 
+export const IconBraces = ({ size = 14, className }: IconProps) => (
+  <svg {...baseProps(size, className)}>
+    <path d="M8 4H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1" />
+  </svg>
+);
+
 export const IconChevronUp = ({ size = 14, className }: IconProps) => (
   <svg {...baseProps(size, className)}>
     <path d="m18 15-6-6-6 6" />
