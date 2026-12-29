@@ -171,3 +171,5 @@
 .calc-problem { margin: 0; font-size: 12px; color: var(--err); }
 .calc-hint { margin: 0; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .phone-shake { position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0; white-space: nowrap; }
+.tilt-fields { margin-top: 16px; }
+.tilt-fields > legend { padding-bottom: 8px; }

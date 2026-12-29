@@ -123,7 +123,7 @@ export function TiltFields({ screen, onUpdate }: { screen: Screen; onUpdate: (up
   const parts = movable.filter(([key]) => amounts.has(key));
   if (parts.length === 0) return null;
   return (
-    <fieldset className="calc-points">
+    <fieldset className="calc-points tilt-fields">
       <legend>Moves when the phone is tilted</legend>
       {parts.map(([key, name]) => <Amount key={key} label={name} value={amounts.get(key)!} min={-20} max={20} step={1} unit="%" onChange={(tilt) => onUpdate((s) => withTilt(s, key, tilt))} />)}
     </fieldset>
