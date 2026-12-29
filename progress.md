@@ -1760,4 +1760,3 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 - The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
 - The privacy and data processing pages say that Anthropic receives the assets.
-- **Farlight's valley** also exists as separate layers (sky, sun and hills), so the sun can move behind the hills.

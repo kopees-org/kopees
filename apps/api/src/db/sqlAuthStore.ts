@@ -581,7 +581,6 @@ export class SqlAuthStore implements AuthStore {
       this.db.prepare(`DELETE FROM agent_memory WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
       this.db.prepare(`DELETE FROM agent_chats WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
       this.db.prepare(`DELETE FROM brand_assets WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
-      this.db.prepare(`DELETE FROM agent_chats WHERE workspace_id = ?1 AND ${closed}`).bind(workspaceId),
       this.db.prepare('DELETE FROM workspaces WHERE id = ? AND deleted_at IS NOT NULL').bind(workspaceId),
     ]);
   }
