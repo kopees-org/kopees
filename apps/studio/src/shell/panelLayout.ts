@@ -17,6 +17,7 @@ const WIDTH_KEY: Record<PanelSide, string> = {
 };
 const TAB_KEY = 'kopees.studio.leftTab';
 const GRID_KEY = 'kopees.studio.grid';
+const OUTPUT_KEY = 'kopees.studio.output';
 const LEFT_TABS: LeftTab[] = ['screens', 'layers', 'assets'];
 
 export function clampPanelWidth(side: PanelSide, width: number): number {
@@ -67,6 +68,19 @@ export function loadShowGrid(): boolean {
 export function saveShowGrid(show: boolean): void {
   try {
     storage()?.setItem(GRID_KEY, show ? 'on' : 'off');
+  } catch {
+    // Not remembered; harmless.
+  }
+}
+
+/** The Output panel stays open or closed between visits. */
+export function loadOutputOpen(): boolean {
+  return storage()?.getItem(OUTPUT_KEY) === 'open';
+}
+
+export function saveOutputOpen(open: boolean): void {
+  try {
+    storage()?.setItem(OUTPUT_KEY, open ? 'open' : 'closed');
   } catch {
     // Not remembered; harmless.
   }
