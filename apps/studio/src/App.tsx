@@ -1143,6 +1143,8 @@ export function App() {
     [commitFlow, previewColorMode],
   );
 
+  const handleUpdateCalculations = useCallback((calculations: Flow['calculations']) => commitFlow((prev) => ({ ...prev, calculations })), [commitFlow]);
+
   const handleAutoDeriveOppositeTheme = useCallback(
     (targetMode: ColorMode) => {
       const sourceMode: ColorMode = targetMode === 'light' ? 'dark' : 'light';
@@ -3214,6 +3216,7 @@ export function App() {
           onResetModeOverrides={handleResetModeOverrides}
           onCopyModeOverrides={handleCopyModeOverrides}
           onUpdateTheme={handleUpdateTheme}
+          onUpdateCalculations={handleUpdateCalculations}
           onAutoDeriveOppositeTheme={handleAutoDeriveOppositeTheme}
           onMoveBlock={moveBlock}
           onMoveLayer={handleMoveLayer}

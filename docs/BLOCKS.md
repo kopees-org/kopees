@@ -112,6 +112,34 @@ A step moves one thing: `kind` is `block`, `sticker`, `layer` or `cta`, and `id`
 
 `backgroundMedia.layers` holds the background in parts, from back to front. All have the size of the whole picture in `media`, which older SDKs show instead. Older SDKs also leave interactions out, so keep the main button, or another button that goes on. For people who switched animations off, things fade to how they end instead of moving.
 
+## Calculated results
+
+A flow's `calculations` work out numbers from answers while people go through it:
+
+```json
+{
+  "calculations": [
+    {
+      "key": "bmi",
+      "formula": "weight / (height / 100) ^ 2",
+      "decimals": 1,
+      "labels": [{ "below": 18.5, "text": "Below average" }, { "below": 25, "text": "Average" }, { "text": "Above average" }]
+    },
+    { "key": "score", "formula": "mood + habits", "decimals": 0, "points": { "mood": { "good": 3, "bad": 0 }, "habits": { "run": 1, "swim": 2 } } }
+  ]
+}
+```
+
+- **Show one** in any text with `{{calc.bmi | your BMI}}`, and its words with `{{calc.bmi.label}}`. It follows the answers on the screen as they change.
+- **Formulas** take answer keys, earlier calculations, numbers, `+ - * / ^ ( )` and `min`, `max`, `round`, `abs`. Write a key with other characters in square brackets: `[goal-weight]`.
+- **Quiz answers** need `points` per option. Several picked options add up, and an option without points counts 0. A switch counts 1 or 0.
+- **A result is missing** until every answer it needs is there, or when it isn't a number, such as after dividing by 0. Texts then show their fallback.
+- **The app** gets results with the answers in `onComplete`, as `calc.bmi` and `calc.bmi.label`.
+
+**Rules for a range of numbers:** a rule in `next` can ask for a number from `atLeast` up to, but not including, `below`: `{ "when": { "key": "calc.bmi", "atLeast": 18.5, "below": 25 }, "target": "average" }`. Either limit can be left out. It works for results and for answers that are numbers.
+
+SDKs up to 0.2.0 show the fallback instead of a result and pass over these rules, so give both a fallback that makes sense.
+
 ## Fonts and letters
 
 `theme.headingFont` is the font of headings, buttons and big numbers, and `theme.bodyFont` that of all other text. `textStyle` changes one heading, subtext, badge or button, or the main button through `ctaStyle.textStyle`:

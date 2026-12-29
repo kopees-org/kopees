@@ -3,6 +3,7 @@ import { MCP_SERVER_VERSION } from './version.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
+import { DEMO_FLOW, advanceSession, createFlowSession } from '@kopees/core';
 import {
   InMemoryWorkspaceAdapter,
   MCP_TOOL_CATALOG,
@@ -574,5 +575,29 @@ describe('@kopees/mcp safe action engine', () => {
     const back = await executeMcpTool('update_theme_tokens', { headingFont: 'system', bodyFont: 'system' }, adapter);
     expect(back.flow?.theme).not.toHaveProperty('headingFont');
     expect(back.flow?.fonts?.map((f) => f.family)).toEqual(['Bebas Neue']);
+  });
+});
+
+describe('set_flow_calculations', () => {
+  const score = { key: 'score', formula: 'goal * 10', decimals: 0, points: { goal: { calm: 1, study: 3 } } };
+  const start = () => new InMemoryWorkspaceAdapter(structuredClone(DEMO_FLOW));
+
+  it('saves results that rules can branch on, and removes them', async () => {
+    const adapter = start();
+    expect((await executeMcpTool('set_flow_calculations', { calculations: [score] }, adapter)).ok).toBe(true);
+    expect((await executeMcpTool('set_screen_transitions', { screenId: 'goal_quiz', transitions: [{ when: { key: 'calc.score', atLeast: 20 }, target: '__complete__' }] }, adapter)).ok).toBe(true);
+    const { flow } = await adapter.getSnapshot();
+    expect(flow.calculations).toMatchObject([score]);
+    expect(advanceSession(flow, { ...createFlowSession(flow), currentScreenId: 'goal_quiz', answers: { goal: 'study' } })).toMatchObject({ completed: true, answers: { 'calc.score': 30 } });
+    const removed = await executeMcpTool('set_flow_calculations', { calculations: [] }, adapter);
+    expect(removed.ok).toBe(false);
+  });
+
+  it('refuses a formula that cannot work, and says why', async () => {
+    const adapter = start();
+    const wrong = await executeMcpTool('set_flow_calculations', { calculations: [{ key: 'x', formula: 'goal + nobody +' }] }, adapter);
+    expect(wrong.ok).toBe(false);
+    expect(JSON.stringify(wrong)).toMatch(/stops too early/);
+    expect((await adapter.getSnapshot()).flow.calculations).toBeUndefined();
   });
 });

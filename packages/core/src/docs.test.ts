@@ -28,12 +28,12 @@ describe('docs/BLOCKS.md', () => {
   });
 
   it('has examples that are valid', () => {
-    const examples = [...page.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { screens?: unknown; interactions?: unknown });
+    const examples = [...page.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as { screens?: unknown; interactions?: unknown; calculations?: unknown });
     expect(examples.length).toBeGreaterThan(1);
     for (const example of examples) {
-      const schema = example.screens ? FlowSchema : example.interactions ? core.ScreenSchema : BlockSchema;
+      const schema = example.screens || example.calculations ? FlowSchema : example.interactions ? core.ScreenSchema : BlockSchema;
       // An example of a screen shows only the part it's about.
-      const whole = example.interactions ? { id: 'one', name: 'One', blocks: [{ id: 'title', type: 'heading', text: 'Hi' }], ...example } : example;
+      const whole = example.interactions ? { id: 'one', name: 'One', blocks: [{ id: 'title', type: 'heading', text: 'Hi' }], ...example } : example.calculations ? { ...core.DEMO_FLOW, ...example } : example;
       expect(schema.safeParse(whole).error?.issues ?? []).toEqual([]);
     }
   });

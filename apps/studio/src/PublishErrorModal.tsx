@@ -20,6 +20,7 @@ const ISSUE_LABELS: Record<FlowGraphIssue['code'], string> = {
   missing_target: 'Missing Target',
   sample_reviews: 'Example Reviews',
   interaction: 'Interaction',
+  calculation: 'Calculated Result',
 };
 
 export function PublishErrorModal({
