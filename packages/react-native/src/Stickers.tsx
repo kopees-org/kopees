@@ -16,6 +16,7 @@ import {
 } from '@kopees/core';
 import { ReduceMotionContext } from './motion.js';
 import { Interactive } from './Interactions.js';
+import { useTilt } from './phoneMotion.js';
 import { Shape } from './Shape.js';
 
 const EDGE = 4.5;
@@ -129,6 +130,7 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
     [],
   );
 
+  const tilt = useTilt(item.tilt, width);
   const reach = height + item.size * 2;
   const start = passing ? path.phase : 0;
   const falls = motion === 'fall' ? [0, 1] : [1, 0];
@@ -161,8 +163,10 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
       }}
     >
       <Interactive target={`sticker:${item.id}`}>
+        <Animated.View style={tilt}>
         <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
           <Sticker sticker={item.sticker} size={item.size} theme={theme} outline={decor.outline} />
+        </Animated.View>
         </Animated.View>
       </Interactive>
     </Animated.View>

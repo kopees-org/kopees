@@ -206,6 +206,7 @@ export function logicCases(flows) {
     swipes: [[80, 10], [-80, 10], [5, -60], [5, 60], [20, 0], [60, 55], [48, 32], [-47, 0]].map(([dx, dy]) => ({ dx, dy, direction: core.swipeDirection(dx, dy) ?? null })),
     answered: answeredCases(),
     calculated: calculatedCases(),
+    motion: motionCases(),
     copy: { answers, attributes, labels, cases: copy },
     conditions,
     pickers,
@@ -270,6 +271,28 @@ function calculatedCases() {
       return { condition, value, result: core.evaluateCondition(condition, value === null ? {} : { age: value }) };
     })),
   };
+}
+
+/** What the phone's sensor says, and the shakes and tilts found in it. */
+function motionCases() {
+  const upright = { x: 0, y: 1, z: 0 };
+  const jolt = { x: 3, y: 1, z: 0.4 };
+  const each = (count, gap, at) => Array.from({ length: count }, (_, i) => [i * gap, at(i)]);
+  const runs = [
+    each(8, 20, () => upright),
+    each(40, 50, (i) => (i % 2 ? jolt : upright)),
+    each(12, 20, (i) => (i < 6 ? jolt : { x: -2.5, y: 0.5, z: 0 })),
+    each(6, 600, () => jolt),
+    each(60, 100, (i) => (i < 3 ? upright : { x: -0.4, y: 0.8, z: 0.45 })),
+    each(20, 20, (i) => ({ x: Math.sin(i), y: Math.cos(i), z: 0.1 * i })),
+  ];
+  return runs.map((run) => {
+    const read = core.createMotionReader();
+    return run.map(([atMs, pull]) => {
+      const { shaken, tilt } = read(pull, atMs);
+      return { atMs, ...pull, shaken, tiltX: Math.round(tilt.x * 1e6) / 1e6, tiltY: Math.round(tilt.y * 1e6) / 1e6 };
+    });
+  });
 }
 
 /** Which interaction starts when an answer changes. */

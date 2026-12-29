@@ -1,10 +1,10 @@
 import React from 'react';
-import { COMPLETE_TARGET, InteractionSchema, InteractionStepSchema, SOUNDS, SOUND_NAMES, type Flow, type Interaction, type InteractionSound, type InteractionStep, type Screen } from '@kopees/core';
+import { COMPLETE_TARGET, InteractionSchema, InteractionStepSchema, SOUNDS, SOUND_NAMES, withTilt, type Flow, type Interaction, type InteractionSound, type InteractionStep, type Screen } from '@kopees/core';
 import { Amount, Check, Choice, NumberField } from './LookFields';
 import { getDragAccessibleLabel } from './PhonePreview';
 import { IconPlay, IconPlus, IconTrash } from './icons';
 
-const TRIGGERS: Array<[string, string]> = [['tap', 'Something is tapped'], ['hold', 'Something is pressed and held'], ['swipe', 'Someone swipes'], ['answer', 'An answer is picked'], ['cta', 'The main button is tapped'], ['open', 'The screen opens']];
+const TRIGGERS: Array<[string, string]> = [['tap', 'Something is tapped'], ['hold', 'Something is pressed and held'], ['swipe', 'Someone swipes'], ['answer', 'An answer is picked'], ['shake', 'The phone is shaken'], ['cta', 'The main button is tapped'], ['open', 'The screen opens']];
 const DIRECTIONS: Array<[string, string]> = [['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right']];
 const ENDS: Array<[string, string]> = [
   ['none', 'Stay on this screen'], ['next', 'Go to the next screen'], ['screen', 'Open a screen…'], ['back', 'Go back'], ['skip', 'Skip'], ['complete', 'Finish the flow'],
@@ -110,6 +110,23 @@ function SoundFields({ sound, onChange }: { sound: InteractionSound | undefined;
         </>
       )}
     </>
+  );
+}
+
+/** How far each sticker and background layer follows the phone. */
+export function TiltFields({ screen, onUpdate }: { screen: Screen; onUpdate: (updater: (screen: Screen) => Screen) => void }) {
+  const { movable } = partsOf(screen);
+  const amounts = new Map([
+    ...(screen.backgroundMedia?.layers ?? []).map((l): [string, number] => [`layer:${l.id}`, l.tilt ?? 0]),
+    ...(screen.decor?.items ?? []).map((i): [string, number] => [`sticker:${i.id}`, i.tilt ?? 0]),
+  ]);
+  const parts = movable.filter(([key]) => amounts.has(key));
+  if (parts.length === 0) return null;
+  return (
+    <fieldset className="calc-points">
+      <legend>Moves when the phone is tilted</legend>
+      {parts.map(([key, name]) => <Amount key={key} label={name} value={amounts.get(key)!} min={-20} max={20} step={1} unit="%" onChange={(tilt) => onUpdate((s) => withTilt(s, key, tilt))} />)}
+    </fieldset>
   );
 }
 

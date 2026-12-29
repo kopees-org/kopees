@@ -259,6 +259,7 @@ class _Screen extends StatelessWidget {
         actions: actions,
         touched: touched,
         playSound: options.playSound,
+        accelerometer: options.accelerometer,
         child: Stack(
           fit: StackFit.expand,
           children: [

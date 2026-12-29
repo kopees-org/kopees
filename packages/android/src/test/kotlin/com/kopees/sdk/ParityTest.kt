@@ -158,6 +158,18 @@ class ParityTest {
     }
 
     @Test
+    fun motion() {
+        fixture("logic-cases").list("motion").forEachIndexed { index, run ->
+            val reader = MotionReader()
+            for (step in run.list!!) {
+                assertEquals("run $index at ${step.num("atMs")}", step.flag("shaken"), reader.read(step.num("x")!!, step.num("y")!!, step.num("z")!!, step.num("atMs")!!))
+                assertEquals(step.num("tiltX")!!, reader.tilt.x, 1e-5)
+                assertEquals(step.num("tiltY")!!, reader.tilt.y, 1e-5)
+            }
+        }
+    }
+
+    @Test
     fun copyAndConditions() {
         val cases = fixture("logic-cases")
         val given = cases["copy"]!!

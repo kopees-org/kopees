@@ -195,7 +195,7 @@ const interactive = {
         blocks: [{ id: 'h', type: 'heading', text: 'Tap me' }],
         interactions: [
           { id: 'set', tapId: 'h', label: 'Sunset', steps: [{ kind: 'layer', id: 'sun', y: 45, durationMs: 3200 }, { kind: 'cta', opacity: 0, withPrevious: true }], then: 'screen', screenId: 'two' },
-          { id: 'later', on: 'shake', steps: [{ kind: 'camera', x: 3 }], then: 'confetti' },
+          { id: 'later', on: 'whistle', steps: [{ kind: 'camera', x: 3 }], then: 'confetti' },
         ],
       },
       { id: 'two', name: 'Two', backgroundMedia: { ...layered('end'), layers: [] }, blocks: [{ id: 'h', type: 'heading', text: 'Night' }], interactions: [{ id: 'in', on: 'open', steps: [{ kind: 'block', id: 'h', opacity: 0, durationMs: 0 }, { kind: 'block', id: 'h', opacity: 100 }] }] },

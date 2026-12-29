@@ -21,6 +21,7 @@ final class InteractionPlayer: ObservableObject {
     private(set) var targets: Set<String> = []
     private(set) var size = CGSize.zero
     var onEnd: (Interaction) -> Void = { _ in }
+    var onShake: (Interaction) -> Void = { _ in }
 
     /// Nil when the app wants no sounds.
     var sounds: SoundPlayer?
@@ -72,6 +73,8 @@ final class InteractionPlayer: ObservableObject {
         return ["heading", "subtext", "badge", "media", "spacer"].contains(block.text("type")) && forTap(on: id) == nil && forHold(on: id) == nil
             && all.contains { $0.on == "tap" || $0.on == "hold" }
     }
+
+    var forShake: Interaction? { all.first { $0.on == "shake" } }
 
     var forMainButton: Interaction? { all.first { $0.on == "cta" } }
 
@@ -231,6 +234,7 @@ struct BackgroundLayers<Whole: View>: View {
     let layers: [KopeesValue]
     @ViewBuilder let whole: Whole
     @State private var failed = false
+    @Environment(\.interactions) private var player
 
     var body: some View {
         ZStack {
@@ -238,7 +242,8 @@ struct BackgroundLayers<Whole: View>: View {
                 whole
             } else {
                 ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in
-                    RemoteImage(url: layer.text("url") ?? "", fills: true).moved(by: "layer:\(layer.text("id") ?? "")")
+                    RemoteImage(url: layer.text("url") ?? "", fills: true)
+                        .tilted(by: layer.num("tilt"), width: player?.size.width ?? 0, covers: true).moved(by: "layer:\(layer.text("id") ?? "")")
                 }
             }
         }

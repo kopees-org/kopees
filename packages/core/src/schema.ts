@@ -1094,10 +1094,17 @@ export const StickyNoteSchema = z.object({
 export type StickyNote = z.infer<typeof StickyNoteSchema>;
 
 /** One picture of a layered background. It covers the screen like the background itself. */
+/**
+ * How far something moves when people tilt the phone, in percent of the screen's width. Parts that
+ * are further away move less, and below 0 they move the other way.
+ */
+const TiltSchema = z.number().min(-20).max(20).optional();
+
 export const BackgroundLayerSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().max(80).optional(),
   url: z.string().url(),
+  tilt: TiltSchema,
 });
 export type BackgroundLayer = z.infer<typeof BackgroundLayerSchema>;
 
@@ -1125,6 +1132,7 @@ export const DecorItemSchema = z.object({
   opacity: z.number().min(0).max(100).default(100),
   /** Its own way to move, such as a bowl that stays while the food falls. */
   motion: z.enum(['still', 'float', 'fall', 'rise']).optional(),
+  tilt: TiltSchema,
 });
 export type DecorItem = z.infer<typeof DecorItemSchema>;
 
@@ -1215,9 +1223,9 @@ export type InteractionSound = z.infer<typeof InteractionSoundSchema>;
 
 /**
  * What starts an interaction: a tap or a long press on an element or a sticker, a tap on the main
- * button, the screen opening, a swipe anywhere on the screen, or an answer to a question.
+ * button, the screen opening, a swipe anywhere on the screen, an answer to a question, or shaking the phone.
  */
-export const INTERACTION_TRIGGERS = ['tap', 'hold', 'cta', 'open', 'swipe', 'answer'] as const;
+export const INTERACTION_TRIGGERS = ['tap', 'hold', 'cta', 'open', 'swipe', 'answer', 'shake'] as const;
 export const SWIPE_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 export type SwipeDirection = (typeof SWIPE_DIRECTIONS)[number];
 /** What happens when the last step ends. */

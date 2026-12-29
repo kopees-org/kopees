@@ -75,6 +75,7 @@ private struct MovingSticker: View {
         }
         // Starts over when "Reduce Motion" is switched, or the phone is turned.
         .id("\(still) \(area.height)")
+        .tilted(by: item.num("tilt"), width: area.width)
         .moved(by: "sticker:\(item.text("id") ?? "")")
         .opacity(here ? (item.num("opacity") ?? 100) / 100 : 0)
         .contentShape(Rectangle())

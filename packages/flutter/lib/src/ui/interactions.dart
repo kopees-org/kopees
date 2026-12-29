@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../interaction.dart';
 import '../json.dart';
+import '../motion_reader.dart';
 import '../options.dart';
 import 'look.dart';
 import 'media.dart';
@@ -21,6 +22,7 @@ class InteractionHost extends StatefulWidget {
     required this.actions,
     required this.touched,
     this.playSound,
+    this.accelerometer,
     required this.child,
   });
 
@@ -34,6 +36,7 @@ class InteractionHost extends StatefulWidget {
   final FlowActions actions;
   final void Function() touched;
   final void Function()? Function(KopeesSound sound)? playSound;
+  final Stream<(double, double, double)> Function()? accelerometer;
   final Widget child;
 
   static InteractionHostState? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_Scope>()?.host;
@@ -73,6 +76,8 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
   @override
   void dispose() {
     _time.dispose();
+    unawaited(_motion?.cancel());
+    _tilt.dispose();
     _endLoops();
     for (final timer in _waiting) {
       timer.cancel();
@@ -94,6 +99,34 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
     _targets = {for (final interaction in _all) ...interaction.targets};
     final opening = _all.where((each) => each.on == 'open').firstOrNull;
     if (opening != null) _play(opening);
+    _listen();
+  }
+
+  final _tilt = ValueNotifier(const Point<double>(0, 0));
+  StreamSubscription<(double, double, double)>? _motion;
+
+  /// Listens to how the phone moves, only on screens that use it.
+  void _listen() {
+    unawaited(_motion?.cancel());
+    _motion = null;
+    final shake = _all.where((each) => each.on == 'shake').firstOrNull;
+    final tilts = !reducesMotion(context) && MotionReader.followsTilt(widget.screen);
+    // Not while the screen is built: something may be listening to it.
+    if (_tilt.value != const Point<double>(0, 0)) scheduleMicrotask(() => mounted ? _tilt.value = const Point(0, 0) : null);
+    if (shake == null && !tilts) return;
+    final reader = MotionReader();
+    final clock = Stopwatch()..start();
+    try {
+      _motion = widget.accelerometer?.call().listen((pull) {
+        const earth = 9.80665;
+        final (x, y, z) = pull;
+        final shaken = reader.read(x / earth, y / earth, z / earth, clock.elapsedMicroseconds / 1000);
+        if (tilts) _tilt.value = reader.tilt;
+        if (shaken && shake != null) tap(shake);
+      }, onError: (Object problem) => debugPrint('[Kopees] accelerometer failed: $problem'));
+    } catch (problem) {
+      debugPrint('[Kopees] accelerometer failed: $problem');
+    }
   }
 
   /// The sounds that go on until people leave the screen, and how to stop them. Null while one waits.
@@ -297,6 +330,30 @@ class Moved extends StatelessWidget {
   }
 }
 
+/// Moves its child when the phone is tilted, by [amount] percent of the screen's width. With [covers], its edges stay out of sight.
+class Tilted extends StatelessWidget {
+  const Tilted(this.amount, {super.key, this.covers = false, required this.child});
+
+  final double? amount;
+  final bool covers;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = InteractionHost.of(context);
+    final amount = this.amount ?? 0;
+    if (host == null || amount == 0) return child;
+    return ValueListenableBuilder(
+      valueListenable: host._tilt,
+      child: Transform.scale(scale: covers ? 1 + 2 * amount.abs() / 100 : 1, child: child),
+      builder: (context, tilt, child) {
+        final reach = amount / 100 * host._size.width;
+        return Transform.translate(offset: Offset(tilt.x * reach, tilt.y * reach), child: child);
+      },
+    );
+  }
+}
+
 /// Something people drag, such as a slider: moving it isn't a swipe on the screen.
 class Grabbed extends StatelessWidget {
   const Grabbed({super.key, required this.child});
@@ -401,14 +458,18 @@ class _BackgroundLayersState extends State<BackgroundLayers> {
         for (final layer in widget.layers)
           Moved(
             'layer:${layer.text('id') ?? ''}',
-            child: Image(
-              image: SavedImage(layer.text('url') ?? ''),
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) {
-                _fail();
-                return const SizedBox.shrink();
-              },
+            child: Tilted(
+              layer.number('tilt'),
+              covers: true,
+              child: Image(
+                image: SavedImage(layer.text('url') ?? ''),
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) {
+                  _fail();
+                  return const SizedBox.shrink();
+                },
+              ),
             ),
           ),
       ],

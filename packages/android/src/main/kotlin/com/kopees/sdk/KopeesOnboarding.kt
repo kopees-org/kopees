@@ -338,7 +338,8 @@ private fun Screen(
     val tapped = { interaction: Interaction ->
         if ((interaction.end != "next" || ready) && player.play(interaction, scope, reduceMotion) && options.haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
-    CompositionLocalProvider(LocalInteractions provides player, LocalTapped provides tapped) {
+    val tilt = rememberTilt(tilts = !reduceMotion && MotionReader.followsTilt(screen), shake = player.forShake?.let { { tapped(it) } })
+    CompositionLocalProvider(LocalInteractions provides player, LocalTapped provides tapped, LocalTilt provides tilt) {
         val swiped = rememberUpdatedState { x: Double, y: Double -> player.forSwipe(Interaction.swipeDirection(x, y))?.let(tapped) ?: Unit }
         val swipes = if (player.listensToSwipes) Modifier.swipes(remember { { x, y -> swiped.value(x, y) } }) else Modifier
         ScreenParts(screen, now, progress, theme, mode, options, actions, dismiss, player, ready, swipes) { interaction -> player.play(interaction, scope, reduceMotion) }

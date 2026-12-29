@@ -10,6 +10,7 @@ import 'package:kopees/src/flow_images.dart';
 import 'package:kopees/src/fonts.dart';
 import 'package:kopees/src/interaction.dart';
 import 'package:kopees/src/json.dart';
+import 'package:kopees/src/motion_reader.dart';
 import 'package:kopees/src/number_picker.dart';
 import 'package:kopees/src/shapes.dart';
 
@@ -141,6 +142,18 @@ void main() {
     final all = [for (final json in screen.list('interactions')) Interaction(json)];
     for (final each in cases['answered'].list('changes')) {
       expect(Interaction.forAnswer(all, screen, each['before'].fields, each['after'].fields)?.id, each['id'], reason: '$each');
+    }
+  });
+
+  test('finds shakes and tilts like core', () {
+    for (final (index, run) in fixture('logic-cases').list('motion').indexed) {
+      final reader = MotionReader();
+      for (final step in run! as List<Object?>) {
+        final shaken = reader.read(step.number('x')!, step.number('y')!, step.number('z')!, step.number('atMs')!);
+        expect(shaken, step['shaken'], reason: 'run $index at ${step['atMs']}');
+        expect(reader.tilt.x, closeTo(step.number('tiltX')!, 1e-5));
+        expect(reader.tilt.y, closeTo(step.number('tiltY')!, 1e-5));
+      }
     }
   });
 

@@ -101,7 +101,7 @@ A screen's `interactions` move things after a tap, a long press, a swipe or an a
 
 | Property | What it does |
 |---|---|
-| `on` | `tap` or `hold` (half a second) on the block or sticker in `tapId`, `swipe` in a `direction`, `answer` to the quiz or switch in `tapId`, `cta` (the main button) or `open` (by itself) |
+| `on` | `tap` or `hold` (half a second) on the block or sticker in `tapId`, `swipe` in a `direction`, `answer` to the quiz or switch in `tapId`, `shake` (the whole phone), `cta` (the main button) or `open` (by itself) |
 | `direction` | For `swipe`: `up`, `down`, `left` or `right`. A drag that scrolls or moves a slider doesn't count |
 | `value` | For `answer`: the option's id, or `true` or `false` for a switch. Without it, any answer counts |
 | `steps` | Up to 24 movements, one after another |
@@ -131,6 +131,12 @@ An interaction can have a `sound`. With `on` set to `open` and `loop` to `true`,
 The iOS and Android SDKs play sounds by themselves. A phone on silent stays silent, and other apps' music goes on. React Native and Flutter apps [connect a player](../packages/react-native/README.md#sounds) first (`onPlaySound`, `playSound`). SDKs up to 0.2.0 play none.
 
 The built-in sounds are made by `scripts/make-sounds.mjs`, so they are free to use, like the rest of the package.
+
+## Shaking and tilting
+
+An interaction with `on` set to `shake` starts when people shake the phone. To let a sticker or a background layer follow the phone when people tilt it, give it a `tilt` from -20 to 20: how far it moves, in percent of the screen's width. Give what is near more than what is far, such as 1 for the sky and 5 for the hills. Below 0, it moves the other way.
+
+The iOS and Android SDKs feel this by themselves, without asking people for a permission. React Native and Flutter apps [connect the sensor](../packages/react-native/README.md#shaking-and-tilting) first (`watchMotion`, `accelerometer`). SDKs up to 0.2.0 don't react. With reduced motion, nothing follows the phone. Not everyone can shake a phone, so keep the main button too.
 
 ## Calculated results
 

@@ -1788,3 +1788,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **In Studio:** Prototype → Calculated Results, and "in range" in branching rules. Mistakes in a formula are explained there and before publishing. The Output panel lists the results.
 - **For the agent:** the `set_flow_calculations` tool.
 - **Checked:** all test suites, and a BMI flow in Studio's preview. **Not checked:** a real phone, and the agent with a real model.
+
+### Iteration 155: sounds, shaking and tilting
+
+- **Sounds:** an interaction can play one of 13 built-in sounds or an own file, once or for as long as the screen is open. The built-in ones are made by a script, so nobody else's license applies. They are served from this repo, so they only play once this is on `main`.
+- **Shaking and tilting:** a shake can start an interaction, and stickers and background layers can follow the phone. All SDKs find shakes and tilts with the same numbers, tested against the same cases.
+- **Per platform:** iOS and Android do it by themselves and ask people for no permission. The React Native and Flutter SDKs have no native code, so apps pass a player and a sensor. The READMEs show how.
+- **Polite:** a silent phone stays silent, other apps' music goes on, the sensor is only read on screens that need it, and reduced motion switches tilting off.
+- **In Studio:** sound fields, "The phone is shaken" with a button to try it, and tilt per layer and sticker. In the preview, the pointer tilts the phone.
+- **Checked:** all test suites and Studio's preview. **Not checked:** how the sounds sound to a person, and shaking, tilting and sound on real phones.

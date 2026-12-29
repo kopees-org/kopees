@@ -227,6 +227,7 @@ private struct ScreenView: View {
     let base: FlowContext
     @StateObject private var player = InteractionPlayer()
     @State private var sounds = SoundPlayer()
+    @StateObject private var motion = PhoneMotion()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appeared) private var appeared
 
@@ -248,6 +249,7 @@ private struct ScreenView: View {
         let _ = player.sounds = base.options.sounds ? sounds : nil
         let _ = player.prepare(screen, visit: visit, size: size)
         let _ = player.onEnd = ended
+        let _ = player.onShake = tapped
         VStack(spacing: 0) {
             topBar
             content
@@ -265,9 +267,16 @@ private struct ScreenView: View {
         }
         .overlay { StickerTaps(decor: screen["decor"], player: player, tapped: tapped).ignoresSafeArea() }
         .environment(\.interactions, player)
+        .environment(\.phoneMotion, motion)
         .environment(\.tapped, tapped)
         .task(id: visit) { player.open(reduceMotion: reduceMotion) }
-        .onDisappear { sounds.close() }
+        .task(id: Listening(visit: visit, tilts: !reduceMotion && MotionReader.followsTilt(screen))) {
+            motion.listen(shake: player.forShake.map { interaction in { player.onShake(interaction) } }, tilts: !reduceMotion && MotionReader.followsTilt(screen))
+        }
+        .onDisappear {
+            sounds.close()
+            motion.stop()
+        }
         .simultaneousGesture(swipe, including: player.listensToSwipes ? .all : .subviews)
         .onChange(of: Answered(visit: visit, answers: session.answers)) { [before = Answered(visit: visit, answers: session.answers)] now in
             guard now.visit == before.visit, let reaction = player.forAnswer(on: screen, before: before.answers, after: now.answers) else { return }
@@ -283,6 +292,11 @@ private struct ScreenView: View {
         // Like the main button: a question on the screen still needs its answer.
         if interaction.end == "next", !ready { return }
         if player.play(interaction, reduceMotion: reduceMotion), base.options.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    private struct Listening: Equatable {
+        let visit: Int
+        let tilts: Bool
     }
 
     /// The answers on one screen.

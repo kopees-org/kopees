@@ -52,6 +52,7 @@ import {
   type VisualMedia,
   SPLIT_PLATFORMS,
   type SplitPlatform,
+  withTilt,
 } from '@kopees/core';
 import { FONT_KINDS, LISTED_FONTS, listedFont, withFontFiles } from '@kopees/core/fonts';
 import { z } from 'zod';
@@ -161,6 +162,14 @@ function partsOf(background: Screen['backgroundMedia'] | null) {
   return background?.media.kind === 'image_url' ? pictureParts(background.media.url) : undefined;
 }
 
+/** Gives a background made of our own pictures its parts as layers, so they can move. */
+function fillLayers(screen: Screen) {
+  for (const look of [screen, screen.modes?.light, screen.modes?.dark]) {
+    const parts = partsOf(look?.backgroundMedia);
+    if (look?.backgroundMedia && !look.backgroundMedia.layers && parts) look.backgroundMedia.layers = parts;
+  }
+}
+
 function formatZodError(err: z.ZodError): string {
   return err.issues
     .map((issue) => `${issue.path.length ? issue.path.join('.') + ': ' : ''}${issue.message}`)
@@ -178,6 +187,7 @@ function validateFlowOrThrow(candidate: Flow): Flow {
         validateSafeMedia(sMode.backgroundMedia.media);
       }
     }
+    for (const { sound } of screen.interactions ?? []) if (sound?.source.includes(':')) assertSafeMediaUrl(sound.source);
     for (const block of screen.blocks) {
       if ('media' in block && block.media) {
         validateSafeMedia(block.media);
@@ -896,7 +906,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'screens',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill and inkColor, decor (a pattern plus stickers that float, fall or rise), full-screen backgroundMedia, or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
+      'Edit any screen-level Design properties: name, header toggles (showProgress, showBack, skipAllowed), contentAlign, contentGap, CTA label/visibility/style, per-screen backgroundFill and inkColor, decor (a pattern plus stickers that float, fall or rise), full-screen backgroundMedia, tilts (what follows the phone when people tilt it), or Flow Map canvasPos. Pass optional colorMode ("light" or "dark") to edit Light/Dark Mode values specifically.',
     inputSchema: z.object({
       screenId: z.string().min(1).describe('ID of the screen to edit'),
       colorMode: ColorModeSchema.optional().describe('Optional "light" or "dark" mode to edit mode-specific overrides'),
@@ -921,6 +931,11 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       decor: ScreenDecorSchema.nullable()
         .optional()
         .describe(`Pattern and stickers around the content; replaces the whole decor, null clears it. x and y are percents of the screen. A sticker is an emoji, an https image or one of: ${STICKER_NAMES.join(', ')}`),
+      tilts: z
+        .array(z.object({ kind: z.enum(['layer', 'sticker']), id: z.string().min(1).max(64), tilt: z.number().min(-20).max(20) }))
+        .max(40)
+        .optional()
+        .describe('What follows the phone when people tilt it, and how far, in percent of the screen width; 0 stops it. A layer is one of backgroundParts in get_screen_details; a sticker is a decor item'),
       canvasPos: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
     }),
     exampleArgs: {
@@ -975,13 +990,23 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         return next;
       };
 
-      const updatedScreen = args.colorMode
+      let updatedScreen = args.colorMode
         ? (() => {
             const prevResolved = resolveScreenForMode(rawScreen, args.colorMode);
             const nextResolved = applyPatch(prevResolved);
             return applyScreenDiffToMode(rawScreen, prevResolved, nextResolved, args.colorMode);
           })()
         : applyPatch(rawScreen);
+
+      if (args.tilts?.some((one) => one.kind === 'layer')) fillLayers(updatedScreen);
+      const { modes } = updatedScreen;
+      const looks = [updatedScreen, modes?.light, modes?.dark];
+      const known = (kind: string) => new Set(looks.flatMap((look): Array<{ id: string }> => (kind === 'layer' ? look?.backgroundMedia?.layers : look?.decor?.items) ?? []).map((part) => part.id));
+      for (const { kind, id, tilt } of args.tilts ?? []) {
+        const ids = known(kind);
+        if (!ids.has(id)) throw new Error(`There is no ${kind} "${id}" on screen "${updatedScreen.name}". ${ids.size ? `There are: ${[...ids].join(', ')}.` : 'It has none.'}`);
+        updatedScreen = withTilt(updatedScreen, `${kind}:${id}`, tilt);
+      }
 
       flowCopy.screens[index] = updatedScreen;
 
@@ -1877,14 +1902,14 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'prototype',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Make things on a screen move after a tap, a long press, a swipe, a picked answer, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in. A sound starts with the interaction; with on "open" and loop true it is the sound of the whole screen, such as rain.',
+      'Make things on a screen move after a tap, a long press, a swipe, a picked answer, a shake of the phone, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in. A sound starts with the interaction; with on "open" and loop true it is the sound of the whole screen, such as rain.',
     inputSchema: z.object({
       screenId: z.string().min(1),
       interactions: z
         .array(
           InteractionSchema.extend({
             id: z.string().min(1).max(64).optional().describe('Left out: made for you'),
-            on: z.enum(INTERACTION_TRIGGERS).default('tap').describe('tap or hold (a long press): on tapId. swipe: anywhere, in direction. answer: when someone answers the question tapId. cta: the main button, which goes on after the steps. open: by itself when the screen opens'),
+            on: z.enum(INTERACTION_TRIGGERS).default('tap').describe('tap or hold (a long press): on tapId. swipe: anywhere, in direction. answer: when someone answers the question tapId. cta: the main button, which goes on after the steps. open: by itself when the screen opens. shake: when people shake the phone'),
             tapId: z.string().max(64).optional().describe('Block id or decor sticker id to tap or hold. For answer: the quiz or switch block'),
             direction: z.enum(SWIPE_DIRECTIONS).optional().describe('For swipe'),
             value: z.string().max(200).optional().describe('For answer: the option id, or "true" or "false" for a switch. Left out: any answer'),
@@ -1927,12 +1952,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       });
       if (interactions.length > 0) screen.interactions = interactions;
       else delete screen.interactions;
-      if (interactions.some((i) => i.steps.some((s) => s.kind === 'layer'))) {
-        for (const look of [screen, screen.modes?.light, screen.modes?.dark]) {
-          const parts = partsOf(look?.backgroundMedia);
-          if (look?.backgroundMedia && !look.backgroundMedia.layers && parts) look.backgroundMedia.layers = parts;
-        }
-      }
+      if (interactions.some((i) => i.steps.some((s) => s.kind === 'layer'))) fillLayers(screen);
       const problems = interactionProblems(flowCopy, screen);
       if (problems.length > 0) throw new Error(problems.join(' '));
       const validated = validateFlowOrThrow(flowCopy);

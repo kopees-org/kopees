@@ -105,6 +105,7 @@ class KopeesOptions {
     this.lottie,
     this.video,
     this.playSound,
+    this.accelerometer,
     this.customScreens = const {},
     this.loading,
     this.nextImageBaseUrl,
@@ -139,6 +140,10 @@ class KopeesOptions {
 
   /// Plays a sound with the player your app uses, and returns how to stop it. Without it, flows are silent.
   final void Function()? Function(KopeesSound sound)? playSound;
+
+  /// How the phone is pulled, in m/s² with x, y and z, such as from `sensors_plus`. For flows that react to shaking or
+  /// tilting. It's only listened to on screens that do. Without it, they don't react.
+  final Stream<(double, double, double)> Function()? accelerometer;
 
   /// Screens of your own, by the name used in the flow.
   final Map<String, Widget Function(BuildContext context, KopeesCustomScreen screen)> customScreens;

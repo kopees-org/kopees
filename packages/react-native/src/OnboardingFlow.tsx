@@ -44,6 +44,7 @@ import {
   HOLD_MS,
   interactionForAnswer,
   interactionForCta,
+  interactionForShake,
   interactionForSwipe,
   swipeDirection,
   isScreenValid,
@@ -73,6 +74,8 @@ import { FeatureCards, ReviewCards } from './Cards.js';
 import { FontContext, Text, loadFonts, useLetters, type LoadFont } from './fonts.js';
 import { Illustration } from './Illustration.js';
 import type { PlaySound } from './sounds.js';
+import { PhoneMotion } from './phoneMotion.js';
+import type { WatchMotion } from './watchPhone.js';
 import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useHoldInteraction, useInteractions, useLetsTapsThrough, useTapInteraction } from './Interactions.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
@@ -141,6 +144,8 @@ export interface OnboardingFlowProps {
   onHaptic?: (kind: 'selection' | 'impact') => void;
   /** Plays a sound with the player your app uses, and returns how to stop it. Without it, flows are silent. */
   onPlaySound?: PlaySound;
+  /** Listens to the phone's accelerometer, for flows that react to shaking or tilting. Only called on screens that do. */
+  watchMotion?: WatchMotion;
   /**
    * Loads a font file under a name, for flows with fonts of their own. With expo-font:
    * `(name, url) => Font.loadAsync({ [name]: url })`. Without it, people see the phone's own letters.
@@ -211,6 +216,7 @@ export function OnboardingFlow({
   onColorModeChange,
   onHaptic,
   onPlaySound,
+  watchMotion,
   loadFont,
   renderLoading,
   onComplete,
@@ -577,6 +583,10 @@ export function OnboardingFlow({
       if (interactions.play(interaction)) haptic('selection');
     },
   };
+  const shaken = () => {
+    const interaction = interactionForShake(resolvedScreen);
+    if (interaction) latestInteraction.current?.onTap(interaction);
+  };
   const ctaInteraction = interactionForCta(resolvedScreen);
   const swipes = resolvedScreen.interactions?.filter((i) => i.on === 'swipe') ?? [];
   // A finger that scrolls can't swipe, so a screen that listens to up or down doesn't scroll unless it has to.
@@ -618,6 +628,7 @@ export function OnboardingFlow({
     <ReduceMotionContext.Provider value={reduceMotion}>
     <VideoContext.Provider value={renderVideo}>
     <InteractionContext.Provider value={interactionContext}>
+    <PhoneMotion screen={resolvedScreen} reduceMotion={reduceMotion} watch={watchMotion} onShake={shaken}>
     <FontContext.Provider value={fonts}>
     <SafeArea insets={androidInsets} onSwipe={swipes.length > 0 ? swiped : undefined} style={[styles.root, { backgroundColor: rootBgColor }, rootGradient]}>
       {resolvedScreen.interactions ? (
@@ -829,6 +840,7 @@ export function OnboardingFlow({
       <StickerTaps size={size} />
     </SafeArea>
     </FontContext.Provider>
+    </PhoneMotion>
     </InteractionContext.Provider>
     </VideoContext.Provider>
     </ReduceMotionContext.Provider>

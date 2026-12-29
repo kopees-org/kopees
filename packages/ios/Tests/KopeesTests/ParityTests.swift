@@ -155,6 +155,18 @@ final class ParityTests: XCTestCase {
         }
     }
 
+    func testMotion() throws {
+        for (index, run) in try Self.fixture("logic-cases").list("motion").enumerated() {
+            var reader = MotionReader()
+            for step in run.array! {
+                let found = reader.read(x: step.num("x")!, y: step.num("y")!, z: step.num("z")!, atMs: step.num("atMs")!)
+                XCTAssertEqual(found.shaken, step.flag("shaken"), "run \(index) at \(step.num("atMs")!)")
+                XCTAssertEqual(found.tilt.x, step.num("tiltX")!, accuracy: 1e-5)
+                XCTAssertEqual(found.tilt.y, step.num("tiltY")!, accuracy: 1e-5)
+            }
+        }
+    }
+
     func testCopyAndConditions() throws {
         let cases = try Self.fixture("logic-cases")
         let given = cases["copy"]!

@@ -81,6 +81,7 @@ import {
 const loadLogicFields = () => import('./LogicFields');
 const InteractionFields = lazy(() => loadLogicFields().then((m) => ({ default: m.InteractionFields })));
 const RuleFields = lazy(() => loadLogicFields().then((m) => ({ default: m.RuleFields })));
+const TiltFields = lazy(() => loadLogicFields().then((m) => ({ default: m.TiltFields })));
 const CalculationFields = lazy(() => loadLogicFields().then((m) => ({ default: m.CalculationFields })));
 
 export type InspectorTab = 'design' | 'prototype' | 'theme' | 'code';
@@ -4884,6 +4885,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                   onChange={(interactions) => onUpdateScreen((s) => ({ ...s, interactions }))}
                   onPlay={onPlayInteraction}
                 />
+                <TiltFields screen={rawScreen} onUpdate={onUpdateScreen} />
               </Suspense>
             </FigSection>
 

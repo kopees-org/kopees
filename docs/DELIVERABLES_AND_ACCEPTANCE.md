@@ -333,3 +333,11 @@ After launch (put off on 2026-12-29):
 - [x] The same results in the React Native, iOS, Android and Flutter SDKs and Studio's preview.
 - [x] Edited in Studio, and made by the MCP tools and the AI agent.
 - [ ] SDKs released with calculated results.
+
+## Deliverable 28: Sounds, shaking and tilting
+
+- [x] Sounds with an interaction or for a whole screen, built in or from an own file.
+- [x] Interactions that start with a shake, and stickers and background layers that follow the phone.
+- [x] In the React Native, iOS, Android and Flutter SDKs and Studio, and made by the MCP tools and the AI agent.
+- [ ] Listened to and tried on real phones.
+- [ ] SDKs released with them.

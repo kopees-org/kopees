@@ -3,7 +3,7 @@ import { COMPLETE_TARGET, RESULT_PREFIX, calculationProblems, isRange, readFormu
 import { Choice, NumberField } from './LookFields';
 import { IconPlus, IconTrash } from './icons';
 
-export { InteractionFields } from './InteractionFields';
+export { InteractionFields, TiltFields } from './InteractionFields';
 
 const OPERATORS: Array<[string, string]> = [['eq', 'equals'], ['neq', 'not equals'], ['contains', 'contains'], ['exists', 'exists'], ['range', 'in range']];
 

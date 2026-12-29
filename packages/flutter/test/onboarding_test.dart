@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/semantics.dart';
@@ -278,6 +279,50 @@ void main() {
     expect(text('Night'), findsOneWidget);
     await close(tester);
     handle.dispose();
+  });
+
+  testWidgets('shaking starts an interaction, and tilting moves things', (tester) async {
+    final phone = StreamController<(double, double, double)>.broadcast(sync: true);
+    await open(
+      tester,
+      flowOf([
+        {
+          'id': 'one',
+          'blocks': [heading('a', 'First')],
+          'decor': {
+            'motion': 'still',
+            'items': [
+              {'id': 'sun', 'sticker': '☀️', 'x': 50, 'y': 20, 'size': 40, 'tilt': 10},
+            ],
+          },
+          'interactions': [
+            {'id': 'shake', 'on': 'shake', 'then': 'next', 'steps': <Object>[]},
+          ],
+        },
+        {
+          'id': 'two',
+          'blocks': [heading('b', 'Second')],
+        },
+      ]),
+      options: KopeesOptions(accelerometer: () => phone.stream),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final before = tester.getCenter(text('☀️'));
+    phone.add((0, 9.8, 0));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    phone.add((-9.8, 0, 0));
+    await tester.pump();
+    expect(tester.getCenter(text('☀️')).dx - before.dx, closeTo(39, 1));
+    for (var i = 0; i < 3; i++) {
+      phone.add((30, 9.8, 0));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(text('Second'), findsOneWidget);
+    expect(phone.hasListener, isFalse);
+    await close(tester);
+    await phone.close();
   });
 
   testWidgets('sounds start with their interaction, and loops end with the screen', (tester) async {

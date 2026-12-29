@@ -1,10 +1,12 @@
 import {
   advanceSession,
   createFlowSession,
+  followsTilt,
   interactionEnd,
   interactionForAnswer,
   interactionForCta,
   interactionForHold,
+  interactionForShake,
   interactionForSwipe,
   interactionForTap,
   interactionOnOpen,
@@ -19,6 +21,7 @@ import {
 } from '@kopees/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryWorkspaceAdapter, executeMcpTool } from './index.js';
+import { artUrl } from './templateKit.js';
 
 /**
  * Unusual things people ask the Studio agent for, built with nothing but its tools. No single tool
@@ -69,6 +72,28 @@ describe('unusual requests, built from parts', () => {
     expect(interactionForAnswer(screen, {}, { goal: 'calm' })?.sound?.source).toBe('chime');
     const wrong = await executeMcpTool('set_screen_interactions', { screenId: 'goal_quiz', interactions: [{ on: 'open', sound: { source: 'dubstep' } }] }, adapter);
     expect(wrong.error).toContain('dubstep');
+  });
+
+  it('"shake the phone to break the egg, and let the sky move when they tilt it"', async () => {
+    await use('update_screen', { screenId: 'welcome', decor: { items: [{ id: 'egg', sticker: '🥚', x: 50, y: 40, tilt: 6 }] } });
+    await use('set_screen_interactions', {
+      screenId: 'welcome',
+      interactions: [{ on: 'shake', sound: { source: 'pop' }, steps: [{ kind: 'sticker', id: 'egg', scale: 0, durationMs: 300 }], then: 'next' }],
+    });
+    const screen = await screenNow('welcome');
+    expect(followsTilt(screen)).toBe(true);
+    expect(at(interactionForShake(screen), 'sticker:egg', 300).scale).toBe(0);
+  });
+
+  it('"give the mountains depth when I tilt the phone"', async () => {
+    await use('update_screen', { screenId: 'welcome', backgroundMedia: { media: { kind: 'image_url', url: artUrl('valley.jpg'), alt: '' } } });
+    const { backgroundParts } = await use('get_screen_details', { screenId: 'welcome' });
+    const [far, near] = [backgroundParts[0].id, backgroundParts.at(-1).id];
+    await use('update_screen', { screenId: 'welcome', tilts: [{ kind: 'layer', id: far, tilt: 1 }, { kind: 'layer', id: near, tilt: 6 }] });
+    const { layers } = (await screenNow('welcome')).backgroundMedia!;
+    expect(layers!.map((l) => l.tilt).filter(Boolean)).toEqual([1, 6]);
+    const wrong = await executeMcpTool('update_screen', { screenId: 'welcome', tilts: [{ kind: 'sticker', id: 'nope', tilt: 3 }] }, adapter);
+    expect(wrong.error).toContain('no sticker "nope"');
   });
 
   it('"tap the moon and day turns into night"', async () => {

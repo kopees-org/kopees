@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   REST_POSE,
   STEP_CURVES,
@@ -17,6 +17,7 @@ import {
   type Pose,
   type Screen,
 } from '@kopees/core';
+import { useTilt } from './phoneMotion.js';
 import { createSounds, type PlaySound } from './sounds.js';
 
 type Values = Record<keyof Pose, Animated.Value>;
@@ -215,6 +216,15 @@ export function StickerTaps({ size }: { size: Size }) {
   );
 }
 
+function LayerPicture({ layer, blurPx, onError }: { layer: BackgroundLayer; blurPx: number; onError: () => void }) {
+  const tilt = useTilt(layer.tilt, useWindowDimensions().width, true);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, tilt]}>
+      <Image source={{ uri: layer.url }} blurRadius={blurPx} resizeMode="cover" style={StyleSheet.absoluteFill} onError={onError} />
+    </Animated.View>
+  );
+}
+
 /** A background in parts. If one can't load, `flat` (the whole picture) is shown instead. */
 export function BackgroundLayers({ layers, blurPx, flat }: { layers: BackgroundLayer[]; blurPx: number; flat: React.ReactNode }) {
   const { styleOf } = useContext(InteractionContext);
@@ -226,7 +236,7 @@ export function BackgroundLayers({ layers, blurPx, flat }: { layers: BackgroundL
     <>
       {layers.map((layer) => (
         <Animated.View key={layer.id} style={[StyleSheet.absoluteFill, styleOf(`layer:${layer.id}`)]}>
-          <Image source={{ uri: layer.url }} blurRadius={blurPx} resizeMode="cover" style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />
+          <LayerPicture layer={layer} blurPx={blurPx} onError={() => setFailed(true)} />
         </Animated.View>
       ))}
     </>

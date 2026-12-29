@@ -66,6 +66,8 @@ internal class InteractionPlayer(private val screen: KopeesValue) {
 
     fun forAnswer(before: Map<String, KopeesValue>, after: Map<String, KopeesValue>): Interaction? = Interaction.forAnswer(all, screen, before, after)
 
+    val forShake: Interaction? = all.firstOrNull { it.on == "shake" }
+
     val listensToSwipes = all.any { it.on == "swipe" }
 
     /** A finger that scrolls can't swipe, so such a screen only scrolls when it has to. */
@@ -210,5 +212,5 @@ internal fun BackgroundLayers(layers: List<KopeesValue>, modifier: Modifier, who
         for (layer in layers) if (ImageStore.load(context, layer.text("url").orEmpty()) == null) failed = true
     }
     if (failed) return whole()
-    for (layer in layers) RemoteImage(layer.text("url").orEmpty(), Modifier.moved("layer:${layer.text("id").orEmpty()}").then(modifier))
+    for (layer in layers) RemoteImage(layer.text("url").orEmpty(), Modifier.moved("layer:${layer.text("id").orEmpty()}").tilted(layer.num("tilt"), covers = true).then(modifier))
 }

@@ -23,6 +23,7 @@ import {
   interactionForCta,
   interactionForAnswer,
   interactionForHold,
+  interactionForShake,
   interactionForSwipe,
   interactionForTap,
   swipeDirection,
@@ -61,7 +62,7 @@ import {
 import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
 import { VectorIcon } from './VectorIcons';
 import { cssFamily, lettersOf, useFlowFonts } from './flowFonts';
-import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
+import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough, tiltStyle } from './StickerArt';
 import { MotionPicture } from './MotionPicture';
 import { useHold, usePreviewInteractions, type PlayRequest } from './previewInteractions';
 import { MediaRenderer } from './VisualAssets';
@@ -453,6 +454,7 @@ export function PhonePreview({
       : undefined;
   const tapOn = (id: string) => starter(interactionForTap(screen, id));
   const holdOn = (id: string) => starter(interactionForHold(screen, id));
+  const shake = !session.completed ? starter(interactionForShake(screen)) : undefined;
   const swipeHandlers = interactive && !session.completed && screen.interactions?.some((i) => i.on === 'swipe')
     ? {
         onPointerDown: (e: React.PointerEvent) => {
@@ -905,7 +907,7 @@ export function PhonePreview({
                 {layers.length > 0 && layersFailed !== layersKey ? (
                   layers.map((part) => (
                     <div key={part.id} data-moves={`layer:${part.id}`} className="phone-bg-part">
-                      <img src={part.url} alt="" width={device.width} height={device.height} className="phone-bg-img" onError={() => setLayersFailed(layersKey)} />
+                      <img src={part.url} alt="" width={device.width} height={device.height} className="phone-bg-img" style={tiltStyle(part.tilt, device.width, true)} onError={() => setLayersFailed(layersKey)} />
                     </div>
                   ))
                 ) : screen.backgroundMedia.media.kind === 'image_url' ? (
@@ -1422,6 +1424,7 @@ export function PhonePreview({
           </TapContext.Provider>
         </div>
       </div>
+      {shake && <button type="button" className="ghost-sm-btn phone-shake" onClick={shake}>Shake the phone</button>}
       {selectedBlock && !shapeTool && (
         <SelectionBox
           key={selectedBlock.id}

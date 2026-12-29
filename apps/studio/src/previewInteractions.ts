@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { HOLD_MS, REST_POSE, interactionTimeline, poseAt, soundUrl, soundsOf, type Interaction, type Pose, type Screen } from '@kopees/core';
+import { HOLD_MS, followsTilt, REST_POSE, interactionTimeline, poseAt, soundUrl, soundsOf, type Interaction, type Pose, type Screen } from '@kopees/core';
 import { useReducedMotion } from './StickerArt';
 
 /** Like the SDKs: with "reduce motion" on, things fade to how they end. */
@@ -184,6 +184,30 @@ export function usePreviewInteractions({ root, screen, size, live, request, onEn
       sounds.leaveScreen();
     };
   }, [live, screen?.id, play, reset, sounds]);
+
+  // On a computer, the pointer tilts the phone.
+  const tilts = live && !calm && !!screen && followsTilt(screen);
+  useEffect(() => {
+    const el = root.current;
+    if (!tilts || !el) return;
+    const tilt = (x: number, y: number) => {
+      el.style.setProperty('--tilt-x', x.toFixed(3));
+      el.style.setProperty('--tilt-y', y.toFixed(3));
+    };
+    const move = (e: PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      const part = (at: number, start: number, length: number) => Math.min(1, Math.max(-1, ((at - start) / length) * 2 - 1));
+      tilt(part(e.clientX, box.left, box.width), part(e.clientY, box.top, box.height));
+    };
+    const rest = () => tilt(0, 0);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', rest);
+    return () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerleave', rest);
+      rest();
+    };
+  }, [root, tilts]);
 
   // Once the preview stops, but not between its screens.
   useEffect(() => (live ? sounds.stop : undefined), [live, sounds]);

@@ -3,6 +3,7 @@ export * from './engine.js';
 export * from './interactions.js';
 export * from './calculations.js';
 export * from './sounds.js';
+export * from './motion.js';
 export * from './colorMode.js';
 export * from './demoFlow.js';
 export * from './visuals.js';
