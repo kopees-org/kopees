@@ -69,7 +69,7 @@ docker build --target studio -t kopees-studio --build-arg VITE_API_URL=https://a
 This is how kopees.com runs:
 - **The API** is a Worker plus one Durable Object per workspace, which holds that workspace's live draft, published flows and analytics, saved durably.
 - **KV** serves published flows at the edge.
-- **Studio** is a static-assets Worker.
+- **Studio** is a static-assets Worker. A few lines of code run for `/assets/*`, so that a missing file is never cached.
 
 The Workers free plan is enough to start.
 
