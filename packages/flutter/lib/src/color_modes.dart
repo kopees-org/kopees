@@ -95,6 +95,7 @@ abstract final class ColorModes {
       'accent': newAccent,
       'radius': ?base['radius'],
       'cardEffect': ?effect,
+      for (final key in const ['font', 'headingFont', 'bodyFont', 'backStyle']) key: ?base[key],
     };
   }
 

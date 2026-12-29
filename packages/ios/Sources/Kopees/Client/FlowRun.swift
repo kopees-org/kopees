@@ -30,6 +30,8 @@ final class FlowRun: ObservableObject {
 
     @Published private(set) var flow: KopeesFlow?
     @Published private(set) var session: FlowSession?
+    /// The flow's fonts that are there. Later ones join when they arrive.
+    @Published private(set) var fonts: [LoadedFont] = []
 
     let client: KopeesClient
     private(set) var labels: [String: [String: String]] = [:]
@@ -43,14 +45,20 @@ final class FlowRun: ObservableObject {
     var onComplete: (KopeesResult) -> Void = { _ in }
     var onTiming: (KopeesScreenTiming) -> Void = { _ in }
 
-    init(client: KopeesClient) {
-        self.client = client
+    private let fontStore: FontStore
+
+    init(client: KopeesClient, fontStore: FontStore = .shared) {
+        (self.client, self.fontStore) = (client, fontStore)
     }
 
     func load(placement: String, fallback: KopeesFlow, attributes: [String: KopeesValue]) async {
         guard flow == nil else { return }
-        waitingSince = (Date(), true)
+        let opened = Date()
+        waitingSince = (opened, true)
         let loaded = await client.loadFlow(placement: placement, fallback: fallback)
+        guard flow == nil, !Task.isCancelled else { return }
+        // Fonts get what's left of the time.
+        await loadFonts(of: loaded.flow, before: opened.addingTimeInterval(client.configuration.timeout))
         guard flow == nil, !Task.isCancelled else { return }
         source = loaded.source
         startedAt = Date()
@@ -60,6 +68,18 @@ final class FlowRun: ObservableObject {
         // A saved flow is the latest when the server said nothing changed.
         let shown = loaded.source == .fallback ? "bundled" : loaded.problem != nil ? "saved" : "latest"
         client.track("flow_started", flow: loaded.flow, properties: ["shown": .string(shown)])
+    }
+
+    private func loadFonts(of flow: KopeesFlow, before deadline: Date) async {
+        let files = flow.json.list("fonts").map(FontFile.init)
+        guard !files.isEmpty else { return }
+        let all = Task { [fontStore] in
+            await withTaskGroup(of: LoadedFont?.self) { group in
+                for file in files { group.addTask { await fontStore.load(file) } }
+                for await font in group { if let font { self.fonts.append(font) } }
+            }
+        }
+        _ = await KopeesClient.value(of: all, before: deadline)
     }
 
     /// Call when a screen is on the phone. Going back to one counts as a new view.

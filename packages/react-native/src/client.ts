@@ -25,6 +25,8 @@ class MemoryStorage implements StorageAdapter {
 
 /** Hosted Kopees Edge API. Override `baseUrl` / `apiUrl` for local development. */
 export const DEFAULT_API_URL = 'https://api.kopees.com';
+/** How long a person waits for the newest flow at most. */
+export const DEFAULT_TIMEOUT_MS = 700;
 
 export interface FlowClientConfig {
   /** Defaults to https://api.kopees.com */
@@ -113,7 +115,7 @@ export class KopeesClient {
   constructor(config: FlowClientConfig) {
     this.baseUrl = (config.baseUrl ?? DEFAULT_API_URL).replace(/\/+$/, '');
     this.userId = config.userId;
-    this.timeoutMs = config.timeoutMs ?? 700;
+    this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.storage = config.storage ?? new MemoryStorage();
     this.debug = config.debug ?? false;
     // Identifies the SDK so Studio's live "Connect app" check can show this install.

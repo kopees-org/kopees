@@ -81,6 +81,7 @@ internal object ColorModes {
         base["radius"]?.let { out["radius"] = it }
         val effect = if (light && base.text("cardEffect") == "glass") KopeesValue.Text("drop_shadow") else base["cardEffect"]
         effect?.let { out["cardEffect"] = it }
+        for (key in listOf("font", "headingFont", "bodyFont", "backStyle")) base[key]?.let { out[key] = it }
         return KopeesValue.Fields(out)
     }
 

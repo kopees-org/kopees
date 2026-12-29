@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'client.dart';
 import 'flow.dart';
 import 'flow_engine.dart';
+import 'fonts.dart';
+import 'json.dart';
 
 /// What a person's onboarding ended with.
 class KopeesResult {
@@ -55,9 +57,13 @@ typedef FlowShown = ({KopeesFlow flow, FlowSession session, int visit, Map<Strin
 
 /// One person going through a flow: what's on screen, their answers, and what analytics hears.
 class FlowRun extends ChangeNotifier {
-  FlowRun(this.client);
+  FlowRun(this.client, {this.loadFont = Fonts.load});
 
   final KopeesClient client;
+  final Future<bool> Function(FontFile font) loadFont;
+
+  /// The flow's fonts that are there. Later ones join when they arrive.
+  List<FontFile> fonts = const [];
   FlowShown? _shown;
   FlowShown? get shown => _shown;
 
@@ -79,8 +85,12 @@ class FlowRun extends ChangeNotifier {
   }
 
   Future<void> load(String placement, KopeesFlow fallback, Map<String, Object?> attributes) async {
-    _waiting = Stopwatch()..start();
+    final sinceOpened = Stopwatch()..start();
+    _waiting = sinceOpened;
     final loaded = await client.loadFlow(placement, fallback: fallback);
+    if (_isDisposed) return;
+    // Fonts get what's left of the time.
+    await _loadFonts(loaded.flow, client.configuration.timeout - sinceOpened.elapsed);
     if (_isDisposed) return;
     _source = loaded.source;
     _sinceStart.start();
@@ -93,6 +103,22 @@ class FlowRun extends ChangeNotifier {
         : 'latest';
     client.track('flow_started', flow, properties: {'shown': which});
     _show((flow: flow, session: FlowSession.start(flow, attributes), visit: 0, labels: FlowCopy.labelsOf(flow)));
+  }
+
+  Future<void> _loadFonts(KopeesFlow flow, Duration wait) async {
+    final files = [for (final each in flow.json.list('fonts')) FontFile(each)];
+    if (files.isEmpty) return;
+    final all = Future.wait([
+      for (final file in files)
+        loadFont(file).then((loaded) {
+          if (!loaded || _isDisposed) return;
+          fonts = [...fonts, file];
+          notifyListeners();
+        }, onError: (_) {}),
+    ]);
+    // Even when the time is up, fonts on the phone get a moment.
+    const moment = Duration(milliseconds: 50);
+    await all.timeout(wait < moment ? moment : wait, onTimeout: () => const []);
   }
 
   FlowShown? get _open => _shown?.session.completed ?? true ? null : _shown;

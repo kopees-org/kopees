@@ -183,6 +183,13 @@ final class ParityTests: XCTestCase {
             XCTAssertEqual(path.sway, expected.num("sway")!, accuracy: 1e-5)
             XCTAssertEqual(path.turn, expected.num("turn")!, accuracy: 1e-5)
         }
+        let files = cases["fonts"]!.list("files").map(FontFile.init)
+        for test in cases["fonts"]!.list("cases") {
+            XCTAssertEqual(Fonts.pick(files, test.text("family")!, test.num("weight")!, italic: test.flag("italic"))?.url, test.text("result"))
+        }
+        for test in cases.list("cased") {
+            XCTAssertEqual(Fonts.inCase(test.text("text")!, test.text("case")), test.text("result"))
+        }
         for test in cases.list("readable") {
             XCTAssertEqual(RGBA(hex: test.text("color")!).readableText, test.text("result"))
         }

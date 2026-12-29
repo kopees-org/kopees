@@ -99,6 +99,35 @@ class ParityTest {
     }
 
     @Test
+    fun interactions() {
+        val cases = fixture("logic-cases")
+        cases.list("interactions").forEachIndexed { index, test ->
+            val interaction = Interaction.of(test["interaction"]!!)
+            assertEquals(test.text("end"), interaction.end)
+            assertEquals(test.num("totalMs")!!, interaction.totalMs, 0.0)
+            assertEquals(test.list("times").map { Triple(it.text("target"), it.num("startMs"), it.num("endMs")) }, interaction.steps.map { Triple(it.target, it.startMs, it.endMs) })
+            for (pose in test.list("poses")) for ((key, from) in listOf("rest" to Pose(), "from" to Pose(5.0, -5.0, 0.5, 45.0, 80.0))) {
+                val found = interaction.pose(pose.text("target")!!, pose.num("ms")!!, from)
+                val expected = pose[key]!!
+                for ((part, value) in listOf("x" to found.x, "y" to found.y, "scale" to found.scale, "rotate" to found.rotate, "opacity" to found.opacity)) {
+                    assertEquals("interaction $index, ${pose.text("target")} at ${pose.num("ms")}: $part", expected.num(part)!!, value, 1e-3)
+                }
+            }
+            val short = interaction.reduced(emptyMap())
+            assertTrue(short.totalMs <= Interaction.REDUCED_MS)
+            for (target in interaction.targets) assertEquals(interaction.pose(target, 1e9), short.pose(target, 1e9))
+        }
+        val flows = fixtureFlows()
+        for (test in cases.list("opened")) {
+            val flow = KopeesFlow(flows.getValue(test.text("key")!!))
+            val state = FlowEngine.open(flow, FlowSession(flow), test.text("screenId")!!)
+            assertEquals(test.text("at"), state.screenId)
+            assertEquals(test.flag("completed"), state.completed)
+            assertEquals(test.list("history").map { it.string }, state.history)
+        }
+    }
+
+    @Test
     fun copyAndConditions() {
         val cases = fixture("logic-cases")
         val given = cases["copy"]!!
@@ -158,6 +187,11 @@ class ParityTest {
             assertEquals(expected.num("sway")!!, path.sway, 1e-5)
             assertEquals(expected.num("turn")!!, path.turn, 1e-5)
         }
+        val files = cases["fonts"]!!.list("files").map(::FontFile)
+        for (test in cases["fonts"]!!.list("cases")) {
+            assertEquals(test.text("result"), Fonts.pick(files, test.text("family")!!, test.num("weight")!!, test.flag("italic"))?.url)
+        }
+        for (test in cases.list("cased")) assertEquals(test.text("result"), Fonts.inCase(test.text("text")!!, test.text("case")))
         for (test in cases.list("readable")) assertEquals(test.text("result"), Rgba.of(test.text("color")!!).readableText)
         for (test in cases.list("kinds")) {
             assertEquals(test.text("sticker"), test.text("result"), Drawings.kindOf(test.text("sticker")!!).name.lowercase())

@@ -72,6 +72,15 @@ internal object FlowEngine {
         return state.copy(screenId = target, history = state.history + target)
     }
 
+    /** Opens a screen by its id. An unknown one changes nothing. */
+    fun open(flow: KopeesFlow, before: FlowSession, target: String): FlowSession {
+        if (before.completed) return before
+        if (target == COMPLETE) return before.copy(completed = true)
+        if (flow.screen(target) == null || target == before.screenId) return before
+        if (before.history.size >= flow.screens.size * 2) return before.copy(completed = true)
+        return before.copy(screenId = target, history = before.history + target)
+    }
+
     fun back(before: FlowSession): FlowSession {
         if (before.history.size <= 1) return before
         val history = before.history.dropLast(1)

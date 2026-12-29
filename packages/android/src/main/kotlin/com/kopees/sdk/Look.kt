@@ -26,13 +26,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.DeviceFontFamilyName
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -69,7 +69,12 @@ internal class FlowTheme(json: KopeesValue) {
     val accent = json.color("accent")
     val fill = json["backgroundFill"]
     val radius = json.num("radius") ?: 14.0
-    val font = json.text("font")
+    /** Buttons inside the content never followed `font`, so flows from before `headingFont` look the same. */
+    val buttonFont = json.text("headingFont")
+
+    /** The font of headings, the main button and big numbers. */
+    val font = buttonFont ?: json.text("font")
+    val bodyFont = json.text("bodyFont")
     val backStyle = json.text("backStyle")
 
     /** The color of a drawing: one of the theme's, or its own. */
@@ -108,22 +113,14 @@ internal class FlowActions(
     val next: (skipping: Boolean) -> Unit,
     val back: () -> Unit,
     val complete: () -> Unit,
+    /** Opens a screen by its id. */
+    val show: (screenId: String) -> Unit,
     val ask: (permission: String) -> Unit,
     val setMode: (KopeesColorMode) -> Unit,
     val open: (url: String) -> Unit,
 )
 
 // Text
-
-/** The phone's own letters for a style, so there's no font to load. */
-private fun fontFamily(style: String?, weight: FontWeight): FontFamily = when (style) {
-    // Android has no rounded letters of its own.
-    "rounded" -> FontFamily(Font(DeviceFontFamilyName("sans-serif-medium"), weight))
-    "serif" -> FontFamily.Serif
-    "mono" -> FontFamily.Monospace
-    "condensed" -> FontFamily(Font(DeviceFontFamilyName("sans-serif-condensed"), weight))
-    else -> FontFamily.Default
-}
 
 internal val evenLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
@@ -135,13 +132,24 @@ internal fun fixedSp(size: Double): TextUnit = with(LocalDensity.current) { size
 @Composable
 internal fun flowStyle(
     size: Double, weight: String, color: Rgba, align: String? = null, line: Double? = null, font: String? = null,
-    spacing: Double = 0.0, evenNumbers: Boolean = false, grows: Boolean = true,
+    spacing: Double = 0.0, evenNumbers: Boolean = false, grows: Boolean = true, italic: Boolean = false, decoration: String? = null,
 ): TextStyle {
     val fontSize = if (grows) size.sp else fixedSp(size)
     val fontWeight = FontWeight((weight.toIntOrNull() ?: 400).coerceIn(1, 1000))
-    val family = remember(font, fontWeight) { fontFamily(font, fontWeight) }
+    val fonts = LocalFlowFonts.current
+    val family = font ?: fonts.body
+    val file = remember(fonts, family, fontWeight, italic) { fonts.find(family, fontWeight.weight.toDouble(), italic) }
+    val letters = remember(file, family, fontWeight) { file?.letters ?: Fonts.ofPhone(family, fontWeight) }
     return TextStyle(
-        color = color.color, fontSize = fontSize, fontWeight = fontWeight, fontFamily = family,
+        color = color.color, fontSize = fontSize, fontFamily = letters,
+        // Each file is one weight. The phone may slant it when the font has no italics, but not thicken it.
+        fontWeight = if (file == null) fontWeight else FontWeight.Normal, fontSynthesis = if (file == null) null else FontSynthesis.Style,
+        fontStyle = if (italic && file?.file?.italic != true) FontStyle.Italic else null,
+        textDecoration = when (decoration) {
+            "underline" -> TextDecoration.Underline
+            "line_through" -> TextDecoration.LineThrough
+            else -> null
+        },
         letterSpacing = if (spacing == 0.0) TextUnit.Unspecified else (spacing / size).em,
         // In `em`, so lines grow as much as the letters do.
         lineHeight = if (line == null) TextUnit.Unspecified else (line / size).em, lineHeightStyle = evenLines,
@@ -167,14 +175,22 @@ internal fun FlowText(
     grows: Boolean = true,
     /** TalkBack says it's a heading, and can jump to it. */
     isHeading: Boolean = false,
+    /** What the flow changes about this one text. */
+    style: KopeesValue? = null,
 ) {
-    val from = if (mark == null || mark.first.isEmpty()) -1 else text.indexOf(mark.first)
+    val letters = style?.text("case")
+    val shown = Fonts.inCase(text, letters)
+    val marked = mark?.let { Fonts.inCase(it.first, letters) }.orEmpty()
+    val from = if (marked.isEmpty()) -1 else shown.indexOf(marked)
     val spans = if (mark == null || from < 0) emptyList() else listOf(
-        AnnotatedString.Range(SpanStyle(color = Rgba.of(mark.second.readableText).color, background = mark.second.color), from, from + mark.first.length),
+        AnnotatedString.Range(SpanStyle(color = Rgba.of(mark.second.readableText).color, background = mark.second.color), from, from + marked.length),
     )
     BasicText(
-        AnnotatedString(text, spans), if (isHeading) modifier.semantics { heading() } else modifier,
-        flowStyle(size, weight, color, align, line, font, spacing, evenNumbers, grows),
+        AnnotatedString(shown, spans), if (isHeading) modifier.semantics { heading() } else modifier,
+        flowStyle(
+            size, style?.num("weight")?.toInt()?.toString() ?: weight, color, align, line, style?.text("family") ?: font,
+            style?.num("letterSpacing")?.let { size * it / 100 } ?: spacing, evenNumbers, grows, style?.flag("italic") == true, style?.text("decoration"),
+        ),
         overflow = if (lines == 1) TextOverflow.Ellipsis else TextOverflow.Clip, maxLines = lines,
     )
 }

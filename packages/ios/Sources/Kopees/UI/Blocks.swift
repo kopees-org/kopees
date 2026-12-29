@@ -53,6 +53,7 @@ private struct BlockContent: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.interactions) private var player
     @Environment(\.tapped) private var tapped
+    @Environment(\.flowFonts) private var fonts
 
     private var theme: FlowTheme { context.theme }
     private var layout: KopeesValue? { block["layout"] }
@@ -80,10 +81,10 @@ private struct BlockContent: View {
         case "subtext":
             let size = block.num("fontSize") ?? 15
             FlowText(t(block.text("text")), size: size, weight: block.text("fontWeight") ?? "400", color: own("textColor") ?? context.color(layout, "textColor") ?? openMuted)
-                .aligned(block.text("align")).line((size * (block.num("lineHeight") ?? 1.48)).rounded())
+                .styled(block["textStyle"]).aligned(block.text("align")).line((size * (block.num("lineHeight") ?? 1.48)).rounded())
                 .stretch(Alignment(side: block.text("align")))
         case "badge":
-            Badge(text: t(block.text("text")), color: own("textColor") ?? accent, fill: own("bgColor") ?? surface, line: own("borderColor") ?? border)
+            Badge(text: t(block.text("text")), color: own("textColor") ?? accent, fill: own("bgColor") ?? surface, line: own("borderColor") ?? border, style: block["textStyle"])
                 .stretch(Alignment(side: block.text("align") ?? "center"))
         case "media": media
         case "icon": icon
@@ -151,7 +152,7 @@ private struct BlockContent: View {
         let highlight = block.text("highlight").map { ($0, own("highlightColor") ?? theme.accent) }
         return FlowText(t(block.text("text")), size: size, weight: block.text("fontWeight") ?? "700", color: own("textColor") ?? openText)
             .aligned(block.text("align")).line((size * (block.num("lineHeight") ?? 1.2)).rounded()).font(theme.font)
-            .with { ($0.mark, $0.isHeading) = (highlight, true) }
+            .with { ($0.mark, $0.isHeading) = (highlight, true) }.styled(block["textStyle"])
             .stretch(Alignment(side: block.text("align")))
     }
 
@@ -240,7 +241,7 @@ private struct BlockContent: View {
         return Button(action: act) {
             HStack(spacing: 6) {
                 if let icon = block.text("icon") { FlowText(Glyph.of(icon, context.mode), size: small ? 13 : 16, color: color).accessibilityHidden(true) }
-                FlowText(t(block.text("label")), size: small ? 13 : 16, weight: "700", color: color)
+                FlowText(t(block.text("label")), size: small ? 13 : 16, weight: "700", color: color).font(theme.buttonFont).styled(block["textStyle"])
             }
             .padding(.horizontal, small ? 12 : 18)
             .stretch(.center)
@@ -408,7 +409,7 @@ private struct BlockContent: View {
                     "", text: Binding(get: { answer?.string ?? "" }, set: { if $0 != answer?.string ?? "" { context.actions.answer(key, .string($0), .typed) } }),
                     prompt: Text(block.text("placeholder") ?? "").foregroundColor(theme.textSecondary.color)
                 )
-                .font(.system(size: 16 * typeSize.factor))
+                .font(Font(fonts.uiFont(nil, size: 16 * typeSize.factor, weight: "400").font))
                 .foregroundColor(cardText.color)
                 .submitLabel(.done)
                 .padding(.horizontal, 17.5).padding(.vertical, 15.5)
@@ -531,7 +532,7 @@ private struct BlockContent: View {
             title(block.text("title"), align: "center")
             subtitle(block.text("description"), align: "center")
             Button { context.actions.ask(block.text("permissionType") ?? "push") } label: {
-                FlowText(t(block.text("allowLabel")), size: 16, weight: "700", color: context.color(layout, "textColor") ?? theme.primaryText)
+                FlowText(t(block.text("allowLabel")), size: 16, weight: "700", color: context.color(layout, "textColor") ?? theme.primaryText).font(theme.buttonFont)
                     .stretch(.center).frame(height: 52)
                     .box(context.color(layout, "backgroundColor") ?? theme.primary, radius: min(26, theme.radius))
                     .contentShape(Rectangle())
@@ -578,9 +579,10 @@ struct PressStyle: ButtonStyle {
 private struct Badge: View {
     let text: String
     let color, fill, line: RGBA
+    var style: KopeesValue?
 
     var body: some View {
-        FlowText(text, size: 11, weight: "700", color: color).with { $0.spacing = 0.8 }
+        FlowText(text, size: 11, weight: "700", color: color).with { $0.spacing = 0.8 }.styled(style)
             .padding(.horizontal, 13).padding(.vertical, 7)
             .background(Capsule(style: .circular).fill(fill.color))
             .overlay(Capsule(style: .circular).strokeBorder(line.color, lineWidth: 1))

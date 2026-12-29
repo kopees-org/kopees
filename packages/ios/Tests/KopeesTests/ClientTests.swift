@@ -281,6 +281,41 @@ final class ClientTests: XCTestCase {
         try await wait(for: "the last event") { FakeServer.events.contains { $0.text("event") == "flow_completed" } }
     }
 
+    // MARK: Fonts
+
+    @MainActor
+    func testFontsLoadOnceAndNeverHoldUpTheFlow() async throws {
+        let font = try Data(contentsOf: URL(fileURLWithPath: "/System/Library/Fonts/Supplemental/Arial.ttf"))
+        FakeServer.start { request in
+            switch request.url!.lastPathComponent {
+            case "good.ttf": return .init(body: font)
+            case "slow.ttf": return .init(body: font, delay: 0.4)
+            case "bad.ttf": return .init(body: Data("<html>".utf8))
+            default: return .init(offline: true)
+            }
+        }
+        var json = fallback.json.object!
+        json["fonts"] = .array(["good", "slow", "bad"].map { ["family": .string($0), "weight": 700, "url": .string("https://example.com/\($0).ttf")] })
+        let flow = try KopeesFlow(.object(json))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let quick = KopeesClient(userId: "u", configuration: KopeesConfiguration(timeout: 0.2), session: FakeServer.session)
+        let run = FlowRun(client: quick, fontStore: FontStore(session: FakeServer.session, folder: folder))
+        let started = Date()
+        await run.load(placement: "main", fallback: flow, attributes: [:])
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.38)
+        XCTAssertNotNil(run.flow)
+        XCTAssertEqual(run.fonts.map(\.file.family), ["good"])
+        try await wait(for: "the slow font") { run.fonts.map(\.file.family) == ["good", "slow"] }
+
+        // Later runs of the app take it from the phone.
+        FakeServer.start { _ in .init(offline: true) }
+        let again = FlowRun(client: quick, fontStore: FontStore(session: FakeServer.session, folder: folder))
+        await again.load(placement: "main", fallback: flow, attributes: [:])
+        XCTAssertEqual(Set(again.fonts.map(\.file.family)), ["good", "slow"])
+    }
+
     // MARK: A run through a flow
 
     @MainActor
