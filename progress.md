@@ -1765,12 +1765,20 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Self-review, fixed:** Android didn't slant fonts that have no italics, iOS cut off the edge of slanted letters, and React Native cut off the last letter of a button in a handwritten font. These only showed on a simulator.
 - **Limits:** the files hold the letters of Western European languages only. Other letters show in the phone's font. Studio can't upload font files yet; own files work through the flow's `fonts`.
 
-### Iteration 152: the AI agent uses the brand assets
+### Iteration 152: a missing file is never kept by a browser
+
+- **Why:** right after a Studio deploy, a browser got Studio's page instead of the new style file, because some of Cloudflare's servers still had the old version. Files under `/assets` are cached for a year, so Studio stayed unstyled there until a forced reload. The landing page had the same problem with a cached 404.
+- **Now** `worker/assets.ts` answers a missing built file with a 404 and `no-store`, for Studio, the landing page and a self-hosted Studio on Cloudflare. The Docker setup already did this right.
+- **Browsers that kept a wrong page** get unstuck with the next deploy. Every built file has a new name once (a ten-character hash), and the page that names them is never cached.
+- **Checked** with the three Cloudflare configs on the local runtime: existing files keep their headers and 304 answers, missing ones are a 404 with `no-store`, and no file name is the same as in the live build.
+- **Not checked:** a real deploy. In the first seconds a page can still load without its styles, but the next load is right.
+
+### Iteration 153: the AI agent uses the brand assets
 
 - The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
 - The privacy and data processing pages say that Anthropic receives the assets.
 
-### Iteration 153: scenes people can touch
+### Iteration 154: scenes people can touch
 
 - **Why:** the maintainer asked the AI agent for a sun that sets when people tap the title, and it couldn't. No setting covered it.
 - **Interactions:** things on a screen move after a tap, a long press, a swipe or an answer, with the main button, or when the screen opens. Then the flow can go to any screen. Backgrounds can have parts that move on their own, such as sky, sun and hills.
@@ -1780,7 +1788,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Safe:** older SDKs leave interactions out, so Studio warns when a screen can only be left through one. Typed text and sliders don't start anything.
 - **Not yet:** sounds, shaking and tilting, calculated results, and rules with "more than" or "less than".
 
-### Iteration 154: calculated results and number ranges
+### Iteration 155: calculated results and number ranges
 
 - **Results from answers:** a flow can work out numbers with a formula, such as a BMI, a quiz score from points per option, or yearly savings, and give each range its own words. Texts show them while people move a slider, rules branch on them, and the app gets them with the answers.
 - **Number ranges in rules:** from a number up to, but not including, another. SDKs up to 0.2.0 pass over such a rule and go on to the next one.
@@ -1789,7 +1797,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **For the agent:** the `set_flow_calculations` tool.
 - **Checked:** all test suites, and a BMI flow in Studio's preview. **Not checked:** a real phone, and the agent with a real model.
 
-### Iteration 155: sounds, shaking and tilting
+### Iteration 156: sounds, shaking and tilting
 
 - **Sounds:** an interaction can play one of 13 built-in sounds or an own file, once or for as long as the screen is open. The built-in ones are made by a script, so nobody else's license applies. They are served from this repo, so they only play once this is on `main`.
 - **Shaking and tilting:** a shake can start an interaction, and stickers and background layers can follow the phone. All SDKs find shakes and tilts with the same numbers, tested against the same cases.
