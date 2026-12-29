@@ -18,13 +18,13 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 
 **Scope:** Kopees is **onboarding only**. The flows people build have no paywalls, prices, trials or billing, and there is no wording about them in the editor, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next. What kopees.com itself costs (Phase 9) is a separate thing: it's on the pricing page and in the workspace's billing settings only.
 
-Last updated: 2026-12-27 (see "Next up").
+Last updated: 2026-12-29 (see "Next up").
 
 ---
 
 ## Next up (pick up here)
 
-State on 2026-12-27: production runs everything up to #165, with D1 migrations up to `0016_daily_app_version.sql`. The iOS, Android and Flutter SDKs are published at 0.1.0. [kopees.com](https://kopees.com) is live.
+State on 2026-12-29: production runs everything up to #181, with D1 migrations up to `0017`. Payments are in it, but off. The 0.2.0 release of the iOS, Android and Flutter SDKs has started. [kopees.com](https://kopees.com) is live.
 
 ### The road to launch
 
@@ -35,14 +35,13 @@ The maintainer added payments, a stronger editor, new templates and AI media on 
 | 1 | [7](#phase-7-an-editor-that-feels-like-a-design-tool) | Editor: layer order, simple shapes, easier adding | **Yes.** New elements need an SDK that knows them |
 | 2 | [8](#phase-8-new-template-styles) | Templates in new styles: 3D, depth, classic, aesthetic, modern | **Yes** |
 | 3 | [9](#phase-9-pricing-and-payments) | Plans, limits, pricing page and Stripe payments | **Yes** |
-| 4 | [10](#phase-10-media-and-ai-generation) | Media: uploads first, then AI pictures and motion | Uploads **yes**. AI generation can follow (recommended, below) |
+| 4 | [10](#phase-10-media-and-ai-generation) | Media: uploads, video and Lottie | **Yes**, and done. AI pictures and motion come after launch |
 | 5 | [11](#phase-11-company-legal-pages-and-go-live) | Company details, legal pages, last checks | **Yes** |
 
 What depends on what:
 
 - **Schema changes go one at a time.** Phases 7, 8 and 10 can all add to the flow format. Each change reaches core, React Native, iOS, Android, Flutter, Studio and MCP in one pull request (`sdui-block-change`), so two at once would collide. Phase 7 goes first.
 - **Add elements before launch, not after.** An SDK that meets an element it doesn't know refuses the whole flow and shows the saved or bundled one. Today only 0.1.0 of the native SDKs is out and no one depends on it, so this is the cheapest moment. After the last change, all SDKs get a new release, and `CURRENT_SCHEMA_VERSION` is decided then.
-- **AI generation needs uploads first.** People use their own Higgsfield credits, so it doesn't wait for paid plans, but the results need a place to stay (step 10.1).
 - **Legal pages need the company's details,** and paid plans need the legal pages. So Phase 11's first step can start now.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
@@ -77,10 +76,10 @@ Working notes for a new session:
 | 5b | Analytics storage at scale | ✅ Done and deployed (#110 to #114, [ADR 0001](adr/0001-analytics-store.md)) |
 | 6 | Launch hardening and checklist | 🟡 Mostly done; the rest is in Phase 11 |
 | **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **✅ Built and published, with Flutter too** |
-| **7** | **An editor that feels like a design tool** | **🟡 Started 2026-12-27** |
-| **8** | **New template styles** | **🟡 Started 2026-12-27** |
-| **9** | **Pricing and payments** | **🟡 Started 2026-12-27** |
-| **10** | **Media and AI generation** | **🟡 Started 2026-12-27** |
+| **7** | **An editor that feels like a design tool** | **🟡 7.1 to 7.3 are live. Left: 7.4, the everyday improvements** |
+| **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
+| **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. Left: taxes and real payments** |
+| **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
 | **11** | **Company, legal pages and go-live** | **Waiting for the company's details** |
 
 ### Open items waiting on the maintainer
@@ -89,7 +88,6 @@ Working notes for a new session:
   - confirm the agent's daily limit per workspace (default **50 requests a day**, configurable by `AGENT_DAILY_LIMIT`);
   - ~~add `ANTHROPIC_API_KEY` as a Wrangler secret~~ done (2026-12-22); the agent is on in production;
   - try a real chat at app.kopees.com. The first attempt returned a `400`; Studio now shows the API's own reason, so check the message (often a low credit balance on the key's Console organization).
-- **Release:** approve or hold PR #149 "version packages": `@kopees/mcp` 0.11.0, with setup code for every SDK.
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
 - **U.7b invites:** sending to any address through Cloudflare Email Service needs the **Workers Paid** plan on the kopees.com account (Free only sends to verified addresses), plus onboarding kopees.com as a sending domain. Until then Studio shows an invite link to copy. When both are done, uncomment `EMAIL` and `EMAIL_FROM` in `wrangler.kopees.toml` and deploy the API.
@@ -128,6 +126,7 @@ Working notes for a new session:
 | 2026-12-27 | **Payments, a stronger editor, new template styles and AI media join the launch plan** (Phases 7 to 10). This replaces "not in launch scope: billing" and "media after launch". |
 | 2026-12-27 | Payments run on **Stripe**, on the maintainer's Canadian account. Subscriptions should cost little, and the free plan should be good enough that people stay, without giving away what costs us money for each use. |
 | 2026-12-27 | **AI media uses people's own Higgsfield API key,** added to their workspace. Kopees doesn't buy or resell credits. The API has its own dollar balance, so the credits of a normal Higgsfield plan don't work with it. |
+| 2026-12-29 | **AI pictures and motion with Higgsfield come after launch.** People will sign in to their own Higgsfield account instead of adding an API key, if Higgsfield agrees. This replaces the decision of 2026-12-27 to use API keys. |
 | 2026-12-27 | **Kopees is run by a sole proprietor** in Toronto, Ontario, under their own name. This replaces "Kopees Inc.", which was never registered. |
 | 2026-12-27 | kopees.com stays the home page, and people who aren't signed in see the same page at app.kopees.com. Signed-in people go straight to Studio. |
 
@@ -419,17 +418,34 @@ Who does what: Claude never types in keys or card details. The maintainer create
 | Step | What | Done when |
 |---|---|---|
 | 10.1 ✅ | **Uploads:** pictures, vector art and animations, kept per workspace (Cloudflare R2, or a folder when self-hosting) and served with long caching | Works in Studio and all SDKs, in the workspace's region, with size limits. Deleting a workspace deletes its files. Vector files can't run scripts: Studio turns SVG into a picture, which phones can draw too. Also for backgrounds, cards, stickers and profile pictures. |
-| 10.2 | **Check Higgsfield's API and developer terms** for people adding their own API key: whether a product like ours may use it for them, commercial rights to the results, limits, prices, and where data goes | Written down with links to the sources. If something isn't allowed, the maintainer chooses another way. |
-| 10.3 | **Generate in Studio with that key:** add and remove it in workspace settings, then make pictures and short motion clips from the media picker | Studio says before generating that it costs money from the person's own Higgsfield API balance, and that this isn't the same as their plan's credits. The key is stored encrypted, is never shown again or sent to a phone, and is deleted when removed. Results are copied into the workspace's files, so flows keep working without the key. |
-| 10.4 ✅ | **Motion in flows:** video and Lottie that load without slowing the first screen, with a still picture as a fallback | Checked on a slow network and with reduced motion on, in Studio and with the React Native and Android SDKs in an emulator. Still to see on a phone: iOS and Flutter. |
-| 10.5 | **The Studio agent can make artwork** with a consistent character, using 10.3 | After launch. |
+| 10.4 ✅ | **Motion in flows:** video and Lottie that load without slowing the first screen, with a still picture as a fallback | Checked on a slow network and with reduced motion on, in Studio and with the React Native and Android SDKs in an emulator. Later also seen playing on an iPhone simulator, in the native iOS app and in Flutter. Still to see on a real phone. |
 
-**Recommendation:** launch with 10.1, and add 10.3 soon after. People need their own pictures from the first day. Generation depends on another company's terms and API, and it can arrive without an SDK update if 10.4 is in the launch release.
+### After launch: AI pictures and motion
+
+Put off by the maintainer on 2026-12-29. It's the first thing to pick up after launch, and it needs no SDK update, because 10.4 is in SDK 0.2.0.
+
+| Step | What | Done when |
+|---|---|---|
+| 10.2 | **Higgsfield's written OK** for the setup below, asked for at support@higgsfield.ai. Their terms were read on 2026-12-28 | The answer is noted here. If they say no, the maintainer chooses another way. |
+| 10.3 | **Connect Higgsfield in Studio:** people sign in to their own Higgsfield account from the workspace settings, then make pictures and short motion clips from the media picker | Studio says before connecting that Higgsfield may train its AI on what people enter and make, and before generating that it uses their credits. The sign-in permission is stored encrypted, never sent to a phone, and deleted when they disconnect. Results are copied into the workspace's files, so flows keep working without the connection. |
+| 10.5 | **The Studio agent can make artwork** with a consistent character | Uses 10.3. |
+
+What [their terms](https://higgsfield.ai/terms-of-use-agreement) (version of 2026-12-16) say. This is our reading, not a lawyer's:
+
+- **A product like ours is allowed** if it adds value of its own and doesn't resell access (1.2, 11.5).
+- **Sign-in instead of API keys.** A key is for its owner's use only and must not be shared (11.3), so asking people for theirs may break the rules. Using Higgsfield's MCP connection from other companies' apps and platforms is covered (11.13).
+- **Commercial use** of the results is allowed (4.4).
+- **Training:** Higgsfield may train its AI on what people enter and make, unless they have an enterprise agreement (4.4).
+- **Our duties:** no hint that Higgsfield endorses us (11.8), a clear privacy notice (11.6), and not calling the results human-made (11.7).
+
+What it costs people: the MCP connection uses the credits of their normal plan. The API has [its own dollar balance](https://higgsfield.ai/creator-hub/help-center/integrations/what-is-the-higgsfield-api).
+
+Still open: Higgsfield recommends its API for building into a product, and describes [MCP](https://higgsfield.ai/creator-hub/help-center/integrations/what-is-higgsfield-mcp) as being for AI agents, which is why we ask first. Their server offers OAuth sign-in with registration of new apps, but we haven't tried whether it accepts Kopees. Read the terms again before starting.
 
 ## Phase 11: Company, legal pages and go-live
 
 1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). Decide again before the first payment, and ask the lawyer about it. Stripe, invoices and the legal pages have to name the same business.
-2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. Still to add: the street address (when the pages go live, because this repository is public), and payments: prices, renewal, cancelling, refunds and taxes, Stripe as a company that handles data, and what adding a Higgsfield key shares. **A lawyer checks** them before they go live, above all: which privacy laws apply, given where the business is really run from; whether the EU's decision on Canada covers it; the transfer to providers in the United States; and the limit on liability, since a sole proprietor is personally liable. The build adds the pages once every marked fact is filled in.
+2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. Still to add: the street address (when the pages go live, because this repository is public), and payments: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. Connecting Higgsfield is added when that is built, after launch. **A lawyer checks** them before they go live, above all: which privacy laws apply, given where the business is really run from; whether the EU's decision on Canada covers it; the transfer to providers in the United States; and the limit on liability, since a sole proprietor is personally liable. The build adds the pages once every marked fact is filled in.
 3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
 4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
 5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.
