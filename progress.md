@@ -1749,3 +1749,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found while testing:** "Farlight-logo.svg" counted as a logo for dark backgrounds, because "light" is in the name. Leaving a field by pressing Remove could bring the asset back, so changes now wait for each other. A Worker without D1 had no list, and now keeps it in the Durable Object.
 - **Checked:** build, type check and unused-code check, all 944 tests, Studio in a browser in dark and light, and the API on Cloudflare's local runtime with and without D1.
 - **Not checked:** a workspace with a region on real Cloudflare, Safari, and a real `.ico` file.
+
+### Iteration 150: the agent's replies as formatted text
+
+- **Why:** the Agent tab showed Markdown marks (`**`, `-`) as they are.
+- **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
+- **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
