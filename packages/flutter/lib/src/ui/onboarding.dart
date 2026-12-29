@@ -173,25 +173,30 @@ class _KopeesOnboardingState extends State<KopeesOnboarding> {
     _prepare(now, mode);
     final actions = _actionsOn(now.session.screenId);
     final onDismiss = _options.onDismiss;
+    final theme = FlowTheme(ColorModes.theme(now.flow.json, mode));
     return PopScope(
       canPop: now.session.history.length < 2 || now.session.completed,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) actions.back();
       },
-      child: _Screen(
-        screen: ColorModes.screen(screen, mode),
-        now: now,
-        theme: FlowTheme(ColorModes.theme(now.flow.json, mode)),
-        mode: mode,
-        options: _options,
-        actions: actions,
-        touched: _vibrate,
-        dismiss: onDismiss == null
-            ? null
-            : () {
-                _run.dismissed();
-                onDismiss();
-              },
+      child: FlowFonts(
+        loaded: _run.fonts,
+        body: theme.bodyFont,
+        child: _Screen(
+          screen: ColorModes.screen(screen, mode),
+          now: now,
+          theme: theme,
+          mode: mode,
+          options: _options,
+          actions: actions,
+          touched: _vibrate,
+          dismiss: onDismiss == null
+              ? null
+              : () {
+                  _run.dismissed();
+                  onDismiss();
+                },
+        ),
       ),
     );
   }
@@ -519,6 +524,7 @@ class _MainButton extends StatelessWidget {
       weight: '700',
       align: 'center',
       font: theme.font,
+      style: style['textStyle'],
     );
     return Transform.translate(
       offset: Offset(style.number('offsetX') ?? 0, style.number('offsetY') ?? 0),

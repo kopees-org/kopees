@@ -1,5 +1,6 @@
 package com.kopees.sdk
 
+import androidx.compose.ui.text.font.FontFamily
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -274,6 +275,25 @@ class ClientTest {
         waitFor("the first batch") { server.seen.isNotEmpty() }
         client.track("flow_completed", fallback)
         waitFor("the last event") { server.events.any { it.text("event") == "flow_completed" } }
+    }
+
+    // Fonts
+
+    @Test
+    fun aSlowFontNeverHoldsUpTheFlow() = runBlocking {
+        server.start { Answer(offline = true) }
+        val files = listOf("good", "slow", "bad").map { mapOf("family" to it, "weight" to 700, "italic" to false, "url" to "https://example.com/$it.ttf") }
+        val flow = KopeesFlow(KopeesValue.of((fallback.json as KopeesValue.Fields).value + ("fonts" to files)))
+        val run = FlowRun(client(timeout = 200)) {
+            if (it.family == "bad") error("not a font")
+            if (it.family == "slow") delay(600)
+            LoadedFont(it, FontFamily.Serif)
+        }
+        val started = System.nanoTime()
+        run.load("main", flow, emptyMap())
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 500)
+        assertEquals(listOf("good"), run.fonts.value.map { it.file.family })
+        waitFor("the slow font") { run.fonts.value.map { it.file.family } == listOf("good", "slow") }
     }
 
     // A run through a flow

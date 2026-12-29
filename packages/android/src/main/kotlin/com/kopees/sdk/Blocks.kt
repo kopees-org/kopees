@@ -121,18 +121,18 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
                 FlowText(
                     t(block.text("text")), size, own("textColor") ?: openText, Modifier.stretch(), block.text("fontWeight") ?: "700", block.text("align"),
                     (size * (block.num("lineHeight") ?: 1.2)).jsRounded, theme.font, mark = block.text("highlight")?.let { it to (own("highlightColor") ?: theme.accent) },
-                    isHeading = true,
+                    isHeading = true, style = block["textStyle"],
                 )
             }
             "subtext" -> {
                 val size = block.num("fontSize") ?: 15.0
                 FlowText(
                     t(block.text("text")), size, own("textColor") ?: context.color(layout, "textColor") ?: openMuted, Modifier.stretch(),
-                    block.text("fontWeight") ?: "400", block.text("align"), (size * (block.num("lineHeight") ?: 1.48)).jsRounded,
+                    block.text("fontWeight") ?: "400", block.text("align"), (size * (block.num("lineHeight") ?: 1.48)).jsRounded, style = block["textStyle"],
                 )
             }
             "badge" -> Box(Modifier.stretch(), placeOf(block.text("align"))) {
-                Badge(t(block.text("text")), own("textColor") ?: accent, own("bgColor") ?: surface, own("borderColor") ?: border)
+                Badge(t(block.text("text")), own("textColor") ?: accent, own("bgColor") ?: surface, own("borderColor") ?: border, block["textStyle"])
             }
             "media" -> Media()
             "icon" -> Icon()
@@ -260,7 +260,7 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
         ) {
             val size = if (small) 13.0 else 16.0
             block.text("icon")?.let { FlowText(glyph(it, context.mode), size, color) }
-            FlowText(t(block.text("label")), size, color, weight = "700")
+            FlowText(t(block.text("label")), size, color, weight = "700", font = theme.buttonFont, style = block["textStyle"])
         }
     }
 
@@ -519,7 +519,7 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
             Modifier.pressable(t(block.text("allowLabel"))) { context.actions.ask(block.text("permissionType") ?: "push") }.stretch().height(52.dp)
                 .box(context.color(layout, "backgroundColor") ?: theme.primary, min(26.0, theme.radius)),
             Alignment.Center,
-        ) { FlowText(t(block.text("allowLabel")), 16.0, context.color(layout, "textColor") ?: theme.primaryText, weight = "700") }
+        ) { FlowText(t(block.text("allowLabel")), 16.0, context.color(layout, "textColor") ?: theme.primaryText, weight = "700", font = theme.buttonFont) }
         FlowText(t(block.text("skipLabel")), 15.0, openMuted, Modifier.pressable(t(block.text("skipLabel"))) { context.actions.next(true) }.padding(vertical = 8.dp))
     }
 
@@ -558,8 +558,8 @@ internal fun Modifier.pressable(label: String, scale: Float = 1f, enabled: Boole
 }
 
 @Composable
-private fun Badge(text: String, color: Rgba, fill: Rgba, line: Rgba) =
-    FlowText(text, 11.0, color, Modifier.box(fill, 999.0, line, 1.0).padding(horizontal = 13.dp, vertical = 7.dp), "700", spacing = 0.8)
+private fun Badge(text: String, color: Rgba, fill: Rgba, line: Rgba, style: KopeesValue? = null) =
+    FlowText(text, 11.0, color, Modifier.box(fill, 999.0, line, 1.0).padding(horizontal = 13.dp, vertical = 7.dp), "700", spacing = 0.8, style = style)
 
 /** A drawn phone around a picture. */
 @Composable

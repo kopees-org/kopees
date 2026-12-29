@@ -158,6 +158,11 @@ class ParityTest {
             assertEquals(expected.num("sway")!!, path.sway, 1e-5)
             assertEquals(expected.num("turn")!!, path.turn, 1e-5)
         }
+        val files = cases["fonts"]!!.list("files").map(::FontFile)
+        for (test in cases["fonts"]!!.list("cases")) {
+            assertEquals(test.text("result"), Fonts.pick(files, test.text("family")!!, test.num("weight")!!, test.flag("italic"))?.url)
+        }
+        for (test in cases.list("cased")) assertEquals(test.text("result"), Fonts.inCase(test.text("text")!!, test.text("case")))
         for (test in cases.list("readable")) assertEquals(test.text("result"), Rgba.of(test.text("color")!!).readableText)
         for (test in cases.list("kinds")) {
             assertEquals(test.text("sticker"), test.text("result"), Drawings.kindOf(test.text("sticker")!!).name.lowercase())

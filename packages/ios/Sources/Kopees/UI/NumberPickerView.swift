@@ -145,13 +145,14 @@ private struct Ruler: UIViewRepresentable {
     let value: Double
     let colors: PickerColors
     let onMove, onSettle: (Double) -> Void
+    @Environment(\.flowFonts) private var fonts
 
     func makeUIView(context: Context) -> RulerView { RulerView(tall: picker.style == "tall_ruler") }
 
     func updateUIView(_ view: RulerView, context: Context) {
         view.onMove = onMove
         view.onSettle = onSettle
-        view.show(picker, value, colors)
+        view.show(picker, value, colors, font: fonts.uiFont(nil, size: 12, weight: "700").font)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: RulerView, context: Context) -> CGSize? {
@@ -192,11 +193,12 @@ private final class RulerView: UIView, UIScrollViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    func show(_ picker: NumberPicker, _ value: Double, _ colors: PickerColors) {
+    func show(_ picker: NumberPicker, _ value: Double, _ colors: PickerColors, font: UIFont) {
         let changed = self.picker != picker
         self.picker = picker
         needle.backgroundColor = colors.accent.uiColor
         marks.color = colors.text.uiColor
+        marks.font = font
         marks.picker = picker
         marks.tall = tall
         if changed { placedFor = .zero }
@@ -269,6 +271,7 @@ private final class RulerView: UIView, UIScrollViewDelegate {
     private final class MarksView: UIView {
         var picker: NumberPicker?
         var color = UIColor.label
+        var font = UIFont.systemFont(ofSize: 12, weight: .bold)
         var tall = false
         var step = 0.0
 
@@ -289,7 +292,7 @@ private final class RulerView: UIView, UIScrollViewDelegate {
                 UIBezierPath(roundedRect: box, cornerRadius: 1).fill()
                 guard major else { continue }
                 let text = NSAttributedString(
-                    string: picker.value(at: Double(index)).jsText, attributes: [.font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: color]
+                    string: picker.value(at: Double(index)).jsText, attributes: [.font: font, .foregroundColor: color]
                 )
                 let size = text.size()
                 text.draw(at: tall ? CGPoint(x: bounds.width - 54 - 24 - size.width / 2, y: at - size.height / 2) : CGPoint(x: at - size.width / 2, y: 54))

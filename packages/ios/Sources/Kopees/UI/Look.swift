@@ -84,7 +84,7 @@ struct FlowActions {
 
 /// Text with exact line heights, which SwiftUI's own can't do, so copy breaks and lines up as in Studio.
 struct FlowText: View {
-    let text: String
+    var text: String
     var size: Double
     var weight = "400"
     var color: RGBA
