@@ -1666,7 +1666,15 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** a Video tab in the media picker. It makes the still picture from the first frame. Thumbnails and the canvas stay still.
 - **Checked:** Studio with a connection of 60 kB a second: the still picture came first and the video took over 1.8 seconds later. With reduced motion, no video was loaded. The native Android and React Native demos in an emulator on a slow server gave the same result, also for a background, a missing video and a missing animation. iOS and Flutter are built and tested, but not yet seen playing on a phone.
 
-### Iteration 139: paid plans tried with Stripe's test mode
+### Iteration 139: iOS, Android and Flutter SDKs 0.2.0, ready to release
+
+- **New in all three:** shapes and layers, videos, still pictures for Lottie animations, and answer tiles without a white edge around a PNG. On iOS, a picture wider than the phone no longer pushes the other elements aside. Each package has a changelog.
+- **The order matters for Android:** Studio, the landing page and `generate_sdk_code` name an exact version, so they change to 0.2.0 in a pull request of their own, after Maven Central has it. The iOS and Flutter steps always get the newest version.
+- **Video on an iPhone simulator:** seen playing in the native iOS app and in a Flutter app with `video_player`, in a picture and as a background. The still picture always came first. It stayed when the video or animation was missing, and with reduced motion on, when no video was loaded. Not tried on a real phone.
+- **Fixed in the Flutter demo:** a start route such as `/nutrition/height/dark` opened a page for each of its parts, so a background video played four times at once. The SDK itself loads it once.
+- **Checked:** the tests of all three SDKs, and a trial run of each package without uploading it.
+
+### Iteration 140: paid plans tried with Stripe's test mode
 
 - **Tried in a browser on Stripe's own pages:** a declined card, paying for Pro, moving to Team (the unused part of Pro is taken off), canceling, and going back to Free when the subscription ends. Studio showed the right plan each time.
 - **Events:** the ones Stripe recorded, signed on the computer and sent to the webhook. Stripe hasn't sent any to a public server yet.

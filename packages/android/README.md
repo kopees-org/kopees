@@ -96,7 +96,7 @@ npm run build && npm run native-data   # from the repo root, after a change to t
 
 ### Release
 
-For maintainers. Raise `SDK_VERSION` in `KopeesClient.kt` and the version under Install, merge, then run **Release Android SDK** under Actions on GitHub. It tests, signs and uploads the library. When it's done, press **Publish** at [central.sonatype.com](https://central.sonatype.com/publishing/deployments). A published version can't be changed or removed.
+For maintainers. Raise `SDK_VERSION` in `KopeesClient.kt`, merge, then run **Release Android SDK** under Actions on GitHub. It tests, signs and uploads the library. When it's done, press **Publish** at [central.sonatype.com](https://central.sonatype.com/publishing/deployments). A published version can't be changed or removed. Once it's on Maven Central, change the version under Install here, in `apps/studio/src/sdkSetup.ts`, `apps/site/src/sdks.ts` and `packages/mcp/src/sdkCode.ts`.
 
 Setting it up, once:
 

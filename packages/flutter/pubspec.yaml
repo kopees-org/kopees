@@ -1,6 +1,6 @@
 name: kopees
 description: Server-driven onboarding for Flutter apps. Design flows in Kopees Studio, publish them over the air, and draw them with Flutter's own widgets.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/kopees-org/kopees
 repository: https://github.com/kopees-org/kopees/tree/main/packages/flutter
 issue_tracker: https://github.com/kopees-org/kopees/issues

@@ -24,16 +24,18 @@ class DemoApp extends StatelessWidget {
     darkTheme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2F6BFF), brightness: Brightness.dark),
     ),
-    // The route is only for scripts: see Demo.
-    initialRoute: '/',
-    onGenerateRoute: (_) => MaterialPageRoute(
-      builder: (_) => ListenableBuilder(
-        listenable: demo,
-        builder: (_, _) => switch (demo.showing) {
-          null => _ClearBars(child: Panel(demo)),
-          final showing => Scaffold(resizeToAvoidBottomInset: false, body: OnboardingScreen(key: ValueKey(showing), demo, showing)),
-        },
-      ),
+    // The route is only for scripts: see Demo. Without this, each part of it would open a page of its own.
+    onGenerateInitialRoutes: (_) => [_page],
+    onGenerateRoute: (_) => _page,
+  );
+
+  Route<void> get _page => MaterialPageRoute(
+    builder: (_) => ListenableBuilder(
+      listenable: demo,
+      builder: (_, _) => switch (demo.showing) {
+        null => _ClearBars(child: Panel(demo)),
+        final showing => Scaffold(resizeToAvoidBottomInset: false, body: OnboardingScreen(key: ValueKey(showing), demo, showing)),
+      },
     ),
   );
 }

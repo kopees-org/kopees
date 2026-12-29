@@ -311,7 +311,7 @@ public class KopeesClient internal constructor(
     }
 
     public companion object {
-        public const val SDK_VERSION: String = "0.1.0"
+        public const val SDK_VERSION: String = "0.2.0"
         private const val BATCH_SIZE = 50
         private const val MAX_UNSENT = 200
 
