@@ -260,9 +260,9 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 
 ## Deliverable 19: New template styles (launch plan, Phase 8)
 
-- [ ] 8.1 Style directions chosen by the maintainer.
+- [x] 8.1 Style directions chosen by the maintainer.
 - [ ] 8.2 What the format needs for depth and 3D, in every SDK, still with reduced motion on.
-- [ ] 8.3 Complete templates, reviewed in light and dark and on a small phone.
+- [x] 8.3 Complete templates, reviewed in light and dark and on a small phone.
 - [ ] 8.4 Browse by style in Studio.
 
 ## Deliverable 20: Pricing and payments (launch plan, Phase 9)
@@ -341,3 +341,14 @@ After launch (put off on 2026-12-29):
 - [x] In the React Native, iOS, Android and Flutter SDKs and Studio, and made by the MCP tools and the AI agent.
 - [ ] Listened to and tried on real phones.
 - [ ] SDKs released with them.
+
+## Deliverable 29: Finishing the product before launch (launch plan, Phase 12)
+
+- [ ] 12.1 "Use Template" always makes a new draft flow in the library, and changes no campaign.
+- [ ] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
+- [ ] 12.3 A new sign-in page, approved by the maintainer.
+- [ ] 12.4 Email sent through Cloudflare, with one real invite received. Self-hosting still works without it.
+- [ ] 12.5 More phone models in the editor's preview.
+- [ ] 12.6 Pages, places and texts in all of Studio reviewed, with AI & MCP under Integrations. Old links still work.
+- [ ] 12.7 Text Styling labels, the phone's own fonts by name, and icon libraries.
+- [ ] 12.8 Every SDK released: npm 0.13.0, and iOS, Android and Flutter 0.3.0.
