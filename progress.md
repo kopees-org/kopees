@@ -1699,10 +1699,15 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Going live:** `docs/PAYMENTS.md` has the steps in an order where nothing is on sale until the last one. A refund alone doesn't end a plan, so it says to cancel too.
 - **Not done:** no real payment, and Stripe hasn't confirmed that this account can use Managed Payments for real sales.
 
-### Iteration 143: the legal drafts after the lawyer's check
+### Iteration 143: products made by hand in Stripe
 
-- **The lawyer is fine with the drafts as written** (2026-12-29), so their suggestions are now the text: liability up to what was paid in the last 12 months, the laws of Ontario, 48 hours to report a data problem, and payment records for six years.
-- **Three paragraphs are new,** because the draft had no text there: how our providers in the United States are covered, the choices in the EU's standard clauses, and what their annexes are. They stay marked until the lawyer has read them.
-- **app.kopees.com passes the three legal pages on** to the landing page, as it does with the pricing page.
+- **Why:** Stripe's setup for Managed Payments asks for products before our setup command has run.
+- **`npm run stripe:setup`** now uses a product with the plan's name, and its price if the amount, currency and period fit. It adds the tax category, lookup keys and yearly prices, and never makes a second pair.
+- **Checked:** in Stripe's test mode with two products made without any of our details, twice in a row, and a Managed Payments page for one of their prices.
+
+### Iteration 144: legal pages ready to publish
+
+- **A lawyer is fine with the drafts** (2026-12-29), and with three paragraphs added after that: how our providers in the United States are covered, the choices in the EU's standard clauses, and their annexes. So the suggestions are now the text: liability up to what was paid in the last 12 months, the laws of Ontario, 48 hours to report a data problem, and payment records for six years.
+- **No street address:** the maintainer doesn't want it public. The pages name them as a sole proprietor in Ontario, Canada, with team@kopees.com as the contact.
+- **Nothing is marked anymore,** so the build includes the pages and the links to them. They go live with the next deploy of the website, together with the pricing page. app.kopees.com passes them on too, once Studio is deployed.
 - **Managed Payments is set up for real sales,** and Stripe says it's ready to use. Payments are still off.
-- **Still offline:** the date and the street address are missing, and the maintainer hasn't said yes to publishing.

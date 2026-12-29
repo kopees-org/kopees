@@ -460,41 +460,74 @@ describe('Limits on what is live', () => {
 });
 
 describe('npm run stripe:setup', () => {
-  it('creates each price once, and a new one when the price changed', async () => {
-    const objects = new Map<string, Record<string, string>>();
+  /** Stripe's products, prices and billing pages, with what a request sent for each. */
+  function stripeAccount(objects: Array<Record<string, string>> = []) {
     const created: string[] = [];
+    const shown = (o: Record<string, string>) => ({
+      ...o,
+      active: o.active !== 'false',
+      unit_amount: Number(o.unit_amount),
+      billing_scheme: 'per_unit',
+      tax_behavior: o.tax_behavior ?? 'unspecified',
+      recurring: o['recurring[interval]'] ? { interval: o['recurring[interval]'], interval_count: 1, usage_type: 'licensed' } : null,
+      metadata: Object.fromEntries(Object.entries(o).flatMap(([k, v]) => (k.startsWith('metadata[') ? [[k.slice(9, -1), v]] : []))),
+    });
     const fetchFn = async (input: string, init: RequestInit): Promise<Response> => {
       const url = new URL(input);
       const path = url.pathname.replace('/v1/', '');
-      const body = Object.fromEntries(new URLSearchParams(String(init.body ?? '')));
+      const kind = path.startsWith('billing_portal') ? 'billing_portal/configurations' : path.split('/')[0]!;
       if (init.method === 'POST') {
-        const id = path.split('/')[1 + Number(path.startsWith('billing_portal'))] ?? body.id ?? `new_${objects.size}`;
-        if (!objects.has(id)) created.push(body.lookup_key ?? id);
-        for (const o of objects.values()) if (body.lookup_key && o.lookup_key === body.lookup_key) o.lookup_key = '';
-        objects.set(id, { ...body, id, path });
-        return Response.json({ id });
+        const body = Object.fromEntries(new URLSearchParams(String(init.body ?? '')));
+        for (const o of objects) if (body.lookup_key && o.lookup_key === body.lookup_key) o.lookup_key = '';
+        let object = objects.find((o) => `${kind}/${o.id}` === path);
+        if (!object) {
+          object = { id: `new_${objects.length}`, kind };
+          objects.push(object);
+          created.push(body.lookup_key ?? body.id ?? kind);
+        }
+        return Response.json(shown(Object.assign(object, body)));
       }
-      const wanted = url.searchParams.get('lookup_keys[0]');
-      if (wanted) {
-        const found = [...objects.values()].filter((o) => o.lookup_key === wanted);
-        return Response.json({ data: found.map((o) => ({ ...o, unit_amount: Number(o.unit_amount) })) });
-      }
-      if (path === 'billing_portal/configurations') {
-        return Response.json({ data: [...objects.values()].filter((o) => o.path!.startsWith(path)).map((o) => ({ id: o.id, metadata: { kopees_portal: '1' } })) });
-      }
-      const id = path.split('/')[1]!;
-      return objects.has(id) ? Response.json({ id }) : Response.json({ error: { code: 'resource_missing' } }, { status: 404 });
+      const wanted = { lookup_key: url.searchParams.get('lookup_keys[0]'), product: url.searchParams.get('product') };
+      return Response.json({
+        data: objects.filter((o) => o.kind === kind && (!wanted.lookup_key || o.lookup_key === wanted.lookup_key) && (!wanted.product || o.product === wanted.product)).map(shown),
+      });
     };
-    const run = () => setUpStripe(new StripeClient('sk_test_1', fetchFn), () => {});
+    const portalProducts = () => {
+      const portal = objects.find((o) => o.kind!.startsWith('billing_portal'))!;
+      return [0, 1].map((i) => portal[`features[subscription_update][products][${i}][product]`]);
+    };
+    return { objects, created, portalProducts, run: () => setUpStripe(new StripeClient('sk_test_1', fetchFn), () => {}) };
+  }
+
+  it('creates each price once, and a new one when the price changed', async () => {
+    const { objects, created, portalProducts, run } = stripeAccount();
     await run();
     expect(created.filter((c) => c.startsWith('kopees_'))).toEqual(['kopees_pro', 'kopees_pro_month', 'kopees_pro_year', 'kopees_team', 'kopees_team_month', 'kopees_team_year']);
     const before = created.length;
     await run();
     expect(created).toHaveLength(before);
-    [...objects.values()].find((o) => o.lookup_key === 'kopees_pro_month')!.unit_amount = '1500';
+    objects.find((o) => o.lookup_key === 'kopees_pro_month')!.unit_amount = '1500';
     await run();
     expect(created.slice(before)).toEqual(['kopees_pro_month']);
-    const portal = [...objects.values()].find((o) => o.path!.startsWith('billing_portal'))!;
-    expect(portal['features[subscription_update][products][1][product]']).toBe('kopees_team');
+    expect(portalProducts()).toEqual(['kopees_pro', 'kopees_team']);
+  });
+
+  it('uses the products and prices someone made by hand', async () => {
+    const byHand = (id: string, name: string, amount: string, over: Record<string, string> = {}): Array<Record<string, string>> => [
+      { id, kind: 'products', name },
+      { id: `price_${id}`, kind: 'prices', product: id, currency: 'usd', unit_amount: amount, 'recurring[interval]': 'month', ...over },
+    ];
+    const { objects, created, portalProducts, run } = stripeAccount([
+      { id: 'prod_old', kind: 'products', name: 'Kopees Pro', active: 'false' },
+      ...byHand('prod_a', 'Kopees Pro', '1900'),
+      // In the wrong currency, so it can't be used.
+      ...byHand('prod_b', 'kopees team ', '4900', { currency: 'cad' }),
+      ...byHand('prod_other', 'Something else', '1900'),
+    ]);
+    for (let i = 0; i < 2; i++) await run();
+    expect(created.filter((c) => c.startsWith('kopees_'))).toEqual(['kopees_pro_year', 'kopees_team_month', 'kopees_team_year']);
+    expect(objects.find((o) => o.lookup_key === 'kopees_pro_month')).toMatchObject({ id: 'price_prod_a', tax_behavior: 'exclusive', 'metadata[kopees_plan]': 'pro' });
+    expect(objects.find((o) => o.id === 'prod_a')).toMatchObject({ tax_code: 'txcd_10103001', 'metadata[kopees_plan]': 'pro' });
+    expect(portalProducts()).toEqual(['prod_a', 'prod_b']);
   });
 });
