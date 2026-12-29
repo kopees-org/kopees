@@ -59,6 +59,21 @@ class KopeesVideo {
   final void Function() onReady;
 }
 
+/// A sound for your player to play.
+class KopeesSound {
+  /// Internal.
+  const KopeesSound({required this.url, required this.volume, required this.loop});
+
+  /// Where to load it from: an MP3 or M4A file.
+  final String url;
+
+  /// From 0 to 1.
+  final double volume;
+
+  /// Whether it goes on until people leave the screen.
+  final bool loop;
+}
+
 /// What a screen of your own gets from the flow it's in.
 class KopeesCustomScreen {
   /// Internal.
@@ -89,6 +104,7 @@ class KopeesOptions {
     this.image = _asset,
     this.lottie,
     this.video,
+    this.playSound,
     this.customScreens = const {},
     this.loading,
     this.nextImageBaseUrl,
@@ -120,6 +136,9 @@ class KopeesOptions {
 
   /// Draws videos with the player your app uses. Without it, people see the video's still picture.
   final Widget Function(BuildContext context, KopeesVideo video)? video;
+
+  /// Plays a sound with the player your app uses, and returns how to stop it. Without it, flows are silent.
+  final void Function()? Function(KopeesSound sound)? playSound;
 
   /// Screens of your own, by the name used in the flow.
   final Map<String, Widget Function(BuildContext context, KopeesCustomScreen screen)> customScreens;

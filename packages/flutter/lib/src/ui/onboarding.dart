@@ -258,6 +258,7 @@ class _Screen extends StatelessWidget {
         ready: FlowEngine.isValid(screen, session.answers),
         actions: actions,
         touched: touched,
+        playSound: options.playSound,
         child: Stack(
           fit: StackFit.expand,
           children: [

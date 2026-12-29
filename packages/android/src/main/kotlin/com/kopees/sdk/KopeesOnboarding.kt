@@ -121,6 +121,8 @@ public class KopeesOptions(
     public val attributes: Map<String, Any?> = emptyMap(),
     /** Small vibrations when something is picked. */
     public val haptics: Boolean = true,
+    /** Sounds that a flow plays. A phone on silent stays silent. */
+    public val sounds: Boolean = true,
     /** Shows the system's question and returns whether the person said yes. Without it, the answer is no. */
     public val requestPermission: (suspend (KopeesPermission) -> Boolean)? = null,
     /** A picture in the app, by the name used in the flow. Your drawables by default. */
@@ -221,7 +223,7 @@ public fun KopeesOnboarding(
         }
         val loaded by run.fonts.collectAsState()
         val fonts = remember(loaded, theme) { FlowFonts(loaded, theme.bodyFont) }
-        CompositionLocalProvider(LocalReduceMotion provides phoneReducesMotion(), LocalFlowFonts provides fonts) {
+        CompositionLocalProvider(LocalReduceMotion provides phoneReducesMotion(), LocalFlowFonts provides fonts, LocalSounds provides rememberSounds()) {
             Screen(remember(screen, mode) { ColorModes.resolve(screen, mode) }, now, FlowEngine.progress(now.flow, session), theme, mode, options, actions, dismiss)
         }
     }
@@ -317,6 +319,12 @@ private fun Screen(
                 "screen" -> actions.show(interaction.screenId.orEmpty())
             }
         }
+    }
+    val sounds = LocalSounds.current.takeIf { options.sounds }
+    DisposableEffect(player, sounds) {
+        player.onSound = { sounds?.play(it) }
+        sounds?.load(player.sounds)
+        onDispose { sounds?.leaveScreen() }
     }
     LaunchedEffect(player) { player.open(this, reduceMotion) }
     val answers = now.session.answers

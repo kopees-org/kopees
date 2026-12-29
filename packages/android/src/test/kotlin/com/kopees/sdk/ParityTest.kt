@@ -128,6 +128,7 @@ class ParityTest {
             val interaction = Interaction.of(test["interaction"]!!)
             assertEquals(test.text("end"), interaction.end)
             assertEquals(test.num("totalMs")!!, interaction.totalMs, 0.0)
+            assertEquals(test["sound"]?.text("url")?.let { url -> Interaction.Sound(url, test["sound"]!!.num("volume")!!, test["sound"]!!.num("delayMs")!!, test["sound"]!!.flag("loop")) }, interaction.sound)
             assertEquals(test.list("times").map { Triple(it.text("target"), it.num("startMs"), it.num("endMs")) }, interaction.steps.map { Triple(it.target, it.startMs, it.endMs) })
             for (pose in test.list("poses")) for ((key, from) in listOf("rest" to Pose(), "from" to Pose(5.0, -5.0, 0.5, 45.0, 80.0))) {
                 val found = interaction.pose(pose.text("target")!!, pose.num("ms")!!, from)

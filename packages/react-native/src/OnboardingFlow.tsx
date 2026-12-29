@@ -72,6 +72,7 @@ import { sameAnswersFor } from './blockAnswers.js';
 import { FeatureCards, ReviewCards } from './Cards.js';
 import { FontContext, Text, loadFonts, useLetters, type LoadFont } from './fonts.js';
 import { Illustration } from './Illustration.js';
+import type { PlaySound } from './sounds.js';
 import { BackgroundLayers, InteractionContext, Interactive, StickerTaps, useHoldInteraction, useInteractions, useLetsTapsThrough, useTapInteraction } from './Interactions.js';
 import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
@@ -138,6 +139,8 @@ export interface OnboardingFlowProps {
   onRequestPermission?: (type: 'push' | 'att' | 'location') => Promise<PermissionResult>;
   onColorModeChange?: (mode: ColorMode) => void;
   onHaptic?: (kind: 'selection' | 'impact') => void;
+  /** Plays a sound with the player your app uses, and returns how to stop it. Without it, flows are silent. */
+  onPlaySound?: PlaySound;
   /**
    * Loads a font file under a name, for flows with fonts of their own. With expo-font:
    * `(name, url) => Font.loadAsync({ [name]: url })`. Without it, people see the phone's own letters.
@@ -207,6 +210,7 @@ export function OnboardingFlow({
   onRequestPermission,
   onColorModeChange,
   onHaptic,
+  onPlaySound,
   loadFont,
   renderLoading,
   onComplete,
@@ -357,7 +361,7 @@ export function OnboardingFlow({
   const [size, setSize] = useState(() => Dimensions.get('window'));
   const [bodyHeights, setBodyHeights] = useState({ view: 0, content: 0 });
   const latestInteraction = useRef<{ onTap: (interaction: Interaction) => void; onEnd: (interaction: Interaction) => void } | null>(null);
-  const interactions = useInteractions(resolvedScreen, size, reduceMotion, (interaction) => latestInteraction.current?.onEnd(interaction));
+  const interactions = useInteractions(resolvedScreen, size, reduceMotion, (interaction) => latestInteraction.current?.onEnd(interaction), onPlaySound);
   const interactionContext = useMemo(
     () => ({ screen: resolvedScreen, styleOf: interactions.styleOf, onTap: (interaction: Interaction) => latestInteraction.current?.onTap(interaction) }),
     [resolvedScreen, interactions],

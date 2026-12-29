@@ -1,4 +1,5 @@
 import { COMPLETE_TARGET, getScreenById, type AnswerMap, type FlowSessionState } from './engine.js';
+import { SOUNDS } from './sounds.js';
 import { SWIPE_DIRECTIONS, type Block, type Flow, type Interaction, type InteractionStep, type Screen, type SwipeDirection } from './schema.js';
 
 /** An interaction is cut off here, so nobody waits longer for the next screen. */
@@ -186,6 +187,9 @@ export function interactionProblems(flow: Flow, screen: Screen): string[] {
     for (const step of i.steps) {
       const known = step.kind in ids ? ids[step.kind as keyof typeof ids] : null;
       if (known && !known.has(step.id ?? '')) problems.push(`An interaction on “${screen.name}” moves “${step.id ?? ''}”, which isn't on the screen.`);
+    }
+    if (i.sound && !/^https:\/\//.test(i.sound.source) && !Object.hasOwn(SOUNDS, i.sound.source)) {
+      problems.push(`An interaction on “${screen.name}” plays “${i.sound.source}”, which is neither a built-in sound nor an https address.`);
     }
     if (i.then === 'screen' && i.screenId !== COMPLETE_TARGET && !flow.screens.some((s) => s.id === i.screenId)) {
       problems.push(`An interaction on “${screen.name}” opens the missing screen "${i.screenId ?? ''}".`);

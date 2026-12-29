@@ -174,7 +174,9 @@ export function logicCases(flows) {
     { on: 'cta', steps: [step('layer:sun', { y: 45, scale: 1.2, durationMs: 3200 }), step('cta', { opacity: 0, durationMs: 300, delayMs: 100, withPrevious: true }), step('block:h', { x: -20, easing: 'ease_out' })] },
     // Takes over from a step that still runs, goes past its end, and ends below nothing.
     { steps: [step('block:h', { x: 100, rotate: 360, durationMs: 1000, easing: 'linear' }), step('block:h', { x: 0, durationMs: 800, delayMs: 400, easing: 'spring', withPrevious: true }), step('block:h', { scale: 0, opacity: 0, easing: 'spring', durationMs: 500 })] },
-    { on: 'open', steps: [step('block:h', { opacity: 0, y: 10, durationMs: 0 }), step('block:h', { opacity: 100, y: 0, delayMs: 200 })], then: 'next' },
+    { on: 'open', sound: { source: 'rain', volume: 30, loop: true }, steps: [step('block:h', { opacity: 0, y: 10, durationMs: 0 }), step('block:h', { opacity: 100, y: 0, delayMs: 200 })], then: 'next' },
+    { sound: { source: 'https://example.com/a.mp3', delayMs: 250 }, steps: [] },
+    { sound: { source: '../secret' }, steps: [] },
     { steps: Array.from({ length: 3 }, (_, i) => step('sticker:s', { rotate: i * 90, durationMs: 9000 })) },
   ].map((given) => {
     const interaction = core.InteractionSchema.parse({ id: 'i', ...given });
@@ -185,6 +187,7 @@ export function logicCases(flows) {
       interaction,
       end: core.interactionEnd(interaction),
       totalMs,
+      sound: interaction.sound && core.soundUrl(interaction.sound.source) ? { url: core.soundUrl(interaction.sound.source), volume: interaction.sound.volume / 100, delayMs: interaction.sound.delayMs, loop: interaction.sound.loop } : null,
       times: steps.map(({ target, startMs, endMs }) => ({ target, startMs, endMs })),
       poses: targets.flatMap((target) => [0, 90, 400, 777, 1250, 3300, 60000].map((ms) => ({ target, ms, rest: near(core.poseAt(steps, target, ms)), from: near(core.poseAt(steps, target, ms, from)) }))),
     };

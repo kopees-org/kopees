@@ -150,6 +150,11 @@ void main() {
       final interaction = Interaction(each['interaction']);
       expect(interaction.end, each['end']);
       expect(interaction.totalMs, each.number('totalMs'));
+      final (sound, expected) = (interaction.sound, each['sound']);
+      expect(sound?.url, expected.text('url'));
+      expect(sound?.volume, expected.number('volume'));
+      expect(sound?.delayMs, expected.number('delayMs'));
+      expect(sound?.loops ?? false, expected.flag('loop'));
       expect(
         [for (final step in interaction.steps) (step.target, step.startMs, step.endMs)],
         [for (final step in each.list('times')) (step.text('target'), step.number('startMs'), step.number('endMs'))],

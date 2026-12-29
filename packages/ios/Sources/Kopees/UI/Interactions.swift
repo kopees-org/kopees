@@ -22,6 +22,9 @@ final class InteractionPlayer: ObservableObject {
     private(set) var size = CGSize.zero
     var onEnd: (Interaction) -> Void = { _ in }
 
+    /// Nil when the app wants no sounds.
+    var sounds: SoundPlayer?
+
     private var visit: Int?
     private var all: [Interaction] = []
     /// Where a slider or a sticker was last grabbed: that drag isn't a swipe.
@@ -38,6 +41,8 @@ final class InteractionPlayer: ObservableObject {
         timer?.cancel()
         (timer, isBusy, lastId) = (nil, false, nil)
         all = Interaction.all(of: screen)
+        sounds?.leaveScreen()
+        sounds?.load(all.compactMap(\.sound))
         targets = all.reduce(into: []) { $0.formUnion($1.targets) }
         let opening = Playing(interaction: all.first { $0.on == "open" })
         // Not published: this screen is being drawn with it right now.
@@ -88,6 +93,7 @@ final class InteractionPlayer: ObservableObject {
         if lastId == interaction.id { for target in interaction.targets { from[target] = .rest } }
         lastId = interaction.id
         isBusy = true
+        if let sound = interaction.sound { sounds?.play(sound) }
 
         let shown = reduceMotion ? interaction.reduced(from: from) : interaction
         var still = Transaction()

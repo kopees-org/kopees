@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../interaction.dart';
 import '../json.dart';
+import '../options.dart';
 import 'look.dart';
 import 'media.dart';
 import 'motion.dart';
@@ -19,6 +20,7 @@ class InteractionHost extends StatefulWidget {
     required this.ready,
     required this.actions,
     required this.touched,
+    this.playSound,
     required this.child,
   });
 
@@ -31,6 +33,7 @@ class InteractionHost extends StatefulWidget {
   final bool ready;
   final FlowActions actions;
   final void Function() touched;
+  final void Function()? Function(KopeesSound sound)? playSound;
   final Widget child;
 
   static InteractionHostState? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_Scope>()?.host;
@@ -70,6 +73,10 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
   @override
   void dispose() {
     _time.dispose();
+    _endLoops();
+    for (final timer in _waiting) {
+      timer.cancel();
+    }
     super.dispose();
   }
 
@@ -80,12 +87,54 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
     _time.stop();
     _isBusy = false;
     _lastId = null;
+    _endLoops();
     _shown = null;
     _from = const {};
     _all = [for (final json in widget.screen.list('interactions')) Interaction(json)];
     _targets = {for (final interaction in _all) ...interaction.targets};
     final opening = _all.where((each) => each.on == 'open').firstOrNull;
     if (opening != null) _play(opening);
+  }
+
+  /// The sounds that go on until people leave the screen, and how to stop them. Null while one waits.
+  final _loops = <String, void Function()?>{};
+
+  /// Sounds that start a little later.
+  final _waiting = <Timer>{};
+
+  void _sound(InteractionSound? sound) {
+    if (sound == null || widget.playSound == null || (sound.loops && _loops.containsKey(sound.url))) return;
+    if (sound.loops) _loops[sound.url] = null;
+    final visit = _visit;
+    void start() {
+      if (sound.loops && visit != _visit) return;
+      try {
+        final stop = widget.playSound?.call(KopeesSound(url: sound.url, volume: sound.volume, loop: sound.loops));
+        // The others play to their end, also when the next screen is there.
+        if (sound.loops) _loops[sound.url] = stop;
+      } catch (problem) {
+        debugPrint('[Kopees] playSound failed: $problem');
+      }
+    }
+
+    if (sound.delayMs <= 0) return start();
+    late final Timer timer;
+    timer = Timer(Duration(milliseconds: sound.delayMs.round()), () {
+      _waiting.remove(timer);
+      start();
+    });
+    _waiting.add(timer);
+  }
+
+  void _endLoops() {
+    for (final stop in _loops.values) {
+      try {
+        stop?.call();
+      } catch (problem) {
+        debugPrint("[Kopees] A sound didn't stop: $problem");
+      }
+    }
+    _loops.clear();
   }
 
   Interaction? forTap(String? id) => _all.where((each) => each.on == 'tap' && each.tapId == id).firstOrNull;
@@ -140,6 +189,7 @@ class InteractionHostState extends State<InteractionHost> with SingleTickerProvi
     if (_lastId == interaction.id) interaction.targets.forEach(from.remove);
     _lastId = interaction.id;
     _isBusy = true;
+    _sound(interaction.sound);
     _from = from;
     final shown = _shown = reducesMotion(context) ? interaction.reduced(from) : interaction;
     _time.value = 0;

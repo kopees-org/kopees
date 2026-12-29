@@ -44,6 +44,34 @@ class InteractionStep {
   final double endMs;
 }
 
+/// A sound that starts with an interaction.
+class InteractionSound {
+  const InteractionSound(this.url, this.volume, this.delayMs, {required this.loops});
+
+  final String url;
+
+  /// From 0 to 1.
+  final double volume;
+  final double delayMs;
+
+  /// Goes on until people leave the screen.
+  final bool loops;
+
+  /// Null when there is none, or its source is neither a name nor an https address.
+  static InteractionSound? of(Object? json) {
+    final source = json.text('source');
+    if (source == null) return null;
+    final isUrl = source.startsWith('https://');
+    if (!isUrl && !RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(source)) return null;
+    return InteractionSound(
+      isUrl ? source : 'https://cdn.jsdelivr.net/gh/kopees-org/kopees@main/packages/core/sounds/$source.m4a',
+      (json.number('volume') ?? 100).clamp(0, 100) / 100,
+      json.number('delayMs') ?? 0,
+      loops: json.flag('loop'),
+    );
+  }
+}
+
 /// Movements after a tap or when a screen opens. The same times and places as `packages/core/src/interactions.ts`.
 class Interaction {
   const Interaction._(
@@ -57,6 +85,7 @@ class Interaction {
     this.end,
     this.steps,
     this.totalMs,
+    this.sound,
   );
 
   factory Interaction(Object? json) {
@@ -97,6 +126,7 @@ class Interaction {
       on == 'cta' && then == 'none' ? 'next' : then,
       steps,
       total,
+      InteractionSound.of(json['sound']),
     );
   }
 
@@ -141,6 +171,7 @@ class Interaction {
   final String end;
   final List<InteractionStep> steps;
   final double totalMs;
+  final InteractionSound? sound;
 
   Set<String> get targets => {for (final step in steps) step.target};
 
@@ -148,12 +179,24 @@ class Interaction {
   Interaction reduced(Map<String, Pose> from) {
     final short = min(reducedMs, totalMs);
     final ends = {for (final target in targets) target: pose(target, double.infinity, from[target] ?? const Pose())};
-    return Interaction._(id, on, tapId, label, direction, value, screenId, end, [
-      for (final MapEntry(key: target, value: end) in ends.entries) ...[
-        InteractionStep(target, x: end.x, y: end.y, scale: end.scale, rotate: end.rotate),
-        InteractionStep(target, opacity: end.opacity, endMs: short),
+    return Interaction._(
+      id,
+      on,
+      tapId,
+      label,
+      direction,
+      value,
+      screenId,
+      end,
+      [
+        for (final MapEntry(key: target, value: end) in ends.entries) ...[
+          InteractionStep(target, x: end.x, y: end.y, scale: end.scale, rotate: end.rotate),
+          InteractionStep(target, opacity: end.opacity, endMs: short),
+        ],
       ],
-    ], short);
+      short,
+      sound,
+    );
   }
 
   /// Where a target is at a moment. [from] is where it was when the interaction started.

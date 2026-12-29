@@ -22,6 +22,27 @@ struct Interaction: Equatable {
         let startMs, endMs: Double
     }
 
+    struct Sound: Equatable {
+        let url: String
+        /// From 0 to 1.
+        let volume: Double
+        let delayMs: Double
+        /// Goes on until people leave the screen.
+        let loops: Bool
+
+        /// Nil when there is none, or its source is neither a name nor an https address.
+        init?(_ json: KopeesValue?) {
+            guard let json, let source = json.text("source"), let url = Sound.url(source) else { return nil }
+            (self.url, volume, delayMs, loops) = (url, min(100, max(0, json.num("volume") ?? 100)) / 100, json.num("delayMs") ?? 0, json.flag("loop"))
+        }
+
+        private static func url(_ source: String) -> String? {
+            if source.hasPrefix("https://") { return source }
+            guard source.range(of: "^[a-z][a-z0-9_]*$", options: .regularExpression) != nil else { return nil }
+            return "https://cdn.jsdelivr.net/gh/kopees-org/kopees@main/packages/core/sounds/\(source).m4a"
+        }
+    }
+
     /// Cut off here, so nobody waits longer for the next screen.
     static let longestMs = 20_000.0
     /// How long it takes with "Reduce Motion" on.
@@ -33,6 +54,7 @@ struct Interaction: Equatable {
     let label: String?
     let direction, value: String?
     let screenId: String?
+    let sound: Sound?
     /// What happens after the last step.
     let end: String
     private(set) var steps: [Step] = []
@@ -43,6 +65,7 @@ struct Interaction: Equatable {
         on = json.text("on") ?? "tap"
         (tapId, label, screenId) = (json.text("tapId"), json.text("label"), json.text("screenId"))
         (direction, value) = (json.text("direction"), json.text("value"))
+        sound = Sound(json["sound"])
         let then = json.text("then") ?? "none"
         // The main button always goes on, so nobody gets stuck.
         end = on == "cta" && then == "none" ? "next" : then

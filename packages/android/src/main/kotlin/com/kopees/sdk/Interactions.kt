@@ -53,6 +53,8 @@ internal class InteractionPlayer(private val screen: KopeesValue) {
     /** Of the whole phone screen, in pixels. */
     var size by mutableStateOf(IntSize.Zero)
     var onEnd: (Interaction) -> Unit = {}
+    var onSound: (Interaction.Sound) -> Unit = {}
+    val sounds = all.mapNotNull { it.sound }
 
     val forMainButton: Interaction? = all.firstOrNull { it.on == "cta" }
 
@@ -89,6 +91,7 @@ internal class InteractionPlayer(private val screen: KopeesValue) {
         if (lastId == interaction.id) interaction.targets.forEach(start::remove)
         lastId = interaction.id
         isBusy = true
+        interaction.sound?.let(onSound)
         val now = if (reduceMotion) interaction.reduced(start) else interaction
         from = start
         shown = now

@@ -3,17 +3,17 @@ import AVFoundation
 import CryptoKit
 import SwiftUI
 
-/// Loads videos once. They play from a file, so a loop doesn't load them again.
-enum VideoStore {
+/// Loads videos and sounds once. They play from a file, so a loop doesn't load them again.
+enum MediaFiles {
     private static let largest = 20_000_000
     private static let fresh: TimeInterval = 7 * 24 * 60 * 60
     private static let kept = 10
 
-    static func file(_ address: String) async -> URL? {
+    static func file(_ address: String, in place: String = "kopees-videos", type: String = "mp4") async -> URL? {
         guard let url = URL(string: address), let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        let folder = caches.appendingPathComponent("kopees-videos", isDirectory: true)
+        let folder = caches.appendingPathComponent(place, isDirectory: true)
         let name = SHA256.hash(data: Data(address.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
-        let file = folder.appendingPathComponent(name + ".mp4")
+        let file = folder.appendingPathComponent(name + "." + type)
         if let age = modified(file).map({ -$0.timeIntervalSinceNow }), age < fresh { return file }
         if let (loaded, response) = try? await URLSession.shared.download(from: url),
            (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
@@ -73,7 +73,7 @@ struct VideoLayer: View {
         .task(id: reduceMotion ? "" : address) {
             guard !reduceMotion, loaded?.address != address else { return }
             await ImageStore.shared.load(picture)
-            guard !Task.isCancelled, let file = await VideoStore.file(address), let item = await VideoStore.silent(file), !Task.isCancelled else { return }
+            guard !Task.isCancelled, let file = await MediaFiles.file(address), let item = await MediaFiles.silent(file), !Task.isCancelled else { return }
             loaded = (address, item)
         }
     }

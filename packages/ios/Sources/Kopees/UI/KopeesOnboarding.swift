@@ -38,6 +38,8 @@ public struct KopeesOptions {
     public var attributes: [String: KopeesValue] = [:]
     /// Small vibrations when something is picked.
     public var haptics = true
+    /// Sounds that a flow plays. Silent mode silences them.
+    public var sounds = true
     /// Shows the system's question and returns whether the person said yes. Without it, the answer is no.
     public var requestPermission: ((KopeesPermission) async -> Bool)?
     /// A picture in the app, by the name used in the flow. Your asset catalog by default.
@@ -224,6 +226,7 @@ private struct ScreenView: View {
     let size: CGSize
     let base: FlowContext
     @StateObject private var player = InteractionPlayer()
+    @State private var sounds = SoundPlayer()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appeared) private var appeared
 
@@ -242,6 +245,7 @@ private struct ScreenView: View {
 
     var body: some View {
         let footer = blocks("footer")
+        let _ = player.sounds = base.options.sounds ? sounds : nil
         let _ = player.prepare(screen, visit: visit, size: size)
         let _ = player.onEnd = ended
         VStack(spacing: 0) {
@@ -263,6 +267,7 @@ private struct ScreenView: View {
         .environment(\.interactions, player)
         .environment(\.tapped, tapped)
         .task(id: visit) { player.open(reduceMotion: reduceMotion) }
+        .onDisappear { sounds.close() }
         .simultaneousGesture(swipe, including: player.listensToSwipes ? .all : .subviews)
         .onChange(of: Answered(visit: visit, answers: session.answers)) { [before = Answered(visit: visit, answers: session.answers)] now in
             guard now.visit == before.visit, let reaction = player.forAnswer(on: screen, before: before.answers, after: now.answers) else { return }

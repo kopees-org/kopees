@@ -28,6 +28,7 @@ internal data class Interaction(
     val end: String,
     val steps: List<Step>,
     val totalMs: Double,
+    val sound: Sound? = null,
 ) {
     data class Step(
         /** `block:title`, `sticker:sun`, `layer:sun` or `cta`. */
@@ -41,6 +42,30 @@ internal data class Interaction(
         val startMs: Double = 0.0,
         val endMs: Double = 0.0,
     )
+
+    data class Sound(
+        val url: String,
+        /** From 0 to 1. */
+        val volume: Double,
+        val delayMs: Double,
+        /** Goes on until people leave the screen. */
+        val loops: Boolean,
+    ) {
+        companion object {
+            private val NAME = Regex("[a-z][a-z0-9_]*")
+
+            /** Null when there is none, or its source is neither a name nor an https address. */
+            fun of(json: KopeesValue?): Sound? {
+                val source = json?.text("source") ?: return null
+                val url = when {
+                    source.startsWith("https://") -> source
+                    NAME.matches(source) -> "https://cdn.jsdelivr.net/gh/kopees-org/kopees@main/packages/core/sounds/$source.m4a"
+                    else -> return null
+                }
+                return Sound(url, (json.num("volume") ?: 100.0).coerceIn(0.0, 100.0) / 100, json.num("delayMs") ?: 0.0, json.flag("loop"))
+            }
+        }
+    }
 
     val targets: Set<String> = steps.mapTo(LinkedHashSet()) { it.target }
 
@@ -100,7 +125,7 @@ internal data class Interaction(
             return Interaction(
                 json.text("id").orEmpty(), on, json.text("tapId"), json.text("label"), json.text("direction"), json.text("value"), json.text("screenId"),
                 // The main button always goes on, so nobody gets stuck.
-                if (on == "cta" && then == "none") "next" else then, steps, total,
+                if (on == "cta" && then == "none") "next" else then, steps, total, Sound.of(json["sound"]),
             )
         }
 

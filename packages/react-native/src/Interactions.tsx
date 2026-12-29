@@ -17,6 +17,7 @@ import {
   type Pose,
   type Screen,
 } from '@kopees/core';
+import { createSounds, type PlaySound } from './sounds.js';
 
 type Values = Record<keyof Pose, Animated.Value>;
 type Size = { width: number; height: number };
@@ -33,9 +34,10 @@ export interface Interactions {
 }
 
 /** Runs a screen's interactions. `onEnd` gets what happens after the last step. */
-export function useInteractions(screen: Screen | undefined, size: Size, reduceMotion: boolean, onEnd: (interaction: Interaction) => void): Interactions {
-  const latest = useRef({ onEnd, reduceMotion });
-  latest.current = { onEnd, reduceMotion };
+export function useInteractions(screen: Screen | undefined, size: Size, reduceMotion: boolean, onEnd: (interaction: Interaction) => void, playSound?: PlaySound): Interactions {
+  const latest = useRef({ onEnd, reduceMotion, playSound });
+  latest.current = { onEnd, reduceMotion, playSound };
+  const [sounds] = useState(() => createSounds(() => latest.current.playSound));
   const screenId = screen?.id;
   const interactions = screen?.interactions;
 
@@ -105,6 +107,7 @@ export function useInteractions(screen: Screen | undefined, size: Size, reduceMo
         latest.current.onEnd(interaction);
       }, reduced ? Math.min(REDUCED_MS, totalMs) : totalMs);
       running = { interaction, animation, timer, finish };
+      sounds.play(interaction.sound);
       animation?.start();
       return true;
     };
@@ -114,8 +117,12 @@ export function useInteractions(screen: Screen | undefined, size: Size, reduceMo
   useLayoutEffect(() => {
     const opening = interactions?.find((i) => i.on === 'open');
     if (opening) player.play(opening);
-    return player.stop;
+    return () => {
+      player.stop();
+      sounds.leaveScreen();
+    };
   }, [player]);
+  useEffect(() => sounds.close, [sounds]);
 
   return useMemo(
     () => ({

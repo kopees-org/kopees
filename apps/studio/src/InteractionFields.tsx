@@ -1,5 +1,5 @@
 import React from 'react';
-import { COMPLETE_TARGET, InteractionSchema, InteractionStepSchema, type Flow, type Interaction, type InteractionStep, type Screen } from '@kopees/core';
+import { COMPLETE_TARGET, InteractionSchema, InteractionStepSchema, SOUNDS, SOUND_NAMES, type Flow, type Interaction, type InteractionSound, type InteractionStep, type Screen } from '@kopees/core';
 import { Amount, Check, Choice, NumberField } from './LookFields';
 import { getDragAccessibleLabel } from './PhonePreview';
 import { IconPlay, IconPlus, IconTrash } from './icons';
@@ -83,6 +83,36 @@ function StepFields({ step, index, parts, onChange, onRemove }: { step: Interact
   );
 }
 
+const OWN_SOUND = 'https://';
+const SOUND_CHOICES: Array<[string, string]> = [['', 'None'], ...SOUND_NAMES.map((name): [string, string] => [name, SOUNDS[name].label]), [OWN_SOUND, 'Own file…']];
+
+function SoundFields({ sound, onChange }: { sound: InteractionSound | undefined; onChange: (sound: InteractionSound | undefined) => void }) {
+  const isOwn = !!sound?.source.startsWith(OWN_SOUND);
+  return (
+    <>
+      <Choice
+        label="Sound"
+        value={isOwn ? OWN_SOUND : (sound?.source ?? '')}
+        options={withCurrent(SOUND_CHOICES, isOwn ? OWN_SOUND : (sound?.source ?? ''))}
+        onChange={(source) => onChange(source ? { volume: 100, delayMs: 0, ...sound, source, loop: SOUND_NAMES.some((name) => name === source && 'loop' in SOUNDS[name]) } : undefined)}
+      />
+      {sound && (
+        <>
+          {isOwn && (
+            <label className="field">
+              Address of an MP3 or M4A file
+              <input type="url" autoComplete="off" spellCheck={false} placeholder="https://…" maxLength={600} value={sound.source} onChange={(e) => onChange({ ...sound, source: e.target.value.startsWith(OWN_SOUND) ? e.target.value : OWN_SOUND })} />
+            </label>
+          )}
+          <Amount label="Volume" value={sound.volume} min={0} max={100} step={5} unit="%" onChange={(volume) => onChange({ ...sound, volume })} />
+          <NumberField label="Waits (ms)" step={100} value={sound.delayMs} onChange={(ms) => onChange({ ...sound, delayMs: Math.min(10_000, Math.max(0, Math.round(ms))) })} />
+          <Check label="Repeat until people leave the screen" checked={sound.loop} onChange={(loop) => onChange({ ...sound, loop })} />
+        </>
+      )}
+    </>
+  );
+}
+
 /** The inspector's fields for what happens on a tap, on the main button and when a screen opens. */
 export function InteractionFields({ flow, screen, tapId, onChange, onPlay }: {
   flow: Flow;
@@ -124,7 +154,7 @@ export function InteractionFields({ flow, screen, tapId, onChange, onPlay }: {
           <div className="rule-card-header">
             <span className="rule-badge">Interaction {n + 1}</span>
             <span>
-              {onPlay && i.steps.length > 0 && <button type="button" className="ghost-sm-btn" onClick={() => onPlay(i.id)}><IconPlay size={11} /> Play</button>}
+              {onPlay && (i.steps.length > 0 || i.sound) && <button type="button" className="ghost-sm-btn" onClick={() => onPlay(i.id)}><IconPlay size={11} /> Play</button>}
               <button type="button" className="icon-btn danger" aria-label={`Remove interaction ${n + 1}`} onClick={() => save(interactions.filter((other) => other.id !== i.id))}><IconTrash size={13} /></button>
             </span>
           </div>
@@ -161,6 +191,7 @@ export function InteractionFields({ flow, screen, tapId, onChange, onPlay }: {
               <IconPlus size={11} /> Add step
             </button>
           )}
+          <SoundFields sound={i.sound} onChange={(sound) => change(i.id, { ...i, sound })} />
           <Choice label="Then" value={i.then} options={withCurrent(i.on === 'cta' ? ENDS.filter(([key]) => key !== 'none').concat([['none', 'Continue as usual']]) : ENDS, i.then)} onChange={(then) => change(i.id, { ...i, then, screenId: then === 'screen' ? (i.screenId ?? flow.screens.find((s) => s.id !== screen.id)?.id) : undefined })} />
           {i.then === 'screen' && (
             <Choice label="Screen" value={i.screenId ?? ''} options={withCurrent([...flow.screens.filter((s) => s.id !== screen.id).map((s): [string, string] => [s.id, s.name]), [COMPLETE_TARGET, 'Finish']], i.screenId ?? '')} onChange={(screenId) => change(i.id, { ...i, screenId })} />

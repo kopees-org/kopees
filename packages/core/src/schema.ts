@@ -1201,6 +1201,18 @@ export const InteractionStepSchema = z.object({
 });
 export type InteractionStep = z.infer<typeof InteractionStepSchema>;
 
+/** A sound that plays when an interaction starts. */
+export const InteractionSoundSchema = z.object({
+  /** A built-in one (see `SOUNDS`), or the https address of an MP3 or M4A file. */
+  source: z.string().min(1).max(600),
+  /** In percent of the phone's own volume. */
+  volume: z.number().min(0).max(100).default(100),
+  delayMs: z.number().int().min(0).max(10_000).default(0),
+  /** Goes on until people leave the screen, such as rain. Otherwise it plays once, to its end. */
+  loop: z.boolean().default(false),
+});
+export type InteractionSound = z.infer<typeof InteractionSoundSchema>;
+
 /**
  * What starts an interaction: a tap or a long press on an element or a sticker, a tap on the main
  * button, the screen opening, a swipe anywhere on the screen, or an answer to a question.
@@ -1225,6 +1237,7 @@ export const InteractionSchema = z.object({
   /** What screen readers say for a sticker that can be tapped. */
   label: z.string().max(120).optional(),
   steps: z.array(InteractionStepSchema).max(24).default([]),
+  sound: InteractionSoundSchema.optional(),
   /** One of `INTERACTION_ENDS`. After a tap on the main button, `none` also goes on to the next screen. */
   then: z.string().min(1).max(40).default('none'),
   /** The screen to open when `then` is `screen`. */

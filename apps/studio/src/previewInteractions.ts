@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { HOLD_MS, REST_POSE, interactionTimeline, poseAt, type Interaction, type Pose, type Screen } from '@kopees/core';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { HOLD_MS, REST_POSE, interactionTimeline, poseAt, soundUrl, soundsOf, type Interaction, type Pose, type Screen } from '@kopees/core';
 import { useReducedMotion } from './StickerArt';
 
 /** Like the SDKs: with "reduce motion" on, things fade to how they end. */
 const REDUCED_MS = 220;
 /** How long the end of a trial run stays before everything goes back. */
 const LOOK_MS = 900;
+/** Longer with a sound, so people hear it. */
+const LISTEN_MS = 3000;
 
 /** Asks the preview to play one interaction while editing. A new `run` plays it again. */
 export interface PlayRequest {
@@ -21,6 +23,54 @@ function show(root: HTMLElement | null, target: string, pose: Pose | null, size:
     el.style.rotate = pose ? `${pose.rotate}deg` : '';
     el.style.opacity = pose ? String(pose.opacity / 100) : '';
   }
+}
+
+/** The preview's sounds. Browsers allow them once someone has clicked on the page. */
+function previewSounds() {
+  const loops = new Map<string, HTMLAudioElement>();
+  const timers = new Set<number>();
+  const others = new Set<HTMLAudioElement>();
+  return {
+    load: (screen: Screen | undefined) => {
+      for (const { source } of soundsOf(screen?.interactions)) {
+        const audio = new Audio();
+        audio.preload = 'auto';
+        audio.src = soundUrl(source) ?? '';
+      }
+    },
+    play: (sound: Interaction['sound']) => {
+      const url = sound && soundUrl(sound.source);
+      if (!url || loops.has(url)) return;
+      const audio = new Audio(url);
+      audio.volume = sound.volume / 100;
+      audio.loop = sound.loop;
+      if (sound.loop) loops.set(url, audio);
+      else {
+        others.add(audio);
+        audio.onended = () => others.delete(audio);
+      }
+      const timer = window.setTimeout(() => {
+        timers.delete(timer);
+        // Refused before the first click, or the file isn't there: silent.
+        audio.play().catch(() => {});
+      }, sound.delayMs);
+      timers.add(timer);
+    },
+    leaveScreen: () => {
+      for (const audio of loops.values()) {
+        audio.pause();
+        audio.src = '';
+      }
+      loops.clear();
+    },
+    stop: () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      timers.clear();
+      for (const audio of [...loops.values(), ...others]) audio.pause();
+      loops.clear();
+      others.clear();
+    },
+  };
 }
 
 /** Further than this, a finger moves and doesn't hold. */
@@ -75,6 +125,7 @@ export function usePreviewInteractions({ root, screen, size, live, request, onEn
   const poses = useRef(new Map<string, Pose>());
   const running = useRef<{ interaction: Interaction; stop: () => void; finish: () => void } | null>(null);
   const last = useRef<string | null>(null);
+  const [sounds] = useState(previewSounds);
 
   const reset = useCallback(() => {
     running.current?.stop();
@@ -117,17 +168,25 @@ export function usePreviewInteractions({ root, screen, size, live, request, onEn
     };
     draw(reduced ? totalMs : 0);
     frame = requestAnimationFrame(tick);
+    sounds.play(interaction.sound);
     running.current = { interaction, stop: () => cancelAnimationFrame(frame), finish: () => draw(totalMs) };
     return true;
-  }, [root]);
+  }, [root, sounds]);
 
   // Before the paint, so something that starts out of sight never shows for a frame.
   useLayoutEffect(() => {
     if (!live) return;
     const opening = screen?.interactions?.find((i) => i.on === 'open');
+    sounds.load(screen);
     if (opening) play(opening);
-    return reset;
-  }, [live, screen?.id, play, reset]);
+    return () => {
+      reset();
+      sounds.leaveScreen();
+    };
+  }, [live, screen?.id, play, reset, sounds]);
+
+  // Once the preview stops, but not between its screens.
+  useEffect(() => (live ? sounds.stop : undefined), [live, sounds]);
 
   useEffect(() => {
     if (live || !request) return;
@@ -136,13 +195,17 @@ export function usePreviewInteractions({ root, screen, size, live, request, onEn
     let timer = 0;
     reset();
     play(interaction, () => {
-      timer = window.setTimeout(reset, LOOK_MS);
+      timer = window.setTimeout(() => {
+        reset();
+        sounds.stop();
+      }, interaction.sound ? LISTEN_MS : LOOK_MS);
     });
     return () => {
       window.clearTimeout(timer);
       reset();
+      sounds.stop();
     };
-  }, [live, request, screen?.id, play, reset]);
+  }, [live, request, screen?.id, play, reset, sounds]);
 
   return play;
 }

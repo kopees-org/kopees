@@ -28,7 +28,9 @@ import {
   INTERACTION_TRIGGERS,
   SWIPE_DIRECTIONS,
   InteractionSchema,
+  InteractionSoundSchema,
   InteractionStepSchema,
+  SOUND_NAMES,
   interactionEnd,
   interactionProblems,
   calculationProblems,
@@ -1875,7 +1877,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'prototype',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Make things on a screen move after a tap, a long press, a swipe, a picked answer, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in.',
+      'Make things on a screen move after a tap, a long press, a swipe, a picked answer, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in. A sound starts with the interaction; with on "open" and loop true it is the sound of the whole screen, such as rain.',
     inputSchema: z.object({
       screenId: z.string().min(1),
       interactions: z
@@ -1890,6 +1892,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
               .array(InteractionStepSchema.extend({ kind: z.enum(INTERACTION_TARGETS).describe('What moves. cta is the main button and has no id') }))
               .max(24)
               .default([]),
+            sound: InteractionSoundSchema.extend({ source: z.string().min(1).max(600).describe(`One of ${SOUND_NAMES.join(', ')}, or the https address of an MP3 or M4A file`) }).optional(),
             then: z.enum(INTERACTION_ENDS).default('none').describe('What happens after the last step. screen opens screenId'),
           }),
         )
@@ -1945,7 +1948,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           screenId: screen.id,
           interactions: interactions.map((i) => {
             const { steps, totalMs } = interactionTimeline(i);
-            return { id: i.id, on: i.on, tapId: i.tapId, then: interactionEnd(i), totalMs, steps: steps.map((s) => ({ target: s.target, startMs: s.startMs, endMs: s.endMs })) };
+            return { id: i.id, on: i.on, tapId: i.tapId, then: interactionEnd(i), totalMs, sound: i.sound?.source, steps: steps.map((s) => ({ target: s.target, startMs: s.startMs, endMs: s.endMs })) };
           }),
         },
       };
