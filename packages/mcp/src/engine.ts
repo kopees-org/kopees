@@ -26,6 +26,7 @@ import {
   INTERACTION_ENDS,
   INTERACTION_TARGETS,
   INTERACTION_TRIGGERS,
+  SWIPE_DIRECTIONS,
   InteractionSchema,
   InteractionStepSchema,
   interactionEnd,
@@ -1820,15 +1821,17 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     category: 'prototype',
     safetyLevel: 'safe_draft_edit',
     description:
-      'Make things on a screen move after a tap, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in.',
+      'Make things on a screen move after a tap, a long press, a swipe, a picked answer, with the main button, or when the screen opens, and then go somewhere. Replaces all interactions of the screen, so send the ones to keep too; an empty list removes them. Steps play one after another; withPrevious starts a step together with the one before it, and delayMs waits first. x and y are percent of the screen from the thing\'s own place (y 25 is a quarter of the screen down), scale 1 and opacity 100 are its own. A value stays until a later step changes it. To start hidden on "open", use a first step with durationMs 0 and opacity 0. A step of kind "layer" moves one part of the background: use an id from backgroundParts or backgroundMedia.layers in get_screen_details, and missing layers are filled in.',
     inputSchema: z.object({
       screenId: z.string().min(1),
       interactions: z
         .array(
           InteractionSchema.extend({
             id: z.string().min(1).max(64).optional().describe('Left out: made for you'),
-            on: z.enum(INTERACTION_TRIGGERS).default('tap').describe('tap: on tapId. cta: the main button, which goes on after the steps. open: by itself when the screen opens'),
-            tapId: z.string().max(64).optional().describe('Block id or decor sticker id to tap'),
+            on: z.enum(INTERACTION_TRIGGERS).default('tap').describe('tap or hold (a long press): on tapId. swipe: anywhere, in direction. answer: when someone answers the question tapId. cta: the main button, which goes on after the steps. open: by itself when the screen opens'),
+            tapId: z.string().max(64).optional().describe('Block id or decor sticker id to tap or hold. For answer: the quiz or switch block'),
+            direction: z.enum(SWIPE_DIRECTIONS).optional().describe('For swipe'),
+            value: z.string().max(200).optional().describe('For answer: the option id, or "true" or "false" for a switch. Left out: any answer'),
             steps: z
               .array(InteractionStepSchema.extend({ kind: z.enum(INTERACTION_TARGETS).describe('What moves. cta is the main button and has no id') }))
               .max(24)

@@ -2,7 +2,10 @@ import {
   advanceSession,
   createFlowSession,
   interactionEnd,
+  interactionForAnswer,
   interactionForCta,
+  interactionForHold,
+  interactionForSwipe,
   interactionForTap,
   interactionOnOpen,
   interactionTimeline,
@@ -196,5 +199,31 @@ describe('unusual requests, built from parts', () => {
     const flow = await flowNow();
     expect(path(flow, { goal: 'calm' })).toContain(calm.id);
     expect(path(flow, { goal: 'study' })).not.toContain(calm.id);
+  });
+
+  it('"swipe up to lift the curtain"', async () => {
+    const curtain = await add('welcome', 'shape', cover('#7A1020'), { layer: 20, verticalAlign: 'top' });
+    await use('set_screen_interactions', { screenId: 'welcome', interactions: [{ on: 'swipe', direction: 'up', steps: [{ kind: 'block', id: curtain, y: -110, durationMs: 900 }] }] });
+    const screen = await screenNow('welcome');
+    expect(interactionForSwipe(screen, 'down')).toBeUndefined();
+    expect(at(interactionForSwipe(screen, 'up'), `block:${curtain}`, 900).y).toBe(-110);
+  });
+
+  it('"hold the button to charge the rocket, then it launches"', async () => {
+    const steps = [{ kind: 'block', id: 'welcome_media', scale: 0.8, durationMs: 700 }, { kind: 'block', id: 'welcome_media', y: -100, scale: 1.2, durationMs: 600 }];
+    await use('set_screen_interactions', { screenId: 'welcome', interactions: [{ on: 'hold', tapId: 'welcome_media', steps, then: 'next' }] });
+    const hold = interactionForHold(await screenNow('welcome'), 'welcome_media');
+    expect([at(hold, 'block:welcome_media', 700).scale, at(hold, 'block:welcome_media', 1300).y]).toEqual([0.8, -100]);
+  });
+
+  it('"the moment they pick Calm, a boat sails by on the same screen"', async () => {
+    await use('update_screen', { screenId: 'goal_quiz', decor: { items: [{ id: 'boat', sticker: '⛵', x: -10, y: 85 }] } });
+    const sail = { on: 'answer', tapId: 'quiz_goal', value: 'calm', steps: [{ kind: 'sticker', id: 'boat', x: 120, durationMs: 3000 }] };
+    await use('set_screen_interactions', { screenId: 'goal_quiz', interactions: [sail] });
+    const quiz = await screenNow('goal_quiz');
+    expect(interactionForAnswer(quiz, {}, { goal: 'study' })).toBeUndefined();
+    expect(at(interactionForAnswer(quiz, {}, { goal: 'calm' }), 'sticker:boat', 3000).x).toBe(120);
+    const wrong = await executeMcpTool('set_screen_interactions', { screenId: 'goal_quiz', interactions: [{ ...sail, value: 'sleep' }] }, adapter);
+    expect(wrong.error).toMatch(/sleep/);
   });
 });

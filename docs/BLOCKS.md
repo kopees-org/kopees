@@ -75,7 +75,7 @@ Colors are hex, such as `#2E7D4F`. Without one, a block uses the flow's theme. I
 
 ## Interactions
 
-A screen's `interactions` move things after a tap, with the main button, or when the screen opens, and can then go to another screen. This sun sets behind the hills when someone taps the title:
+A screen's `interactions` move things after a tap, a long press, a swipe or an answer, with the main button, or when the screen opens, and can then go to another screen. This sun sets behind the hills when someone taps the title:
 
 ```json
 {
@@ -101,7 +101,9 @@ A screen's `interactions` move things after a tap, with the main button, or when
 
 | Property | What it does |
 |---|---|
-| `on` | `tap` (on the block or sticker in `tapId`), `cta` (the main button) or `open` (by itself) |
+| `on` | `tap` or `hold` (half a second) on the block or sticker in `tapId`, `swipe` in a `direction`, `answer` to the quiz or switch in `tapId`, `cta` (the main button) or `open` (by itself) |
+| `direction` | For `swipe`: `up`, `down`, `left` or `right`. A drag that scrolls or moves a slider doesn't count |
+| `value` | For `answer`: the option's id, or `true` or `false` for a switch. Without it, any answer counts |
 | `steps` | Up to 24 movements, one after another |
 | `then` | `none`, `next`, `back`, `skip`, `complete`, or `screen` with a `screenId`. After `cta`, `none` also goes on |
 | `label` | What screen readers say for a sticker that can be tapped |
