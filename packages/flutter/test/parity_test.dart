@@ -6,6 +6,7 @@ import 'package:kopees/src/drawings.dart';
 import 'package:kopees/src/flow.dart';
 import 'package:kopees/src/flow_engine.dart';
 import 'package:kopees/src/flow_images.dart';
+import 'package:kopees/src/fonts.dart';
 import 'package:kopees/src/json.dart';
 import 'package:kopees/src/number_picker.dart';
 import 'package:kopees/src/shapes.dart';
@@ -178,6 +179,13 @@ void main() {
       expect(path.phase, closeTo(result.number('phase')!, 1e-5));
       expect(path.sway, closeTo(result.number('sway')!, 1e-5));
       expect(path.turn, closeTo(result.number('turn')!, 1e-5));
+    }
+    final files = [for (final each in cases['fonts'].list('files')) FontFile(each)];
+    for (final each in cases['fonts'].list('cases')) {
+      expect(Fonts.pick(files, each.text('family')!, each.number('weight')!, italic: each.flag('italic'))?.url, each['result']);
+    }
+    for (final each in cases.list('cased')) {
+      expect(Fonts.inCase(each.text('text')!, each.text('case')), each['result']);
     }
     for (final each in cases.list('readable')) {
       expect(Rgba.of(each.text('color')!).readableText, each['result']);

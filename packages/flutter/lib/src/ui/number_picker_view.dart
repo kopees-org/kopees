@@ -170,9 +170,13 @@ class _Readout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (:number, :unit) = shown;
-    final unitStyle = flowStyle(22, colors.muted, weight: '700', grow: growthOf(context, 22));
+    final unitStyle = flowStyle(context, 22, colors.muted, weight: '700', grow: growthOf(context, 22));
     final taken = unit.isEmpty ? 0 : _width(unit, unitStyle, MediaQuery.textScalerOf(context)) + 6;
-    final own = _width(number, flowStyle(size, colors.text, weight: '800', font: theme.font, evenNumbers: true), TextScaler.noScaling);
+    final own = _width(
+      number,
+      flowStyle(context, size, colors.text, weight: '800', font: theme.font, evenNumbers: true),
+      TextScaler.noScaling,
+    );
     final share = own == 0 ? 1.0 : ((room - taken - 1) / own).clamp(0.5, 1.0);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -404,7 +408,7 @@ class _RulerState extends State<_Ruler> with SingleTickerProviderStateMixin {
       onHorizontalDragEnd: tall ? null : end,
       onHorizontalDragCancel: tall ? null : _release,
       child: CustomPaint(
-        painter: _RulerPainter(_at, widget.picker, widget.colors, tall: tall),
+        painter: _RulerPainter(_at, widget.picker, widget.colors, flowStyle(context, 12, widget.colors.text, weight: '700'), tall: tall),
         size: Size.infinite,
       ),
     );
@@ -412,11 +416,12 @@ class _RulerState extends State<_Ruler> with SingleTickerProviderStateMixin {
 }
 
 class _RulerPainter extends CustomPainter {
-  _RulerPainter(this.at, this.picker, this.colors, {required this.tall}) : super(repaint: at);
+  _RulerPainter(this.at, this.picker, this.colors, this.letters, {required this.tall}) : super(repaint: at);
 
   final Animation<double> at;
   final NumberPicker picker;
   final PickerColors colors;
+  final TextStyle letters;
   final bool tall;
 
   @override
@@ -441,10 +446,7 @@ class _RulerPainter extends CustomPainter {
       bar(mark, colors.text.opacity(major ? 0.9 : 0.35), 1);
       if (!major) continue;
       final text = TextPainter(
-        text: TextSpan(
-          text: jsText(picker.valueAt(index.toDouble())),
-          style: flowStyle(12, colors.text, weight: '700'),
-        ),
+        text: TextSpan(text: jsText(picker.valueAt(index.toDouble())), style: letters),
         textDirection: TextDirection.ltr,
       )..layout();
       text.paint(canvas, tall ? Offset(size.width - 78 - text.width / 2, place - text.height / 2) : Offset(place - text.width / 2, 54));
@@ -455,5 +457,5 @@ class _RulerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RulerPainter old) => old.picker != picker || old.colors != colors;
+  bool shouldRepaint(_RulerPainter old) => old.picker != picker || old.colors != colors || old.letters != letters;
 }

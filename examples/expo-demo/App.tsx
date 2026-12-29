@@ -8,7 +8,7 @@ import { OnboardingFlow } from '@kopees/react-native';
 import type { FlowTemplate } from '@kopees/mcp/templates';
 import { DebugPanel } from './src/DebugPanel';
 import { customScreens } from './src/CustomWelcome';
-import { createHapticHandler, createPermissionHandler, renderLottie, renderVideo, type Logger } from './src/integrations';
+import { createHapticHandler, createPermissionHandler, loadFont, renderLottie, renderVideo, type Logger } from './src/integrations';
 import { DEFAULT_PLACEMENT, DEFAULT_TIMEOUT_MS, resolveApiUrl } from './src/config';
 import { asyncStorageAdapter, loadSettings, randomUserId, saveSettings } from './src/storage';
 import type { CompletionResult, DemoSettings, LogEntry } from './src/types';
@@ -107,6 +107,7 @@ export default function App() {
             storage={asyncStorageAdapter}
             renderLottie={renderLottie}
             renderVideo={renderVideo}
+            loadFont={loadFont}
             customScreens={customScreens}
             onHaptic={onHaptic}
             onRequestPermission={onRequestPermission}

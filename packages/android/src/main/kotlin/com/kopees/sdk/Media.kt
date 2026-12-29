@@ -85,12 +85,12 @@ internal object ImageStore {
         return task.await()
     }
 
-    /** A file from the web, kept on the phone, or null when it can't be loaded. For videos, which play from a file. */
-    suspend fun file(context: Context, address: String): File? {
-        val folder = File(context.applicationContext.cacheDir, "kopees-videos")
+    /** A file from the web, kept on the phone, or null when it can't be loaded. For videos and fonts, which are read from a file. */
+    suspend fun file(context: Context, address: String, place: String = "kopees-videos", freshMillis: Long = FRESH_MILLIS): File? {
+        val folder = File(context.applicationContext.cacheDir, place)
         return withContext(Dispatchers.IO) {
             val file = File(folder, nameOf(address))
-            if (System.currentTimeMillis() - file.lastModified() !in 0..FRESH_MILLIS) {
+            if (System.currentTimeMillis() - file.lastModified() !in 0..freshMillis) {
                 runCatching { fetch(address)?.let { save(folder, file, it) } }
             }
             file.takeIf { it.exists() }

@@ -646,7 +646,8 @@ export interface ColorPickerTriggerProps
   compact?: boolean;
 }
 
-function useAnchoredPopover(open: boolean, onClose: () => void) {
+/** Puts a popover next to its button, and closes it with Escape or a press outside. */
+export function useAnchoredPopover(open: boolean, onClose: () => void, { width = POPOVER_W, height = 380 } = {}) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -654,19 +655,18 @@ function useAnchoredPopover(open: boolean, onClose: () => void) {
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const estH = 380;
     const margin = 10;
-    let left = rect.right - POPOVER_W;
+    let left = rect.right - width;
     if (left < margin) left = margin;
-    if (left + POPOVER_W > window.innerWidth - margin) {
-      left = Math.max(margin, window.innerWidth - POPOVER_W - margin);
+    if (left + width > window.innerWidth - margin) {
+      left = Math.max(margin, window.innerWidth - width - margin);
     }
     let top = rect.bottom + 6;
-    if (top + estH > window.innerHeight - margin) {
-      top = Math.max(margin, rect.top - estH - 6);
+    if (top + height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - height - 6);
     }
     setPos({ top: Math.round(top), left: Math.round(left) });
-  }, [open]);
+  }, [open, width, height]);
 
   useEffect(() => {
     if (!open) return;

@@ -5,6 +5,7 @@
  * Apps never see any of this. They get the audiences as a flat, ordered list of rules.
  */
 import type { Flow, PlacementConfig } from '@kopees/core';
+import { withFontFiles } from '@kopees/core/fonts';
 import type { FlowTestReport, FlowTests } from './flowTests.js';
 import type { FlowRepository } from './store.js';
 
@@ -134,6 +135,7 @@ export class Campaigns {
  * If a linked one fails, the error names it. Publishing again is safe.
  */
 export async function publishEverywhere(repo: FlowRepository, placement: string, flow: Flow, by?: string): Promise<PlacementConfig> {
+  flow = withFontFiles(flow);
   const config = await repo.saveFlow(placement, flow, flow.variantId, undefined, by);
   const links = (await repo.listLinks()).filter((l) => l.home.placement === placement && l.home.variantId === flow.variantId);
   const failed: string[] = [];

@@ -51,6 +51,36 @@ export const StickerSchema = z.string().min(1).max(600);
 export const FontStyleSchema = z.enum(['system', 'rounded', 'serif', 'condensed', 'mono']);
 export type FontStyle = z.infer<typeof FontStyleSchema>;
 
+/**
+ * A font: one of `FontStyleSchema`, which come with the phone, or the `family` of a file in the
+ * flow's `fonts`. A plain string, so a font that can't be found shows the phone's own letters
+ * instead of refusing the flow.
+ */
+export const FontFamilySchema = z.string().min(1).max(80);
+
+/** A font file (TTF or OTF) that phones download with the flow. One file is one weight of a font. */
+export const FontFileSchema = z.object({
+  family: FontFamilySchema,
+  weight: z.number().int().min(100).max(900).default(400),
+  italic: z.boolean().default(false),
+  url: z.string().url().max(600),
+});
+export type FontFile = z.infer<typeof FontFileSchema>;
+
+/** How the letters of a text look. Whatever isn't set comes from the element and the theme. */
+export const TextStyleSchema = z.object({
+  family: FontFamilySchema.optional(),
+  /** Used instead of `fontWeight` when set. Older SDKs only know `fontWeight`, so keep both close. */
+  weight: z.number().int().min(100).max(900).optional(),
+  italic: z.boolean().optional(),
+  decoration: z.enum(['underline', 'line_through']).optional(),
+  /** Space between letters, in percent of the text's size. */
+  letterSpacing: z.number().min(-10).max(50).optional(),
+  /** Changes how the letters show, not the text itself. */
+  case: z.enum(['upper', 'lower', 'title']).optional(),
+});
+export type TextStyle = z.infer<typeof TextStyleSchema>;
+
 /** How the button to the previous screen looks: the word, a chevron, or a chevron on a round button. */
 export const BackStyleSchema = z.enum(['text', 'chevron', 'round']);
 export type BackStyle = z.infer<typeof BackStyleSchema>;
@@ -82,6 +112,10 @@ export const ThemeSchema = z.object({
   radius: z.number().min(0).max(32).default(14),
   cardEffect: EffectKindSchema.default('none'),
   font: FontStyleSchema.optional(),
+  /** Used instead of `font` when set. Older SDKs only know `font`. */
+  headingFont: FontFamilySchema.optional(),
+  /** The letters of all other text. */
+  bodyFont: FontFamilySchema.optional(),
   backStyle: BackStyleSchema.optional(),
 });
 
@@ -212,6 +246,7 @@ export const CtaStyleSchema = z.object({
   effect: EffectKindSchema.default('drop_shadow'),
   backgroundColor: HexColorSchema.optional(),
   textColor: HexColorSchema.optional(),
+  textStyle: TextStyleSchema.optional(),
   animation: ElementAnimationSchema.optional(),
 });
 
@@ -229,6 +264,7 @@ export const CtaStyleOverrideSchema = z.object({
   effect: EffectKindSchema.optional(),
   backgroundColor: HexColorSchema.nullable().optional(),
   textColor: HexColorSchema.nullable().optional(),
+  textStyle: TextStyleSchema.nullable().optional(),
   animation: ElementAnimationSchema.nullable().optional(),
 });
 
@@ -410,6 +446,7 @@ export const HeadingBlockSchema = z.object({
   align: z.enum(['left', 'center', 'right']).default('left'),
   textColor: HexColorSchema.optional(),
   lineHeight: z.number().min(1.0).max(1.8).default(1.2),
+  textStyle: TextStyleSchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     text: z.string().min(1).max(180).optional(),
@@ -421,6 +458,7 @@ export const HeadingBlockSchema = z.object({
     align: z.enum(['left', 'center', 'right']).optional(),
     textColor: HexColorSchema.nullable().optional(),
     lineHeight: z.number().min(1.0).max(1.8).optional(),
+    textStyle: TextStyleSchema.nullable().optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -435,6 +473,7 @@ export const SubtextBlockSchema = z.object({
   align: z.enum(['left', 'center', 'right']).default('left'),
   textColor: HexColorSchema.optional(),
   lineHeight: z.number().min(1.1).max(2.0).default(1.48),
+  textStyle: TextStyleSchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     text: z.string().min(1).max(400).optional(),
@@ -443,6 +482,7 @@ export const SubtextBlockSchema = z.object({
     align: z.enum(['left', 'center', 'right']).optional(),
     textColor: HexColorSchema.nullable().optional(),
     lineHeight: z.number().min(1.1).max(2.0).optional(),
+    textStyle: TextStyleSchema.nullable().optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -456,6 +496,7 @@ export const BadgeBlockSchema = z.object({
   textColor: HexColorSchema.optional(),
   bgColor: HexColorSchema.optional(),
   borderColor: HexColorSchema.optional(),
+  textStyle: TextStyleSchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     text: z.string().min(1).max(64).optional(),
@@ -463,6 +504,7 @@ export const BadgeBlockSchema = z.object({
     textColor: HexColorSchema.nullable().optional(),
     bgColor: HexColorSchema.nullable().optional(),
     borderColor: HexColorSchema.nullable().optional(),
+    textStyle: TextStyleSchema.nullable().optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -580,6 +622,7 @@ export const ButtonBlockSchema = z.object({
   bgColor: HexColorSchema.optional(),
   textColor: HexColorSchema.optional(),
   borderColor: HexColorSchema.optional(),
+  textStyle: TextStyleSchema.optional(),
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     label: z.string().min(1).max(60).optional(),
@@ -593,6 +636,7 @@ export const ButtonBlockSchema = z.object({
     bgColor: HexColorSchema.nullable().optional(),
     textColor: HexColorSchema.nullable().optional(),
     borderColor: HexColorSchema.nullable().optional(),
+    textStyle: TextStyleSchema.nullable().optional(),
     layout: ElementLayoutOverrideSchema.optional(),
   }),
 });
@@ -1150,6 +1194,8 @@ const _FlowSchema = z
     variantId: z.string().min(1).max(64).default('control'),
     theme: ThemeSchema.default({}),
     themes: FlowThemesSchema.optional(),
+    /** The files of the fonts this flow uses. `withFontFiles` fills in those of the font list. */
+    fonts: z.array(FontFileSchema).max(60).optional(),
     entryScreenId: z.string().min(1),
     screens: z.array(ScreenSchema).min(1).max(30),
     notes: z.array(StickyNoteSchema).max(40).optional(),

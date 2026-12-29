@@ -171,7 +171,7 @@ public fun KopeesOnboarding(
     options: KopeesOptions = KopeesOptions(),
 ) {
     val app = LocalContext.current.applicationContext
-    val create = { FlowRun(KopeesClient(app, userId, configuration)) }
+    val create = { FlowRun(KopeesClient(app, userId, configuration)) { Fonts.load(app, it) } }
     val id = rememberSaveable { UUID.randomUUID().toString() }
     val owner = LocalViewModelStoreOwner.current
     val run = if (owner == null) remember { create() } else viewModel(owner, "kopees-$id") { RunHolder(create()) }.run
@@ -218,7 +218,9 @@ public fun KopeesOnboarding(
                 close()
             }
         }
-        CompositionLocalProvider(LocalReduceMotion provides phoneReducesMotion()) {
+        val loaded by run.fonts.collectAsState()
+        val fonts = remember(loaded, theme) { FlowFonts(loaded, theme.bodyFont) }
+        CompositionLocalProvider(LocalReduceMotion provides phoneReducesMotion(), LocalFlowFonts provides fonts) {
             Screen(remember(screen, mode) { ColorModes.resolve(screen, mode) }, now, FlowEngine.progress(now.flow, session), theme, mode, options, actions, dismiss)
         }
     }
@@ -456,6 +458,6 @@ private fun MainButton(screen: KopeesValue, ready: Boolean, context: FlowContext
                 .box(context.color(style, "backgroundColor") ?: theme.primary, min(height / 2, style?.num("cornerRadius") ?: theme.radius))
                 .padding(horizontal = if (hug) 28.dp else 16.dp),
             Alignment.Center,
-        ) { FlowText(label, 16.0, context.color(style, "textColor") ?: theme.primaryText, weight = "700", align = "center", font = theme.font) }
+        ) { FlowText(label, 16.0, context.color(style, "textColor") ?: theme.primaryText, weight = "700", align = "center", font = theme.font, style = style?.get("textStyle")) }
     }
 }

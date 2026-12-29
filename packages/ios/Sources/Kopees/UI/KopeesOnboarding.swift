@@ -111,6 +111,7 @@ public struct KopeesOnboarding: View {
                         )
                     )
                 }
+                .environment(\.flowFonts, FlowFonts(loaded: run.fonts, body: theme.bodyFont))
                 .task(id: "\(run.visit) \(mode)") {
                     for address in FlowImages.upcoming(flow, after: session.screenId, mode, base: options.nextImageBaseURL) {
                         Task { await ImageStore.shared.load(address) }
@@ -372,7 +373,7 @@ private struct ScreenView: View {
         let label = base.copy.fill(screen.text("ctaLabel") ?? "Continue")
         let tap = style?["animation"]?.text("tapEffect")
         return Button { base.actions.next(false) } label: {
-            FlowText(label, size: 16, weight: "700", color: base.color(style, "textColor") ?? theme.primaryText).font(theme.font).aligned("center")
+            FlowText(label, size: 16, weight: "700", color: base.color(style, "textColor") ?? theme.primaryText).font(theme.font).aligned("center").styled(style?["textStyle"])
                 .padding(.horizontal, hug ? 28 : 16)
                 .frame(maxWidth: hug || fixed != nil ? nil : .infinity)
                 .frame(width: fixed, height: height)

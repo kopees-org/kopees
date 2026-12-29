@@ -12,7 +12,11 @@ struct FlowTheme: Equatable {
     let background, surface, surfaceActive, border, primary, primaryText, textPrimary, textSecondary, accent: RGBA
     let fill: KopeesValue?
     let radius: Double
+    /// The font of headings, the main button and big numbers.
     let font: String?
+    /// Buttons inside the content never followed `font`, so flows from before `headingFont` look the same.
+    let buttonFont: String?
+    let bodyFont: String?
     let backStyle: String?
 
     init(_ json: KopeesValue) {
@@ -28,7 +32,9 @@ struct FlowTheme: Equatable {
         accent = color("accent")
         fill = json["backgroundFill"]
         radius = json.num("radius") ?? 14
-        font = json.text("font")
+        buttonFont = json.text("headingFont")
+        font = buttonFont ?? json.text("font")
+        bodyFont = json.text("bodyFont")
         backStyle = json.text("backStyle")
     }
 
@@ -78,7 +84,7 @@ struct FlowActions {
 
 /// Text with exact line heights, which SwiftUI's own can't do, so copy breaks and lines up as in Studio.
 struct FlowText: View {
-    let text: String
+    var text: String
     var size: Double
     var weight = "400"
     var color: RGBA
@@ -92,31 +98,40 @@ struct FlowText: View {
     var evenNumbers = false
     /// Grows with the phone's text size.
     var grows = true
+    var italic = false
+    /// `underline` or `line_through`.
+    var decoration: String?
     /// VoiceOver says it's a heading, and can jump to it.
     var isHeading = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.flowFonts) private var fonts
 
     init(_ text: String, size: Double, weight: String = "400", color: RGBA) {
         (self.text, self.size, self.weight, self.color) = (text, size, weight, color)
     }
 
     var body: some View {
-        Label(string: string, lines: lines, isHeading: isHeading).allowsHitTesting(false)
+        // Letters of some fonts reach past their own width.
+        let overhang = italic || !Fonts.phone.contains(font ?? fonts.body ?? "system") ? size * 0.4 : 0
+        Label(string: string, lines: lines, isHeading: isHeading, overhang: overhang).allowsHitTesting(false)
     }
 
     private var string: NSAttributedString {
         let factor = grows ? typeSize.factor : 1
-        let uiFont = Self.uiFont(font, size: size * factor, weight: weight, evenNumbers: evenNumbers)
+        let (uiFont, isFile) = fonts.uiFont(font, size: size * factor, weight: weight, italic: italic, evenNumbers: evenNumbers)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = align == "center" ? .center : align == "right" ? .right : align == "left" ? .left : .natural
         paragraph.lineBreakMode = lines == 1 ? .byTruncatingTail : .byWordWrapping
         var attributes: [NSAttributedString.Key: Any] = [.font: uiFont, .foregroundColor: color.uiColor]
-        if spacing != 0 { attributes[.kern] = spacing }
+        if spacing != 0 { attributes[.kern] = spacing * factor }
+        if decoration == "underline" { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if decoration == "line_through" { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         if let lineHeight {
             let height = lineHeight * factor
             paragraph.minimumLineHeight = height
             paragraph.maximumLineHeight = height
-            if height > uiFont.lineHeight { attributes[.baselineOffset] = (height - uiFont.lineHeight) / 2 }
+            // Font files can have lines higher than the text's own: then the letters move down to its middle.
+            if height > uiFont.lineHeight || isFile { attributes[.baselineOffset] = (height - uiFont.lineHeight) / 2 }
         }
         attributes[.paragraphStyle] = paragraph
         let string = NSMutableAttributedString(string: text, attributes: attributes)
@@ -129,36 +144,17 @@ struct FlowText: View {
         return string
     }
 
-    /// The phone's own letters for a style, so there's no font to load.
-    static func uiFont(_ style: String?, size: Double, weight: String, evenNumbers: Bool = false) -> UIFont {
-        let weights: [String: UIFont.Weight] = ["300": .light, "500": .medium, "600": .semibold, "700": .bold, "800": .heavy, "900": .black]
-        let weight = weights[weight] ?? .regular
-        var descriptor = UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor
-        switch style {
-        case "rounded": descriptor = descriptor.withDesign(.rounded) ?? descriptor
-        case "serif": descriptor = descriptor.withDesign(.serif) ?? descriptor
-        case "mono": descriptor = descriptor.withDesign(.monospaced) ?? descriptor
-        case "condensed":
-            descriptor = UIFontDescriptor(fontAttributes: [.family: "Avenir Next Condensed", .traits: [UIFontDescriptor.TraitKey.weight: weight]])
-        default: break
-        }
-        if evenNumbers {
-            descriptor = descriptor.addingAttributes([.featureSettings: [[
-                UIFontDescriptor.FeatureKey.type: kNumberSpacingType, UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
-            ]]])
-        }
-        return UIFont(descriptor: descriptor, size: size)
-    }
-
     private struct Label: UIViewRepresentable {
         let string: NSAttributedString
         let lines: Int
         let isHeading: Bool
+        let overhang: Double
 
         func makeUIView(context: Context) -> TextBox { TextBox() }
 
         func updateUIView(_ box: TextBox, context: Context) {
             box.label.numberOfLines = lines
+            box.label.overhang = overhang
             box.label.accessibilityTraits = isHeading ? .header : .staticText
             guard box.label.attributedText != string else { return }
             box.label.attributedText = string
@@ -175,10 +171,17 @@ struct FlowText: View {
     }
 }
 
+/// A label cuts off what's outside it, so this one is bigger than its text by `overhang` on each side.
+private final class RoomyLabel: UILabel {
+    var overhang = 0.0 { didSet { if overhang != oldValue { superview?.setNeedsLayout() } } }
+
+    override func drawText(in rect: CGRect) { super.drawText(in: rect.insetBy(dx: overhang, dy: overhang)) }
+}
+
 /// Holds a label that gets as much room as its text needs. SwiftUI puts views on whole pixels, which can
 /// make one a hair narrower than it asked for. A label then breaks its lines elsewhere and drops the last one.
 private final class TextBox: UIView {
-    let label = UILabel()
+    let label = RoomyLabel()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -204,11 +207,76 @@ private final class TextBox: UIView {
         case .natural: x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? -extra : 0
         default: x = 0
         }
-        label.frame = CGRect(x: x, y: 0, width: size.width, height: max(size.height, bounds.height))
+        label.frame = CGRect(x: x, y: 0, width: size.width, height: max(size.height, bounds.height)).insetBy(dx: -label.overhang, dy: -label.overhang)
+    }
+}
+
+/// The fonts text can be drawn with.
+struct FlowFonts: Equatable {
+    var loaded: [LoadedFont] = []
+    /// The font of ordinary text.
+    var body: String?
+
+    /// `isFile` is false for the phone's own letters, which also stand in for a font that isn't there.
+    func uiFont(_ family: String?, size: Double, weight: String, italic: Bool = false, evenNumbers: Bool = false) -> (font: UIFont, isFile: Bool) {
+        let family = family ?? body ?? "system"
+        let weight = Double(weight) ?? 400
+        var descriptor: UIFontDescriptor
+        let file = Fonts.phone.contains(family) ? nil : Fonts.pick(loaded.map(\.file), family, weight, italic: italic)
+        if let file, let font = loaded.first(where: { $0.file == file }) {
+            descriptor = font.descriptor as UIFontDescriptor
+            if italic, !file.italic { descriptor = descriptor.withMatrix(CGAffineTransform(a: 1, b: 0, c: 0.2, d: 1, tx: 0, ty: 0)) }
+        } else {
+            descriptor = Self.phoneFont(family, size: size, weight: weight, italic: italic)
+        }
+        if evenNumbers {
+            descriptor = descriptor.addingAttributes([.featureSettings: [[
+                UIFontDescriptor.FeatureKey.type: kNumberSpacingType, UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
+            ]]])
+        }
+        return (UIFont(descriptor: descriptor, size: size), file != nil)
+    }
+
+    private static func phoneFont(_ family: String, size: Double, weight: Double, italic: Bool) -> UIFontDescriptor {
+        let weights: [UIFont.Weight] = [.ultraLight, .thin, .light, .regular, .medium, .semibold, .bold, .heavy, .black]
+        let weight = weights[min(8, max(0, Int((weight / 100).rounded()) - 1))]
+        var descriptor = UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor
+        switch family {
+        case "rounded": descriptor = descriptor.withDesign(.rounded) ?? descriptor
+        case "serif": descriptor = descriptor.withDesign(.serif) ?? descriptor
+        case "mono": descriptor = descriptor.withDesign(.monospaced) ?? descriptor
+        case "condensed":
+            descriptor = UIFontDescriptor(fontAttributes: [.family: "Avenir Next Condensed", .traits: [UIFontDescriptor.TraitKey.weight: weight]])
+        default: break
+        }
+        guard italic else { return descriptor }
+        return descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitItalic)) ?? descriptor
+    }
+}
+
+private struct FlowFontsKey: EnvironmentKey { static let defaultValue = FlowFonts() }
+
+extension EnvironmentValues {
+    var flowFonts: FlowFonts {
+        get { self[FlowFontsKey.self] }
+        set { self[FlowFontsKey.self] = newValue }
     }
 }
 
 extension FlowText {
+    /// What the flow changes about this one text.
+    func styled(_ style: KopeesValue?) -> FlowText {
+        guard let style else { return self }
+        return with {
+            $0.text = Fonts.inCase(text, style.text("case"))
+            $0.mark = mark.map { (Fonts.inCase($0.text, style.text("case")), $0.color) }
+            $0.font = style.text("family") ?? font
+            if let weight = style.num("weight") { $0.weight = String(Int(weight)) }
+            $0.italic = style.flag("italic")
+            $0.decoration = style.text("decoration")
+            if let share = style.num("letterSpacing") { $0.spacing = size * share / 100 }
+        }
+    }
     func aligned(_ align: String?) -> FlowText { with { $0.align = align } }
     func line(_ height: Double) -> FlowText { with { $0.lineHeight = height } }
     func font(_ font: String?) -> FlowText { with { $0.font = font } }

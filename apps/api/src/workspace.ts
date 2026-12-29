@@ -1,4 +1,5 @@
 import { DEMO_FLOW, type Flow, type SplitPlatform } from '@kopees/core';
+import { withFontFiles } from '@kopees/core/fonts';
 import {
   createDefaultStudioState,
   type AgentActivityEntry,
@@ -182,7 +183,7 @@ export class LiveWorkspaceService implements WorkspaceAdapter {
     },
   ): Promise<WorkspaceSnapshot> {
     const allowed = this.slotGuard?.(nextFlow) ?? nextFlow;
-    nextFlow = allowed instanceof Promise ? await allowed : allowed;
+    nextFlow = withFontFiles(allowed instanceof Promise ? await allowed : allowed);
     if (options.pushHistory !== false) {
       this.past = [...this.past.slice(-49), structuredClone(this.present)];
       this.future = [];

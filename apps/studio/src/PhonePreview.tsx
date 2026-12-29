@@ -1,12 +1,15 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   advanceSession,
   backgroundFillCss,
+  bodyFont,
   createFlowSession,
   elementLayer,
   getFlowProgress,
   getScreenById,
   goBackSession,
+  headingFont,
+  inCase,
   mediaShadeCss,
   inferThemeMode,
   interpolateCopy,
@@ -27,6 +30,7 @@ import {
   type ElementAnimation,
   type ElementAnimationEasing,
   type Flow,
+  type FontFile,
   type QuizOption,
   type FlowSessionState,
   type Shape,
@@ -45,12 +49,16 @@ import {
 } from './shell/dragSnap';
 import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
 import { VectorIcon } from './VectorIcons';
-import { DecorLayer, FONT_STACKS, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
+import { cssFamily, lettersOf, useFlowFonts } from './flowFonts';
+import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough } from './StickerArt';
 import { MotionPicture } from './MotionPicture';
 import { MediaRenderer } from './VisualAssets';
 import { ShapeArt } from './ShapeArt';
 import { DrawSurface, SelectionBox, withChange, type ElementChange } from './SelectionBox';
 import { shapeLabel } from './shell/shapeTools';
+
+/** The font files of the flow on screen, for each of its elements. */
+const FontFiles = createContext<readonly FontFile[]>([]);
 
 export type SelectionTarget =
   | { kind: 'frame' }
@@ -317,6 +325,8 @@ export function PhonePreview({
     };
   }, [dragPositionBus]);
 
+  const fontFiles = useFlowFonts(flow);
+
   const activeScreenId = interactive ? session.currentScreenId : selectedScreenId;
   const rawScreen = getScreenById(flow, activeScreenId) ?? flow.screens[0];
   const activeColorMode: ColorMode =
@@ -338,7 +348,6 @@ export function PhonePreview({
   const quietInk = ink ? seeThrough(ink, 84) : theme.textSecondary;
   const decor = screen.decor;
   const layer = { width: device.width, height: device.height, theme, live: interactive };
-  const headingFont = FONT_STACKS[theme.font ?? 'system'];
   const screenBg = buildThemeBackground(theme, screen.backgroundFill ?? theme.backgroundFill);
 
   const modePillPrefix =
@@ -753,6 +762,7 @@ export function PhonePreview({
         : 'center';
 
   return (
+    <FontFiles value={fontFiles}>
     <div
       className="phone-stage-box"
       onContextMenu={openMenu}
@@ -780,7 +790,10 @@ export function PhonePreview({
             borderRadius: device.screenRadius,
             background: screenBg,
             color: ink ?? theme.textPrimary,
-            ...(headingFont ? { ['--phone-heading-font' as string]: headingFont } : null),
+            fontFamily: cssFamily(bodyFont(theme)),
+            // Each file is one weight, and phones don't thicken letters.
+            ...(fontFiles.length > 0 ? { fontSynthesisWeight: 'none' } : null),
+            ['--phone-heading-font' as string]: cssFamily(headingFont(theme)),
           }}
           onClick={(e) => selectZone(e, { kind: 'frame' })}
         >
@@ -1257,6 +1270,7 @@ export function PhonePreview({
                             style={{
                               backgroundColor: ctaStyle?.backgroundColor ?? theme.primary,
                               color: ctaStyle?.textColor ?? theme.primaryText,
+                              ...lettersOf(fontFiles, headingFont(theme), 700, ctaStyle?.textStyle),
                               borderRadius: ctaStyle?.cornerRadius ?? theme.radius,
                               height: `${ctaStyle?.heightPx ?? 52}px`,
                               paddingInline: ctaStyle?.widthMode === 'hug' ? 28 : 16,
@@ -1266,7 +1280,7 @@ export function PhonePreview({
                               ...buildEffectStyle(ctaStyle?.effect),
                             }}
                           >
-                            {t(screen.ctaLabel)}
+                            {inCase(t(screen.ctaLabel), ctaStyle?.textStyle?.case)}
                           </button>
                         </ElementMotionShell>
                       </div>
@@ -1323,6 +1337,7 @@ export function PhonePreview({
         <DrawSurface key={shapeTool} kind={shapeTool} contentRef={contentRef} scale={scale} theme={theme} onDraw={onDrawShape} />
       )}
     </div>
+    </FontFiles>
   );
 }
 
@@ -1372,6 +1387,7 @@ function PreviewBlock({
   onNext: (override?: AnswerMap) => void;
   onTriggerAction: (action: ElementAction, opts?: { url?: string }) => void;
 }) {
+  const fontFiles = useContext(FontFiles);
   const [loaderStep, setLoaderStep] = useState(0);
 
   useEffect(() => {
@@ -1513,25 +1529,26 @@ function PreviewBlock({
   const inner = (() => {
     switch (block.type) {
       case 'heading': {
-        const text = t(block.text);
-        const from = block.highlight ? text.indexOf(block.highlight) : -1;
+        const text = inCase(t(block.text), block.textStyle?.case);
+        const highlight = inCase(block.highlight ?? '', block.textStyle?.case);
+        const from = highlight ? text.indexOf(highlight) : -1;
         const marker = block.highlightColor ?? theme.accent;
         return (
           <h2
             className="blk-atomic-heading"
             style={{
               fontSize: `${block.displaySize ?? block.fontSize}px`,
-              fontWeight: Number(block.fontWeight),
+              ...lettersOf(fontFiles, headingFont(theme), Number(block.fontWeight), block.textStyle),
               textAlign: block.align,
               color: block.textColor ?? openText,
               lineHeight: block.lineHeight,
             }}
           >
-            {block.highlight && from >= 0 ? (
+            {from >= 0 ? (
               <>
                 {text.slice(0, from)}
-                <mark style={{ ['--marker' as string]: marker, ['--marker-text' as string]: readableOn(marker) }}>{block.highlight}</mark>
-                {text.slice(from + block.highlight.length)}
+                <mark style={{ ['--marker' as string]: marker, ['--marker-text' as string]: readableOn(marker) }}>{highlight}</mark>
+                {text.slice(from + highlight.length)}
               </>
             ) : (
               text
@@ -1546,13 +1563,13 @@ function PreviewBlock({
             className="blk-atomic-subtext"
             style={{
               fontSize: `${block.fontSize}px`,
-              fontWeight: Number(block.fontWeight),
+              ...lettersOf(fontFiles, bodyFont(theme), Number(block.fontWeight), block.textStyle),
               textAlign: block.align,
               color: block.textColor ?? layout?.textColor ?? openMuted,
               lineHeight: block.lineHeight,
             }}
           >
-            {t(block.text)}
+            {inCase(t(block.text), block.textStyle?.case)}
           </p>
         );
 
@@ -1575,9 +1592,10 @@ function PreviewBlock({
                 backgroundColor: block.bgColor ?? cardSurface,
                 borderColor: block.borderColor ?? cardBorder,
                 color: block.textColor ?? elAccent,
+                ...lettersOf(fontFiles, bodyFont(theme), 700, block.textStyle),
               }}
             >
-              {t(block.text)}
+              {inCase(t(block.text), block.textStyle?.case)}
             </span>
           </div>
         );
@@ -1817,6 +1835,7 @@ function PreviewBlock({
               borderRadius: layout?.cornerRadius ?? (btnSize === 'sm' ? 999 : theme.radius),
               height: `${btnHeight}px`,
               fontSize: `${btnFontSize}px`,
+              ...lettersOf(fontFiles, theme.headingFont ?? bodyFont(theme), 700, block.textStyle),
               paddingInline: btnPadX,
               width: inHeader || layout?.widthMode === 'hug' ? 'auto' : '100%',
               border: btnBorder !== 'transparent' ? `1px solid ${btnBorder}` : 'none',
@@ -1832,7 +1851,7 @@ function PreviewBlock({
             {block.icon && (
               <VectorIcon name={block.icon} size={iconSize} colorMode={colorMode} />
             )}
-            <span>{t(block.label)}</span>
+            <span>{inCase(t(block.label), block.textStyle?.case)}</span>
           </button>
         );
 
@@ -2233,6 +2252,7 @@ function PreviewBlock({
                 borderRadius: layout?.cornerRadius ?? theme.radius,
                 height: 50,
                 marginTop: 4,
+                ...lettersOf(fontFiles, theme.headingFont ?? bodyFont(theme), 700),
               }}
               onClick={(e) => {
                 if (canDirectSelect) {

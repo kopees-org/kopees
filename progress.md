@@ -1756,6 +1756,15 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
 - **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
 
+### Iteration 151: fonts and text styles
+
+- **Text section in Studio:** headings, subtexts, badges, buttons and the main button have a font, weight, size, italic, underline, strikethrough, capitals and letter spacing. The Theme tab sets one font for headings and buttons and one for all other text.
+- **Font menu:** about 2,000 free Google fonts (OFL or Apache licenses, so apps may use them), each shown in its own letters, with search, kinds and keyboard control.
+- **In every SDK:** the flow carries the addresses of its font files, and phones download each once. Until a font is there, people see the phone's own letters, so nothing waits. React Native apps pass `loadFont`, for example with `expo-font`.
+- **MCP and the AI agent:** `find_fonts`, and fonts in the theme and element tools.
+- **Self-review, fixed:** Android didn't slant fonts that have no italics, iOS cut off the edge of slanted letters, and React Native cut off the last letter of a button in a handwritten font. These only showed on a simulator.
+- **Limits:** the files hold the letters of Western European languages only. Other letters show in the phone's font. Studio can't upload font files yet; own files work through the flow's `fonts`.
+
 ### Iteration 152: a missing file is never kept by a browser
 
 - **Why:** right after a Studio deploy, a browser got Studio's page instead of the new style file, because some of Cloudflare's servers still had the old version. Files under `/assets` are cached for a year, so Studio stayed unstyled there until a forced reload. The landing page had the same problem with a cached 404.

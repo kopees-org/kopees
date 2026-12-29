@@ -4,6 +4,7 @@ import path from 'node:path';
 export default defineConfig({
   resolve: {
     alias: {
+      '@kopees/core/fonts': path.resolve(__dirname, 'packages/core/src/fontList.ts'),
       '@kopees/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
       '@kopees/mcp/templates': path.resolve(__dirname, 'packages/mcp/src/templates.ts'),
       '@kopees/mcp/engine': path.resolve(__dirname, 'packages/mcp/src/engine.ts'),
