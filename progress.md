@@ -1756,12 +1756,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Replies** now have bold words, lists, links, code and tables, also in saved chats. While a reply arrives, half-written marks stay hidden.
 - **Safe:** replies are parsed with `marked` (MIT) and drawn as React elements. HTML stays text, only web and email links open, and pictures become links, so a reply can't load anything.
 
-### Iteration 151: the AI agent uses the brand assets
-
-- The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
-- The privacy and data processing pages say that Anthropic receives the assets.
-
-### Iteration 152: fonts and text styles
+### Iteration 151: fonts and text styles
 
 - **Text section in Studio:** headings, subtexts, badges, buttons and the main button have a font, weight, size, italic, underline, strikethrough, capitals and letter spacing. The Theme tab sets one font for headings and buttons and one for all other text.
 - **Font menu:** about 2,000 free Google fonts (OFL or Apache licenses, so apps may use them), each shown in its own letters, with search, kinds and keyboard control.
@@ -1769,6 +1764,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **MCP and the AI agent:** `find_fonts`, and fonts in the theme and element tools.
 - **Self-review, fixed:** Android didn't slant fonts that have no italics, iOS cut off the edge of slanted letters, and React Native cut off the last letter of a button in a handwritten font. These only showed on a simulator.
 - **Limits:** the files hold the letters of Western European languages only. Other letters show in the phone's font. Studio can't upload font files yet; own files work through the flow's `fonts`.
+
+### Iteration 152: the AI agent uses the brand assets
+
+- The list of a workspace's brand assets goes with every message, and the agent can look at a picture (`view_brand_asset`) before it places it. It uses the real logo instead of making one up.
+- The privacy and data processing pages say that Anthropic receives the assets.
 
 ### Iteration 153: scenes people can touch
 

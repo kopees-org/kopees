@@ -262,7 +262,9 @@ void main() {
     ];
     await open(tester, flowOf(screens));
     final before = tester.getCenter(text('Sun'));
-    expect(tester.getSemantics(text('Sunset')), isSemantics(isButton: true, hasTapAction: true));
+    // As in the test of labels below: `isSemantics` is too new for Flutter 3.35.
+    // ignore: deprecated_member_use
+    expect(tester.getSemantics(text('Sunset')), containsSemantics(isButton: true, hasTapAction: true));
     await tester.tap(text('Sunset'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
