@@ -473,7 +473,7 @@ Asked for by the maintainer on 2026-12-29. More points may follow. The steps can
 | 12.4 | **Email through Cloudflare:** invites first, then sign-in. The code for invites is built (U.7b) and switched off | The maintainer's two steps in Cloudflare are done (see the open items), and a real invite arrives in an inbox and not in spam. Without a mailer, self-hosting still works: Studio shows a link to copy. |
 | 12.5 | **More phone models in the editor's preview** | Current iPhones and common Android phones, with the right screen size, corners and camera cutout. |
 | 12.6 | **Clear pages and texts in all of Studio:** what belongs together is in one place, such as AI & MCP under Integrations instead of in the home tabs, and Settings is in order | Every page has been looked at for its place, title, texts and empty state, in light and dark and on a small window. Old links still open the right page. The maintainer has seen pictures of it. |
-| 12.7 | **Text Styling and icons:** clearer font labels and the phone's own fonts by name (#202), and a menu with icon libraries | Live in Studio. Icon licenses allow the use. |
+| 12.7 | **Text Styling and icons:** clearer font labels and the phone's own fonts by name (merged, #202), and a menu with icon libraries | Live in Studio. Icon licenses allow the use. |
 | 12.8 | **One release of every SDK,** after the last change to the format: npm 0.13.0, and iOS, Android and Flutter 0.3.0. Needs the maintainer's OK | All are published, and a test flow with the new features plays in each. |
 
 Already live in Studio since 2026-12-29. What changes the look or behavior of flows reaches customers' apps with 12.8:
