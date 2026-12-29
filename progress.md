@@ -1779,3 +1779,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found while testing:** a picture lying over the title caught the tap. What only shows something now lets taps through.
 - **Safe:** older SDKs leave interactions out, so Studio warns when a screen can only be left through one. Typed text and sliders don't start anything.
 - **Not yet:** sounds, shaking and tilting, calculated results, and rules with "more than" or "less than".
+
+### Iteration 154: calculated results and number ranges
+
+- **Results from answers:** a flow can work out numbers with a formula, such as a BMI, a quiz score from points per option, or yearly savings, and give each range its own words. Texts show them while people move a slider, rules branch on them, and the app gets them with the answers.
+- **Number ranges in rules:** from a number up to, but not including, another. SDKs up to 0.2.0 pass over such a rule and go on to the next one.
+- **Same everywhere:** the formula reader is written in TypeScript, Swift, Kotlin and Dart without dependencies, and shared test cases compare all of them, including broken formulas.
+- **In Studio:** Prototype → Calculated Results, and "in range" in branching rules. Mistakes in a formula are explained there and before publishing. The Output panel lists the results.
+- **For the agent:** the `set_flow_calculations` tool.
+- **Checked:** all test suites, and a BMI flow in Studio's preview. **Not checked:** a real phone, and the agent with a real model.

@@ -5,7 +5,7 @@ import { IconPlus, IconTrash } from './icons';
 
 export { InteractionFields } from './InteractionFields';
 
-const OPERATORS: Array<[string, string]> = [['eq', 'equals'], ['neq', 'not equals'], ['contains', 'contains'], ['exists', 'exists'], ['range', 'is a number']];
+const OPERATORS: Array<[string, string]> = [['eq', 'equals'], ['neq', 'not equals'], ['contains', 'contains'], ['exists', 'exists'], ['range', 'in range']];
 
 type Question = { key: string; options?: Array<{ id: string; label: string }> };
 
@@ -161,7 +161,7 @@ function CalculationCard({ calculation, questions, others, onChange, onRemove }:
           {labels.map((label, index) => (
             <div key={index} className="calc-label">
               <Limit label="Below" value={label.below} onChange={(below) => setLabel(index, { ...label, below })} />
-              <Words label={`Words ${index + 1}`} value={label.text} onChange={(text) => setLabel(index, { ...label, text })} />
+              <div className="field"><Words label={`Words ${index + 1}`} value={label.text} onChange={(text) => setLabel(index, { ...label, text })} /></div>
               <button type="button" className="icon-btn danger" aria-label={`Remove words ${index + 1}`} onClick={() => onChange({ ...calculation, labels: labels.length > 1 ? labels.filter((_, i) => i !== index) : undefined })}><IconTrash size={11} /></button>
             </div>
           ))}

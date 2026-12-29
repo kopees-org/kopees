@@ -325,3 +325,11 @@ After launch (put off on 2026-12-29):
 - [x] Played by the React Native, iOS, Android and Flutter SDKs and Studio's preview, and edited in Studio's inspector.
 - [x] The MCP tools and the AI agent can make them.
 - [ ] SDKs released with interactions.
+
+## Deliverable 27: Calculated results
+
+- [x] Numbers worked out from answers, with words for each range, shown in texts and passed to the app.
+- [x] Branching on ranges of numbers.
+- [x] The same results in the React Native, iOS, Android and Flutter SDKs and Studio's preview.
+- [x] Edited in Studio, and made by the MCP tools and the AI agent.
+- [ ] SDKs released with calculated results.
