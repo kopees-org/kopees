@@ -11,7 +11,7 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 | `DESIGN.md` | Visual and interaction spec, including "Studio UX v2" |
 
 **How we work:**
-- One PR per step. Phases 7 to 10 run at the same time, except for schema changes, which go one at a time.
+- One PR per step. Phases 7 to 10, and the steps of Phase 12, run at the same time, except for schema changes, which go one at a time.
 - Every PR passes the 7 required CI checks and the `verify-and-log` skill (build, typecheck, tests, self-review, `progress.md`, deliverables). Schema changes also follow the `sdui-block-change` parity checklist.
 - Each phase ends with a review by the maintainer before the next phase starts.
 - Production deploys, OTA publishes, `wrangler secret` changes and npm releases (the "version packages" PR) wait for the maintainer's explicit OK.
@@ -24,7 +24,7 @@ Last updated: 2026-12-29 (see "Next up").
 
 ## Next up (pick up here)
 
-State on 2026-12-29: production runs everything up to #181, with D1 migrations up to `0017`. Payments are in it, but off. The 0.2.0 release of the iOS, Android and Flutter SDKs has started. [kopees.com](https://kopees.com) is live.
+State on 2026-12-29: production runs everything up to #200, with D1 migrations up to `0019`. **Payments are on,** and the legal and pricing pages are live. The packages on npm are 0.12.0, and the iOS, Android and Flutter SDKs 0.2.0. The next work is [Phase 12](#phase-12-finishing-the-product-before-launch), which the maintainer asked for on 2026-12-29, and one release of every SDK.
 
 ### The road to launch
 
@@ -32,18 +32,19 @@ The maintainer added payments, a stronger editor, new templates and AI media on 
 
 | Order | Phase | What | Before launch? |
 |---|---|---|---|
-| 1 | [7](#phase-7-an-editor-that-feels-like-a-design-tool) | Editor: layer order, simple shapes, easier adding | **Yes.** New elements need an SDK that knows them |
-| 2 | [8](#phase-8-new-template-styles) | Templates in new styles: 3D, depth, classic, aesthetic, modern | **Yes** |
-| 3 | [9](#phase-9-pricing-and-payments) | Plans, limits, pricing page and Stripe payments | **Yes** |
+| 1 | [7](#phase-7-an-editor-that-feels-like-a-design-tool) | Editor: layer order, simple shapes, easier adding | **Yes,** and live. Left: 7.4 |
+| 2 | [8](#phase-8-new-template-styles) | Templates in new styles: 3D, depth, classic, aesthetic, modern | **Yes,** and live. Browsing by style can follow after launch |
+| 3 | [9](#phase-9-pricing-and-payments) | Plans, limits, pricing page and Stripe payments | **Yes,** and on. Left: one real purchase and refund |
 | 4 | [10](#phase-10-media-and-ai-generation) | Media: uploads, video and Lottie | **Yes**, and done. AI pictures and motion come after launch |
-| 5 | [11](#phase-11-company-legal-pages-and-go-live) | Company details, legal pages, last checks | **Yes** |
+| 5 | [12](#phase-12-finishing-the-product-before-launch) | Templates as new flows, email and email sign-in, a new sign-in page, more phones, a tidier Studio, and the SDK release | **Yes** |
+| 6 | [11](#phase-11-company-legal-pages-and-go-live) | Company details, legal pages, last checks | **Yes** |
 
 What depends on what:
 
-- **Schema changes go one at a time.** Phases 7, 8 and 10 can all add to the flow format. Each change reaches core, React Native, iOS, Android, Flutter, Studio and MCP in one pull request (`sdui-block-change`), so two at once would collide. Phase 7 goes first.
-- **Add elements before launch, not after.** An SDK that meets an element it doesn't know refuses the whole flow and shows the saved or bundled one. Today only 0.1.0 of the native SDKs is out and no one depends on it, so this is the cheapest moment. After the last change, all SDKs get a new release, and `CURRENT_SCHEMA_VERSION` is decided then.
-- **Kopees launches with the paid plans** (2026-12-29). So the launch waits for everything paying needs: the legal pages, Stripe set up as the seller, real payments in Stripe, and one real purchase and refund.
-- **Paid plans need the legal pages.** A lawyer is fine with them, so they go live together with the pricing page.
+- **Schema changes go one at a time.** Each change to the flow format reaches core, React Native, iOS, Android, Flutter, Studio and MCP in one pull request (`sdui-block-change`), so two at once would collide.
+- **Add elements before launch, not after.** An SDK that meets an element it doesn't know refuses the whole flow and shows the saved or bundled one. Few apps depend on the SDKs yet, so this is the cheapest moment. After the last change, all SDKs get one new release (12.8).
+- **Kopees launches with the paid plans** (2026-12-29). They are on. One real purchase and refund still has to show that everything works.
+- **Email comes before email sign-in.** 12.2 needs 12.4, and 12.4 needs two steps by the maintainer in Cloudflare. The new sign-in page (12.3) is designed together with 12.2.
 
 Built and deployed: all of Phase 2b's Studio pages (Overview, Flows, Campaigns, Analytics, Settings), many flows per workspace with traffic shares (F.1–F.4), campaigns (C.1–C.4), the sidebar with campaigns and audiences (N.1–N.6), creating workspaces (U.9b), and invites by link (U.7b). The SDK work of Phase 4 is on npm in 0.5.0.
 
@@ -55,7 +56,7 @@ Still open from earlier phases:
 
 4. **Phase 6b, native SDKs:** iOS is in `packages/ios` with a demo app in `examples/ios-demo`, Android in `packages/android` with `examples/android-demo`, and Flutter in `packages/flutter` with `examples/flutter-demo` ([ADR 0002](adr/0002-native-sdks.md)). iOS 0.1.0 is published ([`kopees-ios`](https://github.com/kopees-org/kopees-ios), released with `scripts/release-ios.sh`). Flutter 0.1.0 is on [pub.dev](https://pub.dev/packages/kopees). Android 0.1.0 is on [Maven Central](https://central.sonatype.com/artifact/com.kopees/kopees-android), released with the "Release Android SDK" workflow. Every release still needs the maintainer's OK.
 
-Waiting on the maintainer (details below): Phase 3.5 sign-off after a real chat, and invite emails.
+Waiting on the maintainer (details below): the test purchase and refund, credit on the Claude account and Phase 3.5 sign-off after a real chat, and the Cloudflare steps for sending email.
 
 Working notes for a new session:
 - Read `CLAUDE.md` first. Every step is one PR: run `verify-and-log`, tick `docs/DELIVERABLES_AND_ACCEPTANCE.md`, and update this file.
@@ -79,22 +80,24 @@ Working notes for a new session:
 | **6b** | **Native SDKs: iOS (SwiftUI), then Android (Compose)** | **✅ Built and published, with Flutter too** |
 | **7** | **An editor that feels like a design tool** | **🟡 7.1 to 7.3 are live. Left: 7.4, the everyday improvements** |
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
-| **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Stripe is ready to sell and handle sales tax. Left: the live key and one real purchase and refund** |
+| **9** | **Pricing and payments** | **🟡 On in production since 2026-12-29, with Stripe as the seller, which handles sales tax. Left: one real purchase and refund** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
-| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer is fine with them (2026-12-29). The pages are ready to publish. Left: put them live with the pricing page, and the last checks** |
+| **11** | **Company, legal pages and go-live** | **🟡 The legal pages and the pricing page are live, and a lawyer is fine with them. Left: the last checks** |
+| **12** | **Finishing the product before launch** | **🟡 Asked for on 2026-12-29. Six points to build, and one release of every SDK. Fonts, interactions, brand assets and more are already live in Studio** |
 
 ### Open items waiting on the maintainer
 
 - **Phase 3 setup:**
   - confirm the agent's daily limit per workspace (default **50 requests a day**, configurable by `AGENT_DAILY_LIMIT`);
   - ~~add `ANTHROPIC_API_KEY` as a Wrangler secret~~ done (2026-12-22); the agent is on in production;
-  - try a real chat at app.kopees.com. The first attempt returned a `400`; Studio now shows the API's own reason, so check the message (often a low credit balance on the key's Console organization).
+  - try a real chat at app.kopees.com. The new agent hasn't been tried with the real model yet (2026-12-29): the Claude account needs credit first.
 - **Analytics beacon:** turn off Cloudflare Web Analytics auto-inject for app.kopees.com. The beacon is blocked by Studio's CSP.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
-- **U.7b invites:** sending to any address through Cloudflare Email Service needs the **Workers Paid** plan on the kopees.com account (Free only sends to verified addresses), plus onboarding kopees.com as a sending domain. Until then Studio shows an invite link to copy. When both are done, uncomment `EMAIL` and `EMAIL_FROM` in `wrangler.kopees.toml` and deploy the API.
+- **Email from kopees.com (blocks 12.4 and 12.2):** put the kopees.com account on **Workers Paid** (the Free plan only sends to verified addresses), and add kopees.com as a sending domain in Cloudflare Email Service. The steps are in [DEPLOY_CLOUDFLARE](DEPLOY_CLOUDFLARE.md). Then `EMAIL` and `EMAIL_FROM` are switched on in `wrangler.kopees.toml`. Until then Studio shows an invite link to copy.
+- **First real purchase and refund** (9.7): by the maintainer, with their own card.
 - **Phase 3.5 sign-off:** the maintainer will sign off later.
-- **Company details (blocks the legal pages and paid plans):** the business is a sole proprietorship in Toronto, Ontario, under the maintainer's own name, and Stripe no longer says "Kopees Inc.". A lawyer is fine with the legal drafts as written (2026-12-29). Registering "Kopees" as a business name is put off (2026-12-27). See [Phase 11](#phase-11-company-legal-pages-and-go-live).
-- **Typed answers in analytics:** a draft PR stops the SDK from sending typed text. It needs the maintainer's OK, then a release. Apps on 0.6 or older keep sending it until they update.
+- **Company details:** the business is a sole proprietorship in Toronto, Ontario, under the maintainer's own name. The legal pages are live and a lawyer is fine with them (2026-12-29). Registering "Kopees" as a business name is put off (2026-12-27). See [Phase 11](#phase-11-company-legal-pages-and-go-live).
+- **Typed answers in analytics:** ✅ the SDK leaves typed text out since #122 (2026-12-23). Apps on 0.6 or older keep sending it until they update.
 - **Status page (decide later, 2026-12-23):** a hosted service, so it stays up when Kopees is down. Recommended: Instatus's free plan (15 checks, every 2 minutes, 200 subscribers; an own address costs $20 a month). UptimeRobot is cheaper with an own address ($10 a month), but its free checks run every 5 minutes. Better Stack's free plan is for personal projects only. Prices as of 2026-12-23. The maintainer creates the account.
 - **Request traces:** 1% of requests, or not at all. They count toward Cloudflare usage.
 - **GitHub Discussions** is off, but the README, the roadmap and the self-hosting guide link to it. Turn it on in the repo settings, or drop the links.
@@ -132,6 +135,8 @@ Working notes for a new session:
 | 2026-12-29 | **Stripe handles sales tax,** with its [Managed Payments](https://docs.stripe.com/payments/managed-payments): Stripe is the seller, through Link, and collects and pays the tax in the countries it covers. It takes [3.5% of each payment](https://stripe.com/en-ca/managed-payments/pricing) on top of its card fees. The maintainer has set it up for real payments: Stripe says it's ready to use, and becomes active with the first sale. |
 | 2026-12-29 | **"Kopees" isn't registered as a business name for now.** The business stays under the maintainer's own name, as a sole proprietor. |
 | 2026-12-29 | **Refunds:** a full refund within 14 days of the first payment. After that only if we end the plan without the customer having broken the terms, or the law asks for it. |
+| 2026-12-29 | **"Use Template" always makes a new draft flow** in the library, also when that template is used already. It never touches a campaign: people add the flow to one themselves. |
+| 2026-12-29 | **Six more points before launch** (Phase 12): templates as new flows, email sign-in, a new sign-in page, email through Cloudflare, more phone models, and clearer pages and texts in all of Studio. |
 | 2026-12-27 | **Kopees is run by a sole proprietor** in Toronto, Ontario, under their own name. This replaces "Kopees Inc.", which was never registered. |
 | 2026-12-27 | kopees.com stays the home page, and people who aren't signed in see the same page at app.kopees.com. Signed-in people go straight to Studio. |
 
@@ -364,9 +369,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
   - ❌ Smart Placement: not used. Flows are answered from KV near the phone, and each workspace's data has its own place, so there is no single spot to move the Worker to.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). zod 4: tried, and [proposed to wait](https://github.com/kopees-org/kopees/issues/130), because it adds 84 kB (compressed) to every app. One accepted warning until 2027-03-31, see `scripts/audit.mjs`.
-- **Product:** 🟡 a landing page (`apps/site`, live at [kopees.com](https://kopees.com) since 2026-12-26), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (in `apps/site`, checked by a lawyer, live with the next deploy), a data processing agreement, a status page (service to be decided later), and `security.txt` (written, goes live with the site).
+- **Product:** 🟡 a landing page (`apps/site`, live at [kopees.com](https://kopees.com) since 2026-12-26), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (live since 2026-12-29, checked by a lawyer), a data processing agreement (live), a status page (service to be decided later), and `security.txt` (live).
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
-- **Data processing agreement:** 🟡 ready in `apps/site/data-processing.html`, checked by a lawyer. It goes live with the next deploy.
+- **Data processing agreement:** ✅ live since 2026-12-29 (`apps/site/data-processing.html`), checked by a lawyer.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
 - Billing and media used to be out of launch scope. Since 2026-12-27 they are Phases 9 and 10.
 
@@ -408,7 +413,7 @@ The hosted version gets paid plans. Self-hosting stays free, complete and withou
 | 9.4 | **Stripe, in test mode:** checkout, the customer portal (change card, cancel, invoices), webhooks that check their signature and can arrive twice or out of order | A test subscription can be bought, changed, cancelled, and fail to renew, and the plan follows each time. |
 | 9.5 | **Pages:** pricing on the landing page, Billing in workspace settings for owners, and a clear message when a limit is near | Tried in a browser on a computer and a phone. |
 | 9.6 | **Taxes:** GST/HST and sales tax for customers elsewhere | Handled by Stripe's Managed Payments (decided 2026-12-29). 🟡 Set up for real payments, and Stripe says it's ready to use. Left: the first sale, which makes it active, and to know what's left for the maintainer: income tax, and sales in places it doesn't cover. |
-| 9.7 | **Real payments,** switched on for the launch, together with the pricing page and the legal pages (`docs/PAYMENTS.md`, "Going live") | One real purchase and refund by the maintainer. |
+| 9.7 | **Real payments,** switched on for the launch, together with the pricing page and the legal pages (`docs/PAYMENTS.md`, "Going live"). 🟡 On since 2026-12-29 | One real purchase and refund by the maintainer. |
 
 What the free plan has to get right:
 
@@ -450,11 +455,39 @@ Still open: Higgsfield recommends its API for building into a product, and descr
 ## Phase 11: Company, legal pages and go-live
 
 1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). **Decided on 2026-12-29: not for now.** The question is in the list for the lawyer. Stripe, invoices and the legal pages have to name the same business.
-2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. A lawyer is fine with them (2026-12-29). The street address stays out, because the maintainer doesn't want it public. Connecting Higgsfield is added when that is built, after launch. They go live with the next deploy of the website, together with the pricing page.
-3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
-4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
-5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.
+2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. A lawyer is fine with them (2026-12-29). The street address stays out, because the maintainer doesn't want it public. Connecting Higgsfield is added when that is built, after launch. They are live since 2026-12-29, together with the pricing page.
+3. **Release every SDK** with the new elements: step 12.8.
+4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, sounds, shaking and tilting on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
+5. **Running it:** a load test on Cloudflare, a status page, and alerts when costs jump. Emails are step 12.4.
 6. **Go:** the maintainer's final yes.
+
+## Phase 12: Finishing the product before launch
+
+Asked for by the maintainer on 2026-12-29. More points may follow. The steps can be built at the same time, except where the table says otherwise.
+
+| Step | What | Done when |
+|---|---|---|
+| 12.1 | **"Use Template" makes a new flow:** a new draft in the flow library, not attached to any campaign. The button says "Use Template" also when the template is used already, and makes another flow | Using a template twice gives two drafts, and no campaign or live flow changes. |
+| 12.2 | **Email sign-in,** next to GitHub and Google. Needs 12.4 | Someone without a GitHub or Google account can sign up, sign in and accept an invite. Attempts are limited, a code or link works once and expires, and nobody can find out which addresses have an account. Someone who signed in with Google or GitHub before gets the same account for the same verified address. The privacy page covers it. |
+| 12.3 | **A new sign-in page.** Today's looks empty. Designed together with 12.2 | The maintainer likes it. It works on a phone, with the keyboard and with a screen reader, in light and dark, and still loads fast. |
+| 12.4 | **Email through Cloudflare:** invites first, then sign-in. The code for invites is built (U.7b) and switched off | The maintainer's two steps in Cloudflare are done (see the open items), and a real invite arrives in an inbox and not in spam. Without a mailer, self-hosting still works: Studio shows a link to copy. |
+| 12.5 | **More phone models in the editor's preview** | Current iPhones and common Android phones, with the right screen size, corners and camera cutout. |
+| 12.6 | **Clear pages and texts in all of Studio:** what belongs together is in one place, such as AI & MCP under Integrations instead of in the home tabs, and Settings is in order | Every page has been looked at for its place, title, texts and empty state, in light and dark and on a small window. Old links still open the right page. The maintainer has seen pictures of it. |
+| 12.7 | **Text Styling and icons:** clearer font labels and the phone's own fonts by name (merged, #202), and a menu with icon libraries | Live in Studio. Icon licenses allow the use. |
+| 12.8 | **One release of every SDK,** after the last change to the format: npm 0.13.0, and iOS, Android and Flutter 0.3.0. Needs the maintainer's OK | All are published, and a test flow with the new features plays in each. |
+
+Already live in Studio since 2026-12-29. What changes the look or behavior of flows reaches customers' apps with 12.8:
+
+| What | Pull request | Needs the SDK release |
+|---|---|---|
+| Members per plan: 1, 3 and 15 | #189 | No |
+| The Output panel: what the app gets from a flow | #190 | No |
+| The AI agent: saved chats per flow, formatted replies, and the workspace's brand assets | #191, #193, #200 | No |
+| Brand assets, shared by all flows of a workspace | #192 | No |
+| A limit on the fields of one object in a request | #194 | No |
+| A browser never keeps a missing file after a deploy | #198 | No |
+| Fonts and text styles | #195 | Yes |
+| Interactions (tap, swipe, press and hold, shake, tilt), sounds, calculated results and number ranges | #200 | Yes |
 
 ---
 
