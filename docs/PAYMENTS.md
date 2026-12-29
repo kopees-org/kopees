@@ -65,6 +65,10 @@ Refund the payment in Stripe, and cancel the subscription there too: a refund al
 
 With Managed Payments, customers can also ask Stripe for a refund. Stripe can agree without asking you, for up to 60 days, and also when you don't answer its question about a customer within 48 hours. See [how it works](https://docs.stripe.com/payments/managed-payments/how-it-works).
 
+## Promo codes
+
+Stripe's payment page has a box for promo codes. Make them in Stripe under [Coupons](https://dashboard.stripe.com/coupons): a coupon says how much is taken off and for how long, and its codes are what people type. Limit each code to one use if it's for one person. Anyone who has a code can use it, so don't put free ones in the repo. With a 100% code, Stripe still asks for a card, but charges nothing.
+
 ## Changing prices or limits
 
 Everything is in `apps/api/src/billing/plans.ts`. A test tells you where `apps/site/pricing.html` has to change with it. After changing a price, run `npm run stripe:setup` again. People who already subscribed keep their old price.

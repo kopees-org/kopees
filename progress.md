@@ -1704,3 +1704,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Why:** Stripe's setup for Managed Payments asks for products before our setup command has run.
 - **`npm run stripe:setup`** now uses a product with the plan's name, and its price if the amount, currency and period fit. It adds the tax category, lookup keys and yearly prices, and never makes a second pair.
 - **Checked:** in Stripe's test mode with two products made without any of our details, twice in a row, and a Managed Payments page for one of their prices.
+
+### Iteration 144: promo codes
+
+- **Stripe's payment page** has a box for promo codes. The codes are made in Stripe, and `docs/PAYMENTS.md` says how.
+- **Checked:** Pro bought in Stripe's test mode with a 100% code and Managed Payments. Stripe asked for a card, charged nothing, and the workspace moved to Pro.
