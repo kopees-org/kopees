@@ -81,7 +81,7 @@ Working notes for a new session:
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
 | **9** | **Pricing and payments** | **🟡 Built, off in production, and tried in Stripe's test mode. On at launch. Stripe is ready to sell and handle sales tax. Left: the live key and one real purchase and refund** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
-| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer is fine with them (2026-12-29). The pages are ready to publish. Left: put them live with the pricing page, and the last checks** |
+| **11** | **Company, legal pages and go-live** | **🟡 The legal drafts cover payments. A lawyer is fine with them (2026-12-29). The legal pages and the pricing page are live. Left: the last checks** |
 
 ### Open items waiting on the maintainer
 
@@ -364,9 +364,9 @@ Deliverable 12. People ask for changes in plain words ("add a 3-question goal qu
   - ❌ Smart Placement: not used. Flows are answered from KV near the phone, and each workspace's data has its own place, so there is no single spot to move the Worker to.
 - **Background work:** analytics ingestion and rollups moved to Phase 5b.
 - **Hygiene:** 🟡 `knip` for unused code (`npm run unused`) and package security (`npm run audit`), both in CI next to the secret scan. Done (#119). zod 4: tried, and [proposed to wait](https://github.com/kopees-org/kopees/issues/130), because it adds 84 kB (compressed) to every app. One accepted warning until 2027-03-31, see `scripts/audit.mjs`.
-- **Product:** 🟡 a landing page (`apps/site`, live at [kopees.com](https://kopees.com) since 2026-12-26), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (in `apps/site`, checked by a lawyer, live with the next deploy), a data processing agreement, a status page (service to be decided later), and `security.txt` (written, goes live with the site).
+- **Product:** 🟡 a landing page (`apps/site`, live at [kopees.com](https://kopees.com) since 2026-12-26), 🟡 docs (`docs/QUICK_START.md` and `docs/BLOCKS.md` written), 🟡 privacy policy and terms (live since 2026-12-29, checked by a lawyer), a data processing agreement, a status page (service to be decided later), and `security.txt` (written, goes live with the site).
 - **Deleting workspaces and accounts:** ✅ built and deployed (#127, [proposal](https://github.com/kopees-org/kopees/issues/126)). Left: try it once on production with an EU workspace.
-- **Data processing agreement:** 🟡 ready in `apps/site/data-processing.html`, checked by a lawyer. It goes live with the next deploy.
+- **Data processing agreement:** ✅ live since 2026-12-29 (`apps/site/data-processing.html`), checked by a lawyer.
 - **Deleting one app user's data:** ✅ built and deployed (#129, Settings → Danger zone).
 - Billing and media used to be out of launch scope. Since 2026-12-27 they are Phases 9 and 10.
 
@@ -450,7 +450,7 @@ Still open: Higgsfield recommends its API for building into a product, and descr
 ## Phase 11: Company, legal pages and go-live
 
 1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). **Decided on 2026-12-29: not for now.** The question is in the list for the lawyer. Stripe, invoices and the legal pages have to name the same business.
-2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. A lawyer is fine with them (2026-12-29). The street address stays out, because the maintainer doesn't want it public. Connecting Higgsfield is added when that is built, after launch. They go live with the next deploy of the website, together with the pricing page.
+2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. A lawyer is fine with them (2026-12-29). The street address stays out, because the maintainer doesn't want it public. Connecting Higgsfield is added when that is built, after launch. They are live since 2026-12-29, together with the pricing page.
 3. **Release every SDK** with the elements from Phases 7, 8 and 10. Each release needs the maintainer's OK.
 4. **Checks with real people and phones:** the native Android and Flutter demos on a phone, VoiceOver and TalkBack, a real chat with the Studio agent, and creating and deleting an EU workspace.
 5. **Running it:** a load test on Cloudflare, invite emails, a status page, and alerts when costs jump.

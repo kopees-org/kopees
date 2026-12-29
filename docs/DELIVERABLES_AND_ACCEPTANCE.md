@@ -229,7 +229,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] An owner can delete one app user's data everywhere, including archive files shared with other people and batches still on their way.
 - [x] That deployed to production (#129, 2026-12-23).
 - [x] App users' ids stay out of Cloudflare's request logs (#131).
-- [ ] Privacy policy, terms and data processing agreement: written and checked by a lawyer; left is putting them live.
+- [x] Privacy policy, terms and data processing agreement: checked by a lawyer, and live.
 
 ## Deliverable 17: Native SDKs (launch plan, Phase 6b)
 
@@ -293,7 +293,7 @@ After launch (put off on 2026-12-29):
 - [ ] "Kopees" registered as a business name in Ontario (owner: maintainer; put off on 2026-12-27).
 - [x] Legal pages updated for payments. That text appears only once plans are sold.
 - [x] Legal pages checked by a lawyer.
-- [ ] Legal pages live.
+- [x] Legal pages live.
 - [ ] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.
 
