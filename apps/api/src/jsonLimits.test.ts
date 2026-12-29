@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
 import { createApiApp } from './app.js';
-import { MAX_LIST_ENTRIES, hasTooManyEntries } from './jsonLimits.js';
+import { MAX_LIST_ENTRIES, MAX_OBJECT_FIELDS, hasTooManyEntries, hasTooManyFields } from './jsonLimits.js';
 
 const KEY = 'test_secret';
 const send = (path: string, body: unknown) =>
@@ -31,6 +31,26 @@ describe('Limits on lists in a request', () => {
     expect(JSON.stringify(screens).length).toBeGreaterThan(MAX_LIST_ENTRIES * 2);
     const res = await publish({ ...DEMO_FLOW, screens });
     expect([res.status, await res.text()]).toEqual([400, expect.stringContaining('at most 30')]);
+  });
+
+  it('counts the fields of each object on its own, at any depth', () => {
+    expect(hasTooManyFields({ a: { b: 1, c: 2 }, d: [{ e: 1 }] }, 2)).toBe(false);
+    expect(hasTooManyFields([{ a: { b: 1, c: 2, d: 3 } }], 2)).toBe(true);
+    for (const plain of [null, 'text', 5, [1, 2, 3]]) expect(hasTooManyFields(plain, 0)).toBe(false);
+  });
+
+  it('refuses an object with an absurd number of fields, for the API and for tools', async () => {
+    const shares = Object.fromEntries(Array.from({ length: MAX_OBJECT_FIELDS * 5 }, (_, i) => [`flow_${i}`, 'x']));
+    const app = createApiApp({ studioApiKey: KEY });
+    const headers = { 'Content-Type': 'application/json', 'X-API-Key': KEY };
+    for (const [method, path, body] of [
+      ['PUT', '/v1/studio/placements/main_onboarding/traffic', { shares }],
+      ['POST', '/v1/mcp/execute', { tool: 'set_flow_traffic', args: { placement: 'main_onboarding', shares } }],
+    ] as const) {
+      const res = await app.request(path, { method, headers, body: JSON.stringify(body) });
+      expect(res.status).toBe(413);
+      expect((await res.text()).length).toBeLessThan(200);
+    }
   });
 
   it('leaves the body readable for MCP', async () => {
