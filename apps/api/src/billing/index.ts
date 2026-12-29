@@ -156,6 +156,7 @@ export class Billing {
       line_items: [{ price: price.id, quantity: 1 }],
       success_url: billingPage,
       cancel_url: billingPage,
+      allow_promotion_codes: true,
       ...tax[this.settings.tax],
     });
     return { url: session.url };

@@ -137,6 +137,7 @@ describe('Plans', () => {
       customer: 'cus_1',
       'line_items[0][price]': 'price_for_kopees_pro_year',
       'line_items[0][quantity]': '1',
+      allow_promotion_codes: 'true',
       'adaptive_pricing[enabled]': 'false',
       success_url: `${STUDIO}/?page=settings&section=billing`,
       cancel_url: `${STUDIO}/?page=settings&section=billing`,
