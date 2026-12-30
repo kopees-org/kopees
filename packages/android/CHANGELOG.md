@@ -1,3 +1,7 @@
+## 0.3.1
+
+- An interaction turns and resizes a sticker around the sticker's own middle. In 0.3.0 the sticker swung around the corner of the screen. The same goes for a main button that isn't in its usual place.
+
 ## 0.3.0
 
 - Fonts: a flow can use any of about 2,000 free Google fonts, your own font files or the phone's own styles, for the whole flow or one text. Files are downloaded once and kept. Until a font is there, or when it can't be loaded, people see the phone's own letters.

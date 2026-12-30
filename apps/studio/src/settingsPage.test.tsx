@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from './AuthGate';
 import { PLANS } from '../../api/src/billing/plans';
 import type { BillingStatus, Plan, WorkspaceMember } from './apiConfig';
-import { PlanTable, peopleNotice, planSummary, priceNote, usageRows } from './BillingSettings';
+import { PLAN_ROWS, PlanTable, peopleNotice, planSummary, priceNote, usageRows } from './BillingSettings';
 import { AccountPlan, deleteWorkspaceWarning, untilLabel } from './DeleteDialogs';
 import { AgentUsage, MemberList, SettingsPage, deletedPersonMessage } from './SettingsPage';
 import { assignableRoles, toSettingsSection, type SettingsSection } from './settingsSections';
@@ -180,5 +180,11 @@ describe('Billing', () => {
     expect(table(() => {}).match(/aria-label="Choose \w+"/g)).toEqual(['aria-label="Choose Pro"', 'aria-label="Choose Team"']);
     expect(table()).not.toContain('<button');
     expect(table()).toContain('$490');
+  });
+
+  it('marks the whole column of the plan the workspace is on', () => {
+    const table = renderToStaticMarkup(<PlanTable billing={billing({ plan: 'pro' })} interval="month" busy={false} />);
+    expect(table.match(/Your plan/g)).toHaveLength(1);
+    expect(table.match(/class="is-current"/g)).toHaveLength(PLAN_ROWS.length + 1);
   });
 });

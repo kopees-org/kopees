@@ -83,7 +83,8 @@ private fun MovingSticker(item: KopeesValue, index: Int, decor: KopeesValue, wid
     val x = (item.num("x") ?: 0.0) / 100 * width - room / 2
     val y = if (passing) (size - room) / 2 else (item.num("y") ?: 0.0) / 100 * height - room / 2
     Box(
-        Modifier.moved("sticker:${item.text("id").orEmpty()}").tilted(item.num("tilt")).absoluteOffset(x.dp, y.dp).graphicsLayer {
+        // Its place comes first, so an interaction turns and resizes it around its own middle.
+        Modifier.absoluteOffset(x.dp, y.dp).moved("sticker:${item.text("id").orEmpty()}").tilted(item.num("tilt")).graphicsLayer {
             translationX = drag.value.x
             translationY = drag.value.y
             if (!still) {
