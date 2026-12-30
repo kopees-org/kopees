@@ -1,7 +1,7 @@
 ---
 title: App Store and Google Play Rules for Server-Driven UI Explained
 description: What Apple guideline 2.5.2 and Google Play say about screens that come from a server, what you can change without a release, and what still needs one.
-date:
+date: 2026-12-30
 card: Can you change your app’s screens without a review?
 color: #ffc83a
 screens: nutrition-height nutrition-welcome

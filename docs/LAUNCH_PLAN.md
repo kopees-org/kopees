@@ -85,7 +85,7 @@ Working notes for a new session:
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
 | **11** | **Company, legal pages and go-live** | **🟡 The legal pages and the pricing page are live, and a lawyer is fine with them. Left: the last checks** |
 | **12** | **Finishing the product before launch** | **🟡 Asked for on 2026-12-29. Six points to build, and one release of every SDK. Fonts, interactions, brand assets and more are already live in Studio** |
-| **13** | **Blog** | **🟡 The pages are built, with two posts as drafts. Left: the maintainer reads them, a date for the first one, and a website deploy** |
+| **13** | **Blog** | **🟡 The maintainer approved the first two posts (2026-12-30). The store rules post is dated and goes live with the next website deploy. Left: the offline post on 2027-01-02 or 03, then the other drafts** |
 
 ### Open items waiting on the maintainer
 
@@ -496,7 +496,7 @@ Already live in Studio since 2026-12-29. What changes the look or behavior of fl
 Asked for on 2026-12-30: publish posts that are useful right now, before and around the launch.
 
 - **Pages:** kopees.com/blog, a page per post, a feed and a sitemap. A post is a Markdown file in `apps/site/blog`, and stays a draft until it has a date (`apps/site/README.md`).
-- **First posts, proposed:** the store rules for server-driven screens, then how onboarding works offline, three to four days apart. The launch post waits for launch day.
+- **First posts:** the store rules for server-driven screens on 2026-12-30, then how onboarding works offline, three to four days later. The launch post waits for launch day.
 - **Before any post goes out:** check every claim against the code, the published SDKs and the official pages. Leave out what customers can't use yet.
 - **Publishing** always needs the maintainer's yes.
 
