@@ -509,7 +509,7 @@ private fun MainButton(screen: KopeesValue, ready: Boolean, context: FlowContext
     }
     Box(Modifier.fillMaxWidth(), placeOf(style?.text("horizontalAlign"))) {
         Box(
-            Modifier.moved("cta").elementMotion(style?.get("animation")).absoluteOffset((style?.num("offsetX") ?: 0.0).dp, (style?.num("offsetY") ?: 0.0).dp)
+            Modifier.absoluteOffset((style?.num("offsetX") ?: 0.0).dp, (style?.num("offsetY") ?: 0.0).dp).moved("cta").elementMotion(style?.get("animation"))
                 // As one picture, so the label isn't dimmed twice.
                 .alpha(((style?.num("opacity") ?: 100.0) / 100 * if (ready) 1.0 else 0.45).toFloat().coerceIn(0f, 1f))
                 .pressable(label, scale, ready, onClick = onClick)
