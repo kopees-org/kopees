@@ -25,7 +25,8 @@
       "package": "com.kopees.expodemo",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "HIGH_SAMPLING_RATE_SENSORS"
       ]
     },
     "web": {

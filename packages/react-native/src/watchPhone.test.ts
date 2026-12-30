@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Acceleration } from '@kopees/core';
-import { watchPhone } from './watchPhone';
+import { glideMs, watchPhone } from './watchPhone';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -38,5 +38,11 @@ describe('watchPhone', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const stop = watchPhone(() => { throw new Error('no sensor'); }, 'ios', () => {}, () => {});
     expect(stop).not.toThrow();
+  });
+
+  it('glides between the readings of a slow sensor', () => {
+    expect(glideMs(20)).toBe(0);
+    expect(glideMs(200)).toBe(200);
+    expect(glideMs(60_000)).toBe(250);
   });
 });

@@ -102,6 +102,12 @@ import { Accelerometer } from 'expo-sensors';
 />
 ```
 
+On Android 12 and newer, `expo-sensors` gives only 5 readings a second unless the app has the permission `HIGH_SAMPLING_RATE_SENSORS`. That's too few to notice a shake. Add it to `app.json` (people aren't asked anything), and build the app again:
+
+```json
+{ "expo": { "android": { "permissions": ["HIGH_SAMPLING_RATE_SENSORS"] } } }
+```
+
 The SDK only listens on screens that react. It expects the numbers in g, as iOS and Android give them. Without `watchMotion`, these screens still work, and don't react.
 
 ## Check your setup
