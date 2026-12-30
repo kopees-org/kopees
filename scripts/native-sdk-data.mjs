@@ -8,6 +8,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from '../packages/core/dist/index.js';
 import { FLOW_TEMPLATES } from '../packages/mcp/dist/templates.js';
+import { featureCheck } from './feature-check.mjs';
 import { flowCases, logicCases } from './native-sdk-cases.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -122,6 +123,7 @@ const shared = { format: formatSpec(core.FlowSchema), drawings };
 
 const flows = [
   { key: 'demo', name: 'Demo flow', flow: core.DEMO_FLOW },
+  { key: 'check', name: 'Feature check', flow: featureCheck },
   ...FLOW_TEMPLATES.map(({ key, appName, flow }) => ({ key, name: appName, flow })),
 ];
 const oldFlows = ['v1-demo', 'v1-minimal'].map((name) => ({

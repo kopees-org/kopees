@@ -12,7 +12,9 @@ For a real iPhone, pick your team in Xcode (`ios/Runner.xcworkspace`) and change
 
 "Simulator" is `npm run dev:api` on your computer, which only a simulator or emulator can reach that way. On a phone, pick "Custom" and type your computer's address on the network, such as `http://192.168.1.10:8787`.
 
-The part to copy into your own app is `OnboardingScreen` in `lib/main.dart`.
+The "Feature check" flow shows video, icons, fonts, sounds, touch, tilting, shaking and results, one per screen, and each screen says what you should see. It comes from `scripts/feature-check.mjs`.
+
+The part to copy into your own app is `OnboardingScreen` in `lib/main.dart`. The players for video and sound and the motion sensor are in `lib/players.dart`.
 
 For screenshots, one screen can be opened directly:
 
