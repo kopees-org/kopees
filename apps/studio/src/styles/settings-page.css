@@ -143,6 +143,49 @@
   color: var(--err);
 }
 
+/* The selected ring from DESIGN.md: here and on the plan's column below. */
+.plan-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  padding: 20px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.plan-card h2 {
+  margin: 10px 0 4px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.plan-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.plan-card .billing-problem {
+  color: var(--err);
+}
+
+.plan-current {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .plan-interval {
   display: flex;
   gap: 4px;
@@ -150,7 +193,8 @@
 
 .plan-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
   font-size: 12px;
 }
@@ -175,7 +219,25 @@
   padding-bottom: 14px;
 }
 
-.plan-table thead span {
+.plan-table .is-current {
+  border-right: 1px solid var(--accent);
+  border-left: 1px solid var(--accent);
+  background: var(--panel);
+}
+
+.plan-table thead .is-current {
+  border-top: 1px solid var(--accent);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.plan-table tbody tr:last-child .is-current {
+  border-bottom-color: var(--accent);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.plan-name,
+.plan-price,
+.plan-per {
   display: block;
 }
 
@@ -191,14 +253,13 @@
   letter-spacing: -0.02em;
 }
 
-.plan-per,
-.plan-current {
+.plan-per {
   color: var(--text-secondary);
   font-weight: 400;
 }
 
 .plan-table thead button,
-.plan-current {
+.plan-table .plan-current {
   margin-top: 10px;
 }
 

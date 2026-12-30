@@ -1862,3 +1862,8 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Posts:** the store rules, dated 2026-12-30, and working offline, still a draft. Both are checked against the SDK code and the pages of Apple and Google.
 - **Also:** the menu fits between 860 and 1140 pixels wide, where "Sign in" used to wrap or overlap.
 - **Checked:** tests, the build with and without a dated post, and the pages at desktop and phone width.
+
+### Iteration 164: your plan stands out in Billing
+
+- **Asked for by the maintainer** after the first real purchase of Pro: "Your plan" was small and easy to miss.
+- **Billing** now starts with the plan in a card with the blue selected ring, and the plan's column in the table has the same outline and a "Your plan" label.
