@@ -103,7 +103,7 @@ input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: #fff; 
 .code { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .code p { margin: 10px 0 2px; font-size: 15px; }
 /* As tall as the longest example, so the page doesn't move when someone picks another SDK. */
-#sdk-code { display: block; min-height: calc(12lh); }
+#sdk-code { display: block; min-height: calc(13lh); }
 .sdks { display: flex; flex-wrap: wrap; gap: 8px; }
 .sdks button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 17px 0 14px; border: 0; border-radius: 100px; background: var(--surface); color: #fff; font: 550 15px/1 'Inter Variable', sans-serif; cursor: pointer; }
 .sdks button:hover { background: var(--surface-2); }
