@@ -18,8 +18,8 @@ describe('@kopees/mcp safe action engine', () => {
     expect(MCP_SERVER_VERSION).toBe(pkg.version);
   });
 
-  it('exposes 40 well-typed tools across all Kopees domains', () => {
-    expect(MCP_TOOL_CATALOG.length).toBe(47);
+  it('exposes 48 well-typed tools across all Kopees domains', () => {
+    expect(MCP_TOOL_CATALOG.length).toBe(48);
     const names = new Set(MCP_TOOL_CATALOG.map((t) => t.name));
     expect(names.size).toBe(MCP_TOOL_CATALOG.length);
   });
@@ -286,7 +286,7 @@ describe('@kopees/mcp safe action engine', () => {
 
     try {
       const tools = await client.listTools();
-      expect(tools.tools.length).toBe(47);
+      expect(tools.tools.length).toBe(48);
       expect(tools.tools.some((t) => t.name === 'apply_theme_preset')).toBe(true);
 
       const callRes = await client.callTool({
@@ -568,9 +568,16 @@ describe('@kopees/mcp safe action engine', () => {
     const styled = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'bebas neue', case: 'upper' } } }, adapter);
     expect(styled.flow?.screens[0]?.blocks.find((b) => b.id === 'welcome_title')).toMatchObject({ textStyle: { family: 'Bebas Neue', case: 'upper' } });
 
-    const unknown = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'Helvetica Neue' } } }, adapter);
+    const unknown = await executeMcpTool('update_element', { screenId: 'welcome', blockId: 'welcome_title', updates: { textStyle: { family: 'Not A Font' } } }, adapter);
     expect(unknown.ok).toBe(false);
     expect(unknown.error).toContain('find_fonts');
+
+    // Names people know lead to a font that flows can use.
+    const times = await executeMcpTool('find_fonts', { query: 'Times New Roman' }, adapter);
+    expect(JSON.stringify(times.data)).toContain('"family":"Tinos"');
+    const known = await executeMcpTool('update_theme_tokens', { headingFont: 'Times New Roman', bodyFont: 'SF Pro' }, adapter);
+    expect(known.flow?.theme.headingFont).toBe('Tinos');
+    expect(known.flow?.theme).not.toHaveProperty('bodyFont');
 
     const back = await executeMcpTool('update_theme_tokens', { headingFont: 'system', bodyFont: 'system' }, adapter);
     expect(back.flow?.theme).not.toHaveProperty('headingFont');
@@ -599,5 +606,34 @@ describe('set_flow_calculations', () => {
     expect(wrong.ok).toBe(false);
     expect(JSON.stringify(wrong)).toMatch(/stops too early/);
     expect((await adapter.getSnapshot()).flow.calculations).toBeUndefined();
+  });
+});
+
+describe('find_icons', () => {
+  it('gives addresses that icon and button elements can use', async () => {
+    const adapter = new InMemoryWorkspaceAdapter(structuredClone(DEMO_FLOW));
+    const found = await executeMcpTool('find_icons', { query: 'heart', library: 'tabler', style: 'filled', color: '#ff3366', limit: 3 }, adapter, { apiUrl: 'https://api.example.com/' });
+    const [heart] = (found.data as { icons: { name: string; icon: string; iconUrl: string; pictureUrl: string }[] }).icons;
+    expect(heart).toMatchObject({ name: 'heart', icon: 'heart' });
+    expect(heart!.iconUrl).toMatch(/^https:\/\/api\.example\.com\/v1\/icons\/tabler@[\d.]+\/filled\/heart\/shape\.png$/);
+    expect(heart!.pictureUrl).toMatch(/\/filled\/heart\/FF3366\.png$/);
+
+    const screen = DEMO_FLOW.screens[0]!;
+    const { icon, iconUrl } = heart!;
+    const buttonOf = async () => (await adapter.getSnapshot()).flow.screens[0]!.blocks.find((b) => b.id === 'go');
+    const withButton = { ...screen, blocks: [...screen.blocks, { id: 'go', type: 'button' as const, label: 'Go', icon, iconUrl }] };
+    const start = structuredClone({ ...DEMO_FLOW, screens: [withButton, ...DEMO_FLOW.screens.slice(1)] });
+    expect((await executeMcpTool('import_flow_json', { flow: start }, adapter)).ok).toBe(true);
+    expect(await buttonOf()).toMatchObject({ icon, iconUrl });
+    const unsafe = structuredClone(start);
+    Object.assign(unsafe.screens[0]!.blocks.at(-1)!, { iconUrl: 'ftp://example.com/x.png' });
+    expect((await executeMcpTool('import_flow_json', { flow: unsafe }, adapter)).ok).toBe(false);
+    expect(await buttonOf()).toMatchObject({ icon, iconUrl });
+  });
+
+  it('says which styles there are', async () => {
+    const wrong = await executeMcpTool('find_icons', { library: 'lucide', style: 'bold' }, new InMemoryWorkspaceAdapter(structuredClone(DEMO_FLOW)));
+    expect(wrong.ok).toBe(false);
+    expect(JSON.stringify(wrong)).toMatch(/It has: line/);
   });
 });

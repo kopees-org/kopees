@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_FLOW, withHeadingFont, type Block, type Flow, type TextStyle } from '@kopees/core';
 import { getDevicePreset } from './devices';
 import { lettersOf, loadFontList, nearestWeight, weightsOf, withFonts } from './flowFonts';
-import { FontMenu } from './FontPicker';
+import { FontMenu } from './FontMenu';
 import { PhonePreview } from './PhonePreview';
 import { TextStyleFields } from './TextStyleFields';
 
@@ -55,7 +55,7 @@ describe('font controls', () => {
 
   it('lists the theme, the flow’s fonts and the phone’s before all others', () => {
     const html = renderToStaticMarkup(<FontMenu label="Font" value={undefined} usual="Lora" inFlow={['Lora']} onPick={noop} />);
-    const at = ['Theme font (Lora)', 'In this flow', 'On every phone', 'Typewriter'].map((words) => html.indexOf(words));
+    const at = ['Theme font (Lora)', 'In this flow', 'Phone fonts', '>SF Pro<', '>SF Mono<', '>Times New Roman<'].map((words) => html.indexOf(words));
     expect(at.every((place, i) => place > (at[i - 1] ?? -1))).toBe(true);
     // Only the rows in view are drawn, not all 2,000.
     expect(html.match(/role="option"/g)!.length).toBeLessThan(30);

@@ -37,6 +37,13 @@ describe('upcomingImages', () => {
     expect(upcomingImages(next, 'a', 'dark').sort()).toEqual(['https://x.test/still.png', 'https://x.test/wave.png']);
   });
 
+  it('has the icons that come from an address', () => {
+    const blocks = [{ id: 'i', type: 'icon', iconUrl: 'https://x.test/heart.png' }, { id: 'b', type: 'button', label: 'Go', iconUrl: 'https://x.test/star.png', modes: { dark: { iconUrl: null } } }];
+    const next = FlowSchema.parse({ ...DEMO_FLOW, entryScreenId: 'a', screens: [screen('a'), screen('b', { blocks })] });
+    expect(upcomingImages(next, 'a', 'light').sort()).toEqual(['https://x.test/heart.png', 'https://x.test/star.png']);
+    expect(upcomingImages(next, 'a', 'dark')).toEqual(['https://x.test/heart.png']);
+  });
+
   it('asks for the same addresses as the renderer', () => {
     const uris = upcomingImages(flow, 'a', 'dark', 'https://img.test/');
     expect(uris).toContain('https://img.test/_next/image?url=https%3A%2F%2Fx.test%2Fhero.png&w=600&q=80');

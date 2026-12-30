@@ -12,3 +12,14 @@ export function Row({ label, hint, children }: { label: string; hint?: React.Rea
     </div>
   );
 }
+
+/** Settings that belong together, in one box. */
+export function Group({ title, hint, children }: { title?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="settings-group">
+      {title && <h2>{title}</h2>}
+      <div className="settings-box">{children}</div>
+      {hint && <p>{hint}</p>}
+    </section>
+  );
+}

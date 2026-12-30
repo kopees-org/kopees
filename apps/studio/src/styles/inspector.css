@@ -922,7 +922,7 @@
 }
 
 .cp-popover.font-menu {
-  width: 268px;
+  width: 304px;
 }
 
 .font-search {
@@ -1013,4 +1013,155 @@
   font-size: var(--ui-text-xs);
   font-weight: 500;
   color: var(--muted);
+}
+
+/* Icons */
+.icon-trigger {
+  color: var(--text);
+}
+
+.cp-popover.icon-popover {
+  width: 348px;
+}
+
+.icon-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.icon-libraries,
+.icon-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.icon-libraries button,
+.icon-styles button {
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.icon-libraries {
+  justify-content: space-between;
+}
+
+.icon-libraries button {
+  height: 24px;
+  padding: 0 3px;
+  font-size: 11.5px;
+}
+
+.icon-styles button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 2px 4px;
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+
+.icon-libraries button:hover,
+.icon-styles button:hover {
+  color: var(--text);
+}
+
+.icon-libraries button[aria-pressed='true'],
+.icon-styles button[aria-pressed='true'] {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.icon-drawing {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.icon-styles .icon-drawing {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-grid {
+  height: 266px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.icon-cell {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  box-sizing: border-box;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-cell.is-at {
+  background: var(--panel-hover);
+}
+
+.icon-cell[aria-selected='true'] {
+  border-color: var(--accent);
+}
+
+.icon-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.icon-foot-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-foot a {
+  color: inherit;
+}
+
+.insert-main .icon-menu {
+  flex: 1;
+  padding: 2px 12px 12px;
+}
+
+.insert-main .icon-grid {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.insert-libraries {
+  flex-shrink: 0;
+  margin: 2px 12px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insert-libraries:hover {
+  border-color: var(--accent);
 }

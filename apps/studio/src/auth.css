@@ -240,8 +240,6 @@
   padding: 6px 10px 2px;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 

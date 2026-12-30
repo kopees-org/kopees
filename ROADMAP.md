@@ -36,13 +36,16 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Several workspaces per person, one for each app or brand
 - [x] Team invites by email, or by link when the server sends no email
 - [x] Data residency: choose where a workspace's data lives (EU or US, or Asia-Pacific as a preference)
-- [ ] Analytics storage for large event volumes
+- [x] Analytics storage for large event volumes
 - [ ] Richer campaigns: audiences by app version, country and custom attributes; more goals
 - [x] Native SDKs: Swift (iOS, [published](https://github.com/kopees-org/kopees-ios)), Kotlin (Android, [published](https://central.sonatype.com/artifact/com.kopees/kopees-android)), Flutter ([published](https://pub.dev/packages/kopees))
-- [ ] Layer order, simple shapes and easier adding in the editor
-- [ ] Templates in new styles: 3D, depth, classic, aesthetic and modern
-- [ ] Upload pictures and animations, then make them with AI
-- [ ] Paid plans for the hosted version. Self-hosting stays free and complete
+- [x] Layer order, simple shapes and easier adding in the editor
+- [x] Templates in new styles: 3D, depth, classic, aesthetic and modern
+- [x] Upload pictures, video and animations
+- [x] Fonts, interactions, sounds and calculated results in Studio (in apps with the next SDK release)
+- [ ] Make pictures and motion with AI
+- [ ] Sign in with an email address
+- [x] Paid plans for the hosted version. Self-hosting stays free and complete
 - [ ] Web SDK
 - [ ] Localization of flow copy
 - [ ] Plugin points for custom blocks published as npm packages

@@ -229,7 +229,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] An owner can delete one app user's data everywhere, including archive files shared with other people and batches still on their way.
 - [x] That deployed to production (#129, 2026-12-23).
 - [x] App users' ids stay out of Cloudflare's request logs (#131).
-- [ ] Privacy policy, terms and data processing agreement: written and checked by a lawyer; left is putting them live.
+- [x] Privacy policy, terms and data processing agreement: checked by a lawyer, and live.
 
 ## Deliverable 17: Native SDKs (launch plan, Phase 6b)
 
@@ -260,9 +260,9 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 
 ## Deliverable 19: New template styles (launch plan, Phase 8)
 
-- [ ] 8.1 Style directions chosen by the maintainer.
+- [x] 8.1 Style directions chosen by the maintainer.
 - [ ] 8.2 What the format needs for depth and 3D, in every SDK, still with reduced motion on.
-- [ ] 8.3 Complete templates, reviewed in light and dark and on a small phone.
+- [x] 8.3 Complete templates, reviewed in light and dark and on a small phone.
 - [ ] 8.4 Browse by style in Studio.
 
 ## Deliverable 20: Pricing and payments (launch plan, Phase 9)
@@ -293,7 +293,7 @@ After launch (put off on 2026-12-29):
 - [ ] "Kopees" registered as a business name in Ontario (owner: maintainer; put off on 2026-12-27).
 - [x] Legal pages updated for payments. That text appears only once plans are sold.
 - [x] Legal pages checked by a lawyer.
-- [ ] Legal pages live.
+- [x] Legal pages live.
 - [ ] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.
 
@@ -340,4 +340,22 @@ After launch (put off on 2026-12-29):
 - [x] Interactions that start with a shake, and stickers and background layers that follow the phone.
 - [x] In the React Native, iOS, Android and Flutter SDKs and Studio, and made by the MCP tools and the AI agent.
 - [ ] Listened to and tried on real phones.
+- [ ] SDKs released with them.
+
+## Deliverable 29: Finishing the product before launch (launch plan, Phase 12)
+
+- [ ] 12.1 "Use Template" always makes a new draft flow in the library, and changes no campaign.
+- [ ] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
+- [ ] 12.3 A new sign-in page, approved by the maintainer.
+- [ ] 12.4 Email sent through Cloudflare, with one real invite received. Self-hosting still works without it.
+- [ ] 12.5 More phone models in the editor's preview.
+- [ ] 12.6 Pages, places and texts in all of Studio reviewed, with AI & MCP under Integrations. Old links still work.
+- [ ] 12.7 Text Styling labels, the phone's own fonts by name, and icon libraries.
+- [ ] 12.8 Every SDK released: npm 0.13.0, and iOS, Android and Flutter 0.3.0.
+
+## Deliverable 30: Icon libraries
+
+- [x] About 19,000 icons from five open-source libraries in 16 styles, with a search, in Studio's Insert panel, for icon elements and buttons, and as colored pictures for stickers.
+- [x] Shown by the React Native, iOS, Android and Flutter SDKs and Studio's preview, with a built-in icon for older SDKs and when a picture can't be loaded.
+- [x] The MCP tools and the AI agent can find and use them.
 - [ ] SDKs released with them.

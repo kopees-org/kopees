@@ -1,6 +1,6 @@
 import type { ColorMode, Flow, PlatformWeights, SplitPlatform } from '@kopees/core';
 
-export type StudioPage = 'overview' | 'home' | 'templates' | 'studio' | 'mcp' | 'connect' | 'settings' | 'tests' | 'analytics';
+export type StudioPage = 'overview' | 'home' | 'templates' | 'studio' | 'mcp' | 'integrations' | 'connect' | 'keys' | 'settings' | 'tests' | 'analytics';
 export type CanvasView = 'single' | 'map';
 export type StudioAppearance = 'dark' | 'light';
 export type InspectorTab = 'design' | 'prototype' | 'theme' | 'code';
@@ -66,6 +66,8 @@ export interface McpToolExecutionContext {
   actor?: string;
   /** The workspace's flows. Without it, tools work on the adapter's one flow. */
   library?: FlowLibraryAdapter;
+  /** The Kopees API's address as phones know it. Pictures of icons come from there. */
+  apiUrl?: string;
 }
 
 export interface McpToolExecutionResult {

@@ -49,7 +49,7 @@ export function TextStyleFields({ value, weight, usual, files, inFlow, children,
   return (
     <>
       <div className="field">
-        <span className="color-field-label">Font {fontTag}</span>
+        <span className="color-field-label">Font Family {fontTag}</span>
         <FontPicker
           label="Font"
           value={value?.family}

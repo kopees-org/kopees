@@ -168,7 +168,7 @@ describe('@kopees/studio composable interactive controls & screen region slots',
     );
     expect(iconInspector).toContain('Screen Region');
     expect(iconInspector).toContain('Toggle Light / Dark Mode');
-    expect(iconInspector).toContain('Icon Glyph');
+    expect(iconInspector).toContain('Icon size in pixels');
 
     const switchInspector = renderToStaticMarkup(
       <Inspector
