@@ -2,8 +2,8 @@ import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from '
 import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
 import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
-import { liveUses } from './homeCards';
-import { request } from './request';
+import { freshName, liveUses } from './homeCards';
+import { reasonOf, request } from './request';
 import { findUnreadableText } from './unreadableText';
 import { PublishPopover, toPlacementSummaries, type PlacementSummary } from './shell/PublishPopover';
 import { SharePopover } from './shell/SharePopover';
@@ -140,8 +140,10 @@ type CanvasView = 'single' | 'map';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
-  kind: 'idle' | 'ok' | 'err' | 'undo';
+  kind: 'idle' | 'ok' | 'err' | 'undo' | 'added';
   msg: string;
+  /** The flow that was added, to put it in a campaign from here. */
+  flow?: { draftId: string; name: string };
 }
 
 const DEFAULT_LAYOUT: ElementLayout = {
@@ -217,6 +219,7 @@ const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ defaul
 const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const FlowsPage = lazy(() => loadFlowsPage().then((m) => ({ default: m.FlowsPage })));
+const ChooseCampaign = lazy(() => loadFlowsPage().then((m) => ({ default: m.ChooseCampaign })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
 const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
@@ -371,6 +374,8 @@ export function App() {
   const [chart, setChart] = useState<ChartId>(initial.chart);
   /** A flow someone picked in Flows to add to the campaign that opens next. */
   const [addingDraft, setAddingDraft] = useState<string | null>(null);
+  /** The new flow whose “Add to a campaign” window is open. */
+  const [choosingFor, setChoosingFor] = useState<{ draftId: string; name: string } | null>(null);
   const [campaignView, setCampaignView] = useState<Pick<Route, 'campaign' | 'audience' | 'tab'>>(initial.campaignView);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
@@ -1614,37 +1619,41 @@ export function App() {
   };
   openDraftRef.current = openDraft;
 
+  const creatingRef = useRef(false);
   /**
-   * Replaces the open flow's content (one undo step) and shows it in the editor. The flow keeps
-   * its placement and variant, so publishing it can't replace another flow.
+   * Adds a flow to the library with `content` as its draft, and opens it. The flow that was open
+   * keeps its content and its campaigns. The new one is in no campaign until someone adds it.
    */
-  const openInEditor = (next: Flow) => {
-    const { placement, variantId, version } = flowRef.current;
-    const cloned: Flow = { ...structuredClone(next), placement, variantId, version };
-    // This is a new draft, never an echo of the server's: always sync it, even right after load.
-    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
-    suppressTimerRef.current = null;
-    suppressOutboundRef.current = false;
-    commitFlow(() => cloned);
-    focusEditor(cloned);
+  const createFlow = async (content: Flow, baseName: string): Promise<void> => {
+    // A second click would make a second flow.
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    try {
+      if (agentTurnActiveRef.current) throw new Error('The agent is editing. Create a flow when it finishes.');
+      await flushDraft();
+      const { drafts } = (await request('/v1/studio/drafts', 'GET')) as { drafts: FlowDraftSummary[] };
+      const name = freshName(baseName, drafts.map((d) => d.name));
+      const { draft } = (await request('/v1/studio/drafts', 'POST', { name, flow: content })) as { draft: FlowDraftSummary };
+      if (!(await openDraft(draft.draftId))) return;
+      setToast({ kind: 'added', msg: `“${name}” is a new flow in your library. Nobody gets it yet.`, flow: { draftId: draft.draftId, name } });
+    } catch (err) {
+      setToast({ kind: 'err', msg: `Couldn’t create the flow. ${reasonOf(err)}` });
+    } finally {
+      creatingRef.current = false;
+    }
   };
 
-  const handleUseAppTemplate = (tpl: FlowTemplate) => {
-    openInEditor(tpl.flow);
-    setToast({ kind: 'ok', msg: `Loaded the ${tpl.kind} template (${tpl.flow.screens.length} screens).` });
-  };
+  const handleUseAppTemplate = (tpl: FlowTemplate) => createFlow(tpl.flow, tpl.kind);
 
   const handleStartBlankFlow = () => {
     const blankScreen = createScreenFromTemplate('blank');
-    const blankFlow: Flow = {
-      ...structuredClone(DEMO_FLOW),
-      id: `flow_custom_${Date.now().toString(36).slice(-4)}`,
-      name: 'Untitled Onboarding Flow',
-      entryScreenId: blankScreen.id,
-      screens: [blankScreen],
-      notes: [],
-    };
-    openInEditor(blankFlow);
+    return createFlow({ ...structuredClone(DEMO_FLOW), entryScreenId: blankScreen.id, screens: [blankScreen], notes: [] }, 'Untitled flow');
+  };
+
+  const addToCampaign = (campaign: string | null, id: string) => {
+    setChoosingFor(null);
+    setAddingDraft(id);
+    navigate(campaign ? { page: 'tests', campaign, audience: EVERYONE_ELSE } : { page: 'tests' });
   };
 
   const handleDeleteStickyNote = useCallback(
@@ -2429,6 +2438,18 @@ export function App() {
                   Undo
                 </button>
               )}
+              {toast.flow && (
+                <button
+                  type="button"
+                  className="toast-undo-btn"
+                  onClick={() => {
+                    setChoosingFor(toast.flow ?? null);
+                    setToast({ kind: 'idle', msg: '' });
+                  }}
+                >
+                  Add to a campaign
+                </button>
+              )}
               <button
                 type="button"
                 className="toast-close-btn"
@@ -2441,6 +2462,12 @@ export function App() {
           </div>
         )}
       </div>
+
+      {choosingFor && (
+        <LazyBoundary label="Campaigns">
+          <ChooseCampaign name={choosingFor.name} onChoose={(campaign) => addToCampaign(campaign, choosingFor.draftId)} onClose={() => setChoosingFor(null)} />
+        </LazyBoundary>
+      )}
 
       {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
       {page === 'overview' ? (
@@ -2455,17 +2482,13 @@ export function App() {
           onContinueEditing={() => setPage('studio')}
           onOpenDraft={openDraft}
           onOpenTemplates={() => navigate({ page: 'templates' })}
-          onAddToCampaign={(campaign, id) => {
-            setAddingDraft(id);
-            navigate(campaign ? { page: 'tests', campaign, audience: EVERYONE_ELSE } : { page: 'tests' });
-          }}
+          onAddToCampaign={addToCampaign}
           onChanged={refreshPlacements}
         />
         </LazyBoundary>
       ) : page === 'templates' ? (
         <LazyBoundary label="Templates">
         <TemplatesPage
-          activeFlowId={flow.id}
           onUseTemplate={handleUseAppTemplate}
           onStartBlank={handleStartBlankFlow}
           onContinueEditing={() => setPage('studio')}

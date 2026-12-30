@@ -2,12 +2,14 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW } from '@kopees/core';
+import { FLOW_TEMPLATES } from '@kopees/mcp/templates';
 import { publishTargets, type Campaign } from './campaigns';
 import { FlowCardView, FlowsPage } from './FlowsPage';
 import { TrafficDialog } from './HomeDialogs';
-import { filterFlowCards, foldersOf, liveUses, toFlowCards } from './homeCards';
+import { filterFlowCards, foldersOf, freshName, liveUses, toFlowCards } from './homeCards';
 import { ResultsView } from './ResultsDialog';
 import { addResults, biggestDrop, isLinear } from './results';
+import { TemplatesPage } from './TemplatesPage';
 import { evenShares, shareLabel, toTraffic, trafficTotal } from './traffic';
 
 const draft = (patch: object) => ({
@@ -67,6 +69,28 @@ describe('Flow cards', () => {
     expect(ids('unused')).toEqual(['b', 'd']);
     expect(ids('archived')).toEqual(['e']);
     expect(ids('all', ' TOUR ')).toEqual(['f']);
+  });
+});
+
+describe('New flows from templates', () => {
+  it('names each one so they can be told apart', () => {
+    expect(freshName('Habits', [])).toBe('Habits');
+    expect(freshName('Habits', ['habits '])).toBe('Habits 2');
+    expect(freshName('Habits', ['Habits', 'Habits 2', 'Habits 4'])).toBe('Habits 3');
+  });
+
+  it('offers every template, whatever flow is open', () => {
+    const none = async () => {};
+    const html = renderToStaticMarkup(<TemplatesPage onUseTemplate={none} onStartBlank={none} onContinueEditing={() => {}} />);
+    expect(html.match(/>Use Template</g)).toHaveLength(FLOW_TEMPLATES.length);
+  });
+
+  it('shows how to add a flow nobody gets to a campaign', () => {
+    const html = (id: string) =>
+      renderToStaticMarkup(<FlowCardView card={cards.find((c) => c.draftId === id)!} now={0} menu={[]} onAdd={() => {}} onOpen={() => {}} />);
+    expect(html('d')).toContain('Add to a campaign: Idea');
+    expect(html('main')).not.toContain('Add to a campaign');
+    expect(html('e')).not.toContain('Add to a campaign');
   });
 });
 
