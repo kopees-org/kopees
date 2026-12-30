@@ -3,11 +3,12 @@
 .settings-body {
   display: flex;
   flex-direction: column;
-  max-width: 720px;
+  gap: 24px;
+  max-width: 760px;
 }
 
 .settings-body h1 {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 20px;
   font-weight: 600;
 }
@@ -18,8 +19,51 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 24px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border-soft);
+  padding: 14px 18px;
+}
+
+.settings-group h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-group > p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.settings-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+/* A line above each setting but the first, also when a form or list wraps it. */
+.settings-box .settings-row,
+.settings-members li + li .settings-row {
+  border-top: 1px solid var(--border);
+}
+
+.settings-box > .settings-row:first-child,
+.settings-box > :first-child > .settings-row:first-child,
+.settings-members li:first-child .settings-row {
+  border-top: 0;
+}
+
+/* The question that follows has the loud button. */
+.settings-control .danger-btn {
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius);
+  background: none;
+  color: var(--err);
+  font-size: 12px;
+}
+
+.settings-control .danger-btn:hover:not(:disabled) {
+  background: var(--err-bg);
 }
 
 .settings-row > div:first-child {
@@ -57,10 +101,22 @@
 }
 
 .settings-status {
-  min-height: 18px;
-  margin: 6px 0 0;
+  margin: 0;
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+/* Stays in the page for screen readers, without taking room. */
+.settings-status:empty {
+  position: absolute;
+}
+
+.settings-status:not(:empty) {
+  padding: 0 18px 14px;
+}
+
+.settings-body > .settings-status:not(:empty) {
+  padding: 0;
 }
 
 .settings-members {
@@ -70,19 +126,14 @@
 }
 
 .settings-invite {
-  max-width: 460px;
-  margin-bottom: 8px;
-}
-
-.home-nav[aria-current='page'] {
-  background: var(--panel-elevated);
-  color: var(--text);
+  max-width: 480px;
+  padding: 16px 18px;
 }
 
 /* Billing */
 .billing-note,
 .billing-small {
-  margin: 12px 0 0;
+  margin: 0;
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.5;
@@ -95,7 +146,6 @@
 .plan-interval {
   display: flex;
   gap: 4px;
-  margin: 24px 0 8px;
 }
 
 .plan-table {

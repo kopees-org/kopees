@@ -16,7 +16,7 @@ const Milliseconds = z.number().int().min(0).max(600_000).optional();
 const SpeedReport = z
   .object({
     /** The page the visit started on. `start` when the address named none. */
-    page: z.enum(['start', 'overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'connect', 'mcp', 'settings']),
+    page: z.enum(['start', 'overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'integrations', 'connect', 'mcp', 'keys', 'settings']),
     device: z.enum(['phone', 'computer']),
     /** Waiting for the first byte. */
     ttfb: Milliseconds,

@@ -78,7 +78,7 @@ Point any MCP client at your API's `/mcp` endpoint (Streamable HTTP), or run the
 npx -y @kopees/mcp --api-url http://localhost:8787
 ```
 
-Studio's **MCP** tab (`/?page=mcp`) has one-click setup for Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Codex and Gemini CLI. Publishing to live apps always requires explicit confirmation.
+In Studio, **Integrations → AI tools** (`/?page=mcp`) has the setup for Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI, Windsurf and Google Antigravity. Publishing to live apps always requires explicit confirmation.
 
 ## Self-hosting
 

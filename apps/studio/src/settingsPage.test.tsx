@@ -24,19 +24,20 @@ const session = (role: 'owner' | 'admin' | 'member', workspaces = 1): AuthContex
 const page = (section: SettingsSection, value: AuthContextValue = { mode: 'key' }) =>
   renderToStaticMarkup(
     <AuthContext.Provider value={value}>
-      <SettingsPage section={section} installs={[]} />
+      <SettingsPage section={section} />
     </AuthContext.Provider>,
   );
 
 describe('Settings', () => {
   it('opens the section in the link, and the first one for anything else', () => {
-    expect(toSettingsSection('keys')).toBe('keys');
+    expect(toSettingsSection('members')).toBe('members');
+    expect(toSettingsSection('danger')).toBe('privacy'); // Its older name.
     for (const bad of [null, '', 'nope', 'toString']) expect(toSettingsSection(bad)).toBe('account');
     expect(page('usage')).toMatch(/<h1[^>]*>Usage<\/h1>/);
   });
 
   it('works on a server without sign-in', () => {
-    for (const section of ['account', 'members', 'danger'] as const) expect(page(section)).toContain('runs without sign-in');
+    for (const section of ['account', 'members'] as const) expect(page(section)).toContain('runs without sign-in');
     expect(page('general')).not.toContain('Workspace name');
   });
 
@@ -46,15 +47,15 @@ describe('Settings', () => {
   });
 
   it('offers leaving only when there is another workspace to open', () => {
-    expect(page('danger', session('member', 2))).toContain('>Leave</button>');
-    expect(page('danger', session('member', 1))).not.toContain('>Leave</button>');
+    expect(page('general', session('member', 2))).toContain('>Leave</button>');
+    expect(page('general', session('member', 1))).not.toContain('>Leave</button>');
   });
 
   it('lets only an owner delete the workspace, and never the only one', () => {
-    expect(page('danger', session('owner', 2))).toContain('>Delete workspace</button>');
-    expect(page('danger', session('admin', 2))).not.toContain('>Delete workspace</button>');
-    expect(page('danger', session('owner', 1))).not.toContain('>Delete workspace</button>');
-    expect(page('danger', session('owner', 1))).toContain('This is your only workspace');
+    expect(page('general', session('owner', 2))).toContain('>Delete workspace</button>');
+    expect(page('general', session('admin', 2))).not.toContain('>Delete workspace</button>');
+    expect(page('general', session('owner', 1))).not.toContain('>Delete workspace</button>');
+    expect(page('general', session('owner', 1))).toContain('This is your only workspace');
   });
 
   it('offers deleting the account only when there is one', () => {
@@ -87,15 +88,15 @@ describe('Settings', () => {
   });
 
   it('lets only an owner delete raw events, or anyone with the key of a server without sign-in', () => {
-    expect(page('danger', session('owner'))).toContain('>Delete events</button>');
-    expect(page('danger', session('admin'))).not.toContain('>Delete events</button>');
-    expect(page('danger')).toContain('>Delete events</button>');
+    expect(page('privacy', session('owner'))).toContain('>Delete events</button>');
+    expect(page('privacy', session('admin'))).not.toContain('>Delete events</button>');
+    expect(page('privacy')).toContain('>Delete events</button>');
   });
 
   it('lets the same people delete one person’s data, and says what is left', () => {
-    expect(page('danger', session('owner'))).toContain('>Delete a person</button>');
-    expect(page('danger', session('admin'))).not.toContain('>Delete a person</button>');
-    expect(page('danger')).toContain('>Delete a person</button>');
+    expect(page('privacy', session('owner'))).toContain('>Delete a person</button>');
+    expect(page('privacy', session('admin'))).not.toContain('>Delete a person</button>');
+    expect(page('privacy')).toContain('>Delete a person</button>');
     expect(deletedPersonMessage({ found: true, pendingUntil: null })).toBe('Deleted.');
     expect(deletedPersonMessage({ found: true, pendingUntil: '2027-01-01T12:00:00Z' }, 'en-US')).toBe('Deleted. Copies in the archive are gone by January 1.');
     expect(deletedPersonMessage({ found: false, pendingUntil: null })).toContain('exactly the id your app sends');

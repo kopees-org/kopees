@@ -106,10 +106,10 @@ export function KeysPanel() {
     try {
       const res = await apiFetch('/v1/keys');
       if (res.status === 501) return setLoad({ status: 'unavailable' });
-      if (!res.ok) return setLoad({ status: 'error', message: `Couldn't load keys (HTTP ${res.status}).` });
+      if (!res.ok) return setLoad({ status: 'error', message: `Couldn’t load keys (HTTP ${res.status}).` });
       setLoad({ status: 'ready', keys: ((await res.json()) as { keys: ApiKeyRow[] }).keys });
     } catch {
-      setLoad({ status: 'error', message: "Couldn't reach the API." });
+      setLoad({ status: 'error', message: "Couldn’t reach Kopees. Check your connection and try again." });
     }
   }, []);
 
@@ -131,7 +131,7 @@ export function KeysPanel() {
       setName('');
       await refresh();
     } catch (err) {
-      setLoad({ status: 'error', message: `Couldn't create the key (${(err as Error).message}).` });
+      setLoad({ status: 'error', message: `Couldn’t create the key (${(err as Error).message}).` });
     } finally {
       setBusy(false);
     }
@@ -140,7 +140,7 @@ export function KeysPanel() {
   const revoke = async (id: string) => {
     setConfirmingId(null);
     const res = await apiFetch(`/v1/keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!res.ok) setLoad({ status: 'error', message: `Couldn't revoke the key (HTTP ${res.status}).` });
+    if (!res.ok) setLoad({ status: 'error', message: `Couldn’t revoke the key (HTTP ${res.status}).` });
     await refresh();
   };
 
@@ -182,7 +182,7 @@ export function KeysPanel() {
             {created && (
               <div className="keys-created" role="status">
                 <p>
-                  Copy your new {created.kind} key now. Only its hash is stored, so it won't be shown again.
+                  Copy your new {created.kind} key now. Kopees doesn’t keep it, so you won’t see it again.
                 </p>
                 <div className="keys-created-row">
                   <code translate="no">{created.key}</code>

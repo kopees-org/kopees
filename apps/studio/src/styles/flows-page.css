@@ -144,6 +144,14 @@ a.home-card-open {
   min-width: 0;
 }
 
+/* Above the name's stretched hit area, like the menu. */
+.flow-card-add {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
 /* The menu sits above the name's stretched hit area. */
 .menu-btn {
   position: relative;

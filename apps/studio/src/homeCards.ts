@@ -29,6 +29,15 @@ export function liveUses({ uses, published }: Pick<FlowCard, 'uses' | 'published
 export const FLOW_FILTERS = { all: 'All', used: 'In use', unused: 'Not in use', archived: 'Archived' } as const;
 export type FlowFilter = keyof typeof FLOW_FILTERS;
 
+/** "Habits", then "Habits 2", so flows made from the same template can be told apart. */
+export function freshName(base: string, taken: string[]): string {
+  const used = new Set(taken.map((name) => name.trim().toLowerCase()));
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? base : `${base} ${n}`;
+    if (!used.has(name.toLowerCase())) return name;
+  }
+}
+
 /** The folders of these flows, by name. */
 export function foldersOf(cards: Pick<FlowCard, 'folder'>[]): string[] {
   return [...new Set(cards.flatMap((c) => c.folder ?? []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));

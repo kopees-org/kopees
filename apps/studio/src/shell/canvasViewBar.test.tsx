@@ -45,9 +45,9 @@ describe('Canvas view bar', () => {
 describe('Mode shortcuts', () => {
   const alt = (code: string) => ({ key: '¡', code, metaKey: false, ctrlKey: false, shiftKey: false, altKey: true });
 
-  it('keeps the fixed ⌥ numbers: Editor 1, Connect 4', () => {
+  it('keeps the fixed ⌥ numbers: Editor 1, Integrations 4', () => {
     expect(PAGE_SHORTCUTS.studio).toBe('alt+1');
-    expect(PAGE_SHORTCUTS.connect).toBe('alt+4');
+    expect(PAGE_SHORTCUTS.integrations).toBe('alt+4');
   });
 
   it('matches ⌥1 by physical key even when macOS types a symbol', () => {

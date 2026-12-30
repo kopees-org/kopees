@@ -58,7 +58,7 @@ export function DeleteWorkspaceDialog({ id, name, onDeleted, onClose }: { id: st
     >
       <p className="modal-sub">{deleteWorkspaceWarning(live)}</p>
       <p className="modal-sub">
-        It closes for everyone in it. For 7 days an owner can restore it in Settings → Account. After that its flows, results and keys are erased for good.
+        It closes for everyone in it. For 7 days an owner can restore it in Settings → Your account. After that its flows, results and keys are erased for good.
       </p>
       <TypeToConfirm label="Workspace name" expected={name} value={typed} onChange={setTyped} />
     </HomeDialog>
