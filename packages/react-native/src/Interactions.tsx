@@ -17,6 +17,7 @@ import {
   type Pose,
   type Screen,
 } from '@kopees/core';
+import { startMoves } from './interactionMoves.js';
 import { useTilt } from './phoneMotion.js';
 import { createSounds, type PlaySound } from './sounds.js';
 
@@ -48,13 +49,13 @@ export function useInteractions(screen: Screen | undefined, size: Size, reduceMo
       values.set(target, Object.fromEntries(KEYS.map((key) => [key, new Animated.Value(REST_POSE[key])])) as Values);
     }
     const poses = new Map<string, Pose>();
-    let running: { interaction: Interaction; animation: Animated.CompositeAnimation | null; timer: ReturnType<typeof setTimeout>; finish: () => void } | null = null;
+    let running: { interaction: Interaction; timer: ReturnType<typeof setTimeout>; cancel: () => void; finish: () => void } | null = null;
     let last: string | null = null;
 
     const stop = () => {
       if (!running) return;
       clearTimeout(running.timer);
-      running.animation?.stop();
+      running.cancel();
       running = null;
     };
     const show = (target: string, pose: Pose) => {
@@ -80,36 +81,36 @@ export function useInteractions(screen: Screen | undefined, size: Size, reduceMo
       };
 
       const reduced = latest.current.reduceMotion;
-      const moves: Animated.CompositeAnimation[] = [];
+      let cancel: () => void;
+      sounds.play(interaction.sound);
       if (reduced) {
+        const fades: Animated.CompositeAnimation[] = [];
         for (const target of targets) {
           const end = poseAt(steps, target, Number.MAX_SAFE_INTEGER, poses.get(target));
           const own = values.get(target)!;
           for (const key of KEYS) if (key !== 'opacity') own[key].setValue(end[key]);
-          moves.push(Animated.timing(own.opacity, { toValue: end.opacity, duration: Math.min(REDUCED_MS, totalMs), useNativeDriver: true }));
+          fades.push(Animated.timing(own.opacity, { toValue: end.opacity, duration: Math.min(REDUCED_MS, totalMs), useNativeDriver: true }));
         }
+        const fade = Animated.parallel(fades, { stopTogether: false });
+        fade.start();
+        cancel = () => fade.stop();
       } else {
-        for (const { step, target, startMs, endMs } of steps) {
-          const [x1, y1, x2, y2] = STEP_CURVES[step.easing];
-          for (const key of KEYS) {
-            const toValue = step[key];
-            if (toValue === undefined) continue;
-            const value = values.get(target)![key];
-            // At once, before the screen is drawn: something can start out of sight.
-            if (endMs === 0) value.setValue(toValue);
-            else moves.push(Animated.timing(value, { toValue, delay: startMs, duration: endMs - startMs, easing: Easing.bezier(x1, y1, x2, y2), useNativeDriver: true }));
-          }
-        }
+        cancel = startMoves(steps, KEYS, {
+          set: (target, key, to) => values.get(target)![key].setValue(to),
+          move: (target, key, to, duration, easing) => {
+            const [x1, y1, x2, y2] = STEP_CURVES[easing];
+            const animation = Animated.timing(values.get(target)![key], { toValue: to, duration, easing: Easing.bezier(x1, y1, x2, y2), useNativeDriver: true });
+            animation.start();
+            return () => animation.stop();
+          },
+        });
       }
-      const animation = moves.length > 0 ? Animated.parallel(moves, { stopTogether: false }) : null;
       const timer = setTimeout(() => {
         running = null;
         finish();
         latest.current.onEnd(interaction);
       }, reduced ? Math.min(REDUCED_MS, totalMs) : totalMs);
-      running = { interaction, animation, timer, finish };
-      sounds.play(interaction.sound);
-      animation?.start();
+      running = { interaction, timer, cancel, finish };
       return true;
     };
     return { values, play, stop };

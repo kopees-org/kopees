@@ -3,6 +3,9 @@ import { createMotionReader, type Acceleration, type Tilt } from '@kopees/core';
 /** Calls the listener with what the phone's accelerometer says, in g, and returns how to stop. */
 export type WatchMotion = (listener: (pull: Acceleration) => void) => () => void;
 
+/** With a slow sensor, things glide to each reading instead of jumping: how long, by the time since the last one. */
+export const glideMs = (sinceLastMs: number): number => (sinceLastMs > 40 ? Math.min(250, sinceLastMs) : 0);
+
 /** Finds shakes and tilts in the app's sensor. An app whose sensor fails just doesn't react. */
 export function watchPhone(watch: WatchMotion, os: string, onTilt: (tilt: Tilt) => void, onShake: () => void): () => void {
   const read = createMotionReader();

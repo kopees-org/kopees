@@ -131,6 +131,8 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
   );
 
   const tilt = useTilt(item.tilt, width);
+  // Android draws it as one picture, which cuts off what lies outside: the white edge and its shadow.
+  const edge = decor.outline ? item.size * 0.1 : 0;
   const reach = height + item.size * 2;
   const start = passing ? path.phase : 0;
   const falls = motion === 'fall' ? [0, 1] : [1, 0];
@@ -164,7 +166,7 @@ function MovingSticker({ item, index, decor, width, height, theme, onTouch }: {
     >
       <Interactive target={`sticker:${item.id}`}>
         <Animated.View style={tilt}>
-        <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
+        <Animated.View shouldRasterizeIOS renderToHardwareTextureAndroid style={{ padding: edge, margin: -edge, opacity: Animated.multiply(appear.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), item.opacity / 100), transform: move }}>
           <Sticker sticker={item.sticker} size={item.size} theme={theme} outline={decor.outline} />
         </Animated.View>
         </Animated.View>

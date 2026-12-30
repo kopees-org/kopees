@@ -1892,3 +1892,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Only a mark:** it never moves money or changes a plan. That stays in Stripe.
 - **Also fixed:** the text of a dialog opened from a table row ran off its side.
 - **Checked:** tests, and marking and undoing with made-up payments in a browser. **Not checked:** the list against real Stripe payments.
+
+### Iteration 168: the React Native demo catches up
+
+- **The Expo demo** plays sounds with `expo-audio` and follows shaking and tilting with `expo-sensors`, as the README of the SDK shows. It asks for no microphone.
+- **"Feature check"** is at the top of its list too, from the same file as in the native demos.
+- **Android 0.3.1** is on Maven Central. A new project that installs it builds, and its sticker turns in place.
+- **Bugs found on the maintainer's iPhone and in the emulator:** in the React Native SDK 0.13.0, things that move there and back didn't move at all, because React Native ends an animation as soon as the next one on the same value is planned. Each step now starts at its own time. In the demo, a looping sound played on after its screen, a video stayed paused after leaving the app, and sounds ignored silent mode once a video had played. The README's example is corrected as well.
+- **Tilt and shake on the maintainer's Android phone** flickered and noticed no shake. Without `HIGH_SAMPLING_RATE_SENSORS`, `expo-sensors` gives 5 readings a second on Android 12 and newer. The demo has the permission now and the README names it. In the SDK, tilting no longer goes through React, and things glide between slow readings.
+- **Checked:** every screen of Feature check in the Android emulator, with pictures of what moves. The maintainer checked it on an iPhone 16, also on silent, and tilting and shaking again on an Android phone.

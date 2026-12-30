@@ -50,22 +50,38 @@ Fonts load right after the flow, within the same `timeoutMs`. One that isn't the
 A flow can play a sound when someone taps, picks an answer or opens a screen. Pass `onPlaySound` with the player your app uses, and return how to stop it. With `expo-audio`:
 
 ```tsx
-import { createAudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
 <OnboardingFlow
   onPlaySound={({ url, volume, loop }) => {
-    const player = createAudioPlayer(url);
-    player.volume = volume;
-    player.loop = loop;
-    player.addListener('playbackStatusUpdate', (status) => {
-      if (status.didJustFinish && !loop) player.remove();
-    });
-    player.play();
-    return () => player.remove();
+    let player: AudioPlayer | undefined;
+    let stopped = false;
+    // A phone on silent stays silent, and other apps' music goes on.
+    setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' })
+      .catch(() => undefined)
+      .then(() => {
+        if (stopped) return;
+        const now = createAudioPlayer(url);
+        player = now;
+        now.volume = volume;
+        now.loop = loop;
+        now.addListener('playbackStatusUpdate', (status) => {
+          if (status.didJustFinish && !loop) now.remove();
+        });
+        now.play();
+      });
+    return () => {
+      stopped = true;
+      // `remove` alone lets it play on.
+      player?.pause();
+      player?.remove();
+    };
   }}
   /* … */
 />
 ```
+
+Your player decides what happens in silent mode. Set the audio mode before each sound, as above, and not only once: on iOS, `expo-video` makes the whole app play in silent mode as soon as a video plays, even a muted one.
 
 Without `onPlaySound`, flows are silent. Sounds that repeat are stopped when people leave the screen. The others play to their end.
 
@@ -84,6 +100,12 @@ import { Accelerometer } from 'expo-sensors';
   }}
   /* … */
 />
+```
+
+On Android 12 and newer, `expo-sensors` gives only 5 readings a second unless the app has the permission `HIGH_SAMPLING_RATE_SENSORS`. That's too few to notice a shake. Add it to `app.json` (people aren't asked anything), and build the app again:
+
+```json
+{ "expo": { "android": { "permissions": ["HIGH_SAMPLING_RATE_SENSORS"] } } }
 ```
 
 The SDK only listens on screens that react. It expects the numbers in g, as iOS and Android give them. Without `watchMotion`, these screens still work, and don't react.

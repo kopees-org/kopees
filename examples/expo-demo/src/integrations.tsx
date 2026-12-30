@@ -1,14 +1,16 @@
-import React from 'react';
-import { Platform } from 'react-native';
+import React, { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
 import LottieView from 'lottie-react-native';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Font from 'expo-font';
 import * as Haptics from 'expo-haptics';
+import { Accelerometer } from 'expo-sensors';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import type { LottieRenderProps, PermissionResult, VideoRenderProps } from '@kopees/react-native';
 
 export type Logger = (kind: 'info' | 'ok' | 'warn' | 'error', message: string) => void;
 
-/** The SDK has no native deps: the host app injects Lottie, video, fonts, haptics and permissions. */
+/** The SDK has no native deps: the host app injects Lottie, video, sounds, motion, fonts, haptics and permissions. */
 export function renderLottie({ source, loop, speed, height }: LottieRenderProps) {
   return (
     <LottieView
@@ -30,6 +32,11 @@ function Video({ source, loop, fit, onReady }: VideoRenderProps) {
     p.audioMixingMode = 'mixWithOthers';
     p.play();
   });
+  // Android pauses it when people leave the app, and doesn't start it again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => state === 'active' && player.play());
+    return () => subscription.remove();
+  }, [player]);
   return (
     <VideoView
       player={player}
@@ -46,6 +53,40 @@ export const renderVideo = (props: VideoRenderProps) => <Video {...props} />;
 
 /** The fonts of a flow. Expo keeps the files on the phone. */
 export const loadFont = (name: string, url: string) => Font.loadAsync({ [name]: url });
+
+/** Quiet when the phone is on silent, and music the person is listening to goes on. */
+const QUIET = { playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false } as const;
+
+export function playSound({ url, volume, loop }: { url: string; volume: number; loop: boolean }) {
+  let player: AudioPlayer | undefined;
+  let stopped = false;
+  const start = () => {
+    if (stopped) return;
+    const now = createAudioPlayer(url);
+    player = now;
+    now.volume = volume;
+    now.loop = loop;
+    now.addListener('playbackStatusUpdate', (status) => {
+      if (status.didJustFinish && !loop) now.remove();
+    });
+    now.play();
+  };
+  // Each time, because `expo-video` turns silent mode off for the whole app when a video plays.
+  setAudioModeAsync(QUIET).catch(() => undefined).then(start).catch(() => undefined);
+  return () => {
+    stopped = true;
+    // `remove` alone lets it play on.
+    player?.pause();
+    player?.remove();
+  };
+}
+
+/** For flows that react to shaking and tilting. The SDK only listens on those screens. */
+export function watchMotion(listener: (reading: { x: number; y: number; z: number }) => void) {
+  Accelerometer.setUpdateInterval(20);
+  const subscription = Accelerometer.addListener(listener);
+  return () => subscription.remove();
+}
 
 export function createHapticHandler(log: Logger) {
   return (kind: 'selection' | 'impact') => {

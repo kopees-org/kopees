@@ -4,18 +4,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { DEMO_FLOW } from '@kopees/core';
 import { KopeesClient, type LoadFlowResult } from '@kopees/react-native';
+import type { Flow } from '@kopees/core';
 import { FLOW_TEMPLATES, type FlowTemplate } from '@kopees/mcp/templates';
+import featureCheck from './feature-check.json';
 import { API_TARGETS, getDevHost, resolveApiUrl } from './config';
 import { asyncStorageAdapter, clearFlowCache, randomUserId } from './storage';
 import type { Logger } from './integrations';
 import type { CompletionResult, DemoSettings, LogEntry } from './types';
 import { colors, radius } from './theme';
 
+export type DemoFlow = Pick<FlowTemplate, 'appName' | 'kind' | 'flow'> & { key: string };
+
 interface Props {
   settings: DemoSettings;
   onChange: (patch: Partial<DemoSettings>) => void;
   onLaunch: () => void;
-  onTryTemplate: (template: FlowTemplate) => void;
+  onTryFlow: (flow: DemoFlow) => void;
   log: Logger;
   logs: LogEntry[];
   onClearLogs: () => void;
@@ -27,7 +31,11 @@ interface ProbeState {
   result: LoadFlowResult;
 }
 
-export function DebugPanel({ settings, onChange, onLaunch, onTryTemplate, log, logs, onClearLogs, lastResult }: Props) {
+/** One screen for each newer feature, from `scripts/feature-check.mjs`. */
+const FEATURE_CHECK: DemoFlow = { key: 'check', appName: 'Feature check', kind: 'Every feature on one phone', flow: featureCheck as unknown as Flow };
+const FLOWS: DemoFlow[] = [FEATURE_CHECK, ...FLOW_TEMPLATES];
+
+export function DebugPanel({ settings, onChange, onLaunch, onTryFlow, log, logs, onClearLogs, lastResult }: Props) {
   const insets = useSafeAreaInsets();
   const apiUrl = resolveApiUrl(settings.target, settings.customUrl);
   const [health, setHealth] = useState<{ ok: boolean; text: string } | null>(null);
@@ -94,12 +102,12 @@ export function DebugPanel({ settings, onChange, onLaunch, onTryTemplate, log, l
 
       <Section title="Templates">
         <Text style={styles.muted}>Try one on this phone. Nothing is published or counted.</Text>
-        {FLOW_TEMPLATES.map((t) => (
+        {FLOWS.map((t) => (
           <Pressable
             key={t.key}
             accessibilityRole="button"
             accessibilityLabel={`Try ${t.appName}, ${t.kind}`}
-            onPress={() => onTryTemplate(t)}
+            onPress={() => onTryFlow(t)}
             style={({ pressed }) => [styles.template, pressed && { opacity: 0.7 }]}
           >
             <Text style={styles.templateName}>{t.appName}</Text>
