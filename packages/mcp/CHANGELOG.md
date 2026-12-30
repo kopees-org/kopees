@@ -1,5 +1,11 @@
 # @kopees/mcp
 
+## 0.13.1
+
+### Patch Changes
+
+- 2b65bb0: The Android setup code installs version 0.3.1 of the SDK, with fonts, icons, interactions, calculated results, sounds and tilting.
+
 ## 0.13.0
 
 ### Minor Changes
