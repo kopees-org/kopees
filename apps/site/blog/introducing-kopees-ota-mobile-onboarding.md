@@ -32,7 +32,9 @@ Your developer adds one component to the app, once. After that, the onboarding i
 | Trying two ideas | Build both and add a testing tool | Publish two flows and set the split |
 | Finding the weak screen | Add tracking to every screen | Counted from the first day |
 
-You still need a release to add the SDK, and to get new kinds of elements from a newer SDK. The stores' rules still apply to what you show. We wrote about [what Apple and Google say](/blog/app-store-google-play-sdui-rules) separately.
+You still need a release to add the SDK, and to get new kinds of elements from a newer SDK.
+
+The stores' rules still apply. Apple doesn't allow features that the reviewer couldn't see, so use this to improve your onboarding, not to switch on new parts of your app. Tell the reviewer that the onboarding comes from a server, and that you test versions of it if you do. Nobody can promise you an approval. We wrote about [what Apple and Google say](/blog/app-store-google-play-sdui-rules) separately.
 
 ## What can you do with it?
 

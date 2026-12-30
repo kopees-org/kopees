@@ -1913,3 +1913,4 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Post:** why onboarding shouldn't wait for a store review, what Kopees does, what it doesn't do, and what it costs. Dated 2026-12-31.
 - **Checked** against the code, the pricing page, the published SDKs, and the pages of Apple and Google on review times.
 - **Left out of the draft:** retention figures, because the reports behind them couldn't be opened to check.
+- **App Store guideline 2.5.19:** the store rules post had missed this rule from October 16, 2026, against hidden and dormant features. It's now in that post, the launch post and the landing page's answer about the stores, from Apple's own text.
