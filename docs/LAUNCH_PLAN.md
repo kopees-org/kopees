@@ -34,7 +34,7 @@ Before or on launch day:
 
 - [ ] A real chat with the Studio agent (3.5). If it fails, the agent can be paused from the admin, and the launch goes on without it.
 - [ ] The launch post: every claim checked, approved by the maintainer, merged and live ([Phase 13](#phase-13-blog)).
-- [ ] The README's link to GitHub Discussions works: Discussions switched on, or the links dropped (owner: maintainer).
+- [x] The README's link to GitHub Discussions works: Discussions is on since 2026-12-30.
 - [ ] A budget alert in Cloudflare, and automatic top-up checked to be off for the Claude credit (owner: maintainer).
 - [ ] On the day: a last check of the website, sign-in, publishing and loading a flow in production.
 - [ ] The maintainer's final yes.
@@ -117,7 +117,7 @@ Working notes for a new session:
 - **Typed answers in analytics:** ✅ the SDK leaves typed text out since #122 (2026-12-23). Apps on 0.6 or older keep sending it until they update.
 - **Status page (decide later, 2026-12-23):** a hosted service, so it stays up when Kopees is down. Recommended: Instatus's free plan (15 checks, every 2 minutes, 200 subscribers; an own address costs $20 a month). UptimeRobot is cheaper with an own address ($10 a month), but its free checks run every 5 minutes. Better Stack's free plan is for personal projects only. Prices as of 2026-12-23. The maintainer creates the account.
 - **Request traces:** 1% of requests, or not at all. They count toward Cloudflare usage.
-- **GitHub Discussions** is off, but the README, the contributor guide, the self-hosting guide and the issue form link to it. Turn it on in the repo settings, or drop the links before launch.
+- ~~GitHub Discussions~~ on since 2026-12-30.
 - **Alerts when costs jump:** a budget alert in Cloudflare (Manage Account → Billing → Billable Usage → Create budget alert). It sends an email and never stops the service. For the AI agent, prepaid credit with automatic top-up off is the limit.
 
 ---
