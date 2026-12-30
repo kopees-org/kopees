@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { blog, blogInputs } from './scripts/blog.mjs';
 import { LEGAL_PAGES, forPlans, legalReady, withoutLegalLinks } from './scripts/legal.mjs';
 
 const here = import.meta.dirname;
@@ -8,11 +9,13 @@ const here = import.meta.dirname;
 const pricing = process.env.PRICING === '1';
 // Drafts of the legal pages, and the links to them, stay out of it.
 const legal = legalReady(pricing);
+const extras = [...(pricing ? ['pricing'] : []), ...(legal ? LEGAL_PAGES : [])];
 const withoutPricingLinks = (html: string) => html.replace(/^\s*<a href="\/pricing">[^<]*<\/a>\n/gm, '');
 
 export default defineConfig({
   plugins: [
     react(),
+    blog(extras),
     { name: 'legal-plans', transformIndexHtml: { order: 'pre', handler: (html) => forPlans(html, pricing) } },
     { name: 'legal-links', apply: 'build', transformIndexHtml: (html) => (legal ? html : withoutLegalLinks(html)) },
     { name: 'pricing-links', apply: 'build', transformIndexHtml: (html) => (pricing ? html : withoutPricingLinks(html)) },
@@ -30,7 +33,7 @@ export default defineConfig({
     assetsDir: 'site',
     // `play` is the playable phone that the landing page opens in a frame.
     rollupOptions: {
-      input: ['index', 'play', ...(pricing ? ['pricing'] : []), ...(legal ? LEGAL_PAGES : [])].map((page) => path.resolve(here, `${page}.html`)),
+      input: ['index', 'play', ...extras, ...blogInputs].map((page) => path.resolve(here, `${page}.html`)),
       // Ten characters, for the reason in apps/studio/vite.config.ts.
       output: { entryFileNames: 'site/[name]-[hash:10].js', chunkFileNames: 'site/[name]-[hash:10].js', assetFileNames: 'site/[name]-[hash:10][extname]' },
     },

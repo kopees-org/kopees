@@ -1847,3 +1847,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The page** follows the landing page: big type and phones on a colored stage, with another template on each visit. "Sign up" links open it as sign-up.
 - **Self-hosting:** nothing changes without a mailer. `DEV_EMAIL_LOG=1` prints emails instead, to try it locally.
 - **Checked:** tests against SQLite and memory, the whole sign-in in a browser on computer and phone sizes, and on Cloudflare's local runtime with D1. **Not checked:** a real email through Cloudflare, which needs the deploy.
+
+### Iteration 163: a blog on kopees.com
+
+- **Pages:** `/blog`, a page per post, a feed, a sitemap and `robots.txt`. Posts are Markdown files in `apps/site/blog`, built with `marked` (MIT). Each page has its address, description, picture and article data for search engines.
+- **Drafts:** a post without a date shows up in development only. Without any dated post the built site has no blog and no links to it.
+- **Pictures:** `npm run social --workspace=@kopees/site` draws one per post from the template screens.
+- **Posts:** the store rules, dated 2026-12-30, and working offline, still a draft. Both are checked against the SDK code and the pages of Apple and Google.
+- **Also:** the menu fits between 860 and 1140 pixels wide, where "Sign in" used to wrap or overlap.
+- **Checked:** tests, the build with and without a dated post, and the pages at desktop and phone width.
