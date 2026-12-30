@@ -1,7 +1,10 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { agentPrompt } from './agentPrompt';
+import type { ApiKeyRow } from './ApiKeys';
 import { ConnectPage } from './ConnectPage';
+import { KeyStep, keyStateFrom, rememberKey, type KeyState } from './NewKey';
 import { isInstallLive, mergeInstall, type SdkInstallReport } from './sdkInstalls';
 import { SDKS, saveSdk, savedSdk, sdkSetup, type Sdk } from './sdkSetup';
 
@@ -118,5 +121,95 @@ describe('code for each SDK', () => {
     expect(html).not.toContain('npm install');
     store.set('kopees.sdk', 'cobol');
     expect(savedSdk()).toBe('react-native');
+  });
+});
+
+describe('the prompt for an AI agent', () => {
+  const target = { apiUrl: 'https://api.example.com', placement: 'main_onboarding', key: 'kp_pub_abc', hasKey: true };
+
+  it('is on the page for the SDK that is picked', () => {
+    const html = render([]);
+    expect(html).toContain('aria-label="Copy the prompt for React Native"');
+    expect(html).toContain('Add Kopees onboarding to this React Native app');
+  });
+
+  it('has the same code as the steps, with the key', () => {
+    for (const sdk of SDKS) {
+      const prompt = agentPrompt(sdk, target);
+      const setup = sdkSetup(sdk, target);
+      for (const code of [setup.install.code, setup.render.code, setup.offline?.code ?? '/v1/flows/main_onboarding']) expect(prompt, sdk).toContain(code);
+      expect(prompt, sdk).toContain(`packages/${sdk}/README.md`);
+      expect(prompt, sdk).not.toMatch(/ask me for my publishable key|undefined|null|[\u2013\u2014]/);
+    }
+  });
+
+  it('tells the agent to ask for a key it does not have, and not where none is needed', () => {
+    for (const sdk of SDKS) {
+      expect(agentPrompt(sdk, { ...target, key: 'kp_pub_…', hasKey: false }), sdk).toContain('ask me for my publishable key');
+      expect(agentPrompt(sdk, { ...target, key: null, hasKey: false }), sdk).not.toMatch(/publishable|X-API-Key|kp_/);
+    }
+  });
+
+  it('names what each platform needs from the app', () => {
+    expect(agentPrompt('react-native', target)).toContain('HIGH_SAMPLING_RATE_SENSORS');
+    expect(agentPrompt('android', target)).toContain('android.permission.INTERNET');
+    expect(agentPrompt('flutter', target)).toContain('accelerometer');
+    expect(agentPrompt('ios', target)).toContain('project.pbxproj');
+  });
+
+  it('never saves an error page as the flow', () => {
+    for (const sdk of SDKS) expect(agentPrompt(sdk, target), sdk).toContain('curl --fail ');
+  });
+});
+
+describe('a key that exists already', () => {
+  const FULL = 'kp_pub_exampleidAndTheRestOfIt';
+  const row = (over: Partial<ApiKeyRow> = {}): ApiKeyRow => ({
+    id: '1', kind: 'publishable', prefix: 'kp_pub_exampleid', name: 'Mobile app', createdAt: '2026-12-30T10:00:00Z', lastUsedAt: null, revokedAt: null, ...over,
+  });
+  const step = (state: KeyState, kind: ApiKeyRow['kind'] = 'publishable') =>
+    renderToStaticMarkup(<KeyStep state={state} kind={kind} onCreate={async () => {}} none="none">Why you need it.</KeyStep>);
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is filled in again after a refresh, in the browser that made it', () => {
+    rememberKey(FULL);
+    const state = keyStateFrom([row()], 'publishable');
+    expect(state).toEqual({ status: 'known', key: FULL, isNew: false });
+    expect(step(state)).toContain(FULL);
+    expect(step(state)).toContain('Create another key');
+  });
+
+  it('is named in another browser, with what to do', () => {
+    const html = step(keyStateFrom([row()], 'publishable'));
+    expect(html).toContain('You already have a publishable key');
+    expect(html).toContain('kp_pub_exampleid…');
+    expect(html).toContain('Create another key');
+    expect(html).not.toContain('Create publishable key');
+  });
+
+  it('is not used once it is revoked, or in another workspace', () => {
+    rememberKey(FULL);
+    expect(keyStateFrom([row({ revokedAt: '2026-12-30T11:00:00Z' })], 'publishable')).toEqual({ status: 'ready', keys: [] });
+    expect(keyStateFrom([row({ prefix: 'kp_pub_somebodys' })], 'publishable').status).toBe('ready');
+    expect(step({ status: 'ready', keys: [] })).toContain('Create publishable key');
+  });
+
+  it('is never kept when it is secret', () => {
+    rememberKey('kp_sec_exampleidAndTheRestOfIt');
+    expect(store.size).toBe(0);
+    const state = keyStateFrom([row({ kind: 'secret', prefix: 'kp_sec_exampleid' })], 'secret');
+    expect(step(state, 'secret')).toContain('You already have a secret key');
+  });
+
+  it('survives a browser that refuses to store anything, or stored nonsense', () => {
+    store.set('kopees.publishableKeys', '{"a":1');
+    expect(keyStateFrom([row()], 'publishable').status).toBe('ready');
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } });
+    expect(() => rememberKey(FULL)).not.toThrow();
   });
 });

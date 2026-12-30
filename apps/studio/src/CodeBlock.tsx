@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { IconCheck, IconCopy } from './icons';
 import './connectPage.css';
 
-export function CopyButton({ text, label, className = 'connect-copy' }: { text: string; label: string; className?: string }) {
+export function CopyButton({ text, label, className = 'connect-copy', name = 'Copy' }: { text: string; label: string; className?: string; /** The words on the button. */ name?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -20,7 +20,7 @@ export function CopyButton({ text, label, className = 'connect-copy' }: { text: 
       }}
     >
       {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-      <span>{copied ? 'Copied' : 'Copy'}</span>
+      <span>{copied ? 'Copied' : name}</span>
     </button>
   );
 }

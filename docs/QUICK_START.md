@@ -28,6 +28,8 @@ The first flow you publish in a campaign goes to everyone. For later flows, choo
 
 The steps below are for React Native and Expo. For an app in Swift, Kotlin or Flutter, open **Connect app** in Studio and pick your platform, or read the guide for [iOS](../packages/ios/README.md), [Android](../packages/android/README.md) or [Flutter](../packages/flutter/README.md). Then go on with [step 4](#4-check-that-it-works).
 
+Using an AI coding agent? **Connect app** has a prompt for each platform that does this step in your project.
+
 ```bash
 npm install @kopees/react-native @kopees/core
 ```

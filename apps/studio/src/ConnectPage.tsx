@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { PageTitle } from './shell/PageTitle';
 import { BrandIconAndroid, BrandIconFlutter, BrandIconReact, BrandIconSwift, type BrandIconProps } from './BrandIcons';
+import { agentPrompt } from './agentPrompt';
 import { PUBLIC_API_URL } from './apiConfig';
-import { CodeBlock } from './CodeBlock';
+import { CodeBlock, CopyButton } from './CodeBlock';
 import { IconAlert, IconAndroid, IconApple, IconCheck, IconPhone } from './icons';
 import { KeyStep, useNewKey } from './NewKey';
 import { PLATFORM_LABEL, isInstallLive, timeAgo, type SdkCheck, type SdkInstallReport } from './sdkInstalls';
 import { savedSdk, saveSdk, sdkSetup, type Sdk } from './sdkSetup';
 import './connectPage.css';
+import './styles/integrations-page.css';
 
 export const SDK_CARDS: Array<{ id: Sdk; label: string; detail: string; Logo: React.FC<BrandIconProps> }> = [
   { id: 'react-native', label: 'React Native', detail: 'With or without Expo', Logo: BrandIconReact },
@@ -90,9 +92,12 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
     return () => window.clearInterval(timer);
   }, []);
 
-  const keyForSnippet = keyState.status === 'created' ? keyState.key : 'kp_pub_…';
+  const hasKey = keyState.status === 'known';
   const usesKeys = keyState.status !== 'unavailable';
-  const setup = sdkSetup(sdk, { apiUrl: PUBLIC_API_URL, placement, key: usesKeys ? keyForSnippet : null });
+  const target = { apiUrl: PUBLIC_API_URL, placement, key: hasKey ? keyState.key : usesKeys ? 'kp_pub_…' : null };
+  const setup = sdkSetup(sdk, target);
+  const prompt = agentPrompt(sdk, { ...target, hasKey });
+  const sdkName = SDK_CARDS.find((card) => card.id === sdk)?.label;
 
   const liveCount = installs.filter((i) => isInstallLive(i, now)).length;
 
@@ -128,6 +133,33 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
           <h2 id="connect-setup-heading" className="connect-section-title">
             Set up
           </h2>
+          <div className="connect-agent">
+            <div className="connect-agent-head">
+              <div>
+                <h3>Let your AI agent do it</h3>
+                <p className="connect-note">
+                  Open your app’s project in Claude Code, Cursor, Codex or another coding agent, and paste this prompt for {sdkName}.
+                </p>
+              </div>
+              <CopyButton key={sdk} text={prompt} label={`Copy the prompt for ${sdkName}`} className="connect-primary connect-agent-copy" name="Copy prompt" />
+            </div>
+            {usesKeys && (
+              <p className="connect-note" role="status">
+                {hasKey
+                  ? 'Your publishable key is in it.'
+                  : keyState.status === 'ready' && keyState.keys.length > 0
+                    ? 'Your agent will ask for your publishable key, so have the one you saved ready.'
+                    : 'Your agent will ask for your publishable key. Create one in step 2 first, and it’s filled in.'}
+              </p>
+            )}
+            <details className="ai-local">
+              <summary>Read the prompt</summary>
+              <pre translate="no" tabIndex={0} aria-label="Prompt for your AI agent">
+                {prompt}
+              </pre>
+            </details>
+          </div>
+          <h3 className="connect-manual">Or do it yourself</h3>
           <ol>
             <li className="connect-step">
               <span className="connect-step-num" aria-hidden="true">1</span>
@@ -142,7 +174,7 @@ export function ConnectPage({ placement, installs, statusLoaded, liveConnected, 
               <span className="connect-step-num" aria-hidden="true">2</span>
               <div>
                 <h3>Get a publishable key</h3>
-                <KeyStep state={keyState} onCreate={createKey} action="Create publishable key" none="This server runs a single workspace, so apps don’t need a key.">
+                <KeyStep state={keyState} kind="publishable" onCreate={createKey} none="This server runs a single workspace, so apps don’t need a key.">
                   Your app uses it to read flows and send results. It can’t change anything, so it’s safe to ship.
                 </KeyStep>
               </div>
