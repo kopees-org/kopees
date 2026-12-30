@@ -23,6 +23,7 @@ export const SITE_SDKS: SiteSdk[] = [
 
 <OnboardingFlow
   apiUrl="https://api.kopees.com"
+  publishableKey="kp_pub_…"
   placement="main_onboarding"
   userId={user.id}
   fallback={builtInFlow}
@@ -43,7 +44,8 @@ KopeesOnboarding(
     userId: user.id,
     fallback: builtInFlow,
     configuration: KopeesConfiguration(
-        apiURL: "https://api.kopees.com"
+        apiURL: "https://api.kopees.com",
+        publishableKey: "kp_pub_…"
     )
 ) { result in
     save(result.answers)
@@ -65,6 +67,7 @@ KopeesOnboarding(
     onComplete = { result -> save(result.answers) },
     configuration = KopeesConfiguration(
         apiUrl = "https://api.kopees.com",
+        publishableKey = "kp_pub_…",
     ),
 )`,
     guide: `${REPO}/packages/android/README.md`,
@@ -84,6 +87,7 @@ KopeesOnboarding(
   onComplete: (result) => save(result.answers),
   configuration: const KopeesConfiguration(
     apiUrl: 'https://api.kopees.com',
+    publishableKey: 'kp_pub_…',
   ),
 )`,
     guide: `${REPO}/packages/flutter/README.md`,

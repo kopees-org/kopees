@@ -18,6 +18,13 @@ describe('Developers section', () => {
     expect(existsSync(join(root, sdk.guide.split('/blob/main/')[1]!))).toBe(true);
   });
 
+  it.each(SITE_SDKS)('$name passes the workspace’s key: without it, people get the demo flow', ({ code }) => {
+    expect(code).toMatch(/publishableKey(=|: | = )["']kp_pub_…["']/);
+    // The page keeps room for this many lines, so it doesn't move when someone picks another SDK.
+    const css = readFileSync(join(root, 'apps/site/src/site.css'), 'utf8');
+    expect(code.split('\n').length).toBeLessThanOrEqual(Number(/calc\((\d+)lh\)/.exec(css)![1]));
+  });
+
   it('has the React Native code in the page itself, for visitors without JavaScript', () => {
     const html = readFileSync(join(root, 'apps/site/index.html'), 'utf8').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
     expect(html).toContain(SITE_SDKS[0]!.code);
