@@ -76,6 +76,8 @@ export type AgentEvent =
 export interface RunAgentTurnOptions {
   model: AgentModel;
   workspace: LiveWorkspaceService;
+  /** The Kopees API's address as phones know it, for pictures of icons. */
+  apiUrl?: string;
   message: string;
   history?: AgentHistoryMessage[];
   /** Files sent with this message (images, PDFs, text), already validated by parseAttachments. */
@@ -265,7 +267,7 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
           continue;
         }
         // executeMcpTool validates the input against the tool's Zod schema before running it.
-        const result = await executeMcpTool(use.name, use.input, workspace, { actor });
+        const result = await executeMcpTool(use.name, use.input, workspace, { actor, apiUrl: options.apiUrl });
         const graphIssues = flowGraphIssues(result);
         const summary = graphIssues.length > 0 ? `Flow has ${graphIssues.length} graph issue(s)` : result.summary;
         await emit({

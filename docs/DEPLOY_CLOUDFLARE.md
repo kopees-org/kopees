@@ -56,11 +56,13 @@ npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
 npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 ```
 
-**Invite emails** are off, so Studio shows an invite link to copy. Migration `0006_invites.sql` must be applied before the API that uses it is deployed. To send real emails:
+**Sign-in codes and invites by email** go through Cloudflare Email Service, from team@kopees.com. Migrations `0006_invites.sql` and `0020_sign_in_codes.sql` must be applied before the API that uses them is deployed. Set up once:
 
 1. Put the account on Workers Paid. The Free plan only sends to verified addresses.
 2. In the dashboard, open **Compute → Email Service → Email Sending** and onboard kopees.com.
-3. Uncomment the `EMAIL` binding and `EMAIL_FROM` in `wrangler.kopees.toml`, then deploy the API.
+3. Deploy the API, with the `EMAIL` binding and `EMAIL_FROM` in `wrangler.kopees.toml`.
+
+After a deploy that turns it on, sign in with an address that isn't verified in the Cloudflare account. If no code arrives, look for `sign-in email failed` in the Worker's logs, and comment out the binding and `EMAIL_FROM` to go back. Bounces and the daily sending limit are in the dashboard under **Email Sending**.
 
 **The analytics queue and archive** have been on since 2026-12-23. They were set up once with these commands (R2 needs a payment card on the account; the Queues free plan covers about 3,300 requests with events a day):
 

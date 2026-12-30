@@ -404,6 +404,13 @@ export const VectorIconNameSchema = z.enum([
 ]);
 export type VectorIconName = z.infer<typeof VectorIconNameSchema>;
 
+/**
+ * The https address of an icon's picture: one shape on a clear background, which shows in the
+ * element's own color. Used instead of `icon`, which shows until the picture is there, when it
+ * can't be loaded, and in SDKs that don't know this field.
+ */
+export const IconUrlSchema = z.string().url().max(600);
+
 export const ElementActionSchema = z.enum([
   'none',
   'next',
@@ -538,6 +545,7 @@ export const IconBlockSchema = z.object({
   type: z.literal('icon'),
   slot: BlockSlotSchema.optional(),
   icon: VectorIconNameSchema.default('theme_auto'),
+  iconUrl: IconUrlSchema.optional(),
   size: z.number().min(12).max(56).default(18),
   containerSize: z.number().min(28).max(84).default(36),
   variant: z.enum(['filled', 'tinted', 'outline', 'ghost']).default('tinted'),
@@ -554,6 +562,7 @@ export const IconBlockSchema = z.object({
   layout: ElementLayoutSchema.optional(),
   modes: modePair({
     icon: VectorIconNameSchema.optional(),
+    iconUrl: IconUrlSchema.nullable().optional(),
     size: z.number().min(12).max(56).optional(),
     containerSize: z.number().min(28).max(84).optional(),
     variant: z.enum(['filled', 'tinted', 'outline', 'ghost']).optional(),
@@ -615,6 +624,7 @@ export const ButtonBlockSchema = z.object({
   variant: z.enum(['primary', 'secondary', 'ghost']).default('primary'),
   size: z.enum(['sm', 'md', 'lg']).optional(),
   icon: VectorIconNameSchema.optional(),
+  iconUrl: IconUrlSchema.optional(),
   align: z.enum(['left', 'center', 'right']).optional(),
   action: ElementActionSchema.default('next'),
   permissionType: z.enum(['push', 'att', 'location']).optional(),
@@ -629,6 +639,7 @@ export const ButtonBlockSchema = z.object({
     variant: z.enum(['primary', 'secondary', 'ghost']).optional(),
     size: z.enum(['sm', 'md', 'lg']).nullable().optional(),
     icon: VectorIconNameSchema.nullable().optional(),
+    iconUrl: IconUrlSchema.nullable().optional(),
     align: z.enum(['left', 'center', 'right']).nullable().optional(),
     action: ElementActionSchema.optional(),
     permissionType: z.enum(['push', 'att', 'location']).nullable().optional(),

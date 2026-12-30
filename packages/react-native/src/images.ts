@@ -22,7 +22,7 @@ export function upcomingImages(flow: Flow, screenId: string, mode: ColorMode, ne
   const uris = new Set<string>();
   const collect = (value: unknown, background = false): void => {
     if (typeof value !== 'object' || value === null) return;
-    const media = value as { kind?: unknown; url?: unknown; width?: unknown; cacheWithNextImage?: unknown; photo?: unknown; stillUrl?: unknown };
+    const media = value as { kind?: unknown; url?: unknown; width?: unknown; cacheWithNextImage?: unknown; photo?: unknown; stillUrl?: unknown; iconUrl?: unknown };
     if (media.kind === 'image_url' && typeof media.url === 'string') {
       const width = background ? BACKGROUND_IMAGE_WIDTH : Number(media.width) * 2;
       uris.add(buildImageUri(media.url, media.cacheWithNextImage === true, nextImageBaseUrl, width));
@@ -36,8 +36,8 @@ export function upcomingImages(flow: Flow, screenId: string, mode: ColorMode, ne
         return;
       }
     }
-    // A photo on a card, and an animation's still picture, are asked for as they are.
-    for (const own of ['photo', 'stillUrl'] as const) if (typeof media[own] === 'string') uris.add(media[own]);
+    // A photo on a card, an animation's still picture and an icon are asked for as they are.
+    for (const own of ['photo', 'stillUrl', 'iconUrl'] as const) if (typeof media[own] === 'string') uris.add(media[own]);
     // `modes` holds the other color mode's overrides, which are already applied for this one.
     for (const [key, child] of Object.entries(value)) if (key !== 'modes') collect(child, background || key === 'backgroundMedia');
   };

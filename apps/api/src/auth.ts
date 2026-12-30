@@ -1,12 +1,12 @@
 /**
- * Sign-in with GitHub or Google, and browser sessions.
+ * Sign-in with GitHub, Google or a code sent by email, and browser sessions.
  *
  * Flow: Studio sends the browser to `/v1/auth/:provider/start`, the provider sends it back to
  * `/v1/auth/:provider/callback`, and the API sets an HttpOnly session cookie and returns the
  * browser to Studio. A session acts like a secret key for the user's workspaces.
  *
- * - Only verified email addresses are accepted. The same verified email from GitHub and
- *   Google signs in to the same user.
+ * - Only verified email addresses are accepted. The same verified email from GitHub, Google
+ *   or an email code (emailSignIn.ts) signs in to the same user.
  * - The first sign-in creates the user's own workspace (owner).
  * - Session tokens are random (256 bits); only their SHA-256 hash is stored.
  * - The OAuth `state` lives in a short-lived HttpOnly cookie; Google also uses PKCE.
@@ -29,6 +29,23 @@ import {
   type NewInvite,
 } from './invites.js';
 import {
+  CODES_PER_DAY,
+  CODES_PER_DAY_TOTAL,
+  CODES_PER_HOUR,
+  CODE_ATTEMPTS,
+  CODE_HOUR_MS,
+  CODE_KEEP_MS,
+  CODE_TTL_MS,
+  codeEmail,
+  inboxOf,
+  parseCode,
+  parseEmail,
+  randomCode,
+  type NewSignInCode,
+  type SaveCodeResult,
+  type UseCodeResult,
+} from './emailSignIn.js';
+import {
   ACCOUNT_ERASE_DELAY_MS,
   RESTORE_WINDOW_MS,
   type AccountDeletionPlan,
@@ -50,8 +67,9 @@ export interface OAuthClient {
   clientSecret: string;
 }
 
+/** Someone who just proved who they are. With an email code, `providerUserId` is the address. */
 export interface OAuthProfile {
-  provider: OAuthProvider;
+  provider: OAuthProvider | 'email';
   providerUserId: string;
   /** Verified email, lowercased. */
   email: string;
@@ -222,6 +240,12 @@ export interface AuthStore extends ErasableWorkspaces {
   /** Finds or creates the user for a provider account; new users get their own workspace. */
   signIn(profile: OAuthProfile): Promise<{ user: UserRecord; created: boolean }>;
   createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void>;
+  /** Saves a code to be emailed, unless its inbox or the server had too many (emailSignIn.ts). */
+  createSignInCode(code: NewSignInCode): Promise<SaveCodeResult>;
+  /** Counts a try. The right code works once. */
+  useSignInCode(idHash: string, codeHash: string): Promise<UseCodeResult>;
+  /** Drops codes the limits no longer count. */
+  deleteOldSignInCodes(): Promise<void>;
   /** Null when the session is unknown or expired. */
   getSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
@@ -279,6 +303,8 @@ export class InMemoryAuthStore implements AuthStore {
   private memberships: Array<{ userId: string; workspaceId: string; role: MembershipRecord['role']; joinedAt: string }> = [];
   private invites: Array<InviteRecord & { workspaceId: string; tokenHash: string; acceptedBy: string | null; revoked: boolean }> = [];
 
+  private codes: Array<NewSignInCode & { attempts: number; createdAt: number; used: boolean }> = [];
+
   /** Members of closed workspaces, as `closed_memberships` in SQL. */
   private closed: typeof this.memberships = [];
 
@@ -333,6 +359,30 @@ export class InMemoryAuthStore implements AuthStore {
 
   async createSession(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
     this.sessions.set(tokenHash, { userId, expiresAt });
+  }
+
+  async createSignInCode(code: NewSignInCode): Promise<SaveCodeResult> {
+    await this.deleteOldSignInCodes();
+    const now = Date.now();
+    const inbox = this.codes.filter((c) => inboxOf(c.email) === inboxOf(code.email));
+    const lastHour = inbox.filter((c) => c.createdAt > now - CODE_HOUR_MS);
+    if (this.codes.length >= CODES_PER_DAY_TOTAL) return 'server_limit';
+    if (lastHour.length >= CODES_PER_HOUR || inbox.length >= CODES_PER_DAY) return 'limit';
+    this.codes.push({ ...code, attempts: 0, createdAt: now, used: false });
+    return 'ok';
+  }
+
+  async useSignInCode(idHash: string, codeHash: string): Promise<UseCodeResult> {
+    const code = this.codes.find((c) => c.idHash === idHash);
+    if (!code || code.used || code.attempts >= CODE_ATTEMPTS || code.createdAt + CODE_TTL_MS <= Date.now()) return 'expired';
+    code.attempts += 1;
+    code.used = code.codeHash === codeHash;
+    if (code.used) return { email: code.email };
+    return code.attempts >= CODE_ATTEMPTS ? 'expired' : 'wrong';
+  }
+
+  async deleteOldSignInCodes(): Promise<void> {
+    this.codes = this.codes.filter((c) => c.createdAt > Date.now() - CODE_KEEP_MS);
   }
 
   async getSession(tokenHash: string): Promise<SessionRecord | null> {
@@ -525,6 +575,7 @@ export class InMemoryAuthStore implements AuthStore {
     this.memberships = this.memberships.filter((m) => m.userId !== userId);
     this.closed = this.closed.filter((m) => m.userId !== userId);
     this.invites = this.invites.filter((i) => i.email !== user.email);
+    this.codes = this.codes.filter((c) => c.email !== user.email);
     for (const [key, id] of this.accounts) if (id === userId) this.accounts.delete(key);
     for (const [hash, session] of this.sessions) if (session.userId === userId) this.sessions.delete(hash);
     this.users.delete(userId);
@@ -647,6 +698,10 @@ export function sessionCookieName(secure: boolean): string {
 
 function stateCookieName(secure: boolean): string {
   return secure ? '__Host-kopees_oauth' : 'kopees_oauth';
+}
+
+function codeCookieName(secure: boolean): string {
+  return secure ? '__Host-kopees_code' : 'kopees_code';
 }
 
 export function readSessionCookie(c: Context): string {
@@ -789,7 +844,7 @@ export interface AuthOptions {
   regions?: readonly Region[];
   /** Called when workspaces close, to drop their keys from caches. */
   onWorkspacesClosed?: (workspaceIds: string[]) => Promise<void>;
-  /** Sends invite emails. Without one, creating an invite returns a link to share instead. */
+  /** Sends sign-in codes and invites. Without one there's no sign-in by email, and invites are links to share. */
   mailer?: Mailer;
   /** Paid plans, which limit members and free workspaces. Without them there are no such limits. */
   billing?: Billing;
@@ -832,7 +887,9 @@ export function isAuthRoute(path: string): boolean {
 
 /**
  * Registers `/v1/auth/*`:
- * - `GET  /v1/auth/providers`           configured providers
+ * - `GET  /v1/auth/providers`           configured providers, and whether sign-in by email is on
+ * - `POST /v1/auth/email/start`         email a sign-in code (`{ email }`)
+ * - `POST /v1/auth/email/verify`        sign in with it (`{ code }`), in the same browser
  * - `GET  /v1/auth/:provider/start`     redirect to GitHub or Google (`?return=/path` on Studio)
  * - `GET  /v1/auth/:provider/callback`  finish sign-in, set the session cookie, back to Studio
  * - `GET  /v1/auth/me`                  the signed-in user and their workspaces (401 if none)
@@ -874,7 +931,67 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
 
   const regions = options.regions ?? [];
   const offered = (region: unknown): region is Region => (regions as readonly unknown[]).includes(region);
-  app.get('/v1/auth/providers', (c) => c.json({ providers: enabled, regions }));
+  app.get('/v1/auth/providers', (c) => c.json({ providers: enabled, email: Boolean(options.mailer), regions }));
+
+  const startSession = async (c: Context, userId: string) => {
+    const secure = isSecure(c, base(c));
+    const token = randomString(43); // ≈ 256 bits
+    await options.store.createSession(userId, await hashKey(token), new Date(Date.now() + SESSION_TTL_MS).toISOString());
+    setCookie(c, sessionCookieName(secure), token, {
+      httpOnly: true,
+      secure,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: SESSION_TTL_MS / 1000,
+    });
+  };
+
+  // Nothing here looks at whether the address has an account, so the answer can't give it away.
+  app.post('/v1/auth/email/start', async (c) => {
+    if (!options.mailer) return c.json({ error: "Sign-in by email isn't configured on this server" }, 404);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const email = parseEmail(await c.req.json().catch(() => null));
+    if (!email) return c.json({ error: 'Enter a valid email address' }, 400);
+
+    const token = randomString(43); // ≈ 256 bits
+    const code = randomCode();
+    const saved = await options.store.createSignInCode({ email, idHash: await hashKey(token), codeHash: await hashKey(`${token}:${code}`) });
+    if (saved === 'limit') {
+      return c.json({ code: 'too_many_codes', error: 'Too many codes were requested. Use the last one we sent, or try again in an hour.' }, 429);
+    }
+    if (saved === 'server_limit') {
+      console.error(`[kopees] ${CODES_PER_DAY_TOTAL} sign-in codes were sent in a day, so no more go out for now`);
+      return c.json({ code: 'not_sent', error: "We can't send codes right now. Please sign in another way, or try again later." }, 503);
+    }
+    try {
+      await options.mailer.send(codeEmail(email, code));
+    } catch (err) {
+      // Log the provider's code only: its message can contain the address.
+      console.error(`[kopees] sign-in email failed: ${(err as { code?: string } | null)?.code ?? 'unknown error'}`);
+      return c.json({ code: 'not_sent', error: "We couldn't send an email to that address. Check it, or sign in another way." }, 502);
+    }
+    const secure = isSecure(c, base(c));
+    setCookie(c, codeCookieName(secure), token, { httpOnly: true, secure, sameSite: 'Lax', path: '/', maxAge: CODE_TTL_MS / 1000 });
+    return c.json({ sent: true });
+  });
+
+  app.post('/v1/auth/email/verify', async (c) => {
+    if (!options.mailer) return c.json({ error: "Sign-in by email isn't configured on this server" }, 404);
+    if (crossSite(c)) return c.json({ error: 'Cross-site request blocked' }, 403);
+    const code = parseCode(await c.req.json().catch(() => null));
+    if (!code) return c.json({ code: 'wrong_code', error: 'Enter the 6 digits from the email' }, 400);
+
+    const secure = isSecure(c, base(c));
+    const token = getCookie(c, codeCookieName(secure));
+    const result = token ? await options.store.useSignInCode(await hashKey(token), await hashKey(`${token}:${code}`)) : 'expired';
+    if (result === 'wrong') return c.json({ code: 'wrong_code', error: "That code isn't right. Use the one from the newest email." }, 400);
+    deleteCookie(c, codeCookieName(secure), { path: '/', secure });
+    if (result === 'expired') return c.json({ code: 'expired_code', error: 'That code no longer works. Ask for a new one.' }, 410);
+    const { email } = result;
+    const { user } = await options.store.signIn({ provider: 'email', providerUserId: email, email, name: null, avatarUrl: null });
+    await startSession(c, user.id);
+    return c.json({ signedIn: true });
+  });
 
   app.get('/v1/auth/:provider/start', async (c) => {
     const provider = c.req.param('provider') as OAuthProvider;
@@ -919,17 +1036,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
           ? await fetchGitHubProfile(fetchFn, client, code, redirectUri)
           : await fetchGoogleProfile(fetchFn, client, code, redirectUri, saved.verifier);
       const { user } = await options.store.signIn(profile);
-
-      const token = randomString(43); // ≈ 256 bits
-      const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
-      await options.store.createSession(user.id, await hashKey(token), expiresAt);
-      setCookie(c, sessionCookieName(secure), token, {
-        httpOnly: true,
-        secure,
-        sameSite: 'Lax',
-        path: '/',
-        maxAge: SESSION_TTL_MS / 1000,
-      });
+      await startSession(c, user.id);
       return c.redirect(`${studio(c)}${saved.returnTo}`, 302);
     } catch (err) {
       if (err instanceof OAuthError) {

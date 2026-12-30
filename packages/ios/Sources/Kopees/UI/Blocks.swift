@@ -224,7 +224,7 @@ private struct BlockContent: View {
         let label = block.flag("showLabel") ? filled("label") : nil
         return Button(action: act) {
             HStack(spacing: 6) {
-                FlowText(Glyph.of(block.text("icon"), context.mode), size: block.num("size") ?? 20, color: color)
+                IconView(url: block.text("iconUrl"), glyph: Glyph.of(block.text("icon"), context.mode), size: block.num("size") ?? 20, color: color)
                 if let label { FlowText(label, size: 13, weight: "600", color: color) }
             }
             .padding(.horizontal, label == nil ? 0 : 12)
@@ -245,7 +245,7 @@ private struct BlockContent: View {
         let color = own("textColor") ?? (variant == "primary" ? theme.primaryText : variant == "secondary" ? cardText : theme.textSecondary)
         return Button(action: act) {
             HStack(spacing: 6) {
-                if let icon = block.text("icon") { FlowText(Glyph.of(icon, context.mode), size: small ? 13 : 16, color: color).accessibilityHidden(true) }
+                IconView(url: block.text("iconUrl"), glyph: block.text("icon").map { Glyph.of($0, context.mode) }, size: small ? 13 : 16, color: color).accessibilityHidden(true)
                 FlowText(t(block.text("label")), size: small ? 13 : 16, weight: "700", color: color).font(theme.buttonFont).styled(block["textStyle"])
             }
             .padding(.horizontal, small ? 12 : 18)

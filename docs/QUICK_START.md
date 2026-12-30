@@ -4,7 +4,7 @@ Get an onboarding flow from Studio into your app: React Native or Expo, iOS (Swi
 
 ## 1. Choose where Kopees runs
 
-- **Hosted:** sign in at [app.kopees.com](https://app.kopees.com) with GitHub or Google. The API is `https://api.kopees.com`.
+- **Hosted:** sign in at [app.kopees.com](https://app.kopees.com) with your email, GitHub or Google. The API is `https://api.kopees.com`.
 - **On your computer:** no account or key needed.
 
   ```bash

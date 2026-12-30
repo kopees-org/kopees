@@ -72,6 +72,8 @@ import {
 } from '../src/auth.js';
 import { SqlitePeopleLedger } from '../src/peopleLedger.js';
 import { partOf, respondWithFile, type FileStore } from '../src/files.js';
+import { IconPictures, respondWithIcon } from '../src/icons.js';
+import iconRenderer from '@resvg/resvg-wasm/index_bg.wasm';
 import { R2FileStore } from './r2Files.js';
 import { isRegion, regionOf, type Region } from '../src/regions.js';
 import { SqlBrandStore } from '../src/brand.js';
@@ -126,7 +128,7 @@ export interface Env extends AgentEnv, BillingEnv {
   STUDIO_URL?: string;
   /** This API's public origin, e.g. https://api.kopees.com (OAuth redirect URIs). */
   AUTH_BASE_URL?: string;
-  /** Invite emails: a Cloudflare Email Service binding and the sender address. Optional: without them Studio shows a link to copy. */
+  /** Sign-in codes and invites by email: a Cloudflare Email Service binding and the sender address. Optional. */
   EMAIL?: EmailBinding;
   EMAIL_FROM?: string;
 }
@@ -176,21 +178,22 @@ function regionsOf(env: Env): Region[] {
   });
 }
 
-/** Sign-in settings, or undefined when there's no D1 or no provider configured. */
+/** Sign-in settings, or undefined when there's no D1 or no way to sign in configured. */
 function authOptionsFor(env: Env): AuthOptions | undefined {
   if (!env.DB) return undefined;
   const providers = {
     github: oauthClient(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
     google: oauthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
   };
-  if (!providers.github && !providers.google) return undefined;
+  const mailer = mailerFromEnv(env);
+  if (!providers.github && !providers.google && !mailer) return undefined;
   return {
     store: new SqlAuthStore(asSqlDatabase(env.DB)),
     providers,
     baseUrl: env.AUTH_BASE_URL,
     studioUrl: env.STUDIO_URL,
     regions: regionsOf(env),
-    mailer: mailerFromEnv(env),
+    mailer,
   };
 }
 
@@ -887,6 +890,21 @@ edge.get('/v1/files/:workspace/:file', async (c) => {
   return partOf(response, c.req.header('Range'));
 });
 
+const icons = new IconPictures(async () => iconRenderer);
+
+// Icons from the icon libraries. Each location draws one once and then has it in its cache.
+edge.get('/v1/icons/*', async (c) => {
+  const { origin, pathname } = new URL(c.req.url);
+  const key = new Request(origin + pathname);
+  const cached = await caches.default.match(key);
+  if (cached) return cached;
+  const retryAfter = edgeLimiter.hit(defaultClientIp(c), RATE_RULES.icons);
+  if (retryAfter > 0) return c.json({ error: `Too many requests (icons). Try again in ${retryAfter}s.` }, 429, { 'Retry-After': String(retryAfter), 'Access-Control-Allow-Origin': '*' });
+  const response = await respondWithIcon(c.req.raw, icons);
+  if (response.status === 200) c.executionCtx.waitUntil(caches.default.put(key, response.clone()));
+  return response;
+});
+
 /** What the queue consumer does with a batch. */
 function pipelineSteps(env: Env): PipelineSteps {
   return {
@@ -1050,6 +1068,7 @@ export default {
       const keys = new KvCachedKeyStore(new SqlKeyStore(db), env.FLOWS);
       results.push(
         ...(await Promise.allSettled([
+          new SqlAuthStore(db).deleteOldSignInCodes(),
           eraseDueWorkspaces(new SqlAuthStore(db), async (id) => {
             await keys.forgetWorkspace(id);
             await filesFor(env, id)?.removeAll(id);

@@ -1829,3 +1829,30 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **AI tools:** three steps, with the key put into the setup code, and a list of what the tools did. The raw tool playground is gone: it was for developers of Kopees, not for its customers.
 - **Settings:** rows in boxes. Usage is part of Billing where plans are sold. "Danger zone" became Data and privacy, and leaving or deleting the workspace moved to General.
 - **MCP:** `set_studio_view` opens the new pages.
+
+### Iteration 161: icon libraries
+
+- **About 19,000 icons in 16 styles:** Phosphor, Material Symbols, Hugeicons' free set, Tabler and Lucide, next to the 26 built-in ones. Their licenses (MIT, ISC, Apache-2.0) allow use in customers' apps without a credit there. Remix, Solar and the paid Hugeicons styles are left out because of theirs.
+- **How phones show them:** phones can't draw SVG without native code, so the API draws each icon as a PNG (`GET /v1/icons/…`) that the SDK gives the element's color. The address has the library's version, so an icon in a live flow never changes.
+- **Older SDKs:** icon and button elements keep a built-in icon, `icon`, which older apps show. As a colored picture, for a sticker, a library icon works in every SDK version.
+- **In Studio:** a menu with a search, libraries and styles, in Insert → Icons and in the inspector. The list only loads when the menu opens, and the Insert panel now loads on demand too, so the editor got smaller.
+- **For the agent:** the `find_icons` tool.
+- **Checked:** pictures from every library and style, the menu in the browser, and one flow with all libraries in the demo apps on an iPhone simulator (Swift, Flutter) and an Android emulator (Kotlin, React Native), with a broken address and an old icon. **Not checked:** a real phone, and the agent with a real model.
+
+### Iteration 162: sign-in by email, and a new sign-in page
+
+- **Why:** the maintainer asked for sign-in by email, a sign-in page that doesn't look empty, and emails sent through Cloudflare.
+- **A code, not a password:** people get 6 digits by email and type them in. There is nothing to forget or leak, and the same verified address opens the same account as GitHub or Google.
+- **Safe:** a code works once, for 10 minutes, in the browser that asked for it, and stops after 5 wrong tries. Sends are limited per inbox, per network and for the whole server. The answer never says whether an address has an account.
+- **The page** follows the landing page: big type and phones on a colored stage, with another template on each visit. "Sign up" links open it as sign-up.
+- **Self-hosting:** nothing changes without a mailer. `DEV_EMAIL_LOG=1` prints emails instead, to try it locally.
+- **Checked:** tests against SQLite and memory, the whole sign-in in a browser on computer and phone sizes, and on Cloudflare's local runtime with D1. **Not checked:** a real email through Cloudflare, which needs the deploy.
+
+### Iteration 163: a blog on kopees.com
+
+- **Pages:** `/blog`, a page per post, a feed, a sitemap and `robots.txt`. Posts are Markdown files in `apps/site/blog`, built with `marked` (MIT). Each page has its address, description, picture and article data for search engines.
+- **Drafts:** a post without a date shows up in development only. Without any dated post the built site has no blog and no links to it.
+- **Pictures:** `npm run social --workspace=@kopees/site` draws one per post from the template screens.
+- **Posts:** the store rules, dated 2026-12-30, and working offline, still a draft. Both are checked against the SDK code and the pages of Apple and Google.
+- **Also:** the menu fits between 860 and 1140 pixels wide, where "Sign in" used to wrap or overlap.
+- **Checked:** tests, the build with and without a dated post, and the pages at desktop and phone width.
