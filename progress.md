@@ -1902,7 +1902,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Tilt and shake on the maintainer's Android phone** flickered and noticed no shake. Without `HIGH_SAMPLING_RATE_SENSORS`, `expo-sensors` gives 5 readings a second on Android 12 and newer. The demo has the permission now and the README names it. In the SDK, tilting no longer goes through React, and things glide between slow readings.
 - **Checked:** every screen of Feature check in the Android emulator, with pictures of what moves. The maintainer checked it on an iPhone 16, also on silent, and tilting and shaking again on an Android phone.
 
-### Iteration 169: the launch post
+### Iteration 169: the AI agent with the real model
+
+- **Tried with real calls:** the maintainer's sunset request on Opus 5.5, and that, a boat that sails after an answer and a hidden screen on Sonnet 5.6. All passed their checks.
+- **Found:** every new chat paid for the agent's fixed instructions again (about 27,000 tokens), because only the end of the chat was marked for the cache. They now have a mark of their own, so a chat that starts within five minutes of any other reads them for a tenth of the price or less.
+- **Not checked:** the other evals with a real model.
+
+### Iteration 170: the launch post
 
 - **Post:** why onboarding shouldn't wait for a store review, what Kopees does, what it doesn't do, and what it costs. Dated 2026-12-31.
 - **Checked** against the code, the pricing page, the published SDKs, and the pages of Apple and Google on review times.

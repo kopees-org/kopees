@@ -21,7 +21,7 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Persistent storage for the Node server (SQLite via `DATABASE_PATH`) for self-hosters
 - [x] Workspace API keys: secret and publishable, stored hashed, revocable
 - [x] Live "is my app connected?" check in Studio (Connect app), plus SDK `debug` logs and `verifyKopeesSetup()`
-- [x] Faster, smoother SDK: images load ahead, the time limit covers storage too, transitions match Studio, "reduce motion" is respected, and apps can read how long each screen took (in the next npm release)
+- [x] Faster, smoother SDK: images load ahead, the time limit covers storage too, transitions match Studio, "reduce motion" is respected, and apps can read how long each screen took
 - [x] Original, launch-quality templates for common app categories
 - [ ] Example apps: bare React Native, Expo Router 🙋
 - [x] Regional speed on Cloudflare: edge key cache and D1 read replicas (Durable Object placement comes with data residency)
@@ -42,9 +42,9 @@ This is the direction Kopees is heading. The step-by-step plan with status is in
 - [x] Layer order, simple shapes and easier adding in the editor
 - [x] Templates in new styles: 3D, depth, classic, aesthetic and modern
 - [x] Upload pictures, video and animations
-- [x] Fonts, interactions, sounds and calculated results in Studio (in apps with the next SDK release)
+- [x] Fonts, icon libraries, interactions, sounds and calculated results, in Studio and every SDK
 - [ ] Make pictures and motion with AI
-- [ ] Sign in with an email address
+- [x] Sign in with an email address
 - [x] Paid plans for the hosted version. Self-hosting stays free and complete
 - [ ] Web SDK
 - [ ] Localization of flow copy
