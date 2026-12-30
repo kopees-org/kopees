@@ -1884,3 +1884,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Billing in Settings** says when a plan is given and until when.
 - **Own chunk:** nobody else downloads the admin's code.
 - **Checked:** tests, the pages with made-up data in a browser (dark, light, phone width), and access and every page's data on Cloudflare's local runtime with D1. **Not checked:** the real data on kopees.com, "Check with Stripe" against Stripe itself, and pausing with a real model.
+
+### Iteration 167: payments in the admin, and marking them as refunded
+
+- **Asked for by the maintainer:** a button on each transaction to mark it as refunded, with a note.
+- **Revenue** in the admin now lists each payment of the last 12 months from Stripe. The mark and note are saved in Kopees (`0022_refunded_payments.sql`). A marked payment leaves what was received, and its plan leaves the monthly revenue until the next payment.
+- **Only a mark:** it never moves money or changes a plan. That stays in Stripe.
+- **Also fixed:** the text of a dialog opened from a table row ran off its side.
+- **Checked:** tests, and marking and undoing with made-up payments in a browser. **Not checked:** the list against real Stripe payments.

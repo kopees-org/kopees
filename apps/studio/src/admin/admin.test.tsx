@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../AuthGate';
 import { AdminApp } from './AdminApp';
-import { VIEWS, adminHref, overTime, parseAdminRoute, problems, runningTotal, type Health } from './adminData';
+import { VIEWS, adminHref, formatMoney, overTime, parseAdminRoute, problems, received, runningTotal, type Health, type Payment } from './adminData';
 import { LogTable, PlanBadge } from './parts';
-import { nextFor } from './RevenueView';
+import { PaymentRow, nextFor } from './RevenueView';
 
 const health = (over: Partial<Health> = {}): Health => ({
   codes: { sent: 3, used: 2, limit: 2000 },
@@ -68,10 +68,30 @@ describe('plans', () => {
   });
 
   it('says what happens next', () => {
-    expect(nextFor({ subscription: pro, monthly: 19 })).toBe('Renews Jan 15, 2027');
-    expect(nextFor({ subscription: { ...pro, endsAt: pro.periodEnd }, monthly: 19 })).toBe('Ends Jan 15, 2027');
-    expect(nextFor({ subscription: { ...pro, status: 'canceled' }, monthly: 0 })).toBe('Ended');
-    expect(nextFor({ subscription: { ...pro, status: 'past_due' }, monthly: 19 })).toBe('Waits for a payment');
+    expect(nextFor(pro)).toBe('Renews Jan 15, 2027');
+    expect(nextFor({ ...pro, endsAt: pro.periodEnd })).toBe('Ends Jan 15, 2027');
+    expect(nextFor({ ...pro, status: 'canceled' })).toBe('Ended');
+    expect(nextFor({ ...pro, status: 'past_due' })).toBe('Waits for a payment');
+  });
+});
+
+describe('payments', () => {
+  const payment = (over: Partial<Payment> = {}): Payment => ({ id: 'in_1', at: '2026-12-30T10:00:00Z', amount: 1900, currency: 'usd', workspace: { id: 'ws_1', name: 'Focus Labs' }, refund: null, ...over });
+
+  it('adds up what came in, without refunds, for each currency', () => {
+    expect(received([])).toBe('$0.00');
+    expect(received([payment(), payment(), payment({ refund: { at: '2026-12-30', note: '' } }), payment({ amount: 3000, currency: 'jpy' })])).toBe('$38.00 + ¥3,000');
+    expect(formatMoney(250_000, 'isk')).toBe('ISK\u00a02,500');
+  });
+
+  it('offers to mark a payment, and shows the note of a marked one', () => {
+    const row = (p: Payment) => renderToStaticMarkup(<table><tbody><PaymentRow payment={p} testMode onDone={() => {}} /></tbody></table>);
+    expect(row(payment())).toContain('Mark as refunded');
+    expect(row(payment())).toContain('dashboard.stripe.com/test/invoices/in_1');
+    const marked = row(payment({ refund: { at: '2026-12-30T12:00:00Z', note: 'Test purchase' } }));
+    expect(marked).toContain('Test purchase');
+    expect(marked).toContain('Undo');
+    expect(marked).not.toContain('Mark as refunded');
   });
 });
 

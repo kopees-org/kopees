@@ -2,7 +2,7 @@
  * What the admin reads and changes in the account database (docs/ADMIN.md). Accounts, plans and
  * counts only: never a flow, a chat, or anything about the people who use a customer's app.
  */
-import { PAID_STATUSES, type Interval, type PaidPlanId, type PlanId } from '../billing/index.js';
+import { PAID_STATUSES, type Interval, type PaidPlanId, type Payment, type PlanId } from '../billing/index.js';
 import type { SqlDatabase, SqlValue } from '../db/sql.js';
 import { CODES_PER_DAY_TOTAL } from '../emailSignIn.js';
 import { regionOf, type Region } from '../regions.js';
@@ -33,6 +33,8 @@ export interface WorkspaceRow {
   /** What it can use now: the bigger of what it pays for and what it was given. */
   plan: PlanId;
   subscription: { plan: PaidPlanId; interval: Interval | null; status: string; periodEnd: string | null; endsAt: string | null } | null;
+  /** The payment for the period its subscription is in was marked as refunded. */
+  refunded: boolean;
   grant: { plan: PaidPlanId; until: string; note: string } | null;
   /** An app last used one of its keys. */
   appSeenAt: string | null;
@@ -40,6 +42,12 @@ export interface WorkspaceRow {
   activeAt: string | null;
   /** AI replies this month. */
   aiReplies: number;
+}
+
+export interface PaymentRow extends Pick<Payment, 'id' | 'at' | 'amount' | 'currency'> {
+  workspace: { id: string; name: string };
+  /** Marked as refunded by an admin. Stripe isn't asked. */
+  refund: { at: string; note: string } | null;
 }
 
 export interface UserRow {
@@ -77,6 +85,7 @@ const PLAN = `CASE
 const WORKSPACES = `
   SELECT w.id, w.name, w.created_at, w.erase_at, ${PLAN} AS plan,
          b.plan AS paid_plan, b.interval, b.status, b.period_end, b.ends_at,
+         EXISTS (SELECT 1 FROM refunded_payments r WHERE r.workspace_id = w.id AND r.subscription_id = b.subscription_id AND r.covers_until >= b.period_end) AS refunded,
          g.plan AS grant_plan, g.until, g.note,
          (SELECT COUNT(*) FROM memberships m WHERE m.workspace_id = w.id)
            + (SELECT COUNT(*) FROM closed_memberships m WHERE m.workspace_id = w.id) AS members,
@@ -107,6 +116,7 @@ interface RawWorkspace {
   status: string | null;
   period_end: string | null;
   ends_at: string | null;
+  refunded: number;
   grant_plan: PaidPlanId | null;
   until: string;
   note: string;
@@ -127,6 +137,7 @@ const toWorkspace = (r: RawWorkspace): WorkspaceRow => ({
   eraseAt: r.erase_at,
   plan: r.plan,
   subscription: r.paid_plan && r.status ? { plan: r.paid_plan, interval: r.interval, status: r.status, periodEnd: r.period_end, endsAt: r.ends_at } : null,
+  refunded: r.refunded === 1,
   grant: r.grant_plan ? { plan: r.grant_plan, until: r.until, note: r.note } : null,
   appSeenAt: r.app_seen_at,
   activeAt: r.active_at || null,
@@ -230,6 +241,22 @@ export class AdminStore {
       ...this.workspaceValues(now),
     );
     return rows.map(toWorkspace);
+  }
+
+  /** The workspaces of these payments' customers, and what was marked. Payments of anyone else are left out. */
+  async withWorkspaces(payments: Payment[]): Promise<PaymentRow[]> {
+    const [workspaces, marks] = await Promise.all([
+      this.all<{ customerId: string; id: string; name: string }>(
+        'SELECT b.customer_id AS customerId, w.id, w.name FROM billing b JOIN workspaces w ON w.id = b.workspace_id',
+      ),
+      this.all<{ id: string; at: string; note: string }>('SELECT payment_id AS id, created_at AS at, note FROM refunded_payments'),
+    ]);
+    const byCustomer = new Map(workspaces.map(({ customerId, id, name }) => [customerId, { id, name }]));
+    const byPayment = new Map(marks.map(({ id, at, note }) => [id, { at, note }]));
+    return payments.flatMap(({ id, customerId, at, amount, currency }) => {
+      const workspace = byCustomer.get(customerId);
+      return workspace ? [{ id, at, amount, currency, workspace, refund: byPayment.get(id) ?? null }] : [];
+    });
   }
 
   /** Open workspaces whose app used its key since `since`, most recent first. */
@@ -336,6 +363,33 @@ export class AdminStore {
       this.db.prepare('DELETE FROM plan_grants WHERE workspace_id = ?').bind(workspaceId),
       this.audit(workspaceId, actor, 'plan.grant_end', workspaceId),
     ]);
+  }
+
+  /** Marks a payment as refunded, or changes the note of one that is. False when it's of no workspace here. */
+  async markRefunded(actor: string, payment: Payment, note: string): Promise<boolean> {
+    const owner = await this.db.prepare('SELECT workspace_id AS id FROM billing WHERE customer_id = ?').bind(payment.customerId).first<{ id: string }>();
+    if (!owner) return false;
+    await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO refunded_payments (payment_id, workspace_id, subscription_id, covers_until, note, created_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (payment_id) DO UPDATE SET note = excluded.note`,
+        )
+        .bind(payment.id, owner.id, payment.subscriptionId, payment.coversUntil, note, new Date().toISOString()),
+      this.audit(owner.id, actor, 'payment.refunded', payment.id),
+    ]);
+    return true;
+  }
+
+  /** False when the payment wasn't marked. */
+  async unmarkRefunded(actor: string, paymentId: string): Promise<boolean> {
+    const mark = await this.db.prepare('SELECT workspace_id AS id FROM refunded_payments WHERE payment_id = ?').bind(paymentId).first<{ id: string }>();
+    if (!mark) return false;
+    await this.db.batch([
+      this.db.prepare('DELETE FROM refunded_payments WHERE payment_id = ?').bind(paymentId),
+      this.audit(mark.id, actor, 'payment.not_refunded', paymentId),
+    ]);
+    return true;
   }
 
   async noteSync(actor: string, workspaceId: string): Promise<void> {

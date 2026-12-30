@@ -8,7 +8,7 @@
  */
 import { DEFAULT_WORKSPACE_ID } from '../tenancy.js';
 import { PLANS, PLAN_METADATA, isInterval, isPaidPlan, lookupKey, planById, type Interval, type PaidPlanId, type PlanId, type PlanLimits } from './plans.js';
-import { StripeClient, isSignedByStripe, type StripeFetch, type StripeList, type StripeParams, type StripePrice, type StripeSubscription } from './stripe.js';
+import { StripeClient, StripeError, isSignedByStripe, type StripeFetch, type StripeInvoice, type StripeList, type StripeParams, type StripePrice, type StripeSubscription } from './stripe.js';
 import type { FlowRepository } from '../store.js';
 import { withPlanLimits } from './limits.js';
 import type { BillingRecord, BillingStore, SubscriptionState } from './store.js';
@@ -69,6 +69,37 @@ function currentSubscription(subs: StripeSubscription[]): StripeSubscription | u
   return [...subs].sort((a, b) => rank(b) - rank(a) || b.created - a.created)[0];
 }
 
+/** Money that came in, from Stripe. */
+export interface Payment {
+  id: string;
+  customerId: string;
+  at: string;
+  /** Without tax, in the currency's smallest unit. */
+  amount: number;
+  currency: string;
+  subscriptionId: string | null;
+  /** The end of the period it paid for, or null if it wasn't for a whole period, such as an upgrade halfway. */
+  coversUntil: string | null;
+}
+
+const WHOLE_PERIOD = new Set(['subscription_create', 'subscription_cycle']);
+const PAYMENT_PAGES = 5;
+
+/** Null when no money came in, such as with a promo code for 100%. */
+function paymentOf(invoice: StripeInvoice): Payment | null {
+  if (!invoice.customer || invoice.amount_paid <= 0) return null;
+  const whole = invoice.billing_reason !== null && WHOLE_PERIOD.has(invoice.billing_reason) && invoice.lines.data.length > 0;
+  return {
+    id: invoice.id,
+    customerId: invoice.customer,
+    at: toIso(invoice.status_transitions.paid_at ?? invoice.created)!,
+    amount: Math.min(invoice.amount_paid, invoice.total_excluding_tax ?? invoice.amount_paid),
+    currency: invoice.currency,
+    subscriptionId: invoice.parent?.subscription_details?.subscription ?? null,
+    coversUntil: whole ? toIso(Math.max(...invoice.lines.data.map((l) => l.period.end))) : null,
+  };
+}
+
 export class Billing {
   private portalId: Promise<string | undefined> | null = null;
 
@@ -122,6 +153,34 @@ export class Billing {
     if (!record) return null;
     await this.sync(record.customerId);
     return this.store.get(workspaceId);
+  }
+
+  /** Payments since a time, newest first. `more` when there are too many to read at once. */
+  async payments(since: Date): Promise<{ payments: Payment[]; more: boolean }> {
+    const payments: Payment[] = [];
+    let after: string | undefined;
+    for (let page = 0; page < PAYMENT_PAGES; page++) {
+      const { data, has_more } = await this.stripe.get<StripeList<StripeInvoice>>('invoices', {
+        status: 'paid',
+        created: { gte: Math.floor(since.getTime() / 1000) },
+        limit: 100,
+        starting_after: after,
+      });
+      payments.push(...data.map(paymentOf).filter((p) => p !== null));
+      after = data.at(-1)?.id;
+      if (!has_more || !after) return { payments, more: false };
+    }
+    return { payments, more: true };
+  }
+
+  /** One payment, or null when Stripe doesn't know it or it wasn't paid. */
+  async payment(id: string): Promise<Payment | null> {
+    try {
+      return paymentOf(await this.stripe.get<StripeInvoice>(`invoices/${encodeURIComponent(id)}`));
+    } catch (err) {
+      if (err instanceof StripeError && err.status === 404) return null;
+      throw err;
+    }
   }
 
   /** The address of a payment page, or `subscribed` when the workspace already pays for a plan. */

@@ -11,6 +11,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { adminEmailFrom, isAdmin } from '../adminEmail.js';
 import { readSessionCookie, type AuthStore } from '../auth.js';
 import { PAID_STATUSES, isPaidPlan, planById, type Billing } from '../billing/index.js';
+import { StripeError } from '../billing/stripe.js';
 import type { SqlDatabase } from '../db/sql.js';
 import { hashKey, type KeyStore } from '../keys.js';
 import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from '../rateLimit.js';
@@ -49,9 +50,9 @@ export interface AdminOptions {
 
 type Env = { Variables: { actor: string } };
 
-/** US dollars a month at the list price. A yearly plan counts as a twelfth a month. */
-function monthlyPrice({ subscription }: WorkspaceRow): number {
-  if (!subscription || !PAID_STATUSES.has(subscription.status)) return 0;
+/** US dollars a month at the list price. A yearly plan counts as a twelfth a month. Nothing while the payment for this period is refunded. */
+function monthlyPrice({ subscription, refunded }: WorkspaceRow): number {
+  if (!subscription || refunded || !PAID_STATUSES.has(subscription.status)) return 0;
   const { price } = planById(subscription.plan);
   return subscription.interval === 'year' ? price.year / 12 : price.month;
 }
@@ -60,6 +61,7 @@ const pick = <T extends string>(value: string | undefined, options: readonly T[]
 const offsetOf = (c: Context) => Math.min(1_000_000, Math.max(0, Math.trunc(Number(c.req.query('offset'))) || 0));
 const searchOf = (c: Context) => (c.req.query('q') ?? '').trim().slice(0, 100);
 const rangeOf = (c: Context) => RANGES.find((r) => String(r) === c.req.query('days')) ?? 28;
+const noteOf = (note: unknown) => (typeof note === 'string' ? note.trim().slice(0, 200) : '');
 const jsonOf = async (c: Context) => ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 
 export function createAdminApp(options: AdminOptions): Hono<Env> {
@@ -100,6 +102,13 @@ export function createAdminApp(options: AdminOptions): Hono<Env> {
     console.error('[kopees] admin request failed:', err);
     return c.json({ error: 'Something went wrong on the server. Its log says what.' }, 500);
   });
+
+  const stripeFailed = (c: Context, err: unknown) => {
+    if (!(err instanceof StripeError) && !(err instanceof Error && err.name === 'TimeoutError')) throw err;
+    console.error('[kopees] reading payments from Stripe failed:', err.message);
+    const noAccess = err instanceof StripeError && (err.status === 401 || err.status === 403);
+    return c.json({ error: noAccess ? 'The server’s Stripe key may not read invoices. Give it that permission in Stripe.' : 'Stripe didn’t answer.' }, 502);
+  };
 
   const revenue = async () => {
     const customers = await store.customers();
@@ -174,6 +183,17 @@ export function createAdminApp(options: AdminOptions): Hono<Env> {
 
   app.get('/v1/admin/revenue', async (c) => c.json({ enabled: Boolean(billing), testMode: billing?.testMode ?? false, ...(await revenue()) }));
 
+  // Apart from the rest of the revenue, so that works when Stripe doesn't answer.
+  app.get('/v1/admin/payments', async (c) => {
+    if (!billing) return c.json({ payments: [], more: false });
+    try {
+      const { payments, more } = await billing.payments(new Date(Date.now() - 365 * DAY_MS));
+      return c.json({ payments: await store.withWorkspaces(payments), more });
+    } catch (err) {
+      return stripeFailed(c, err);
+    }
+  });
+
   app.get('/v1/admin/ai', async (c) => {
     const days = rangeOf(c);
     const today = new Date().toISOString().slice(0, 10);
@@ -218,7 +238,7 @@ export function createAdminApp(options: AdminOptions): Hono<Env> {
     await store.grantPlan(c.get('actor'), workspace.id, {
       plan,
       until: new Date(end).toISOString(),
-      note: typeof note === 'string' ? note.trim().slice(0, 200) : '',
+      note: noteOf(note),
     });
     return c.json({ ok: true });
   });
@@ -243,6 +263,23 @@ export function createAdminApp(options: AdminOptions): Hono<Env> {
     await store.noteSync(c.get('actor'), workspace.id);
     return c.json({ ok: true });
   });
+
+  // Only a mark in Kopees: no money moves, and the plan stays.
+  app.put('/v1/admin/payments/:id/refund', async (c) => {
+    const { note } = await jsonOf(c);
+    const id = c.req.param('id');
+    if (!billing || !/^in_\w+$/.test(id)) return notFound(c);
+    try {
+      const payment = await billing.payment(id);
+      return payment && (await store.markRefunded(c.get('actor'), payment, noteOf(note))) ? c.json({ ok: true }) : notFound(c);
+    } catch (err) {
+      return stripeFailed(c, err);
+    }
+  });
+
+  app.delete('/v1/admin/payments/:id/refund', async (c) =>
+    (await store.unmarkRefunded(c.get('actor'), c.req.param('id'))) ? c.json({ ok: true }) : notFound(c),
+  );
 
   app.post('/v1/admin/workspaces/:id/restore', async (c) => {
     const workspace = await target(c);

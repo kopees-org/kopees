@@ -31,6 +31,20 @@ export interface StripeSubscription {
   items: { data: Array<{ current_period_end: number; price: StripePrice }> };
 }
 
+export interface StripeInvoice {
+  id: string;
+  customer: string | null;
+  created: number;
+  currency: string;
+  /** In the currency's smallest unit, such as cents. */
+  amount_paid: number;
+  total_excluding_tax: number | null;
+  billing_reason: string | null;
+  status_transitions: { paid_at: number | null };
+  parent: { subscription_details: { subscription: string } | null } | null;
+  lines: { data: Array<{ period: { end: number } }> };
+}
+
 export class StripeError extends Error {
   constructor(
     readonly status: number,

@@ -61,7 +61,7 @@ To stop selling, delete `STRIPE_SECRET_KEY`. That also turns off all limits, but
 
 ## Refunds
 
-Refund the payment in Stripe, and cancel the subscription there too: a refund alone leaves the plan running. If you cancel at once, the workspace moves to Free and nothing is deleted. Stripe keeps its fee for the payment.
+Refund the payment in Stripe, and cancel the subscription there too: a refund alone leaves the plan running. If you cancel at once, the workspace moves to Free and nothing is deleted. Stripe keeps its fee for the payment. Then mark the payment as refunded in the [server's admin](ADMIN.md), so it doesn't count as revenue there.
 
 With Managed Payments, customers can also ask Stripe for a refund. Stripe can agree without asking you, for up to 60 days, and also when you don't answer its question about a customer within 48 hours. See [how it works](https://docs.stripe.com/payments/managed-payments/how-it-works).
 
