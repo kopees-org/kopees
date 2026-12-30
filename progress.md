@@ -1808,7 +1808,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 ### Iteration 157: iOS, Android and Flutter SDKs 0.3.0, ready to release
 
-- **In it:** fonts and text styles, interactions, calculated results, sounds, and shaking and tilting. The changelogs say what an app has to pass for them.
+- **In it:** fonts and text styles, interactions, calculated results, sounds, shaking and tilting, and icons from five libraries. The changelogs say what an app has to pass for them.
 - **Setup code** from the MCP tools and the AI agent says when a React Native or Flutter app has to connect a player or the sensor for its flow.
 - **Not released yet.** The Android version in the install steps goes up after 0.3.0 is on Maven Central. React Native, core and MCP get 0.13.0 from the version-packages PR.
 
