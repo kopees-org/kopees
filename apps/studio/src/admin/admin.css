@@ -85,6 +85,20 @@
   gap: 8px;
 }
 
+.admin-actions.end {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.admin-refunded {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.admin-more {
+  align-self: flex-start;
+}
+
 .admin .admin-danger {
   color: var(--err);
 }
@@ -172,6 +186,12 @@
 
 .admin .bad {
   color: var(--err);
+}
+
+/* Dialogs opened from a row aren't part of the table's look. */
+.admin-table dialog {
+  text-align: left;
+  white-space: normal;
 }
 
 .admin-dim,

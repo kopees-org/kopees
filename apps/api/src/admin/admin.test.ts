@@ -16,11 +16,12 @@ const API = 'http://api.test';
 const ADMIN = 'boss@example.com';
 
 async function setup({ adminEmail = ADMIN, paidPlans = true }: { adminEmail?: string | null; paidPlans?: boolean } = {}) {
+  const stripe = new FakeStripe();
   const db = await openMigratedNodeSqlite(':memory:');
   const auth = new SqlAuthStore(db);
   const keys = new SqlKeyStore(db);
   const store = new SqlBillingStore(db);
-  const billing = paidPlans ? billingFromEnv({ STRIPE_SECRET_KEY: 'sk_test_1' }, store, new FakeStripe().fetch) : undefined;
+  const billing = paidPlans ? billingFromEnv({ STRIPE_SECRET_KEY: 'sk_test_1' }, store, stripe.fetch) : undefined;
   const people = vi.fn(async (_id: string, months: string[]) => months.map((_, i) => 40 - i * 10));
   const admin = adminEmail
     ? createAdminApp({ email: adminEmail, db, auth, keys, billing, studioUrl: STUDIO, people, setup: { signIn: ['github'], email: true, aiModel: 'none', regions: [] } })
@@ -51,10 +52,10 @@ async function setup({ adminEmail = ADMIN, paidPlans = true }: { adminEmail?: st
     const { workspaces } = (await call('GET', '/v1/auth/me')).body as { workspaces: Array<{ id: string; name: string }> };
     return { user, call, workspace: workspaces[0]! };
   };
-  return { db, app, auth, keys, store, billing, people, person, boss: await person(ADMIN) };
+  return { stripe, db, app, auth, keys, store, billing, people, person, boss: await person(ADMIN) };
 }
 
-const READS = ['overview', 'people', 'workspaces', 'users', 'revenue', 'ai', 'health', 'log'];
+const READS = ['overview', 'people', 'workspaces', 'users', 'revenue', 'payments', 'ai', 'health', 'log'];
 
 describe('who gets into the admin', () => {
   it('answers the admin, and nobody else, on every address', async () => {
@@ -71,6 +72,8 @@ describe('who gets into the admin', () => {
       ['POST', `workspaces/${id}/restore`],
       ['POST', `workspaces/${t.boss.workspace.id}/keys/${record.id}/revoke`],
       ['POST', `users/${t.boss.user.id}/sign-out`],
+      ['PUT', 'payments/in_1/refund'],
+      ['DELETE', 'payments/in_1/refund'],
       ['PUT', 'ai'],
     ];
     const unknown = await ada.call('GET', '/v1/admin/nothing-here');
@@ -158,7 +161,7 @@ describe('what the admin shows', () => {
     const { key } = await t.keys.createKey(ada.workspace.id, 'secret', 'CI', 'test');
     const { body } = await t.boss.call('GET', `/v1/admin/workspaces/${ada.workspace.id}`);
     expect(Object.keys(body).sort()).toEqual(
-      ['activeAt', 'ai', 'aiReplies', 'appSeenAt', 'createdAt', 'customerId', 'eraseAt', 'grant', 'id', 'keys', 'log', 'members', 'name', 'owner', 'paidPlans', 'plan', 'region', 'setup', 'stripeTest', 'subscription'].sort(),
+      ['activeAt', 'ai', 'aiReplies', 'appSeenAt', 'createdAt', 'customerId', 'eraseAt', 'grant', 'id', 'keys', 'log', 'members', 'name', 'owner', 'paidPlans', 'plan', 'refunded', 'region', 'setup', 'stripeTest', 'subscription'].sort(),
     );
     expect(JSON.stringify(body)).not.toContain(await hashKey(key));
     expect(JSON.stringify(body)).not.toContain(key);
@@ -184,6 +187,66 @@ describe('what the admin can change', () => {
     // A grant that is over counts for nothing.
     await t.db.prepare("INSERT INTO plan_grants VALUES (?, 'team', '2020-01-01', '', '2020-01-01')").bind(t.boss.workspace.id).run();
     expect(await t.billing!.planOf(t.boss.workspace.id)).toBe('free');
+  });
+
+  it('marks a payment as refunded, with a note, and takes it out of the revenue until the next payment', async () => {
+    const t = await setup();
+    const { workspace } = await t.person('ada@example.com');
+    await t.store.addCustomer(workspace.id, 'cus_a');
+    t.stripe.subscribe('cus_a', 'pro');
+    await t.billing!.sync('cus_a');
+    const { id } = t.stripe.pay('cus_a');
+    t.stripe.pay('cus_a', { id: 'in_free', amount_paid: 0 });
+    t.stripe.pay('cus_of_something_else', { id: 'in_other' });
+    const refund = `/v1/admin/payments/${id}/refund`;
+    const payments = async () => (await t.boss.call('GET', '/v1/admin/payments')).body.payments;
+    const revenue = async () => (await t.boss.call('GET', '/v1/admin/overview')).body.revenue;
+    // Without tax, and only money that came from a workspace here.
+    expect(await payments()).toMatchObject([{ id, amount: 1900, currency: 'usd', workspace: { id: workspace.id }, refund: null }]);
+    expect(await revenue()).toEqual({ monthly: 19, paying: 1 });
+
+    for (const bad of ['in_nope', 'in_free', 'in_other', 'cus_a']) {
+      expect([bad, (await t.boss.call('PUT', `/v1/admin/payments/${bad}/refund`, {})).status]).toEqual([bad, 404]);
+    }
+    expect((await t.boss.call('PUT', refund, {})).status).toBe(200);
+    expect((await t.boss.call('PUT', refund, { note: ' Test purchase ' })).status).toBe(200);
+    expect((await payments())[0].refund).toMatchObject({ note: 'Test purchase' });
+    expect(await revenue()).toEqual({ monthly: 0, paying: 0 });
+    // Nothing was changed at Stripe, and the plan stays.
+    expect(t.stripe.calls.filter((c) => c.method !== 'GET')).toEqual([]);
+    expect(await t.billing!.planOf(workspace.id)).toBe('pro');
+
+    // The next period is paid for again.
+    const renewed = { subscriptionId: 'sub_1', plan: 'pro', interval: 'month', status: 'active', periodEnd: '2027-02-27T00:00:00.000Z', endsAt: null } as const;
+    await t.store.save('cus_a', renewed, Date.now() + 1);
+    expect(await revenue()).toEqual({ monthly: 19, paying: 1 });
+    await t.store.save('cus_a', { ...renewed, periodEnd: '2027-01-27T00:00:00.000Z' }, Date.now() + 2);
+    expect(await revenue()).toEqual({ monthly: 0, paying: 0 });
+
+    expect((await t.boss.call('DELETE', refund)).status).toBe(200);
+    expect((await t.boss.call('DELETE', refund)).status).toBe(404);
+    expect(await revenue()).toEqual({ monthly: 19, paying: 1 });
+    const { log } = (await t.boss.call('GET', '/v1/admin/log')).body as { log: Array<{ action: string }> };
+    expect(log.map((l) => l.action)).toEqual(['payment.not_refunded', 'payment.refunded', 'payment.refunded']);
+  });
+
+  it('keeps an upgrade halfway a period from hiding the whole plan, reads long lists, and says when Stripe is down', async () => {
+    const t = await setup();
+    const { workspace } = await t.person('ada@example.com');
+    await t.store.addCustomer(workspace.id, 'cus_a');
+    t.stripe.subscribe('cus_a', 'team');
+    await t.billing!.sync('cus_a');
+    const upgrade = t.stripe.pay('cus_a', { billing_reason: 'subscription_update' });
+    await t.boss.call('PUT', `/v1/admin/payments/${upgrade.id}/refund`, {});
+    expect((await t.boss.call('GET', '/v1/admin/overview')).body.revenue).toEqual({ monthly: 49, paying: 1 });
+    for (let i = 0; i < 120; i++) t.stripe.pay('cus_a');
+    const long = (await t.boss.call('GET', '/v1/admin/payments')).body;
+    expect([long.payments.length, long.more]).toEqual([121, false]);
+    for (let i = 0; i < 400; i++) t.stripe.pay('cus_a');
+    expect((await t.boss.call('GET', '/v1/admin/payments')).body.more).toBe(true);
+    t.stripe.down = true;
+    expect(await t.boss.call('GET', '/v1/admin/payments')).toMatchObject({ status: 502, body: { error: 'Stripe didn’t answer.' } });
+    expect((await t.boss.call('GET', '/v1/admin/revenue')).status).toBe(200);
   });
 
   it('restores a deleted workspace, revokes keys and signs people out, and logs who did it', async () => {

@@ -43,6 +43,8 @@ export interface WorkspaceRow {
   eraseAt: string | null;
   plan: PlanId;
   subscription: { plan: 'pro' | 'team'; interval: 'month' | 'year' | null; status: string; periodEnd: string | null; endsAt: string | null } | null;
+  /** The payment for the period its subscription is in was marked as refunded. */
+  refunded: boolean;
   grant: { plan: 'pro' | 'team'; until: string; note: string } | null;
   appSeenAt: string | null;
   activeAt: string | null;
@@ -89,6 +91,20 @@ export interface Revenue {
   monthly: number;
   paying: number;
   customers: Array<WorkspaceRow & { monthly: number }>;
+}
+export interface Payment {
+  id: string;
+  at: string;
+  /** Without tax, in the currency's smallest unit. */
+  amount: number;
+  currency: string;
+  workspace: { id: string; name: string };
+  refund: { at: string; note: string } | null;
+}
+export interface Payments {
+  /** Of the last 12 months, newest first. */
+  payments: Payment[];
+  more: boolean;
 }
 export interface Ai {
   days: Range;
@@ -160,6 +176,22 @@ export function runningTotal(added: number[], now: number): number[] {
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 /** A yearly plan counts as a twelfth a month, so the sum is rounded to whole dollars. */
 export const formatDollars = (n: number): string => dollars.format(n);
+
+/** Stripe counts these in hundredths, though they have none. */
+const HUNDREDTHS = new Set(['isk', 'ugx']);
+/** An amount from Stripe, which is in the currency's smallest unit. */
+export function formatMoney(amount: number, currency: string): string {
+  const format = new Intl.NumberFormat('en-US', { style: 'currency', currency });
+  const digits = HUNDREDTHS.has(currency) ? 2 : (format.resolvedOptions().maximumFractionDigits ?? 2);
+  return format.format(amount / 10 ** digits);
+}
+
+/** What came in and wasn't marked as refunded, for each currency. */
+export function received(payments: Payment[]): string {
+  const sums = new Map<string, number>();
+  for (const p of payments) if (!p.refund) sums.set(p.currency, (sums.get(p.currency) ?? 0) + p.amount);
+  return [...sums].map(([currency, sum]) => formatMoney(sum, currency)).join(' + ') || formatMoney(0, 'usd');
+}
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 export const formatCompact = (n: number): string => compact.format(n);
 export const formatDate = (iso: string, timeZone?: string): string => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone });
@@ -187,6 +219,8 @@ const ACTIONS: Record<string, string> = {
   'plan.grant': 'Gave a free plan',
   'plan.grant_end': 'Ended a free plan',
   'plan.sync': 'Checked the plan with Stripe',
+  'payment.refunded': 'Marked a payment as refunded',
+  'payment.not_refunded': 'Took back a refunded mark',
   'ai.pause': 'Paused the AI agent',
   'ai.resume': 'Turned the AI agent back on',
 };

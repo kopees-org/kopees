@@ -1,6 +1,6 @@
 /** A small stand-in for Stripe's API, for tests. It keeps customers, payment pages and subscriptions. */
 import { PLAN_METADATA } from './plans.js';
-import type { StripeSubscription } from './stripe.js';
+import type { StripeInvoice, StripeSubscription } from './stripe.js';
 
 type FakeSubscription = StripeSubscription & { customer: string };
 
@@ -10,6 +10,7 @@ export class FakeStripe {
   readonly calls: Array<{ method: string; path: string; params: URLSearchParams; idempotencyKey: string | null }> = [];
   readonly sessions: Array<{ id: string; customer: string; price: string; status: 'open' | 'expired' }> = [];
   subscriptions: FakeSubscription[] = [];
+  invoices: StripeInvoice[] = [];
   down = false;
   private customers = new Map<string, string>();
 
@@ -33,6 +34,25 @@ export class FakeStripe {
     return sub;
   }
 
+  /** Someone paid. The newest comes first, as at Stripe. */
+  pay(customer: string, over: Partial<StripeInvoice> = {}): StripeInvoice {
+    const invoice: StripeInvoice = {
+      id: `in_${this.invoices.length + 1}`,
+      customer,
+      created: Math.floor(Date.now() / 1000),
+      currency: 'usd',
+      amount_paid: 2280,
+      total_excluding_tax: 1900,
+      billing_reason: 'subscription_create',
+      status_transitions: { paid_at: null },
+      parent: { subscription_details: { subscription: 'sub_1' } },
+      lines: { data: [{ period: { end: PERIOD_END } }] },
+      ...over,
+    };
+    this.invoices.unshift(invoice);
+    return invoice;
+  }
+
   readonly fetch = async (input: string, init: RequestInit): Promise<Response> => {
     const url = new URL(input);
     const path = url.pathname.replace('/v1/', '');
@@ -50,6 +70,13 @@ export class FakeStripe {
     }
     if (path === 'prices') return list([{ id: `price_for_${params.get('lookup_keys[0]')}`, metadata: {}, recurring: null }]);
     if (path === 'subscriptions') return list(this.subscriptions.filter((s) => s.customer === params.get('customer')));
+    if (path === 'invoices') {
+      const from = this.invoices.findIndex((i) => i.id === params.get('starting_after')) + 1;
+      const page = this.invoices.slice(from, from + Number(params.get('limit')));
+      return Response.json({ data: page, has_more: from + page.length < this.invoices.length });
+    }
+    const invoice = /^invoices\/(\w+)$/.exec(path) && this.invoices.find((i) => path === `invoices/${i.id}`);
+    if (invoice) return Response.json(invoice);
     if (path === 'billing_portal/configurations') return list([{ id: 'bpc_other', metadata: {} }, { id: 'bpc_kopees', metadata: { kopees_portal: '1' } }]);
     if (path === 'billing_portal/sessions') return Response.json({ url: `https://billing.stripe.test/${params.get('configuration')}` });
     if (path === 'checkout/sessions' && method === 'GET') return list(this.sessions.filter((s) => s.customer === params.get('customer') && s.status === 'open'));
