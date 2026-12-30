@@ -33,7 +33,7 @@ abstract final class FlowImages {
         found.addAll([for (final layer in layers) ?layer.text('url')]);
         return;
       }
-      for (final own in ['photo', 'stillUrl']) {
+      for (final own in ['photo', 'stillUrl', 'iconUrl']) {
         final picture = value.text(own);
         if (picture != null) found.add(picture);
       }

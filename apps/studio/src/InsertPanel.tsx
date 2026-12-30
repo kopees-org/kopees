@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { Block, Theme } from '@kopees/core';
 import { PLACEMENT_PRESETS, findInsertItems, INSERT_CATEGORIES, INSERT_ITEMS, type ElementPlacementPreset, type InsertCategory, type InsertItem } from './elementCatalog';
 import { ElementIcon } from './ElementIcons';
 import { BlockPicture, buildThemeBackground } from './PhonePreview';
 import { offsetsOn, shapeBlock } from './shell/shapeTools';
 import { VectorIcon } from './VectorIcons';
+
+const IconMenu = lazy(() => import('./IconFields').then((m) => ({ default: m.IconMenu })));
 
 const DRAG_FROM = 5;
 
@@ -74,6 +76,8 @@ export function InsertPanel({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
+  /** The words the icon menu opened with. Undefined while it's closed. */
+  const [icons, setIcons] = useState<string>();
   const [drag, setDrag] = useState<{ item: InsertItem; x: number; y: number; drop: Drop | null } | null>(null);
   const press = useRef<{ item: InsertItem; x: number; y: number; id: number; moved: boolean } | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -94,7 +98,8 @@ export function InsertPanel({
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
         e.stopPropagation();
-        if (query) setQuery('');
+        if (icons !== undefined) setIcons(undefined);
+        else if (query) setQuery('');
         else onClose();
       }}
     >
@@ -104,7 +109,7 @@ export function InsertPanel({
             <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
             <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
-          <input ref={search} type="search" value={query} placeholder="Search…" aria-label="Search elements" autoComplete="off" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
+          <input ref={search} type="search" value={query} placeholder="Search…" aria-label="Search elements" autoComplete="off" spellCheck={false} onChange={(e) => { setQuery(e.target.value); setIcons(undefined); }} />
         </label>
         <ul className="insert-cats" aria-label="Categories">
           {INSERT_CATEGORIES.map((c) => (
@@ -114,6 +119,7 @@ export function InsertPanel({
                 aria-current={!query && c === category ? 'true' : undefined}
                 onClick={() => {
                   setQuery('');
+                  setIcons(undefined);
                   onCategory(c);
                 }}
               >
@@ -132,11 +138,32 @@ export function InsertPanel({
 
       <div className="insert-main">
         <div className="insert-head">
-          <h2>{query.trim() ? 'Results' : category}</h2>
+          <h2>{icons !== undefined ? 'Icon libraries' : query.trim() ? 'Results' : category}</h2>
           <button type="button" className="icon-btn" aria-label="Close the insert panel" title="Close (Esc)" onClick={onClose}>
             <VectorIcon name="close" size={14} />
           </button>
         </div>
+        {icons !== undefined ? (
+          <Suspense fallback={<p className="left-empty">Loading icons…</p>}>
+            <IconMenu
+              label="Icons"
+              startWith={icons}
+              librariesOnly
+              colorMode="dark"
+              onPick={async (choice) => {
+                const { withIcon } = await import('./IconFields');
+                const block = INSERT_ITEMS.find((i) => i.id === 'icon-star')!.create(placement);
+                if (block.type === 'icon') onInsert(withIcon(block, choice), placement);
+              }}
+            />
+          </Suspense>
+        ) : (
+          <>
+        {(category === 'Icons' || query.trim()) && (
+          <button type="button" className="insert-libraries" onClick={() => setIcons(query.trim())}>
+            {query.trim() ? `Search the icon libraries for “${query.trim()}”` : 'Browse 19,000 more icons'}
+          </button>
+        )}
         {items.length === 0 && <p className="left-empty">Nothing matches “{query}”.</p>}
         <ul className={`insert-grid${!query && category === 'Icons' ? ' is-small' : ''}`}>
           {items.map((item) => (
@@ -187,6 +214,8 @@ export function InsertPanel({
             </li>
           ))}
         </ul>
+          </>
+        )}
         <label className="insert-where">
           <span>Click adds to</span>
           <select className="device-select" value={placement} onChange={(e) => onPlacement(e.target.value as ElementPlacementPreset)}>

@@ -79,6 +79,9 @@ import {
 
 // Only the Prototype tab needs these.
 const loadLogicFields = () => import('./LogicFields');
+type IconChoice = import('./IconFields').IconChoice;
+const loadIconFields = () => import('./IconFields');
+const BlockIconField = lazy(() => loadIconFields().then((m) => ({ default: m.BlockIconField })));
 const InteractionFields = lazy(() => loadLogicFields().then((m) => ({ default: m.InteractionFields })));
 const RuleFields = lazy(() => loadLogicFields().then((m) => ({ default: m.RuleFields })));
 const TiltFields = lazy(() => loadLogicFields().then((m) => ({ default: m.TiltFields })));
@@ -747,6 +750,9 @@ export function Inspector({
       blocks: prev.blocks.map((b) => (b.id === selectedBlock.id ? updater(b) : b)),
     }));
   };
+
+  const pickIcon = (choice: IconChoice) =>
+    void loadIconFields().then(({ withIcon }) => updateSelectedBlock((b) => (b.type === 'icon' || b.type === 'button' ? withIcon(b, choice) : b)));
 
   const updateSelectedBlockLayout = (updater: (l: ElementLayout) => ElementLayout) => {
     updateSelectedBlock((b) => ({
@@ -2897,31 +2903,11 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
 
                     <div className="field">
                       <label>
-                        Icon Glyph {renderModeTag('icon')}
+                        Icon {renderModeTag('icon')}
                       </label>
-                      <div className="icon-picker-grid" role="radiogroup" aria-label="Select icon">
-                        {VECTOR_ICON_CATALOG.map((item) => {
-                          const active = selectedBlock.icon === item.name;
-                          return (
-                            <button
-                              key={item.name}
-                              type="button"
-                              role="radio"
-                              aria-checked={active}
-                              title={item.label}
-                              aria-label={item.label}
-                              className={`icon-pick-btn ${active ? 'active' : ''}`}
-                              onClick={() =>
-                                updateSelectedBlock((b) =>
-                                  b.type === 'icon' ? { ...b, icon: item.name } : b,
-                                )
-                              }
-                            >
-                              <VectorIcon name={item.name} size={15} colorMode={colorMode} />
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <Suspense fallback={<div className="font-trigger" />}>
+                        <BlockIconField block={selectedBlock} colorMode={colorMode} onChange={pickIcon} />
+                      </Suspense>
                     </div>
 
                     <div className="fig-grid-2">
@@ -3452,27 +3438,9 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                       <label htmlFor="btn-icon">
                         Leading Icon {renderModeTag('icon')}
                       </label>
-                      <select
-                        id="btn-icon"
-                        value={selectedBlock.icon ?? ''}
-                        onChange={(e) =>
-                          updateSelectedBlock((b) =>
-                            b.type === 'button'
-                              ? {
-                                  ...b,
-                                  icon: (e.target.value || undefined) as VectorIconName | undefined,
-                                }
-                              : b,
-                          )
-                        }
-                      >
-                        <option value="">None</option>
-                        {VECTOR_ICON_CATALOG.map((item) => (
-                          <option key={item.name} value={item.name}>
-                            {item.label}
-                          </option>
-                        ))}
-                      </select>
+                      <Suspense fallback={<div className="font-trigger" />}>
+                        <BlockIconField id="btn-icon" block={selectedBlock} colorMode={colorMode} onChange={pickIcon} />
+                      </Suspense>
                     </div>
 
                     {selectedBlock.action === 'permission' && (

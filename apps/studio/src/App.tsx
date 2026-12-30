@@ -1,4 +1,4 @@
-import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
 import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
@@ -84,7 +84,6 @@ import {
   type InsertCategory,
 } from './elementCatalog';
 import { ElementIcon } from './ElementIcons';
-import { InsertPanel } from './InsertPanel';
 import { createPreviewRunStore } from './previewRun';
 import { ShapeIcon } from './ShapeArt';
 import { withChange, type ElementChange } from './SelectionBox';
@@ -220,6 +219,8 @@ const ConnectPage = lazy(() => loadConnectPage().then((m) => ({ default: m.Conne
 const loadIntegrationsPage = () => import('./IntegrationsPage');
 const IntegrationsPage = lazy(() => loadIntegrationsPage().then((m) => ({ default: m.IntegrationsPage })));
 const KeysPage = lazy(() => loadIntegrationsPage().then((m) => ({ default: m.KeysPage })));
+const loadInsertPanel = () => import('./InsertPanel');
+const InsertPanel = lazy(() => loadInsertPanel().then((m) => ({ default: m.InsertPanel })));
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -239,7 +240,7 @@ const PAGE_WORDS: Partial<Record<StudioPage, string>> = {
 
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadIntegrationsPage, loadConnectPage, loadMcpPage, loadOutputPanel]) load().catch(() => {});
+  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadIntegrationsPage, loadConnectPage, loadMcpPage, loadOutputPanel, loadInsertPanel]) load().catch(() => {});
 }
 
 export function App() {
@@ -2832,15 +2833,17 @@ export function App() {
         </nav>
 
         {insertOpen && canvasView === 'single' && !interactive && (
-          <InsertPanel
-            theme={resolveFlowTheme(flow, previewColorMode)}
-            category={insertCategory}
-            onCategory={setInsertCategory}
-            placement={insertPlacement}
-            onPlacement={setInsertPlacement}
-            onInsert={handleAddElement}
-            onClose={() => setInsertOpen(false)}
-          />
+          <Suspense fallback={<section className="insert-panel" aria-label="Insert" />}>
+            <InsertPanel
+              theme={resolveFlowTheme(flow, previewColorMode)}
+              category={insertCategory}
+              onCategory={setInsertCategory}
+              placement={insertPlacement}
+              onPlacement={setInsertPlacement}
+              onInsert={handleAddElement}
+              onClose={() => setInsertOpen(false)}
+            />
+          </Suspense>
         )}
 
         {/* Center Pane */}

@@ -352,3 +352,10 @@ After launch (put off on 2026-12-29):
 - [ ] 12.6 Pages, places and texts in all of Studio reviewed, with AI & MCP under Integrations. Old links still work.
 - [ ] 12.7 Text Styling labels, the phone's own fonts by name, and icon libraries.
 - [ ] 12.8 Every SDK released: npm 0.13.0, and iOS, Android and Flutter 0.3.0.
+
+## Deliverable 30: Icon libraries
+
+- [x] About 19,000 icons from five open-source libraries in 16 styles, with a search, in Studio's Insert panel, for icon elements and buttons, and as colored pictures for stickers.
+- [x] Shown by the React Native, iOS, Android and Flutter SDKs and Studio's preview, with a built-in icon for older SDKs and when a picture can't be loaded.
+- [x] The MCP tools and the AI agent can find and use them.
+- [ ] SDKs released with them.

@@ -62,6 +62,7 @@ Environment: KOPEES_API_URL, KOPEES_API_KEY, KOPEES_MCP_ACTOR
     adapter,
     library: adapter.library,
     actorName: opts.actorName,
+    apiUrl: opts.apiUrl,
   });
 
   const transport = new StdioServerTransport();

@@ -1,10 +1,14 @@
-import React, { createContext, useContext, useId, useState } from 'react';
+import React, { Suspense, createContext, lazy, useContext, useId, useState } from 'react';
 import { STICKERS, STICKER_NAMES, type Block, type DecorItem, type NumberPicker, type ScreenDecor } from '@kopees/core';
 import { ColorPickerTrigger, type ColorPickerTriggerProps } from './shell/ColorPicker';
 import { FileLibrary } from './FileLibrary';
 import { IconPlus, IconTrash } from './icons';
 import { Sticker } from './StickerArt';
 import { fileUrl } from './uploads';
+
+const PictureIconField = lazy(() => import('./IconFields').then((m) => ({ default: m.PictureIconField })));
+/** An icon's address as a picture, up to its color. */
+const ICON_PICTURE = /^(.*\/v1\/icons\/.+\/)([0-9A-F]{6})\.png$/;
 
 /** The flow's colors and the saved ones, for every color picker below. */
 export const LookColors = createContext<Pick<ColorPickerTriggerProps, 'flowColors' | 'savedStyles' | 'onSaveStyle' | 'onDeleteStyle'>>({ flowColors: [], savedStyles: [] });
@@ -89,6 +93,8 @@ export function ColorField({ label, value, fallback, onChange }: { label: React.
 /** Choose a built-in sticker or an uploaded picture, or type an emoji or a picture's https address. */
 export function StickerField({ label, value, onChange }: { label: string; value: string | undefined; onChange: (sticker: string | undefined) => void }) {
   const [open, setOpen] = useState(false);
+  const { flowColors } = useContext(LookColors);
+  const icon = ICON_PICTURE.exec(value ?? '');
   const drawn = value !== undefined && Object.prototype.hasOwnProperty.call(STICKERS, value);
   return (
     <div className="look-fields" style={{ gap: 6 }}>
@@ -119,6 +125,12 @@ export function StickerField({ label, value, onChange }: { label: string; value:
             </button>
           ))}
         </div>
+      )}
+      {icon && <ColorField label="Icon color" value={undefined} fallback={`#${icon[2]}`} onChange={(hex) => hex && onChange(`${icon[1]}${hex.slice(1, 7).toUpperCase()}.png`)} />}
+      {open && fileUrl('').startsWith('https://') && (
+        <Suspense fallback={<div className="font-trigger" />}>
+          <PictureIconField value={value} color={flowColors.find((c) => c.token === 'primary')?.value ?? '#3B82F6'} onChange={(url) => { onChange(url); setOpen(false); }} />
+        </Suspense>
       )}
       {/* A sticker can only be an https picture, so a server on plain http has no uploads here. */}
       {open && fileUrl('').startsWith('https://') && (
