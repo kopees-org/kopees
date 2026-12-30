@@ -123,7 +123,7 @@ function android(target: Target): SdkSetup {
   ];
   return {
     install: {
-      code: 'implementation("com.kopees:kopees-android:0.2.0")',
+      code: 'implementation("com.kopees:kopees-android:0.3.1")',
       note: 'Add it to dependencies in app/build.gradle.kts, with mavenCentral() in your repositories. It needs Jetpack Compose and Android 7 or later.',
     },
     offline: { code: offlineCommand(target), note: 'Put onboarding.json in src/main/assets. People see it on a first launch without a network.' },
