@@ -54,12 +54,13 @@ export function createAnthropicAgentModel(options: AnthropicAgentModelOptions): 
         {
           model,
           max_tokens: 64_000,
-          system: request.system,
+          // The tools and system prompt are the same for everyone, so new chats read them from the cache too.
+          system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
           tools: request.tools,
           messages: request.messages,
           thinking: { type: 'adaptive' },
           output_config: { effort },
-          // Caches the growing prefix (tools, system, the turn so far) on every call of the loop.
+          // Caches the rest of the growing prefix (the chat and the turn so far) on every call of the loop.
           cache_control: { type: 'ephemeral' },
           // On a safety decline, the API re-runs the request on a fallback model in the same call.
           ...(fallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
