@@ -13,7 +13,7 @@ export interface SdkSetup {
   verify: string;
 }
 
-interface Target {
+export interface SdkTarget {
   apiUrl: string;
   placement: string;
   /** Null when the server runs a single workspace and needs no key. */
@@ -22,11 +22,11 @@ interface Target {
 
 const lines = (...parts: Array<string | null>) => parts.filter((part) => part !== null).join('\n');
 
-function offlineCommand({ apiUrl, placement, key }: Target): string {
-  return `curl ${key ? `-H "X-API-Key: ${key}" ` : ''}"${apiUrl}/v1/flows/${encodeURIComponent(placement)}?userId=build" -o onboarding.json`;
+function offlineCommand({ apiUrl, placement, key }: SdkTarget): string {
+  return `curl --fail ${key ? `-H "X-API-Key: ${key}" ` : ''}"${apiUrl}/v1/flows/${encodeURIComponent(placement)}?userId=build" -o onboarding.json`;
 }
 
-function reactNative({ apiUrl, placement, key }: Target): SdkSetup {
+function reactNative({ apiUrl, placement, key }: SdkTarget): SdkSetup {
   return {
     install: { code: 'npm install @kopees/react-native @kopees/core expo-font', note: 'expo-font shows the fonts you choose here. An app without Expo can load them another way: see loadFont in the guide.' },
     render: {
@@ -61,7 +61,7 @@ function reactNative({ apiUrl, placement, key }: Target): SdkSetup {
   };
 }
 
-function ios(target: Target): SdkSetup {
+function ios(target: SdkTarget): SdkSetup {
   const { apiUrl, placement, key } = target;
   const configuration = (indent: string) => [
     `${indent}configuration: KopeesConfiguration(`,
@@ -110,7 +110,7 @@ function ios(target: Target): SdkSetup {
   };
 }
 
-function android(target: Target): SdkSetup {
+function android(target: SdkTarget): SdkSetup {
   const { placement, key } = target;
   // In an emulator, localhost is the emulator itself.
   const apiUrl = target.apiUrl.replace(/^http:\/\/(localhost|127\.0\.0\.1)(?=[:/]|$)/, 'http://10.0.2.2');
@@ -161,7 +161,7 @@ function android(target: Target): SdkSetup {
   };
 }
 
-function flutter(target: Target): SdkSetup {
+function flutter(target: SdkTarget): SdkSetup {
   const { apiUrl, placement, key } = target;
   const configuration = (indent: string) => [
     `${indent}configuration: const KopeesConfiguration(`,
@@ -219,7 +219,7 @@ function flutter(target: Target): SdkSetup {
   };
 }
 
-export function sdkSetup(sdk: Sdk, target: Target): SdkSetup {
+export function sdkSetup(sdk: Sdk, target: SdkTarget): SdkSetup {
   const setup = { 'react-native': reactNative, ios, android, flutter }[sdk](target);
   return target.apiUrl.startsWith('http://') ? setup : { ...setup, localNote: undefined };
 }

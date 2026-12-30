@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './apiConfig';
 import { IconCheck, IconCopy } from './icons';
+import { rememberKey } from './NewKey';
 
 export interface ApiKeyRow {
   id: string;
@@ -126,6 +127,7 @@ export function KeysPanel() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = (await res.json()) as { key: string };
+      rememberKey(body.key);
       setCreated({ key: body.key, kind });
       setCopied(false);
       setName('');
@@ -182,7 +184,7 @@ export function KeysPanel() {
             {created && (
               <div className="keys-created" role="status">
                 <p>
-                  Copy your new {created.kind} key now. Kopees doesn’t keep it, so you won’t see it again.
+                  Copy your new {created.kind} key now. The full key isn’t shown in this list later.
                 </p>
                 <div className="keys-created-row">
                   <code translate="no">{created.key}</code>

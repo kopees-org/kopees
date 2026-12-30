@@ -50,7 +50,7 @@ export function McpPage({ activity }: { activity: AgentActivityEntry[] }) {
   }, []);
 
   const needsKey = API_REQUIRES_KEY || auth.mode === 'session';
-  const key = needsKey ? (keyState.status === 'created' ? keyState.key : KEY_PLACEHOLDER) : null;
+  const key = needsKey ? (keyState.status === 'known' ? keyState.key : KEY_PLACEHOLDER) : null;
   const { name } = AI_TOOL_INFO[tool];
   const setup = aiToolSetup(tool, key);
 
@@ -92,7 +92,7 @@ export function McpPage({ activity }: { activity: AgentActivityEntry[] }) {
           <ol>
             {needsKey && (
               <Step n={1} title="Get a secret key">
-                <KeyStep state={keyState} onCreate={createKey} action="Create secret key" none="Use the workspace key your server was started with.">
+                <KeyStep state={keyState} kind="secret" onCreate={createKey} none="Use the workspace key your server was started with.">
                   {name} uses it to sign in to this workspace. It can edit and publish, so don’t share it or put it in your app.
                 </KeyStep>
               </Step>
