@@ -208,15 +208,15 @@ export function iconSvg(library: IconLibraryId, file: string, color: string): st
   if (library === 'hugeicons') {
     // A script with a list of shapes, such as `["path", { d: "M2 8", strokeWidth: "1.5" }]`. It's read as text, never run.
     paint = ' fill="none"';
-    for (const [, tag = '', list = ''] of file.matchAll(/\["([a-z]+)", \{([^}]*)\}\]/g)) {
+    for (const [, tag = '', list = ''] of file.matchAll(/\["([a-z]+)", \{([^{}]*)\}\]/g)) {
       if (!TAGS.has(tag)) continue;
-      const pairs = [...list.matchAll(/(\w+): "([^"]*)"/g)].map(([, name = '', value = '']) => [name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), value] as const);
+      const pairs = [...list.matchAll(/(?:^|[\s,])(\w+): "([^"]*)"/g)].map(([, name = '', value = '']) => [name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), value] as const);
       body += `<${tag}${cleanAttributes(pairs)}/>`;
     }
   } else {
     const svg = /<svg\b([^>]*)>([\s\S]*)<\/svg>/.exec(file);
     if (!svg) return undefined;
-    const read = (text: string) => [...text.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name = '', value = '']) => [name, value] as const);
+    const read = (text: string) => [...text.matchAll(/(?:^|\s)([\w-]+)="([^"]*)"/g)].map(([, name = '', value = '']) => [name, value] as const);
     const own = read(svg[1]!);
     const viewBox = own.find(([name]) => name === 'viewBox')?.[1];
     if (viewBox && /^[\d\s.-]+$/.test(viewBox)) box = viewBox;
