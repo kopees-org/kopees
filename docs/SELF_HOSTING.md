@@ -274,6 +274,7 @@ You get these without configuring anything:
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-google-or-email-optional). |
 | `EMAIL_FROM` | API (Cloudflare) | empty = no emails | The sender of sign-in codes and invites. Needs the `EMAIL` binding. |
 | `DEV_EMAIL_LOG` | API (Node) | off | `1` prints emails instead of sending them, to try sign-in by email on your own computer. Refused with `REQUIRE_AUTH=1`. |
+| `ADMIN_EMAIL` | API | off | The one address that can open the admin of the whole server in Studio. Needs sign-in, and `DATABASE_PATH` on Node. See [ADMIN.md](ADMIN.md). |
 | `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |
 | `ANTHROPIC_API_KEY` | API | empty = agent off | Turns on the Studio AI agent, which edits the draft through the MCP tools and never publishes. Keep it in `.env.local` or a secret store; on Cloudflare, `wrangler secret put ANTHROPIC_API_KEY`. |
 | `REGIONS` | API (Cloudflare) | empty = no choice | Regions a new workspace can store its data in: any of `eu,us,apac`. Needs extra bindings: see [Data regions](DEPLOY_CLOUDFLARE.md#data-regions). On Node, data stays on your server |

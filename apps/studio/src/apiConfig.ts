@@ -86,6 +86,8 @@ export interface SessionInfo {
   workspaces: Array<{ id: string; name: string; role: 'owner' | 'admin' | 'member'; onboarded?: boolean; region?: Region | null }>;
   /** The server sells plans, so Settings has a Billing page. */
   paidPlans?: boolean;
+  /** This person can open the admin of the whole server. Only sent to them. */
+  admin?: boolean;
 }
 
 export const APP_PLATFORMS = ['react-native', 'expo', 'ios', 'android', 'flutter', 'web'] as const;
@@ -419,6 +421,8 @@ export interface BillingStatus {
     periodEnd: string | null;
     endsAt: string | null;
   } | null;
+  /** Until when it has this plan without paying, if the server's admin gave it one. */
+  givenUntil?: string | null;
   canManage: boolean;
   hasInvoices: boolean;
   /** This calendar month (UTC), and what is live now. */

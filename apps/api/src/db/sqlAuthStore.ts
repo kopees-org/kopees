@@ -530,7 +530,8 @@ export class SqlAuthStore implements AuthStore {
     ];
   }
 
-  async restoreWorkspace(userId: string, workspaceId: string): Promise<RestoreWorkspaceResult> {
+  /** `actor` is who did it, for the audit log: the owner, unless an admin did it for them. */
+  async restoreWorkspace(userId: string, workspaceId: string, actor = `user:${userId}`): Promise<RestoreWorkspaceResult> {
     const now = new Date().toISOString();
     const state = await this.db
       .prepare(
@@ -551,7 +552,7 @@ export class SqlAuthStore implements AuthStore {
           `INSERT INTO audit_log (workspace_id, actor, action, target)
             SELECT ?1, ?2, 'workspace.restore', ?1 WHERE ${open} AND EXISTS (SELECT 1 FROM closed_memberships WHERE workspace_id = ?1)`,
         )
-        .bind(workspaceId, `user:${userId}`),
+        .bind(workspaceId, actor),
       this.db
         .prepare(
           `INSERT OR IGNORE INTO memberships (workspace_id, user_id, role, created_at)

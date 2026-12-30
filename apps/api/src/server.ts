@@ -13,6 +13,7 @@ import {
   SqlAgentUsageStore,
   agentFromEnv,
 } from './agent/index.js';
+import { adminEmailFrom, createAdminApp, isAiPaused } from './admin/index.js';
 import { createApiApp } from './app.js';
 import { InMemoryBillingStore, SqlBillingStore, billingFromEnv } from './billing/index.js';
 import { InMemoryAuthStore, type AuthOptions, type OAuthClient, type OAuthProvider } from './auth.js';
@@ -70,12 +71,15 @@ if (mailer && process.env.REQUIRE_AUTH === '1') {
   process.exit(1);
 }
 const authEnabled = Boolean(providers.github || providers.google || mailer);
+// The admin of the whole server (docs/ADMIN.md), for one address. Needs sign-in and DATABASE_PATH.
+const adminEmail = db && authEnabled ? adminEmailFrom(process.env.ADMIN_EMAIL) : null;
 const authOptions = (store: AuthOptions['store']): AuthOptions | undefined =>
   authEnabled
     ? {
         store,
         providers,
         mailer,
+        adminEmail,
         baseUrl: process.env.AUTH_BASE_URL?.trim() || undefined,
         studioUrl: process.env.STUDIO_URL?.trim() || undefined,
       }
@@ -124,7 +128,27 @@ const agent = agentFromEnv(
 // Uploaded pictures and animations: in FILES_PATH, or a `files` folder next to the database.
 const filesPath = process.env.FILES_PATH?.trim() || (databasePath && path.join(path.dirname(databasePath), 'files'));
 const files = filesPath ? new FolderFileStore(filesPath) : new MemoryFileStore();
+const signInWays = [...(Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]), ...(mailer ? ['email'] : [])];
+const admin =
+  db && adminEmail
+    ? createAdminApp({
+        email: adminEmail,
+        db,
+        auth: new SqlAuthStore(db),
+        keys,
+        billing,
+        studioUrl: process.env.STUDIO_URL?.trim() || undefined,
+        people: async (id, months) => {
+          const { repo } = await router.get(id);
+          return Promise.all(months.map((month) => repo.countPeople(month)));
+        },
+        setup: { signIn: signInWays, email: Boolean(mailer), aiModel: agent?.model.id ?? null, regions: [] },
+        clientIp,
+      })
+    : undefined;
 const app = createApiApp({
+  admin,
+  agentPaused: db ? () => isAiPaused(db) : undefined,
   billing,
   agent,
   files,
@@ -154,5 +178,6 @@ serve({ fetch: app.fetch, port }, (info) => {
   const signIn = [...(Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]), ...(mailer ? ['email codes, printed here'] : [])];
   console.log(signIn.length ? `Sign-in: ${signIn.join(', ')}` : 'Sign-in: off (set GITHUB_/GOOGLE_CLIENT_ID and _SECRET to enable)');
   console.log(agent ? `AI agent: ${agent.model.id}, ${agent.dailyLimit} replies per workspace per day` : 'AI agent: off (set ANTHROPIC_API_KEY to enable)');
+  if (admin) console.log(`Admin: on for ${adminEmail}, at ?page=admin in Studio`);
   if (billing) console.log(`Paid plans: on, Stripe ${billing.testMode ? 'test' : 'LIVE'} mode`);
 });

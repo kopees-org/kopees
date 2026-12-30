@@ -359,3 +359,10 @@ After launch (put off on 2026-12-29):
 - [x] Shown by the React Native, iOS, Android and Flutter SDKs and Studio's preview, with a built-in icon for older SDKs and when a picture can't be loaded.
 - [x] The MCP tools and the AI agent can find and use them.
 - [ ] SDKs released with them.
+
+## Deliverable 31: An admin for the whole server
+
+- [x] A page in Studio with sign-ups, workspaces, plans, AI use and health, only for the address in `ADMIN_EMAIL`, checked by the API on every request.
+- [x] Controls that ask first and are logged: free plans, checking a plan with Stripe, restoring a workspace, revoking a key, signing someone out, pausing the AI agent.
+- [x] Off by default for self-hosted servers, and documented in `docs/ADMIN.md`.
+- [ ] Live on kopees.com, and looked at by the maintainer.

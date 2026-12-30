@@ -1874,3 +1874,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The Flutter demo** now plays video and sounds and reads the motion sensor, with `video_player`, `audioplayers` and `sensors_plus`. The SDK itself still has no plugins.
 - **It found a bug:** in the native Android SDK 0.3.0, an interaction that turns or resizes a sticker swings it around the corner of the screen. Fixed for 0.3.1.
 - **Checked:** every screen in the native Android and Flutter demos on an Android emulator, with touch, sounds, tilting and shaking. On an iPhone simulator only the touch screen. **Not checked:** real phones, TalkBack and VoiceOver.
+
+### Iteration 166: an admin for the whole server
+
+- **Why:** the maintainer asked for one place with the numbers and controls of the hosted platform, only for one account.
+- **Who gets in:** the address in `ADMIN_EMAIL`, checked by the API on every request. Everyone else, and every API key, gets "Not found". Off by default, so self-hosted servers don't have it unless they want it (`docs/ADMIN.md`).
+- **Pages:** overview, workspaces, people, revenue, AI agent, health and a log of what was done there. Only totals about the people who use customers' apps: no flows, chats or answers.
+- **Controls:** a free plan until a date, checking a plan with Stripe, restoring a deleted workspace, revoking a key, signing someone out and pausing the AI agent. Each asks first and is logged.
+- **Billing in Settings** says when a plan is given and until when.
+- **Own chunk:** nobody else downloads the admin's code.
+- **Checked:** tests, the pages with made-up data in a browser (dark, light, phone width), and access and every page's data on Cloudflare's local runtime with D1. **Not checked:** the real data on kopees.com, "Check with Stripe" against Stripe itself, and pausing with a real model.
