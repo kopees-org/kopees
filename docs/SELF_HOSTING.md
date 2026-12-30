@@ -157,7 +157,7 @@ curl -X DELETE https://api.example.com/v1/keys/<id> -H "X-API-Key: $STUDIO_API_K
 - Revoking takes effect at once on the instance that handled it, and within 30 seconds everywhere else (verified keys are cached briefly).
 - Keys are stored with your data: in SQLite with `DATABASE_PATH`, and in memory otherwise (lost on restart). On your own Cloudflare account they live in D1 ([setup](#c-your-own-cloudflare-account)); without a D1 binding, `/v1/keys` answers `501`.
 
-## Sign-in with GitHub or Google (optional)
+## Sign-in with GitHub, Google or email (optional)
 
 The workspace key is all a single-team server needs. To let people sign in with their own accounts, register an OAuth app with GitHub, Google or both, and give the API its client id and secret. Each person who signs in gets their own workspace.
 
@@ -175,6 +175,11 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 
 - **Locally**, put these in `.env.local` at the repo root (it's gitignored, and `npm run dev` loads it). Use `http://localhost:5173` as the origin in the callback URLs: Studio's dev server proxies `/v1` to the API.
 - **On Cloudflare**, sign-in needs the D1 database (see [C](#c-your-own-cloudflare-account)). Put the client ids, `AUTH_BASE_URL` and `STUDIO_URL` under `[vars]` in `wrangler.toml`, and the secrets in with `npx wrangler secret put GITHUB_CLIENT_SECRET`.
+- **By email:** people type their address, get a 6-digit code and enter it. There are no passwords. It turns on by itself when the server can send email, with or without GitHub and Google.
+  - On Cloudflare that takes [Email Service](https://developers.cloudflare.com/email-service/) and D1. Onboard a sending domain, then add the `EMAIL` binding and `EMAIL_FROM` (see the comments in `wrangler.toml`). Sending to any address needs the Workers Paid plan. Apply migration `0020_sign_in_codes.sql` first.
+  - The Node server can't send email yet, so it offers GitHub, Google and the workspace key. To try email sign-in on your own computer, set `DEV_EMAIL_LOG=1` in `.env.local`: the code is printed in the API's output.
+  - A code works once, for 10 minutes, in the browser that asked for it, and stops after 5 wrong tries. One inbox gets at most 5 codes an hour and 20 a day, and the server sends at most 2,000 a day. The answer never says whether an address has an account.
+  - The same verified address opens the same account, however someone signs in.
 - Sessions are HttpOnly cookies that last 30 days, and only a hash of each token is stored. Only verified email addresses are accepted.
 - With sign-in on, Studio opens on a sign-in screen. The account menu (top right) switches workspaces, manages API keys and signs out. **Use a workspace key instead** on the sign-in screen keeps the old key-based login, and is remembered in that browser.
 - Studio and the API must share a site (for example `studio.example.com` and `api.example.com`), because the session cookie is `SameSite=Lax`.
@@ -185,7 +190,7 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 - Studio's **Share** button lists the people in the workspace (`GET /v1/auth/workspaces/:id/members`, any member, session only). Without sign-in it explains that everyone with the workspace key shares one workspace.
 - **Invites:** owners and admins can invite people by email from **Share**, as an admin or a member. An invite works once, for 7 days, and only for someone who signs in with that verified address. A workspace can create 50 a day. Only a hash of each token is stored.
   - Without a mailer (the default, and always on Node), Studio shows an invite link for you to send.
-  - On Cloudflare, invites can go out by email through [Email Service](https://developers.cloudflare.com/email-service/). Onboard a sending domain, then add the `EMAIL` binding and `EMAIL_FROM` (see the comments in `wrangler.toml`). Sending to any address needs the Workers Paid plan. If a send fails, Studio falls back to the link.
+  - On Cloudflare, invites go out by email once sign-in by email is set up (above). If a send fails, Studio falls back to the link.
   - On D1, apply migration `0006_invites.sql` before upgrading. Node applies it on start.
 
 ## Several flows, splits and campaigns
@@ -246,7 +251,7 @@ In development builds the SDK also warns in the console when it falls back, and 
 You get these without configuring anything:
 
 - **Rate limits** (per minute, `429` with `Retry-After` when exceeded):
-  - sign-in: 30 per IP;
+  - sign-in: 30 per IP, and 5 emailed codes (40 an hour);
   - `POST /v1/events`: 300 batches per IP;
   - creating or revoking API keys: 20 per key or user;
   - publishing: 30 per key or user;
@@ -266,7 +271,9 @@ You get these without configuring anything:
 | `DATABASE_PATH` | API (Node) | empty = in memory | SQLite file for published flows, analytics, API keys and SDK status, e.g. `./data/kopees.db`. Docker Compose sets `/data/kopees.db` on a volume. |
 | `FILES_PATH` | API (Node) | a `files` folder next to the database | Where uploaded pictures and animations are kept. In memory without `DATABASE_PATH`. |
 | `TRUST_PROXY` | API (Node) | off | Set to `1` behind a reverse proxy that sets `X-Forwarded-For`, so rate limits see client IPs. Leave it off otherwise: clients could fake the header. |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-or-google-optional). |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | empty = sign-in off | See [Sign-in](#sign-in-with-github-google-or-email-optional). |
+| `EMAIL_FROM` | API (Cloudflare) | empty = no emails | The sender of sign-in codes and invites. Needs the `EMAIL` binding. |
+| `DEV_EMAIL_LOG` | API (Node) | off | `1` prints emails instead of sending them, to try sign-in by email on your own computer. Refused with `REQUIRE_AUTH=1`. |
 | `AUTH_BASE_URL`, `STUDIO_URL` | API | the request's origin | Public API origin and Studio origin, for sign-in redirects and cookie CORS. |
 | `ANTHROPIC_API_KEY` | API | empty = agent off | Turns on the Studio AI agent, which edits the draft through the MCP tools and never publishes. Keep it in `.env.local` or a secret store; on Cloudflare, `wrangler secret put ANTHROPIC_API_KEY`. |
 | `REGIONS` | API (Cloudflare) | empty = no choice | Regions a new workspace can store its data in: any of `eu,us,apac`. Needs extra bindings: see [Data regions](DEPLOY_CLOUDFLARE.md#data-regions). On Node, data stays on your server |

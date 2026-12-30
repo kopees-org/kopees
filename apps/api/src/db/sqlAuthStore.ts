@@ -16,6 +16,19 @@ import {
   type WorkspaceUpdateResult,
 } from '../auth.js';
 import {
+  CODES_PER_DAY,
+  CODES_PER_DAY_TOTAL,
+  CODES_PER_HOUR,
+  CODE_ATTEMPTS,
+  CODE_HOUR_MS,
+  CODE_KEEP_MS,
+  CODE_TTL_MS,
+  inboxOf,
+  type NewSignInCode,
+  type SaveCodeResult,
+  type UseCodeResult,
+} from '../emailSignIn.js';
+import {
   ACCOUNT_ERASE_DELAY_MS,
   RESTORE_WINDOW_MS,
   type AccountDeletionPlan,
@@ -61,7 +74,7 @@ export class SqlAuthStore implements AuthStore {
       .first<UserRow>();
     if (linked) return { user: toUser(linked), created: false };
 
-    // Both providers only hand us verified emails, so the same email is the same person.
+    // Every way to sign in proves the email first, so the same email is the same person.
     const byEmail = await this.db
       .prepare('SELECT id, email, name, avatar_url FROM users WHERE email = ?')
       .bind(profile.email)
@@ -116,6 +129,51 @@ export class SqlAuthStore implements AuthStore {
       // Housekeeping: drop expired sessions (indexed by idx_sessions_expiry).
       this.db.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(new Date().toISOString()),
     ]);
+  }
+
+  async createSignInCode({ idHash, codeHash, email }: NewSignInCode): Promise<SaveCodeResult> {
+    await this.deleteOldSignInCodes();
+    const now = Date.now();
+    // The limits are part of the write, so requests at once can't pass them.
+    const saved = await this.db
+      .prepare(
+        `INSERT INTO sign_in_codes (id_hash, code_hash, email, inbox, created_at, expires_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+          WHERE (SELECT COUNT(*) FROM sign_in_codes WHERE inbox = ?4 AND created_at > ?7) < ${CODES_PER_HOUR}
+            AND (SELECT COUNT(*) FROM sign_in_codes WHERE inbox = ?4) < ${CODES_PER_DAY}
+            AND (SELECT COUNT(*) FROM sign_in_codes) < ${CODES_PER_DAY_TOTAL}
+          RETURNING id_hash`,
+      )
+      .bind(
+        idHash,
+        codeHash,
+        email,
+        inboxOf(email),
+        new Date(now).toISOString(),
+        new Date(now + CODE_TTL_MS).toISOString(),
+        new Date(now - CODE_HOUR_MS).toISOString(),
+      )
+      .first();
+    if (saved) return 'ok';
+    const sent = await this.db.prepare('SELECT COUNT(*) AS n FROM sign_in_codes').first<{ n: number }>();
+    return (sent?.n ?? 0) >= CODES_PER_DAY_TOTAL ? 'server_limit' : 'limit';
+  }
+
+  async useSignInCode(idHash: string, codeHash: string): Promise<UseCodeResult> {
+    // One statement, so tries at once are all counted and a code can't be used twice.
+    const row = await this.db
+      .prepare(
+        `UPDATE sign_in_codes SET attempts = attempts + 1, used_at = CASE WHEN code_hash = ?2 THEN ?3 END
+          WHERE id_hash = ?1 AND used_at IS NULL AND expires_at > ?3 AND attempts < ${CODE_ATTEMPTS}
+          RETURNING email, attempts, used_at`,
+      )
+      .bind(idHash, codeHash, new Date().toISOString())
+      .first<{ email: string; attempts: number; used_at: string | null }>();
+    if (row?.used_at) return { email: row.email };
+    return row && row.attempts < CODE_ATTEMPTS ? 'wrong' : 'expired';
+  }
+
+  async deleteOldSignInCodes(): Promise<void> {
+    await this.db.prepare('DELETE FROM sign_in_codes WHERE created_at <= ?').bind(new Date(Date.now() - CODE_KEEP_MS).toISOString()).run();
   }
 
   async getSession(tokenHash: string): Promise<SessionRecord | null> {
@@ -557,6 +615,7 @@ export class SqlAuthStore implements AuthStore {
         .prepare(`UPDATE workspaces SET deleted_at = ?2, erase_at = ?3 WHERE deleted_at IS NULL AND ${onlyMember} AND ${allowed}`)
         .bind(userId, deletedAt, new Date(now + ACCOUNT_ERASE_DELAY_MS).toISOString()),
       this.db.prepare(`DELETE FROM invites WHERE email = ?2 AND ${allowed}`).bind(userId, user.email),
+      this.db.prepare(`DELETE FROM sign_in_codes WHERE email = ?2 AND ${allowed}`).bind(userId, user.email),
       // Takes the sign-in links, sessions and memberships along.
       this.db.prepare(`DELETE FROM users WHERE id = ?1 AND ${allowed}`).bind(userId),
     ]);

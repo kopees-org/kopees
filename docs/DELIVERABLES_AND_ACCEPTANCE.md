@@ -345,7 +345,7 @@ After launch (put off on 2026-12-29):
 ## Deliverable 29: Finishing the product before launch (launch plan, Phase 12)
 
 - [ ] 12.1 "Use Template" always makes a new draft flow in the library, and changes no campaign.
-- [ ] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
+- [x] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
 - [ ] 12.3 A new sign-in page, approved by the maintainer.
 - [ ] 12.4 Email sent through Cloudflare, with one real invite received. Self-hosting still works without it.
 - [ ] 12.5 More phone models in the editor's preview.

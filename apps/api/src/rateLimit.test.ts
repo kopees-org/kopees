@@ -3,8 +3,16 @@ import { DEMO_FLOW, type AnalyticsEvent } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { InMemoryAuthStore } from './auth.js';
 import { InMemoryKeyStore } from './keys.js';
-import { MemoryRateLimiter, RATE_RULES } from './rateLimit.js';
+import { MemoryRateLimiter, RATE_RULES, networkOf } from './rateLimit.js';
 import { InMemoryFlowRepository } from './store.js';
+
+describe('networkOf', () => {
+  it('counts one IPv6 network as one', () => {
+    for (const ip of ['2001:db8:1:2::1', '2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd']) expect(networkOf(ip)).toBe('2001:db8:1:2');
+    expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0');
+    for (const ip of ['10.0.0.1', '::ffff:10.0.0.1', 'unknown']) expect(networkOf(ip)).toBe(ip);
+  });
+});
 
 describe('MemoryRateLimiter', () => {
   it('allows the limit per window, then asks to wait until the window ends', () => {

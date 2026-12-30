@@ -128,7 +128,7 @@ export interface Env extends AgentEnv, BillingEnv {
   STUDIO_URL?: string;
   /** This API's public origin, e.g. https://api.kopees.com (OAuth redirect URIs). */
   AUTH_BASE_URL?: string;
-  /** Invite emails: a Cloudflare Email Service binding and the sender address. Optional: without them Studio shows a link to copy. */
+  /** Sign-in codes and invites by email: a Cloudflare Email Service binding and the sender address. Optional. */
   EMAIL?: EmailBinding;
   EMAIL_FROM?: string;
 }
@@ -178,21 +178,22 @@ function regionsOf(env: Env): Region[] {
   });
 }
 
-/** Sign-in settings, or undefined when there's no D1 or no provider configured. */
+/** Sign-in settings, or undefined when there's no D1 or no way to sign in configured. */
 function authOptionsFor(env: Env): AuthOptions | undefined {
   if (!env.DB) return undefined;
   const providers = {
     github: oauthClient(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
     google: oauthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
   };
-  if (!providers.github && !providers.google) return undefined;
+  const mailer = mailerFromEnv(env);
+  if (!providers.github && !providers.google && !mailer) return undefined;
   return {
     store: new SqlAuthStore(asSqlDatabase(env.DB)),
     providers,
     baseUrl: env.AUTH_BASE_URL,
     studioUrl: env.STUDIO_URL,
     regions: regionsOf(env),
-    mailer: mailerFromEnv(env),
+    mailer,
   };
 }
 
@@ -1067,6 +1068,7 @@ export default {
       const keys = new KvCachedKeyStore(new SqlKeyStore(db), env.FLOWS);
       results.push(
         ...(await Promise.allSettled([
+          new SqlAuthStore(db).deleteOldSignInCodes(),
           eraseDueWorkspaces(new SqlAuthStore(db), async (id) => {
             await keys.forgetWorkspace(id);
             await filesFor(env, id)?.removeAll(id);
