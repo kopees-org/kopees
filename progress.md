@@ -1813,3 +1813,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Licenses:** those seven can't be shipped with an app, so each stands for a free font with the same letter widths, such as Tinos for Times New Roman. The menu shows that name next to it.
 - **MCP and the AI agent** take these names too.
 - **Checked:** all tests, and searching and picking in the browser.
+
+### Iteration 159: Integrations, and calmer Settings
+
+- **Integrations:** one place for Connect app, AI tools (was AI & MCP) and API keys, with what is connected right now. Older links still work.
+- **AI tools:** three steps, with the key put into the setup code, and a list of what the tools did. The raw tool playground is gone: it was for developers of Kopees, not for its customers.
+- **Settings:** rows in boxes. Usage is part of Billing where plans are sold. "Danger zone" became Data and privacy, and leaving or deleting the workspace moved to General.
+- **MCP:** `set_studio_view` opens the new pages.

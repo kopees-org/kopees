@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { fetchBilling, openBillingPortal, refreshBilling, startCheckout, type BillingInterval, type BillingStatus, type Plan } from './apiConfig';
-import { Row } from './SettingsRow';
+import { Group, Row } from './SettingsRow';
 
 /** Set while someone is on Stripe's pages, so Studio knows to ask Stripe for the plan when they come back. */
 const AT_STRIPE = 'kopees.billing.atStripe';
@@ -183,33 +183,40 @@ export function BillingSettings() {
   const name = plans.find((p) => p.id === (subscription?.plan ?? plan))?.name ?? 'No plan';
   const summary = planSummary(billing);
   const notice = peopleNotice(billing);
+  const usage = usageRows(billing);
   return (
     <>
       {testMode && <p className="billing-note">Test mode. Only Stripe’s test cards work, and no money moves.</p>}
       <p role="status" className="settings-status">
         {isBack && `This workspace is on ${name}.`}
       </p>
-      <Row label={name} hint={<span className={summary.problem ? 'billing-problem' : undefined}>{summary.hint}</span>}>
-        {canManage && (subscription || hasInvoices) && (
-          <button type="button" className="ghost-btn" disabled={busy} onClick={() => void goTo(openBillingPortal())}>
-            {subscription ? 'Manage plan' : 'Past invoices'}
-          </button>
-        )}
-      </Row>
+      <Group>
+        <Row label={name} hint={<span className={summary.problem ? 'billing-problem' : undefined}>{summary.hint}</span>}>
+          {canManage && (subscription || hasInvoices) && (
+            <button type="button" className="ghost-btn" disabled={busy} onClick={() => void goTo(openBillingPortal())}>
+              {subscription ? 'Manage plan' : 'Past invoices'}
+            </button>
+          )}
+        </Row>
+      </Group>
       {problem && (
         <p className="home-dialog-error" role="alert">
           {problem}
         </p>
       )}
       {notice && <p className={`billing-note${billing.publishingPaused ? ' billing-problem' : ''}`}>{notice}</p>}
-      {usageRows(billing).map(({ label, used, limit }) => (
-        <Row key={label} label={label}>
-          <meter min={0} max={limit} value={used} aria-label={label} />
-          <span className="settings-number">
-            {used.toLocaleString('en-US')} of {limit.toLocaleString('en-US')}
-          </span>
-        </Row>
-      ))}
+      {usage.length > 0 && (
+        <Group title="Usage">
+          {usage.map(({ label, used, limit }) => (
+            <Row key={label} label={label}>
+              <meter min={0} max={limit} value={used} aria-label={label} />
+              <span className="settings-number">
+                {used.toLocaleString('en-US')} of {limit.toLocaleString('en-US')}
+              </span>
+            </Row>
+          ))}
+        </Group>
+      )}
       {plan !== null && (
         <>
           <div className="plan-interval" role="group" aria-label="Pay by">

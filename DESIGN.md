@@ -622,7 +622,7 @@ Shortcuts never fire while typing in an input, and every action also has a visib
 
 - Panel and hover transitions are 90–160ms, with named properties only (never `transition: all`). Durations drop to 0 under `prefers-reduced-motion`.
 - Fonts are self-hosted (Inter and Mona Sans variable woff2, SIL OFL 1.1), and Studio makes no third-party requests to render.
-- Heavy pages (Templates, MCP, Connect, media picker) load on demand. Long lists (layers, templates) only render rows on screen.
+- Heavy pages (Templates, Integrations and its pages, media picker) load on demand. Long lists (layers, templates) only render rows on screen.
 - Edits apply locally first and sync in one debounced save. The canvas never waits on the network.
 
 ## Studio UX v2 (Phase 2b)
@@ -653,12 +653,12 @@ The maintainer signed off the clickable mockup on 2026-12-21. It borrows interac
   - Right: search (`⌘K`), the account, undo and redo, an issue count when the flow can't be published, Preview (`⌘↵`), Share (U.7) and Publish.
   - Publish is the only blue fill. It uses `#0074e0` rather than the brand `#0099ff`, because white text on `#0099ff` is only 3.0:1; `#0074e0` gives 4.6:1 (WCAG AA).
 - **Sidebar (`shell/AppSidebar.tsx`),** on every page except the editor, which needs the full width:
-  - From the top: the workspace switcher, Search (`⌘K`), Overview, Flows (Library, Templates), Campaigns, Analytics (its charts), Connect app, AI & MCP, Settings (its sections). At the bottom: Docs, the interface theme, Collapse and the account.
+  - From the top: the workspace switcher, Search (`⌘K`), Overview, Flows (Library, Templates), Campaigns, Analytics (its charts), Integrations (All, Connect app, AI tools, API keys), Settings (its sections). At the bottom: Docs, the interface theme, Collapse and the account.
   - An item shows its pages underneath while one of them is open. A page never has a second navigation of its own for them.
   - 240px wide. It collapses to a 56px rail of icons (remembered per browser), and is a drawer under 860px.
   - Every item is a link, so it opens in a new tab and shows its address. The open page has `aria-current="page"`, a neutral fill and brighter, heavier text. No colored edge or glow.
-- **Addresses (`shell/route.ts`):** going to another page, section, chart or flow is a step that browser Back undoes. Changing the view inside the editor isn't. After a step, focus goes to the page's `<h1>` (`shell/PageTitle.tsx`), which also names the browser tab. Older `page=home` and `page=tests` links still work.
-- **Shortcuts:** Editor `⌥1`, Campaigns `⌥2`, Analytics `⌥3`, Connect app `⌥4`, Settings `⌥5`. The numbers never change. They work on every page, but not while typing.
+- **Addresses (`shell/route.ts`):** going to another page, section, chart or flow is a step that browser Back undoes. Changing the view inside the editor isn't. After a step, focus goes to the page's `<h1>` (`shell/PageTitle.tsx`), which also names the browser tab. Older links still work: `page=home`, `page=tests`, and the Settings sections `keys` (now a page under Integrations) and `danger` (now `privacy`).
+- **Shortcuts:** Editor `⌥1`, Campaigns `⌥2`, Analytics `⌥3`, Integrations `⌥4`, Settings `⌥5`. The numbers never change. They work on every page, but not while typing.
 - **Left panel (248px by default, 200–420px):** Screens, Layers and Assets tabs (arrow keys move between tabs, and the last tab is remembered), then one search field that filters the open tab by every word typed.
   - Screens: the flow's screens with their actions. Double-click a screen to open its layers.
   - Layers: the selected screen's layers by region (Header, Page content, Footer).
@@ -752,11 +752,15 @@ The layout follows a product-analytics pattern: pick a chart type on the left, r
   - A card is a large preview, the name, when it was edited, and one status: "In 2 campaigns" or "Not in use". "Unpublished changes" shows next to it when true.
   - The card opens the editor. Everything else is in its "⋯" menu (`shell/MenuButton.tsx`): Add to a campaign, Results, Rename, Move to a folder, Duplicate, Archive. Add to a campaign continues on the campaign's page, with the flow ready in the split.
   - Results adds up the flow's campaigns, and says that someone in two of them counts twice.
+- **Integrations:** everything Kopees connects to, as logo cards that open their setup.
+  - All: "Your app" (a card per SDK, and whether an app is live), "AI tools" (a card per tool, and what one did last) and "API keys".
+  - Connect app and AI tools have the same shape: pick a card, follow numbered steps on the left, and watch it work on the right. Setup makes the key for you, and puts it in the code.
+  - AI tools also lists what the tools can do, by topic and closed at first. Names people read come first, tool ids second.
 - **Settings:**
-  - Account; General (name, what the AI agent remembers; a logo later); Members; Billing (only where plans are sold); API keys; Usage; Danger zone (leave; delete later).
+  - Your account; General (name, what the AI agent remembers, more workspaces, leaving and deleting it); Members; Billing (only where plans are sold, with the usage) or Usage (everywhere else); Data and privacy (one person's data, raw events).
   - Billing: the plan in one sentence with "Manage plan", then one table that compares the plans. The buttons are in its header. Paying, cards and invoices are on Stripe's pages.
   - Controls someone's role doesn't allow are left out, not disabled. Removing a person, clearing memory and leaving ask first.
-  - Grouped rows, with the label and description on the left and the control on the right.
+  - Rows in boxes, under a short title. Buttons that delete are outlined and quiet until pointed at. Rows have the label and description on the left and the control on the right.
 
 ## Third-party logos
 

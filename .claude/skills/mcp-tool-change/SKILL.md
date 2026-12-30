@@ -12,7 +12,7 @@ description: Use when adding, changing or debugging a Kopees MCP tool, resource 
 - `packages/mcp/src/server.ts`: tool, resource and prompt registration for the MCP SDK.
 - `packages/mcp/src/bridge.ts`: the HTTP bridge to the live API workspace. `cli.ts` is the stdio entry (`--api-url`).
 - `apps/api/src/app.ts`: `/mcp` Streamable HTTP, plus `/v1/mcp/tools` and `/v1/mcp/execute`.
-- The Studio MCP page (`apps/studio/src/McpPage.tsx`) lists the tool count and setup snippets. Update it if the counts change.
+- Studio's AI tools page (`apps/studio/src/McpPage.tsx`) lists every tool from the catalog by itself. Setup snippets are in `apps/studio/src/aiTools.ts`.
 
 ## Rules
 - Tools that change live apps (`publish_flow_ota`, `set_flow_traffic`, `start_campaign`, `update_campaign`, `end_campaign`) must require `confirm: true`.

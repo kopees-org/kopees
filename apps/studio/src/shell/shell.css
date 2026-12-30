@@ -601,8 +601,6 @@ a.placement-pill {
   padding: 8px 8px 4px;
   font-size: 12px;
   font-weight: var(--ui-weight-title);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 

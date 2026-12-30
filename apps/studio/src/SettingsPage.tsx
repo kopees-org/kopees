@@ -18,14 +18,12 @@ import {
   type AccountDeletionPlan,
   type WorkspaceMember,
 } from './apiConfig';
-import { KeysPanel } from './ApiKeys';
-import type { SdkInstallReport } from './ConnectPage';
 import { DeleteAccountDialog, DeleteWorkspaceDialog, untilLabel } from './DeleteDialogs';
 import { HomeDialog } from './HomeDialogs';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { PageTitle } from './shell/PageTitle';
 import { InvitePeople } from './shell/InvitePeople';
-import { Row } from './SettingsRow';
+import { Group, Row } from './SettingsRow';
 import { SETTINGS_SECTIONS, assignableRoles, type SettingsSection } from './settingsSections';
 import './styles/home-page.css';
 import './styles/settings-page.css';
@@ -36,65 +34,77 @@ const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', membe
 
 interface SettingsPageProps {
   section: SettingsSection;
-  /** Apps that contacted the API lately. */
-  installs: SdkInstallReport[];
 }
 
 const NoSignIn = ({ what }: { what: string }) => (
   <Row label="This server runs without sign-in" hint={`Everyone with the workspace key works in the same workspace, so ${what}.`} />
 );
 
-export function SettingsPage({ section, installs }: SettingsPageProps) {
+export function SettingsPage({ section }: SettingsPageProps) {
   const auth = useAuth();
   const session = auth.mode === 'session' ? auth : null;
   const workspace = session?.workspaces.find((w) => w.id === session.workspaceId);
+  const owner = workspace?.role === 'owner';
+  const plans = session?.paidPlans;
+  // Where plans are sold, Billing shows what's used.
+  const shown = section === 'usage' && plans ? 'billing' : section;
   return (
     <main id="studio-main" className="home-page">
       <section className="home-main" aria-labelledby="settings-title">
         <div className="settings-body">
-          <PageTitle id="settings-title">{SETTINGS_SECTIONS[section]}</PageTitle>
-          {section === 'account' && <Account session={session} />}
-          {section === 'general' && (
+          <PageTitle id="settings-title">{SETTINGS_SECTIONS[shown]}</PageTitle>
+          {shown === 'account' && <Account session={session} />}
+          {shown === 'general' && (
             <>
-              {session && workspace && <WorkspaceName key={workspace.id} session={session} workspace={workspace} />}
-              {workspace?.region && (
-                <Row label="Data location" hint={`${REGION_LABELS[workspace.region].hint}. Names and emails of members are stored separately.`}>
-                  <span>{REGION_LABELS[workspace.region].label}</span>
-                </Row>
+              {session && workspace && (
+                <Group>
+                  <WorkspaceName key={workspace.id} session={session} workspace={workspace} />
+                  {workspace.region && (
+                    <Row label="Data location" hint={`${REGION_LABELS[workspace.region].hint}. Names and emails of members are stored separately.`}>
+                      <span>{REGION_LABELS[workspace.region].label}</span>
+                    </Row>
+                  )}
+                </Group>
               )}
-              {session && <NewWorkspace />}
-              <AgentMemory />
+              <Group title="AI agent">
+                <AgentMemory />
+              </Group>
+              {session && (
+                <Group title="More workspaces">
+                  <NewWorkspace />
+                </Group>
+              )}
+              {session && workspace && (
+                <Group title="Leave or delete">
+                  <LeaveWorkspace session={session} name={workspace.name} />
+                  <DeleteWorkspace session={session} name={workspace.name} allowed={owner} />
+                </Group>
+              )}
             </>
           )}
-          {section === 'members' &&
+          {shown === 'members' &&
             (session && workspace ? (
               <Members key={workspace.id} session={session} role={workspace.role} />
             ) : (
-              <NoSignIn what="there are no members to manage" />
+              <Group>
+                <NoSignIn what="there are no members to manage" />
+              </Group>
             ))}
-          {section === 'billing' &&
-            (session?.paidPlans ? (
+          {shown === 'billing' &&
+            (plans ? (
               <BillingSettings key={session.workspaceId} />
             ) : (
-              <Row label="No paid plans on this server" hint="Everything is included, without limits from a plan." />
+              <Group>
+                <Row label="No paid plans on this server" hint="Everything is included, without limits from a plan." />
+              </Group>
             ))}
-          {section === 'keys' && <KeysPanel />}
-          {section === 'usage' && <Usage installs={installs} />}
-          {section === 'danger' &&
-            (session && workspace ? (
-              <>
-                <DeletePerson allowed={workspace.role === 'owner'} />
-                <DeleteRawEvents allowed={workspace.role === 'owner'} name={workspace.name} />
-                <LeaveWorkspace session={session} name={workspace.name} />
-                <DeleteWorkspace session={session} name={workspace.name} allowed={workspace.role === 'owner'} />
-              </>
-            ) : (
-              <>
-                <NoSignIn what="there is nothing to leave" />
-                <DeletePerson allowed />
-                <DeleteRawEvents allowed name={null} />
-              </>
-            ))}
+          {shown === 'usage' && <Usage />}
+          {shown === 'privacy' && (
+            <Group hint="An owner can delete what people did and answered in your flows. Totals in Analytics stay.">
+              <DeletePerson allowed={!session || owner} />
+              <DeleteRawEvents allowed={!session || owner} name={workspace?.name ?? null} />
+            </Group>
+          )}
         </div>
       </section>
     </main>
@@ -104,7 +114,7 @@ export function SettingsPage({ section, installs }: SettingsPageProps) {
 function Account({ session }: { session: Session | null }) {
   if (!session) {
     return (
-      <>
+      <Group>
         <NoSignIn what="there are no accounts" />
         {API_REQUIRES_KEY && (
           <Row label="Workspace key" hint="Kept in this browser.">
@@ -113,20 +123,22 @@ function Account({ session }: { session: Session | null }) {
             </button>
           </Row>
         )}
-      </>
+      </Group>
     );
   }
   return (
     <>
-      <Row label={session.user.name ?? session.user.email} hint={session.user.name ? session.user.email : undefined} />
-      <Row label="Name and picture" hint="They come from the Google or GitHub account you sign in with." />
-      <Row label="Sign out" hint="Only in this browser.">
-        <button type="button" className="ghost-btn" onClick={() => void session.signOut()}>
-          Sign out
-        </button>
-      </Row>
+      <Group hint="Your name and picture come from the Google or GitHub account you sign in with.">
+        <Row label={session.user.name ?? session.user.email} hint={session.user.name ? session.user.email : undefined}>
+          <button type="button" className="ghost-btn" onClick={() => void session.signOut()}>
+            Sign out
+          </button>
+        </Row>
+      </Group>
       <DeletedWorkspaces session={session} />
-      <DeleteAccount email={session.user.email} />
+      <Group>
+        <DeleteAccount email={session.user.email} />
+      </Group>
     </>
   );
 }
@@ -138,8 +150,9 @@ function DeletedWorkspaces({ session }: { session: Session }) {
   useEffect(() => {
     void fetchDeletionPlan().then((plan) => plan.ok && setDeleted(plan.restorable));
   }, []);
+  if (deleted.length === 0) return null;
   return (
-    <>
+    <Group title="Deleted workspaces">
       {deleted.map((w) => (
         <Row key={w.id} label={`“${w.name}” was deleted`} hint={`You can restore it with everything in it until ${untilLabel(w.eraseAt)}. Then it’s erased.`}>
           <button
@@ -165,7 +178,7 @@ function DeletedWorkspaces({ session }: { session: Session }) {
           {problem}
         </p>
       )}
-    </>
+    </Group>
   );
 }
 
@@ -307,9 +320,11 @@ function Members({ session, role }: { session: Session; role: Role }) {
   return (
     <>
       {role !== 'member' && (
-        <div className="settings-invite">
-          <InvitePeople workspaceId={workspaceId} />
-        </div>
+        <Group>
+          <div className="settings-invite">
+            <InvitePeople workspaceId={workspaceId} />
+          </div>
+        </Group>
       )}
       {problem && (
         <p className="home-dialog-error" role="alert">
@@ -317,7 +332,11 @@ function Members({ session, role }: { session: Session; role: Role }) {
         </p>
       )}
       {!members && !problem && <p className="modal-sub">Loading members…</p>}
-      {members && <MemberList members={members} me={user.id} role={role} busy={busy} onRole={changeRole} onRemove={setRemoving} />}
+      {members && (
+        <Group title={`${members.length} ${members.length === 1 ? 'person' : 'people'}`}>
+          <MemberList members={members} me={user.id} role={role} busy={busy} onRole={changeRole} onRemove={setRemoving} />
+        </Group>
+      )}
       {removing && (
         <HomeDialog
           title={`Remove ${removing.name ?? removing.email}?`}
@@ -394,7 +413,7 @@ export function MemberList({
   );
 }
 
-function Usage({ installs }: { installs: SdkInstallReport[] }) {
+function Usage() {
   const [agent, setAgent] = useState<AgentStatus | null | 'loading'>('loading');
   useEffect(() => {
     let active = true;
@@ -406,12 +425,9 @@ function Usage({ installs }: { installs: SdkInstallReport[] }) {
     };
   }, []);
   return (
-    <>
+    <Group>
       <AgentUsage status={agent} />
-      <Row label="App versions seen" hint="Different apps, platforms and versions that contacted Kopees lately.">
-        <span className="settings-number">{installs.length}</span>
-      </Row>
-    </>
+    </Group>
   );
 }
 
@@ -451,7 +467,7 @@ function DeletePerson({ allowed }: { allowed: boolean }) {
     <>
       <Row
         label="Delete one person’s data"
-        hint={allowed ? 'For someone who uses your app and asks you to delete what you know about them.' : 'Only an owner can delete a person’s data.'}
+        hint={allowed ? 'When someone who uses your app asks you to delete what you know about them.' : 'Only an owner can delete a person’s data.'}
       >
         {allowed && (
           <button
@@ -509,7 +525,7 @@ function DeleteRawEvents({ allowed, name }: { allowed: boolean; name: string | n
         label="Delete raw events"
         hint={
           allowed
-            ? 'What each person did in your flows. The totals in Analytics stay.'
+            ? 'What each person did in your flows, for everyone at once.'
             : 'Only an owner can delete the events apps sent.'
         }
       >
