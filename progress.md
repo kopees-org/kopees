@@ -1884,3 +1884,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Billing in Settings** says when a plan is given and until when.
 - **Own chunk:** nobody else downloads the admin's code.
 - **Checked:** tests, the pages with made-up data in a browser (dark, light, phone width), and access and every page's data on Cloudflare's local runtime with D1. **Not checked:** the real data on kopees.com, "Check with Stripe" against Stripe itself, and pausing with a real model.
+
+### Iteration 167: the React Native demo catches up
+
+- **The Expo demo** plays sounds with `expo-audio` and follows shaking and tilting with `expo-sensors`, as the README of the SDK shows. It asks for no microphone.
+- **"Feature check"** is at the top of its list too, from the same file as in the native demos.
+- **Android 0.3.1** is on Maven Central. A new project that installs it builds, and its sticker turns in place.
+- **Bugs found on the maintainer's iPhone and in the emulator:** in the React Native SDK 0.13.0, things that move there and back didn't move at all, because React Native ends an animation as soon as the next one on the same value is planned. Each step now starts at its own time. In the demo, a looping sound played on after its screen, a video stayed paused after leaving the app, and sounds ignored silent mode once a video had played. The README's example is corrected as well.
+- **Checked:** every screen of Feature check in the Android emulator, with pictures of what moves. **Not checked:** silent mode, which needs a real iPhone.
