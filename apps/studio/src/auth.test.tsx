@@ -80,7 +80,7 @@ describe('Account menu', () => {
     };
     const html = renderToStaticMarkup(
       <AuthContext.Provider value={value}>
-        <AccountMenu onOpenSettings={() => {}} />
+        <AccountMenu onNavigate={() => {}} />
       </AuthContext.Provider>,
     );
     expect(html).toContain('Acme');
@@ -89,7 +89,7 @@ describe('Account menu', () => {
   });
 
   it('works in workspace-key mode', () => {
-    const html = renderToStaticMarkup(<AccountMenu onOpenSettings={() => {}} />);
+    const html = renderToStaticMarkup(<AccountMenu onNavigate={() => {}} />);
     expect(html).toContain('Workspace settings');
   });
 });

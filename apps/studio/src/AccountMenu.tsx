@@ -2,8 +2,8 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthGate';
 import { API_REQUIRES_KEY, promptForWorkspaceKey } from './apiConfig';
 import { IconCheck, IconPlus } from './icons';
-import type { SettingsSection } from './settingsSections';
 import { LazyBoundary } from './shell/LazyBoundary';
+import type { Route } from './shell/route';
 
 // Loaded when it's opened: most visits never create a workspace.
 const NewWorkspaceDialog = lazy(() => import('./NewWorkspaceDialog').then((m) => ({ default: m.NewWorkspaceDialog })));
@@ -15,7 +15,7 @@ function initials(name: string | null, email: string): string {
 }
 
 interface AccountMenuProps {
-  onOpenSettings: (section?: SettingsSection) => void;
+  onNavigate: (to: Route) => void;
   /** The sidebar has a menu for each: the workspaces, and the person. The editor has one for both. */
   variant?: 'all' | 'workspace' | 'account';
   /** Only the picture. */
@@ -26,7 +26,7 @@ interface AccountMenuProps {
  * Who is signed in, the workspace switcher, settings and sign-out. In workspace-key mode
  * (self-hosting, local dev) it offers settings and changing the key.
  */
-export function AccountMenu({ onOpenSettings, variant = 'all', compact = false }: AccountMenuProps) {
+export function AccountMenu({ onNavigate, variant = 'all', compact = false }: AccountMenuProps) {
   const auth = useAuth();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -157,7 +157,7 @@ export function AccountMenu({ onOpenSettings, variant = 'all', compact = false }
               className="account-item"
               onClick={() => {
                 setOpen(false);
-                onOpenSettings();
+                onNavigate({ page: 'settings', section: 'account' });
               }}
             >
               <span className="account-check" aria-hidden="true" />
@@ -169,7 +169,7 @@ export function AccountMenu({ onOpenSettings, variant = 'all', compact = false }
               className="account-item"
               onClick={() => {
                 setOpen(false);
-                onOpenSettings('keys');
+                onNavigate({ page: 'keys' });
               }}
             >
               <span className="account-check" aria-hidden="true" />

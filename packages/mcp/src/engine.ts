@@ -2208,7 +2208,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     description:
       'Safely steer the live Kopees Studio UI: switch pages (overview/home/templates/studio/tests/analytics/mcp/connect/settings, where home shows the Flows library, tests shows Campaigns and connect shows SDK setup and live app status), canvasView (single/map), interactive preview mode, active screen/layer, inspectorTab (design/prototype/theme/code), OS platform (ios/android), device preset, or Studio dark/light UI appearance.',
     inputSchema: z.object({
-      page: z.enum(['overview', 'home', 'templates', 'studio', 'mcp', 'connect', 'settings', 'tests', 'analytics']).optional(),
+      page: z.enum(['overview', 'home', 'templates', 'studio', 'integrations', 'mcp', 'connect', 'keys', 'settings', 'tests', 'analytics']).optional(),
       canvasView: z.enum(['single', 'map']).optional(),
       interactive: z.boolean().optional(),
       selectedScreenId: z.string().min(1).optional(),

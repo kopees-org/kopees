@@ -7,7 +7,7 @@
  */
 import { API_BASE } from './apiConfig';
 
-const PAGES = ['overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'connect', 'mcp', 'settings'];
+const PAGES = ['overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'integrations', 'connect', 'mcp', 'keys', 'settings'];
 
 /** The page in the address, if it's one of ours. Nothing else from the address is sent. */
 export function pageOf(search: string): string {

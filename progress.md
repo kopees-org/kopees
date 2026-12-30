@@ -1822,3 +1822,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Menu:** headings, a small outline of each phone, and its size. Its code loads when it opens.
 - **Sources:** iPhone sizes and corners come from Xcode's simulators, Pixel 9 and 10 sizes from the Android SDK. Corners, cameras and bars of Android phones are close, not exact. The Redmi Note 15 size is an estimate.
 - **Left out:** the iPhone Duo, whose free space is uneven and couldn't be checked here.
+
+### Iteration 160: Integrations, and calmer Settings
+
+- **Integrations:** one place for Connect app, AI tools (was AI & MCP) and API keys, with what is connected right now. Older links still work.
+- **AI tools:** three steps, with the key put into the setup code, and a list of what the tools did. The raw tool playground is gone: it was for developers of Kopees, not for its customers.
+- **Settings:** rows in boxes. Usage is part of Billing where plans are sold. "Danger zone" became Data and privacy, and leaving or deleting the workspace moved to General.
+- **MCP:** `set_studio_view` opens the new pages.
