@@ -1901,3 +1901,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Bugs found on the maintainer's iPhone and in the emulator:** in the React Native SDK 0.13.0, things that move there and back didn't move at all, because React Native ends an animation as soon as the next one on the same value is planned. Each step now starts at its own time. In the demo, a looping sound played on after its screen, a video stayed paused after leaving the app, and sounds ignored silent mode once a video had played. The README's example is corrected as well.
 - **Tilt and shake on the maintainer's Android phone** flickered and noticed no shake. Without `HIGH_SAMPLING_RATE_SENSORS`, `expo-sensors` gives 5 readings a second on Android 12 and newer. The demo has the permission now and the README names it. In the SDK, tilting no longer goes through React, and things glide between slow readings.
 - **Checked:** every screen of Feature check in the Android emulator, with pictures of what moves. The maintainer checked it on an iPhone 16, also on silent, and tilting and shaking again on an Android phone.
+
+### Iteration 169: the launch post
+
+- **Post:** why onboarding shouldn't wait for a store review, what Kopees does, what it doesn't do, and what it costs. Dated 2026-12-31.
+- **Checked** against the code, the pricing page, the published SDKs, and the pages of Apple and Google on review times.
+- **Left out of the draft:** retention figures, because the reports behind them couldn't be opened to check.
