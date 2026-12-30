@@ -1,0 +1,357 @@
+/* Sign-in and sign-up. It follows the landing page (apps/site/src/site.css): black canvas, big type,
+   and phones on a stage in one app's color. Always dark, like the landing page. */
+
+.signin {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(440px, 1fr) 1.25fr;
+  padding: 14px;
+  background: #090909;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.signin * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.signin p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.signin-side {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 32px;
+  padding: 18px clamp(20px, 3vw, 44px);
+}
+
+.signin-logo {
+  display: block;
+  width: 130px;
+  height: 30px;
+}
+
+.signin-form {
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  max-width: 400px;
+}
+
+.signin-form h1 {
+  margin: 0;
+  font: 540 clamp(38px, 3.6vw, 54px) / 0.98 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.signin-form .signin-sub {
+  margin: 16px 0 32px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #a3a3a3;
+}
+
+.signin-sub b {
+  font-weight: 500;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.signin .auth-error {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+
+.signin label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.signin input[type='email'] {
+  width: 100%;
+  height: 54px;
+  padding: 0 18px;
+  border: 1px solid #6b6b6b;
+  border-radius: 16px;
+  background: #141414;
+  color: #fff;
+  font: 400 17px var(--font-body);
+  letter-spacing: -0.01em;
+}
+
+.signin input::placeholder {
+  color: #8f8f8f;
+}
+
+.signin-main,
+.signin-providers a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  border-radius: 100px;
+  background: #fff;
+  color: #000;
+  font: 560 17px var(--font-body);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.signin-main {
+  margin-top: 12px;
+}
+
+.signin-main:hover,
+.signin-providers a:hover {
+  background: #dcdcdc;
+}
+
+.signin-main:disabled {
+  background: #a3a3a3;
+  cursor: default;
+}
+
+.signin-form .signin-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 26px 0 14px;
+  font-size: 14px;
+  color: #a3a3a3;
+}
+
+.signin-or::before,
+.signin-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #262626;
+}
+
+.signin-providers {
+  display: grid;
+  gap: 10px;
+}
+
+/* Next to the email field they step back. */
+.signin-providers.is-second {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.signin-providers.is-second a,
+.signin-providers a + a {
+  background: #1c1c1c;
+  color: #fff;
+}
+
+.signin-providers.is-second a {
+  min-height: 50px;
+  font-size: 15px;
+}
+
+.signin-providers.is-second a:hover,
+.signin-providers a + a:hover {
+  background: #2c2c2c;
+}
+
+.signin-form .signin-swap {
+  margin-top: 26px;
+  font-size: 15px;
+  color: #a3a3a3;
+}
+
+.signin-form .signin-swap + .signin-swap {
+  margin-top: 6px;
+}
+
+/* Stays in the page while empty, so screen readers announce what appears in it. */
+.signin-form .signin-swap:empty {
+  margin: 0;
+}
+
+.signin-form .signin-swap:empty + .signin-swap {
+  margin-top: 26px;
+}
+
+.signin-swap button,
+.signin-foot button,
+.signin-foot a {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.signin-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 24px;
+  font-size: 13px;
+  color: #a3a3a3;
+}
+
+.signin-foot button,
+.signin-foot a {
+  color: inherit;
+}
+
+.signin-foot button:hover,
+.signin-foot a:hover {
+  color: #fff;
+}
+
+.signin :is(a, button, input[type='email']):focus-visible {
+  outline: 3px solid #0099ff;
+  outline-offset: 3px;
+}
+
+/* The field lies over the boxes, invisible, and the boxes show what's in it. */
+.signin-code {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.signin-code input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 30px;
+  cursor: text;
+}
+
+.signin-code span {
+  display: grid;
+  place-items: center;
+  height: 66px;
+  border: 1px solid #6b6b6b;
+  border-radius: 14px;
+  background: #141414;
+  font: 540 30px var(--font-display);
+}
+
+.signin-code input:focus ~ .is-next {
+  border-color: #0099ff;
+  box-shadow: 0 0 0 1px #0099ff;
+}
+
+.signin-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 36px;
+  background: var(--stage);
+  color: var(--on-stage);
+}
+
+.signin-stage p {
+  max-width: 12em;
+  padding: clamp(28px, 3vw, 44px) clamp(28px, 3.3vw, 48px) 0;
+  font: 540 clamp(34px, 4vw, 62px) / 0.98 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.signin-stage img {
+  --w: clamp(210px, 21vw, 320px);
+  position: absolute;
+  top: max(37vh, calc(clamp(34px, 4vw, 62px) * 3 + 90px));
+  left: 50%;
+  width: var(--w);
+  height: auto;
+  margin-left: calc(var(--w) / -2);
+  filter: drop-shadow(0 20px 28px rgb(0 0 0 / 0.28));
+  transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--turn, 0deg));
+  animation: signin-phone 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.signin-stage img:nth-of-type(1) {
+  --x: -88%;
+  --y: 70px;
+  --turn: -7deg;
+}
+
+.signin-stage img:nth-of-type(2) {
+  --x: 88%;
+  --y: 70px;
+  --turn: 7deg;
+}
+
+@keyframes signin-phone {
+  from {
+    opacity: 0;
+    transform: translate(0, 90px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signin-stage img {
+    animation: none;
+  }
+}
+
+@media (max-width: 880px) {
+  .signin {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding: 0;
+  }
+
+  .signin-stage {
+    order: -1;
+    height: 190px;
+    border-radius: 0 0 28px 28px;
+  }
+
+  .signin-stage p {
+    display: none;
+  }
+
+  .signin-stage img {
+    --w: 150px;
+    top: 30px;
+  }
+
+  .signin-stage img:nth-of-type(1),
+  .signin-stage img:nth-of-type(2) {
+    --y: 30px;
+  }
+
+  .signin-side {
+    padding: 22px 20px;
+  }
+
+  .signin-form {
+    align-self: start;
+    max-width: 480px;
+  }
+
+  .signin-form .signin-sub {
+    margin: 12px 0 24px;
+  }
+}

@@ -5,6 +5,7 @@ import { createApiApp } from './app.js';
 import { InMemoryAuthStore, OWNED_WORKSPACES_LIMIT, type AuthStore } from './auth.js';
 import { ACCOUNT_ERASE_DELAY_MS, RESTORE_WINDOW_MS, eraseDueWorkspaces } from './erase.js';
 import { INVITE_DAILY_LIMIT, inviteEmail } from './invites.js';
+import { CODES_PER_DAY, CODES_PER_DAY_TOTAL, CODES_PER_HOUR, codeEmail, inboxOf, parseCode, randomCode } from './emailSignIn.js';
 import { mailerFromEnv, type Mailer, type MailMessage } from './mailer.js';
 import { InMemoryKeyStore, type KeyStore } from './keys.js';
 import { InMemoryFlowRepository } from './store.js';
@@ -135,7 +136,7 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
 
   it('lists configured providers', async () => {
     const { app } = await makeApp({});
-    expect(await (await app.request(`${API}/v1/auth/providers`)).json()).toEqual({ providers: ['github', 'google'], regions: [] });
+    expect(await (await app.request(`${API}/v1/auth/providers`)).json()).toEqual({ providers: ['github', 'google'], email: false, regions: [] });
   });
 
   it('signs in with GitHub, creates a personal workspace and returns to Studio', async () => {
@@ -822,6 +823,203 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     });
     expect((await app.request(`${API}/v1/auth/google/start`)).status).toBe(404);
   });
+
+  /** Asks for codes and uses them, in one browser. */
+  async function emailSetup(accounts: Parameters<typeof fakeProviders>[0] = {}) {
+    const outbox: MailMessage[] = [];
+    let failing = false;
+    const t = await makeApp(accounts, {
+      send: async (message) => {
+        if (failing) throw Object.assign(new Error(`${message.to} refused`), { code: 'E_RECIPIENT_SUPPRESSED' });
+        outbox.push(message);
+      },
+    });
+    const post = async (path: string, body: unknown, jar: Jar, headers: Record<string, string> = {}) => {
+      const res = await t.app.request(`${API}/v1/auth/email/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: STUDIO, Cookie: jar.header(), ...headers },
+        body: JSON.stringify(body),
+      });
+      jar.take(res);
+      return res;
+    };
+    let ip = 0;
+    return {
+      ...t,
+      outbox,
+      fail: () => (failing = true),
+      // A new IP address each time, so only the limits per inbox count.
+      ask: (email: string, jar = new Jar(), headers: Record<string, string> = {}) =>
+        post('start', { email }, jar, { 'CF-Connecting-IP': `10.0.0.${++ip}`, ...headers }),
+      verify: (code: string, jar: Jar, headers?: Record<string, string>) => post('verify', { code }, jar, headers),
+      lastCode: () => outbox.at(-1)!.text.match(/\d{6}/)![0],
+      me: async (jar: Jar) =>
+        (await (await t.app.request(`${API}/v1/auth/me`, { headers: { Cookie: jar.header() } })).json()) as {
+          user: { id: string; email: string };
+          workspaces: Array<{ name: string; role: string }>;
+        },
+    };
+  }
+  const wrongFor = (code: string) => (code === '000000' ? '000001' : '000000');
+
+  it('signs in with a code by email, once, and creates the account the first time', async () => {
+    const t = await emailSetup();
+    const jar = new Jar();
+    const asked = await t.ask(' Ada@Example.com ', jar);
+    expect(await asked.json()).toEqual({ sent: true });
+    expect(asked.headers.getSetCookie()[0]).toMatch(/HttpOnly/);
+    expect(t.outbox[0]!.to).toBe('ada@example.com');
+    const copy = Object.assign(new Jar(), { header: ((h) => () => h)(jar.header()) });
+
+    const code = t.lastCode();
+    const res = await t.verify(`${code.slice(0, 3)} ${code.slice(3)}`, jar);
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().find((c) => c.startsWith('kopees_session='))).toMatch(/HttpOnly.*SameSite=Lax/);
+    expect(jar.has('kopees_code')).toBe(false);
+    const me = await t.me(jar);
+    expect(me.user.email).toBe('ada@example.com');
+    expect(me.workspaces).toMatchObject([{ name: "ada's workspace", role: 'owner' }]);
+
+    // The same code and cookie again.
+    expect((await t.verify(code, copy)).status).toBe(410);
+  });
+
+  it('opens the same account with an email code, GitHub or Google, in any order', async () => {
+    const t = await emailSetup({ github: { id: '7', email: 'ada@example.com' }, google: { id: '8', email: 'new@example.com' } });
+    const github = await t.me((await signIn(t.app, 'github')).jar);
+    const jar = new Jar();
+    for (const _again of [1, 2]) {
+      await t.ask('ada@example.com', jar);
+      await t.verify(t.lastCode(), jar);
+      expect((await t.me(jar)).user.id).toBe(github.user.id);
+    }
+    const first = new Jar();
+    await t.ask('new@example.com', first);
+    await t.verify(t.lastCode(), first);
+    expect((await t.me((await signIn(t.app, 'google')).jar)).user.id).toBe((await t.me(first)).user.id);
+  });
+
+  it('answers the same whether or not the address has an account', async () => {
+    const t = await emailSetup({ github: { id: '7', email: 'ada@example.com' } });
+    await signIn(t.app, 'github');
+    const [known, unknown] = [await t.ask('ada@example.com'), await t.ask('nobody@example.com')];
+    expect(known.status).toBe(unknown.status);
+    expect(await known.text()).toBe(await unknown.text());
+    const [a, b] = t.outbox.map(({ subject, text, html }) => (subject + text + html).replaceAll(/\d{6}/g, 'CODE'));
+    expect(a).toBe(b);
+  });
+
+  it('stops a code after 5 wrong tries, after 10 minutes and in another browser', async () => {
+    const t = await emailSetup();
+    const jar = new Jar();
+    await t.ask('ada@example.com', jar);
+    const code = t.lastCode();
+    const kept = jar.header();
+    const other = new Jar();
+    await t.ask('eve@example.com', other);
+    expect((await t.verify(code === t.lastCode() ? wrongFor(code) : code, other)).status).toBe(400);
+    expect((await t.verify(code, new Jar())).status).toBe(410);
+
+    const same = Object.assign(new Jar(), { header: () => kept });
+    for (let n = 0; n < 4; n++) expect((await t.verify(wrongFor(code), same)).status).toBe(400);
+    expect((await t.verify(wrongFor(code), same)).status).toBe(410);
+    expect((await t.verify(code, same)).status).toBe(410);
+
+    await t.ask('ada@example.com', jar);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * 60_000 + 1 });
+    expect((await t.verify(t.lastCode(), jar)).status).toBe(410);
+  });
+
+  it('counts tries made at the same moment', async () => {
+    const t = await emailSetup();
+    const jar = new Jar();
+    await t.ask('ada@example.com', jar);
+    const kept = Object.assign(new Jar(), { header: ((h) => () => h)(jar.header()) });
+    const tries = await Promise.all(Array.from({ length: 12 }, () => t.verify(wrongFor(t.lastCode()), kept)));
+    expect(tries.filter((r) => r.status === 400)).toHaveLength(4);
+    expect((await t.verify(t.lastCode(), kept)).status).toBe(410);
+  });
+
+  it('limits the codes one inbox gets, also through +tags, and the requests from one address', async () => {
+    const t = await emailSetup();
+    for (let n = 0; n < CODES_PER_HOUR; n++) expect((await t.ask(`ada+${n}@example.com`)).status).toBe(200);
+    expect((await t.ask('ada@example.com')).status).toBe(429);
+    expect((await t.ask('ben@example.com')).status).toBe(200);
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'], now: start });
+    for (let hour = 1; hour < CODES_PER_DAY / CODES_PER_HOUR; hour++) {
+      vi.setSystemTime(start + hour * 61 * 60_000);
+      for (let n = 0; n < CODES_PER_HOUR; n++) expect((await t.ask('ada@example.com')).status).toBe(200);
+    }
+    vi.setSystemTime(start + 10 * 60 * 60_000);
+    expect((await t.ask('ada@example.com')).status).toBe(429);
+    vi.setSystemTime(start + 25 * 60 * 60_000);
+    expect((await t.ask('ada@example.com')).status).toBe(200);
+
+    const oneIp = { 'CF-Connecting-IP': '10.9.9.9' };
+    for (let n = 0; n < 5; n++) expect((await t.ask(`p${n}@example.com`, new Jar(), oneIp)).status).toBe(200);
+    expect((await t.ask('p6@example.com', new Jar(), oneIp)).status).toBe(429);
+  });
+
+  it('stops sending when the whole server sent too many', async () => {
+    const s = await create();
+    const save = (n: number) => s.auth.createSignInCode({ email: `p${n}@example.com`, idHash: `i${n}`, codeHash: 'c' });
+    for (let n = 0; n < CODES_PER_DAY_TOTAL; n++) await save(n);
+    expect(await save(-1)).toBe('server_limit');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 24 * 60 * 60_000 + 1000 });
+    expect(await save(-2)).toBe('ok');
+  });
+
+  it('refuses codes from other sites, bad addresses and servers without a mailer', async () => {
+    const t = await emailSetup();
+    const jar = new Jar();
+    expect((await t.ask('ada@example.com', jar, { Origin: 'https://evil.example' })).status).toBe(403);
+    for (const bad of ['', 'ada', 'a@b', 'a@example.com\r\nBcc: b@example.com', 'a@example.com,b@example.com']) {
+      expect((await t.ask(bad)).status).toBe(400);
+    }
+    expect(t.outbox).toHaveLength(0);
+    await t.ask('ada@example.com', jar);
+    expect((await t.verify(t.lastCode(), jar, { Origin: 'https://evil.example' })).status).toBe(403);
+    expect((await t.verify('12345', jar)).status).toBe(400);
+    expect((await t.verify(t.lastCode(), jar)).status).toBe(200);
+
+    const { app } = await makeApp({});
+    const off = await app.request(`${API}/v1/auth/email/start`, { method: 'POST', headers: { Origin: STUDIO }, body: '{"email":"ada@example.com"}' });
+    expect(off.status).toBe(404);
+  });
+
+  it('says so when the email could not be sent, without logging the address', async () => {
+    const t = await emailSetup();
+    t.fail();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const jar = new Jar();
+    expect((await t.ask('ada@example.com', jar)).status).toBe(502);
+    expect(jar.has('kopees_code')).toBe(false);
+    expect(log.mock.calls.flat().join(' ')).toContain('E_RECIPIENT_SUPPRESSED');
+    expect(log.mock.calls.flat().join(' ')).not.toContain('ada@');
+  });
+});
+
+describe('Sign-in codes', () => {
+  it('are six random digits, read however they are typed', () => {
+    const codes = Array.from({ length: 200 }, randomCode);
+    expect(codes.every((c) => /^\d{6}$/.test(c))).toBe(true);
+    expect(new Set(codes).size).toBeGreaterThan(190);
+    expect(parseCode({ code: ' 012-345 ' })).toBe('012345');
+    for (const bad of ['01234', '0123456', 'abcdef', 12345, null]) expect(parseCode({ code: bad })).toBeNull();
+  });
+
+  it('count one inbox once', () => {
+    expect(inboxOf('ada+x@example.com')).toBe('ada@example.com');
+    expect(inboxOf('a.da@example.com')).toBe('a.da@example.com');
+    expect(inboxOf('A.d.a+x@googlemail.com'.toLowerCase())).toBe('ada@gmail.com');
+  });
+
+  it('come in an email without links', () => {
+    const mail = codeEmail('ada@example.com', '012345');
+    expect(mail.subject).toBe('012345 is your Kopees code');
+    expect(mail.text + mail.html).not.toMatch(/https?:|<a /);
+  });
 });
 
 describe('Invite email', () => {
@@ -860,6 +1058,7 @@ describe('What deleting leaves behind (SQL)', () => {
     await new SqlKeyStore(db).createKey(id, 'secret', null, 'test');
     await auth.createInvite(olu.id, id, { email: 'mia@example.com', role: 'member', tokenHash: 'h' });
     await auth.acceptInvite(mia.id, 'h');
+    await auth.createSignInCode({ email: 'mia@example.com', idHash: 'i', codeHash: 'c' });
     await auth.createSession(mia.id, 's', new Date(Date.now() + 60_000).toISOString());
     const repo = await SqlFlowRepository.open(db, id);
     await repo.saveFlow('welcome', { ...DEMO_FLOW, placement: 'welcome' });

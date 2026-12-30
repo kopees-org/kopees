@@ -133,12 +133,12 @@ binding = "FILES_US"
 bucket_name = "kopees-files-us"
 jurisdiction = "us"
 
-# Invite emails (Cloudflare Email Service). Off until the account is on Workers Paid and
-# kopees.com is onboarded as a sending domain; until then Studio shows a link to copy.
-# To turn it on, uncomment this and EMAIL_FROM below, then deploy.
-# [[send_email]]
-# name = "EMAIL"
-# allowed_sender_addresses = ["team@kopees.com"]
+# Sign-in codes and invites by email (Cloudflare Email Service). Needs Workers Paid, and kopees.com
+# onboarded as a sending domain. To turn it off, comment out this and EMAIL_FROM below, then deploy:
+# people then sign in with GitHub or Google, and Studio shows invite links to copy.
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["team@kopees.com"]
 
 [vars]
 # Days to keep raw analytics events in the archive. Older days are deleted for good.
@@ -146,7 +146,7 @@ EVENT_RETENTION_DAYS = "365"
 # AI chat replies per workspace per UTC day. Each one costs us money (the code's default is 50).
 AGENT_DAILY_LIMIT = "5"
 REGIONS = "eu,us,apac"
-# EMAIL_FROM = "team@kopees.com"
+EMAIL_FROM = "team@kopees.com"
 STUDIO_URL = "https://app.kopees.com"
 AUTH_BASE_URL = "https://api.kopees.com"
 # Paid plans (docs/PAYMENTS.md) stay off until the STRIPE_SECRET_KEY secret exists. Stripe sells them
