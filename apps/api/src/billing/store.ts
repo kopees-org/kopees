@@ -17,7 +17,15 @@ export interface BillingRecord extends SubscriptionState {
   customerId: string;
 }
 
+/** A plan given for free by the server's admin, until a date. */
+export interface PlanGrant {
+  plan: PaidPlanId;
+  until: string;
+}
+
 export interface BillingStore {
+  /** The plan the workspace was given, while it lasts. */
+  grantOf(workspaceId: string): Promise<PlanGrant | null>;
   get(workspaceId: string): Promise<BillingRecord | null>;
   byCustomer(customerId: string): Promise<BillingRecord | null>;
   /** Remembers the workspace's Stripe customer. A workspace keeps the first one it got. */
@@ -31,6 +39,11 @@ const NO_SUBSCRIPTION: SubscriptionState = { subscriptionId: null, plan: null, i
 /** Local development and tests. */
 export class InMemoryBillingStore implements BillingStore {
   private readonly rows = new Map<string, BillingRecord & { syncedAt: number }>();
+
+  /** Giving plans needs the admin, which needs a database. */
+  async grantOf(): Promise<null> {
+    return null;
+  }
 
   async get(workspaceId: string): Promise<BillingRecord | null> {
     return this.rows.get(workspaceId) ?? null;
@@ -53,9 +66,16 @@ export class InMemoryBillingStore implements BillingStore {
 const COLUMNS = `workspace_id AS workspaceId, customer_id AS customerId, subscription_id AS subscriptionId,
   plan, interval, status, period_end AS periodEnd, ends_at AS endsAt`;
 
-/** The `billing` table (migrations/0017): D1 in production, SQLite when self-hosting. */
+/** The `billing` table (migrations/0017) and `plan_grants` (0021): D1 in production, SQLite when self-hosting. */
 export class SqlBillingStore implements BillingStore {
   constructor(private readonly db: SqlDatabase) {}
+
+  grantOf(workspaceId: string): Promise<PlanGrant | null> {
+    return this.db
+      .prepare('SELECT plan, until FROM plan_grants WHERE workspace_id = ? AND until > ?')
+      .bind(workspaceId, new Date().toISOString())
+      .first<PlanGrant>();
+  }
 
   get(workspaceId: string): Promise<BillingRecord | null> {
     return this.db.prepare(`SELECT ${COLUMNS} FROM billing WHERE workspace_id = ?`).bind(workspaceId).first<BillingRecord>();

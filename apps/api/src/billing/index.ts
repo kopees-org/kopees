@@ -7,7 +7,7 @@
  * events may arrive twice, late or in any order.
  */
 import { DEFAULT_WORKSPACE_ID } from '../tenancy.js';
-import { PLAN_METADATA, isInterval, isPaidPlan, lookupKey, planById, type Interval, type PaidPlanId, type PlanId, type PlanLimits } from './plans.js';
+import { PLANS, PLAN_METADATA, isInterval, isPaidPlan, lookupKey, planById, type Interval, type PaidPlanId, type PlanId, type PlanLimits } from './plans.js';
 import { StripeClient, isSignedByStripe, type StripeFetch, type StripeList, type StripeParams, type StripePrice, type StripeSubscription } from './stripe.js';
 import type { FlowRepository } from '../store.js';
 import { withPlanLimits } from './limits.js';
@@ -34,7 +34,7 @@ export interface BillingEnv {
 type TaxMode = 'none' | 'automatic' | 'managed';
 
 /** While these last, the plan counts. Stripe retries a failed payment for a while (`past_due`). */
-const PAID_STATUSES = new Set(['active', 'trialing', 'past_due']);
+export const PAID_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing', 'past_due']);
 /** Nothing will be charged for these anymore, so a new subscription can start. */
 const ENDED_STATUSES = new Set(['canceled', 'incomplete', 'incomplete_expired']);
 
@@ -91,11 +91,13 @@ export class Billing {
     return this.settings.tax === 'managed';
   }
 
-  /** The workspace's plan, or null for the server's own workspace, which has none. */
+  /** The workspace's plan, or null for the server's own workspace, which has none. The bigger of what it pays for and what it was given. */
   async planOf(workspaceId: string): Promise<PlanId | null> {
     if (workspaceId === DEFAULT_WORKSPACE_ID) return null;
-    const record = await this.store.get(workspaceId);
-    return record?.plan && record.status && PAID_STATUSES.has(record.status) ? record.plan : 'free';
+    const [record, grant] = await Promise.all([this.store.get(workspaceId), this.store.grantOf(workspaceId)]);
+    const paid = record?.plan && record.status && PAID_STATUSES.has(record.status) ? record.plan : 'free';
+    const rank = (id: PlanId) => PLANS.findIndex((p) => p.id === id);
+    return grant && rank(grant.plan) > rank(paid) ? grant.plan : paid;
   }
 
   async limitsOf(workspaceId: string): Promise<PlanLimits | null> {

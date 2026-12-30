@@ -58,6 +58,7 @@ import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
 import { isRegion, regionOf, type Region } from './regions.js';
 import type { Mailer } from './mailer.js';
 import { isSubscribed, type Billing } from './billing/index.js';
+import { isAdmin } from './adminEmail.js';
 
 export type OAuthProvider = 'github' | 'google';
 export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
@@ -848,6 +849,8 @@ export interface AuthOptions {
   mailer?: Mailer;
   /** Paid plans, which limit members and free workspaces. Without them there are no such limits. */
   billing?: Billing;
+  /** Who may open the server's admin (admin/index.ts), so Studio can show the way there. */
+  adminEmail?: string | null;
   /** For tests. */
   fetch?: FetchLike;
 }
@@ -1061,6 +1064,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       })),
       expiresAt: session.expiresAt,
       paidPlans: Boolean(billing),
+      ...(isAdmin(session.user.email, options.adminEmail) && { admin: true }),
     });
   });
 

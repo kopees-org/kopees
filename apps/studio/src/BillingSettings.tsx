@@ -19,19 +19,22 @@ export const PLAN_ROWS: ReadonlyArray<[label: string, value: (limits: Plan['limi
   ['Members', (l) => count(l.members)],
 ];
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const day = (iso: string, timeZone?: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone });
 
 /** The plan in one sentence, and what happens next. */
-export function planSummary({ subscription, plans, plan }: Pick<BillingStatus, 'subscription' | 'plans' | 'plan'>): { hint: string; problem: boolean } {
+export function planSummary({ subscription, plans, plan, givenUntil }: Pick<BillingStatus, 'subscription' | 'plans' | 'plan' | 'givenUntil'>): { hint: string; problem: boolean } {
   if (plan === null) return { hint: 'This workspace belongs to the server and has no limits.', problem: false };
-  if (!subscription) return { hint: 'Free for as long as you like. No card needed.', problem: false };
+  // The server's admin gave it a plan (docs/ADMIN.md). It ends with a day in UTC.
+  const given = givenUntil ? `You have ${plans.find((p) => p.id === plan)?.name ?? 'this plan'} for free until ${day(givenUntil, 'UTC')}. Nothing is deleted after that.` : '';
+  if (!subscription) return { hint: given || 'Free for as long as you like. No card needed.', problem: false };
   const { interval, status, periodEnd, endsAt } = subscription;
   if (status === 'past_due') return { hint: 'The last payment didn’t go through. Check the card under “Manage plan” to keep this plan.', problem: true };
   if (plan === 'free') return { hint: 'Payments stopped, so the limits of Free apply. Your flows stay live. Pay the open invoice under “Manage plan” to get your plan back.', problem: true };
+  if (given && status !== 'active' && status !== 'trialing') return { hint: `${given} Payments for your own plan stopped: pay the open invoice under “Manage plan” to keep it.`, problem: true };
   if (endsAt) return { hint: `Canceled. You keep this plan until ${day(endsAt)}, then the workspace moves to Free. Nothing is deleted.`, problem: false };
   const price = plans.find((p) => p.id === subscription.plan)?.price;
   const cost = price && interval ? `$${price[interval]} a ${interval}, before tax.` : '';
-  return { hint: `${cost}${periodEnd ? ` Renews on ${day(periodEnd)}.` : ''}`.trim(), problem: false };
+  return { hint: `${cost}${periodEnd ? ` Renews on ${day(periodEnd)}.` : ''} ${given}`.trim(), problem: false };
 }
 
 /** What the workspace has used of its plan. Only what the plan limits. */

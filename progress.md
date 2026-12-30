@@ -1862,3 +1862,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Posts:** the store rules, dated 2026-12-30, and working offline, still a draft. Both are checked against the SDK code and the pages of Apple and Google.
 - **Also:** the menu fits between 860 and 1140 pixels wide, where "Sign in" used to wrap or overlap.
 - **Checked:** tests, the build with and without a dated post, and the pages at desktop and phone width.
+
+### Iteration 166: an admin for the whole server
+
+- **Why:** the maintainer asked for one place with the numbers and controls of the hosted platform, only for one account.
+- **Who gets in:** the address in `ADMIN_EMAIL`, checked by the API on every request. Everyone else, and every API key, gets "Not found". Off by default, so self-hosted servers don't have it unless they want it (`docs/ADMIN.md`).
+- **Pages:** overview, workspaces, people, revenue, AI agent, health and a log of what was done there. Only totals about the people who use customers' apps: no flows, chats or answers.
+- **Controls:** a free plan until a date, checking a plan with Stripe, restoring a deleted workspace, revoking a key, signing someone out and pausing the AI agent. Each asks first and is logged.
+- **Billing in Settings** says when a plan is given and until when.
+- **Own chunk:** nobody else downloads the admin's code.
+- **Checked:** tests, the pages with made-up data in a browser (dark, light, phone width), and access and every page's data on Cloudflare's local runtime with D1. **Not checked:** the real data on kopees.com, "Check with Stripe" against Stripe itself, and pausing with a real model.

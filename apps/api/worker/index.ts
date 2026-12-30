@@ -26,6 +26,7 @@ import type { CampaignCount, DailyCount, FunnelCount, FunnelPlatform, PlacementC
 import { CURRENT_SCHEMA_VERSION, type AnalyticsEvent, type CampaignRule, type Flow, type PlacementConfig } from '@kopees/core';
 import { MCP_TOOL_CATALOG } from '@kopees/mcp';
 import {
+  DEFAULT_AGENT_MODEL,
   InMemoryAgentChatStore,
   InMemoryAgentMemoryStore,
   InMemoryAgentUsageStore,
@@ -35,6 +36,7 @@ import {
   agentFromEnv,
   type AgentEnv,
 } from '../src/agent/index.js';
+import { adminEmailFrom, createAdminApp, isAiPaused } from '../src/admin/index.js';
 import { SqlBillingStore, billingFromEnv, type BillingEnv } from '../src/billing/index.js';
 import {
   MAX_EVENTS_BODY_BYTES,
@@ -126,6 +128,8 @@ export interface Env extends AgentEnv, BillingEnv {
   GOOGLE_CLIENT_SECRET?: string;
   /** Studio's origin, e.g. https://app.kopees.com: where sign-in returns, and the CORS origin allowed cookies. */
   STUDIO_URL?: string;
+  /** The one address that can open the admin of the whole server (docs/ADMIN.md). Empty: no admin. */
+  ADMIN_EMAIL?: string;
   /** This API's public origin, e.g. https://api.kopees.com (OAuth redirect URIs). */
   AUTH_BASE_URL?: string;
   /** Sign-in codes and invites by email: a Cloudflare Email Service binding and the sender address. Optional. */
@@ -194,6 +198,7 @@ function authOptionsFor(env: Env): AuthOptions | undefined {
     studioUrl: env.STUDIO_URL,
     regions: regionsOf(env),
     mailer,
+    adminEmail: adminEmailFrom(env.ADMIN_EMAIL),
   };
 }
 
@@ -599,6 +604,7 @@ export class KopeesHub extends DurableObject<Env> {
             }
           : { usage: new InMemoryAgentUsageStore(), memory: new InMemoryAgentMemoryStore(), chats: new InMemoryAgentChatStore() },
       ),
+      agentPaused: this.env.DB ? () => isAiPaused(asSqlDatabase(this.env.DB!)) : undefined,
       requireAuth: true,
     });
   }
@@ -691,6 +697,12 @@ export class KopeesHub extends DurableObject<Env> {
     await storage.deleteAlarm();
     await storage.deleteAll();
     mark();
+  }
+
+  /** RPC from the admin: how many people opened this workspace's flows in each month. Starts nothing in an unused object. */
+  async countPeople(months: string[]): Promise<number[]> {
+    const { repo } = this;
+    return repo ? Promise.all(months.map((month) => repo.countPeople(month))) : months.map(() => 0);
   }
 
   /** RPC from the queue consumer: counts a batch. See `PipelineSteps.count` for what it returns. */
@@ -1007,6 +1019,43 @@ edge.post(
     return c.json({ accepted: request.events.length }, 202);
   },
 );
+
+let edgeAdmin: { app: ReturnType<typeof createAdminApp>; env: Env } | null = null;
+
+/** The admin of the whole server, or null when ADMIN_EMAIL, D1 or sign-in is missing. */
+function adminFor(env: Env): ReturnType<typeof createAdminApp> | null {
+  const email = adminEmailFrom(env.ADMIN_EMAIL);
+  const auth = authOptionsFor(env);
+  if (!email || !env.DB || !auth) return null;
+  if (edgeAdmin?.env === env) return edgeAdmin.app;
+  const db = asSqlDatabase(env.DB);
+  const buckets = [env.ARCHIVE, env.ARCHIVE_EU, env.ARCHIVE_US].filter((b) => b !== undefined);
+  const app = createAdminApp({
+    email,
+    db,
+    auth: new SqlAuthStore(db),
+    // Through the KV cache, so revoking a key also clears it at the edge.
+    keys: new KvCachedKeyStore(new SqlKeyStore(db), env.FLOWS),
+    billing: billingFromEnv(env, new SqlBillingStore(db)),
+    studioUrl: env.STUDIO_URL,
+    people: (id, months) => hubFor(env, id).countPeople(months),
+    failedBatches: buckets.length
+      ? async () => (await Promise.all(buckets.map((b) => b.list({ prefix: 'failed-events/' })))).reduce((n, page) => n + page.objects.length, 0)
+      : undefined,
+    setup: {
+      signIn: [...(['github', 'google'] as const).filter((p) => auth.providers[p]), ...(auth.mailer ? ['email'] : [])],
+      email: Boolean(auth.mailer),
+      aiModel: env.ANTHROPIC_API_KEY ? (env.AGENT_MODEL?.trim() || DEFAULT_AGENT_MODEL) : null,
+      regions: auth.regions ?? [],
+    },
+    limiter: edgeLimiter,
+  });
+  edgeAdmin = { app, env };
+  return app;
+}
+
+// Answered here: it's about all workspaces, so it belongs to none of their objects.
+edge.all('/v1/admin/*', (c) => adminFor(c.env)?.fetch(c.req.raw) ?? c.json({ error: 'Not found' }, 404));
 
 // Everything else (and KV misses) goes to the workspace's Durable Object.
 edge.all('*', forwardToHub);

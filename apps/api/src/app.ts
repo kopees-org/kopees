@@ -93,6 +93,10 @@ export interface ApiOptions {
   agent?: AgentServices;
   /** Paid plans and their limits. Off when absent, and then nothing is limited by a plan. */
   billing?: Billing;
+  /** The admin of the whole server (/v1/admin/*), from `createAdminApp`. Off when absent. */
+  admin?: { fetch(request: Request): Response | Promise<Response> };
+  /** Whether an admin paused the AI agent on the whole server. */
+  agentPaused?: () => Promise<boolean>;
   /** Uploaded pictures and animations (/v1/files). Off when absent. */
   files?: FileStore;
   /** Draws the pictures of icons from the icon libraries (/v1/icons). Off when absent. */
@@ -386,6 +390,9 @@ export function createApiApp(options: ApiOptions = {}) {
   // caller is looked up, and before the headers that keep other answers to their own address.
   app.get('/v1/files/:workspace/:file', async (c) => partOf(await respondWithFile(c, options.files), c.req.header('Range')));
   app.get('/v1/icons/*', rateLimit(limiter, RATE_RULES.icons, clientIp), (c) => respondWithIcon(c.req.raw, options.icons));
+
+  // It has its own check of who is asking, which no key passes.
+  app.all('/v1/admin/*', (c) => options.admin?.fetch(c.req.raw) ?? c.json({ error: 'Not found' }, 404));
 
   app.use('*', secureHeaders());
   app.use(
@@ -776,6 +783,9 @@ export function createApiApp(options: ApiOptions = {}) {
     if (agentBusy.has(ws.id)) {
       return c.json({ error: 'The agent is already working on this workspace. Wait for it to finish.', code: 'agent_busy' }, 409);
     }
+    if (await options.agentPaused?.()) {
+      return c.json({ error: 'The AI agent is paused for now. Your flows and chats are safe, and you can keep editing by hand.', code: 'agent_paused' }, 503);
+    }
     const day = utcDay();
     const { period, limit, from } = await agentAllowance(ws.id, agent.dailyLimit, day);
     if (!(await agent.usage.takeTurn(ws.id, day, limit, from))) {
@@ -853,9 +863,10 @@ export function createApiApp(options: ApiOptions = {}) {
   const billingStatus = async (c: Context<AppEnv>, on: Billing) => {
     const { id, repo } = c.get('ws');
     const caller = c.get('caller');
-    const [plan, record, aiReplies, live] = await Promise.all([
+    const [plan, record, grant, aiReplies, live] = await Promise.all([
       on.planOf(id),
       on.store.get(id),
+      on.store.grantOf(id),
       agent ? agent.usage.turnsUsed(id, monthStart(utcDay())) : 0,
       liveUse(repo),
     ]);
@@ -872,6 +883,8 @@ export function createApiApp(options: ApiOptions = {}) {
         record && isSubscribed(record)
           ? { plan: record.plan, interval: record.interval, status: record.status, periodEnd: record.periodEnd, endsAt: record.endsAt }
           : null,
+      /** Until when the workspace has a plan it doesn't pay for. */
+      givenUntil: grant && grant.plan === plan ? grant.until : null,
       canManage: plan !== null && caller.kind === 'session' && caller.role === 'owner',
       hasInvoices: record !== null,
       /** This calendar month (UTC), and what is live now. */
