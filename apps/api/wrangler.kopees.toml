@@ -148,6 +148,8 @@ AGENT_DAILY_LIMIT = "5"
 REGIONS = "eu,us,apac"
 EMAIL_FROM = "team@kopees.com"
 STUDIO_URL = "https://app.kopees.com"
+# Who can open the admin of the whole server (docs/ADMIN.md).
+ADMIN_EMAIL = "team@kopees.com"
 AUTH_BASE_URL = "https://api.kopees.com"
 # Paid plans (docs/PAYMENTS.md) stay off until the STRIPE_SECRET_KEY secret exists. Stripe sells them
 # and handles sales tax. Who sells them is a secret too, BILLING_SELLER, because it's a person's name.

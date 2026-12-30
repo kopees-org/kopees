@@ -35,6 +35,8 @@ export type AuthContextValue =
       workspaceId: string;
       /** The server sells plans (Settings → Billing). */
       paidPlans?: boolean;
+      /** This person can open the admin of the whole server. */
+      admin?: boolean;
       switchWorkspace: (id: string) => void;
       /** Loads the account again, after a name or role changed. */
       refresh: () => Promise<void>;
@@ -145,6 +147,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       workspaces: session.workspaces,
       workspaceId,
       paidPlans: session.paidPlans,
+      admin: session.admin,
       switchWorkspace: (id) => {
         openWorkspaceNext(id);
         // Studio's draft, history and live stream belong to one workspace: start fresh.

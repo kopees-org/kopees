@@ -1,6 +1,6 @@
 import React, { lazy } from 'react';
 import ReactDOM from 'react-dom/client';
-import { AuthGate } from './AuthGate';
+import { AuthGate, useAuth } from './AuthGate';
 import { editorSeenBefore, loadEditor, preloadEditor } from './editorChunk';
 import { LazyBoundary } from './shell/LazyBoundary';
 // Self-hosted variable fonts (SIL OFL 1.1): no third-party requests, cached with the app.
@@ -17,12 +17,27 @@ if (editorSeenBefore()) preloadEditor();
 if (import.meta.env.VITE_SPEED_REPORTS === '1') void import('./speed');
 const App = lazy(() => loadEditor().then((m) => ({ default: m.App })));
 
+/** Only the server's admin ever downloads it (docs/ADMIN.md). */
+const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
+
+function Root() {
+  const auth = useAuth();
+  const admin = auth.mode === 'session' && auth.admin && new URLSearchParams(window.location.search).get('page') === 'admin';
+  return admin ? (
+    <LazyBoundary label="the admin">
+      <AdminApp />
+    </LazyBoundary>
+  ) : (
+    <LazyBoundary label="Studio">
+      <App />
+    </LazyBoundary>
+  );
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AuthGate>
-      <LazyBoundary label="Studio">
-        <App />
-      </LazyBoundary>
+      <Root />
     </AuthGate>
   </React.StrictMode>,
 );

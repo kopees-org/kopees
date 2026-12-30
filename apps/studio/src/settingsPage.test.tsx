@@ -155,6 +155,11 @@ describe('Billing', () => {
     expect(planSummary(billing({ plan: 'pro', subscription: { ...pro, endsAt: pro.periodEnd } })).hint).toContain('until June 15, 2027');
     expect(planSummary(billing({ plan: 'pro', subscription: { ...pro, status: 'past_due' } })).problem).toBe(true);
     expect(planSummary(billing({ plan: 'free', subscription: { ...pro, status: 'unpaid' } })).hint).toContain('Your flows stay live');
+    // Plans the server's admin gave.
+    const given = { plan: 'team', givenUntil: '2027-03-01' } as const;
+    expect(planSummary(billing(given))).toEqual({ hint: 'You have Team for free until March 1, 2027. Nothing is deleted after that.', problem: false });
+    expect(planSummary(billing({ ...given, subscription: pro })).hint).toMatch(/^\$190 a year, before tax\. Renews on June 15, 2027\. You have Team for free/);
+    expect(planSummary(billing({ ...given, subscription: { ...pro, status: 'unpaid' } })).problem).toBe(true);
   });
 
   it('says whom people pay, and when the amount can be in their own currency', () => {

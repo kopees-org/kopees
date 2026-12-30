@@ -189,6 +189,12 @@ export function AccountMenu({ onNavigate, variant = 'all', compact = false }: Ac
                 <span className="account-item-label">Change workspace key…</span>
               </button>
             )}
+            {session?.admin && (
+              <a role="menuitem" className="account-item" href="/?page=admin">
+                <span className="account-check" aria-hidden="true" />
+                <span className="account-item-label">Server admin</span>
+              </a>
+            )}
             {session && (
               <button
                 type="button"
