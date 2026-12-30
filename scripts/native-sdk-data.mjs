@@ -204,6 +204,28 @@ const interactive = {
   },
 };
 
+/** Icons from the icon libraries, on both kinds of block that have one. */
+const iconAt = (path) => `https://example.com/v1/icons/${path}/shape.png`;
+const icons = {
+  key: 'icons',
+  name: 'Icons',
+  flow: {
+    ...core.DEMO_FLOW,
+    entryScreenId: 'one',
+    screens: [
+      { id: 'one', name: 'One', blocks: [{ id: 'i', type: 'icon', icon: 'heart', iconUrl: iconAt('phosphor@2.1.1/bold/heart'), action: 'next' }] },
+      {
+        id: 'two',
+        name: 'Two',
+        blocks: [
+          { id: 'i', type: 'icon', icon: 'bell', iconUrl: iconAt('lucide@1.96.0/line/bell'), modes: { dark: { iconUrl: null } } },
+          { id: 'go', type: 'button', label: 'Go', iconUrl: iconAt('tabler@3.64.0/filled/star'), modes: { light: { iconUrl: iconAt('tabler@3.64.0/outline/star') } } },
+        ],
+      },
+    ],
+  },
+};
+
 const files = {
   'packages/ios/Sources/Kopees/Generated/GeneratedData.swift': swift(shared),
   'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
@@ -211,7 +233,7 @@ const files = {
   'examples/flutter-demo/assets/flows.json': `${JSON.stringify(flows)}\n`,
   // The Android and Flutter tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
-  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion, letters, interactive]))}\n`,
+  'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion, letters, interactive, icons]))}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/logic-cases.json': `${JSON.stringify(logicCases(flows))}\n`,
 };
 

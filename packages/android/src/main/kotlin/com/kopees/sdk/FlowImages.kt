@@ -26,7 +26,7 @@ internal object FlowImages {
             // A background in parts is drawn from its parts.
             val layers = if (background) value.list("layers") else emptyList()
             if (layers.isNotEmpty()) return layers.forEach { layer -> layer.text("url")?.let(found::add) }
-            for (own in listOf("photo", "stillUrl")) value.text(own)?.let(found::add)
+            for (own in listOf("photo", "stillUrl", "iconUrl")) value.text(own)?.let(found::add)
             for ((key, child) in fields) if (key != "modes") collect(child, background || key == "backgroundMedia")
         }
         for (target in FlowEngine.targets(flow, screen)) flow.screen(target)?.let { collect(ColorModes.resolve(it, mode), false) }

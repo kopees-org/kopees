@@ -1,9 +1,9 @@
-import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
 import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
-import { liveUses } from './homeCards';
-import { request } from './request';
+import { freshName, liveUses } from './homeCards';
+import { reasonOf, request } from './request';
 import { findUnreadableText } from './unreadableText';
 import { PublishPopover, toPlacementSummaries, type PlacementSummary } from './shell/PublishPopover';
 import { SharePopover } from './shell/SharePopover';
@@ -44,7 +44,7 @@ import { LazyBoundary } from './shell/LazyBoundary';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
 import { toChart, type ChartId } from './analytics';
 import { toSettingsSection, type SettingsSection } from './settingsSections';
-import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
+import { isInstallLive, mergeInstall, type SdkInstallReport } from './sdkInstalls';
 import {
   COMPLETE_TARGET,
   DEMO_FLOW,
@@ -84,7 +84,6 @@ import {
   type InsertCategory,
 } from './elementCatalog';
 import { ElementIcon } from './ElementIcons';
-import { InsertPanel } from './InsertPanel';
 import { createPreviewRunStore } from './previewRun';
 import { ShapeIcon } from './ShapeArt';
 import { withChange, type ElementChange } from './SelectionBox';
@@ -96,6 +95,7 @@ import {
   createScreenFromTemplate,
   type ScreenTemplateKind,
 } from './AddScreenModal';
+import { DevicePicker } from './DevicePicker';
 import type { FlowTemplate } from '@kopees/mcp/templates';
 import type {
   AgentActivityEntry,
@@ -140,8 +140,10 @@ type CanvasView = 'single' | 'map';
 type StudioAppearance = 'dark' | 'light';
 
 interface ToastState {
-  kind: 'idle' | 'ok' | 'err' | 'undo';
+  kind: 'idle' | 'ok' | 'err' | 'undo' | 'added';
   msg: string;
+  /** The flow that was added, to put it in a campaign from here. */
+  flow?: { draftId: string; name: string };
 }
 
 const DEFAULT_LAYOUT: ElementLayout = {
@@ -212,17 +214,33 @@ const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadOutputPanel = () => import('./FlowOutputPanel');
 const FlowOutputPanel = lazy(() => loadOutputPanel().then((m) => ({ default: m.FlowOutputPanel })));
-const loadMcpEngine = () => import('@kopees/mcp/engine');
+const loadConnectPage = () => import('./ConnectPage');
+const ConnectPage = lazy(() => loadConnectPage().then((m) => ({ default: m.ConnectPage })));
+const loadIntegrationsPage = () => import('./IntegrationsPage');
+const IntegrationsPage = lazy(() => loadIntegrationsPage().then((m) => ({ default: m.IntegrationsPage })));
+const KeysPage = lazy(() => loadIntegrationsPage().then((m) => ({ default: m.KeysPage })));
+const loadInsertPanel = () => import('./InsertPanel');
+const InsertPanel = lazy(() => loadInsertPanel().then((m) => ({ default: m.InsertPanel })));
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const SettingsPage = lazy(() => import('./SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const FlowsPage = lazy(() => loadFlowsPage().then((m) => ({ default: m.FlowsPage })));
+const ChooseCampaign = lazy(() => loadFlowsPage().then((m) => ({ default: m.ChooseCampaign })));
 const TemplatesPage = lazy(() => loadTemplatesPage().then((m) => ({ default: m.TemplatesPage })));
 const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
+/** More words that find a page in the command palette. */
+const PAGE_WORDS: Partial<Record<StudioPage, string>> = {
+  integrations: 'sdk tools',
+  connect: 'sdk install setup react native swift kotlin flutter',
+  mcp: 'mcp claude codex cursor agent',
+  keys: 'publishable secret token',
+  settings: 'billing members account',
+};
+
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadMcpPage, loadOutputPanel, loadMcpEngine]) load().catch(() => {});
+  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadIntegrationsPage, loadConnectPage, loadMcpPage, loadOutputPanel, loadInsertPanel]) load().catch(() => {});
 }
 
 export function App() {
@@ -371,6 +389,8 @@ export function App() {
   const [chart, setChart] = useState<ChartId>(initial.chart);
   /** A flow someone picked in Flows to add to the campaign that opens next. */
   const [addingDraft, setAddingDraft] = useState<string | null>(null);
+  /** The new flow whose “Add to a campaign” window is open. */
+  const [choosingFor, setChoosingFor] = useState<{ draftId: string; name: string } | null>(null);
   const [campaignView, setCampaignView] = useState<Pick<Route, 'campaign' | 'audience' | 'tab'>>(initial.campaignView);
   const [sdkInstalls, setSdkInstalls] = useState<SdkInstallReport[]>([]);
   const [sdkStatusLoaded, setSdkStatusLoaded] = useState(false);
@@ -391,7 +411,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (page === 'connect' || page === 'settings') refreshSdkStatus();
+    if (page === 'integrations' || page === 'connect') refreshSdkStatus();
   }, [page, refreshSdkStatus]);
 
   // Keeps the nav dot honest when an app goes quiet (live = seen in the last 2 minutes).
@@ -455,10 +475,6 @@ export function App() {
   activityRef.current = mcpActivity;
 
   const device = useMemo(() => getDevicePreset(deviceId), [deviceId]);
-  const platformDevices = useMemo(
-    () => DEVICE_PRESETS.filter((d) => d.platform === platform),
-    [platform],
-  );
   const validation = useMemo(() => FlowSchema.safeParse(flow), [flow]);
   const graphIssues = useMemo(() => validateFlowGraph(flow), [flow]);
   const unreadable = useMemo(() => findUnreadableText(flow), [flow]);
@@ -856,141 +872,6 @@ export function App() {
     };
   }, [flow, mcpLiveConnected]);
 
-  // Execute MCP tools from the Showcase Playground (live API when online, seamless local adapter when offline)
-  const handleExecuteMcpTool = useCallback(
-    async (tool: string, args: Record<string, unknown>): Promise<McpToolExecutionResult> => {
-      if (mcpLiveConnected) {
-        try {
-          const res = await apiFetch(draftPath('/v1/mcp/execute', activeDraft()), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tool, args, actor: 'studio-playground' }),
-          });
-          const data = (await res.json()) as McpToolExecutionResult;
-          if (data.activityEntry) {
-            setMcpActivity((prev) =>
-              [data.activityEntry!, ...prev.filter((e) => e.id !== data.activityEntry!.id)].slice(0, 60),
-            );
-          }
-          return data;
-        } catch {
-          // Fall through to local browser execution
-        }
-      }
-
-      const localAdapter: WorkspaceAdapter = {
-        getSnapshot: async () => ({
-          flow: structuredClone(flowRef.current),
-          revision: historyRef.current.past.length + 1,
-          studioState: structuredClone(studioStateRef.current),
-          canUndo: historyRef.current.past.length > 0,
-          canRedo: historyRef.current.future.length > 0,
-          historyDepth: historyRef.current.past.length,
-          activity: [...activityRef.current],
-        }),
-        commitFlow: async (nextFlow, meta) => {
-          commitFlow(() => nextFlow);
-          flowRef.current = nextFlow;
-          if (meta.studioPatch) {
-            applyRemoteStudioPatch(meta.studioPatch, nextFlow, false);
-          }
-          return {
-            flow: structuredClone(nextFlow),
-            revision: historyRef.current.past.length + 2,
-            studioState: { ...studioStateRef.current, ...(meta.studioPatch ?? {}) },
-            canUndo: true,
-            canRedo: false,
-            historyDepth: historyRef.current.past.length + 1,
-            activity: [...activityRef.current],
-          };
-        },
-        updateStudioState: async (patch) => {
-          applyRemoteStudioPatch(patch, flowRef.current, true);
-          studioStateRef.current = { ...studioStateRef.current, ...patch };
-          return {
-            flow: structuredClone(flowRef.current),
-            revision: historyRef.current.past.length + 1,
-            studioState: structuredClone(studioStateRef.current),
-            canUndo: historyRef.current.past.length > 0,
-            canRedo: historyRef.current.future.length > 0,
-            historyDepth: historyRef.current.past.length,
-            activity: [...activityRef.current],
-          };
-        },
-        undo: async () => {
-          const changed = historyRef.current.past.length > 0;
-          if (changed) undo();
-          return { changed, snapshot: await localAdapter.getSnapshot() };
-        },
-        redo: async () => {
-          const changed = historyRef.current.future.length > 0;
-          if (changed) redo();
-          return { changed, snapshot: await localAdapter.getSnapshot() };
-        },
-        publishOta: async (nextFlow, placement) => {
-          const res = await apiFetch(`/v1/studio/placements/${encodeURIComponent(placement)}/publish`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(nextFlow),
-          });
-          if (!res.ok) {
-            throw new Error(
-              API_REQUIRES_KEY
-                ? `Publish failed (HTTP ${res.status}). Check your workspace key and connection.`
-                : 'Edge API unreachable. Start it with `npm run dev:api` to publish OTA.',
-            );
-          }
-          return {
-            publishedVersion: nextFlow.version + 1,
-            placement,
-            variantId: nextFlow.variantId,
-            updatedAt: new Date().toISOString(),
-          };
-        },
-        getAnalytics: async () => [
-          {
-            variantId: flowRef.current.variantId,
-            starts: 0,
-            completions: 0,
-            completionRate: 0,
-            steps: flowRef.current.screens.map((s) => ({
-              screenId: s.id,
-              views: 0,
-              conversionFromStart: 0,
-            })),
-          },
-        ],
-        listPlacements: async () => [
-          {
-            placement: flowRef.current.placement,
-            variants: [
-              {
-                id: flowRef.current.variantId,
-                weight: 100,
-                flowId: flowRef.current.id,
-                name: flowRef.current.name,
-                version: flowRef.current.version,
-                screenCount: flowRef.current.screens.length,
-                updatedAt: flowRef.current.updatedAt,
-              },
-            ],
-          },
-        ],
-        recordActivity: async (entry) => {
-          setMcpActivity((prev) => [entry, ...prev].slice(0, 60));
-        },
-      };
-
-      const { executeMcpTool } = await loadMcpEngine();
-      const result = await executeMcpTool(tool, args, localAdapter, { actor: 'studio-playground' });
-      if (result.ok) {
-        setToast({ kind: 'undo', msg: `MCP: ${result.summary}` });
-      }
-      return result;
-    },
-    [mcpLiveConnected, commitFlow, undo, redo, applyRemoteStudioPatch],
-  );
-
   const editing = page === 'studio';
   useEffect(() => {
     if (editing) refreshPlacements();
@@ -1361,8 +1242,8 @@ export function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT');
       if (isEditingField) return;
-      // Other pages don't show the flow, so a key there must not change it. AI & MCP does show it.
-      if (page !== 'studio' && page !== 'mcp') return;
+      // Other pages don't show the flow, so a key there must not change it.
+      if (page !== 'studio') return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -1614,37 +1495,41 @@ export function App() {
   };
   openDraftRef.current = openDraft;
 
+  const creatingRef = useRef(false);
   /**
-   * Replaces the open flow's content (one undo step) and shows it in the editor. The flow keeps
-   * its placement and variant, so publishing it can't replace another flow.
+   * Adds a flow to the library with `content` as its draft, and opens it. The flow that was open
+   * keeps its content and its campaigns. The new one is in no campaign until someone adds it.
    */
-  const openInEditor = (next: Flow) => {
-    const { placement, variantId, version } = flowRef.current;
-    const cloned: Flow = { ...structuredClone(next), placement, variantId, version };
-    // This is a new draft, never an echo of the server's: always sync it, even right after load.
-    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
-    suppressTimerRef.current = null;
-    suppressOutboundRef.current = false;
-    commitFlow(() => cloned);
-    focusEditor(cloned);
+  const createFlow = async (content: Flow, baseName: string): Promise<void> => {
+    // A second click would make a second flow.
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    try {
+      if (agentTurnActiveRef.current) throw new Error('The agent is editing. Create a flow when it finishes.');
+      await flushDraft();
+      const { drafts } = (await request('/v1/studio/drafts', 'GET')) as { drafts: FlowDraftSummary[] };
+      const name = freshName(baseName, drafts.map((d) => d.name));
+      const { draft } = (await request('/v1/studio/drafts', 'POST', { name, flow: content })) as { draft: FlowDraftSummary };
+      if (!(await openDraft(draft.draftId))) return;
+      setToast({ kind: 'added', msg: `“${name}” is a new flow in your library. Nobody gets it yet.`, flow: { draftId: draft.draftId, name } });
+    } catch (err) {
+      setToast({ kind: 'err', msg: `Couldn’t create the flow. ${reasonOf(err)}` });
+    } finally {
+      creatingRef.current = false;
+    }
   };
 
-  const handleUseAppTemplate = (tpl: FlowTemplate) => {
-    openInEditor(tpl.flow);
-    setToast({ kind: 'ok', msg: `Loaded the ${tpl.kind} template (${tpl.flow.screens.length} screens).` });
-  };
+  const handleUseAppTemplate = (tpl: FlowTemplate) => createFlow(tpl.flow, tpl.kind);
 
   const handleStartBlankFlow = () => {
     const blankScreen = createScreenFromTemplate('blank');
-    const blankFlow: Flow = {
-      ...structuredClone(DEMO_FLOW),
-      id: `flow_custom_${Date.now().toString(36).slice(-4)}`,
-      name: 'Untitled Onboarding Flow',
-      entryScreenId: blankScreen.id,
-      screens: [blankScreen],
-      notes: [],
-    };
-    openInEditor(blankFlow);
+    return createFlow({ ...structuredClone(DEMO_FLOW), entryScreenId: blankScreen.id, screens: [blankScreen], notes: [] }, 'Untitled flow');
+  };
+
+  const addToCampaign = (campaign: string | null, id: string) => {
+    setChoosingFor(null);
+    setAddingDraft(id);
+    navigate(campaign ? { page: 'tests', campaign, audience: EVERYONE_ELSE } : { page: 'tests' });
   };
 
   const handleDeleteStickyNote = useCallback(
@@ -1972,24 +1857,18 @@ export function App() {
     setInteractive((v) => !v);
   };
 
-  const openSettings = (section: SettingsSection = 'account') => {
-    setSettingsSection(section);
-    setPage('settings');
-  };
-
   const commands: Command[] = [
-    ...(['overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'connect', 'mcp', 'settings'] as const).map(
+    ...(['overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'integrations', 'connect', 'mcp', 'keys', 'settings'] as const).map(
       (target): Command => ({
         id: `page-${target}`,
         title: `Go to ${PAGE_LABELS[target]}`,
         group: 'Navigate',
-        keywords: 'page open switch',
+        keywords: `page open switch ${PAGE_WORDS[target] ?? ''}`,
         shortcut: PAGE_SHORTCUTS[target],
         disabled: page === target,
         run: () => navigate({ page: target }),
       }),
     ),
-    { id: 'api-keys', title: 'API keys', group: 'Navigate', keywords: 'publishable secret token', run: () => openSettings('keys') },
     { id: 'undo', title: 'Undo', group: 'Edit', shortcut: 'mod+z', disabled: history.past.length === 0, run: undo },
     { id: 'redo', title: 'Redo', group: 'Edit', shortcut: 'mod+shift+z', disabled: history.future.length === 0, run: redo },
     {
@@ -2211,7 +2090,7 @@ export function App() {
           route={route}
           onNavigate={navigate}
           compact={page === 'tests' && Boolean(campaignView.campaign)}
-          live={{ connect: sdkLive }}
+          live={{ integrations: sdkLive }}
           studioTheme={studioTheme}
           onToggleTheme={() => setStudioTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onOpenPalette={() => setPaletteOpen(true)}
@@ -2332,7 +2211,7 @@ export function App() {
             </svg>
             <kbd className="palette-kbd">{formatShortcut('mod+k')}</kbd>
           </button>
-          <AccountMenu onOpenSettings={openSettings} />
+          <AccountMenu onNavigate={navigate} />
               <div className="history-group" role="group" aria-label="History">
                 <button
                   type="button"
@@ -2429,6 +2308,18 @@ export function App() {
                   Undo
                 </button>
               )}
+              {toast.flow && (
+                <button
+                  type="button"
+                  className="toast-undo-btn"
+                  onClick={() => {
+                    setChoosingFor(toast.flow ?? null);
+                    setToast({ kind: 'idle', msg: '' });
+                  }}
+                >
+                  Add to a campaign
+                </button>
+              )}
               <button
                 type="button"
                 className="toast-close-btn"
@@ -2441,6 +2332,12 @@ export function App() {
           </div>
         )}
       </div>
+
+      {choosingFor && (
+        <LazyBoundary label="Campaigns">
+          <ChooseCampaign name={choosingFor.name} onChoose={(campaign) => addToCampaign(campaign, choosingFor.draftId)} onClose={() => setChoosingFor(null)} />
+        </LazyBoundary>
+      )}
 
       {/* Main View: Templates Hub, MCP Showcase, OR 3-Pane Studio */}
       {page === 'overview' ? (
@@ -2455,30 +2352,30 @@ export function App() {
           onContinueEditing={() => setPage('studio')}
           onOpenDraft={openDraft}
           onOpenTemplates={() => navigate({ page: 'templates' })}
-          onAddToCampaign={(campaign, id) => {
-            setAddingDraft(id);
-            navigate(campaign ? { page: 'tests', campaign, audience: EVERYONE_ELSE } : { page: 'tests' });
-          }}
+          onAddToCampaign={addToCampaign}
           onChanged={refreshPlacements}
         />
         </LazyBoundary>
       ) : page === 'templates' ? (
         <LazyBoundary label="Templates">
         <TemplatesPage
-          activeFlowId={flow.id}
           onUseTemplate={handleUseAppTemplate}
           onStartBlank={handleStartBlankFlow}
           onContinueEditing={() => setPage('studio')}
         />
         </LazyBoundary>
+      ) : page === 'integrations' ? (
+        <LazyBoundary label="Integrations">
+          <IntegrationsPage installs={sdkInstalls} statusLoaded={sdkStatusLoaded} activity={mcpActivity} onNavigate={navigate} />
+        </LazyBoundary>
+      ) : page === 'keys' ? (
+        <LazyBoundary label="API keys">
+          <KeysPage />
+        </LazyBoundary>
       ) : page === 'connect' ? (
-        <ConnectPage
-          placement={flow.placement}
-          installs={sdkInstalls}
-          statusLoaded={sdkStatusLoaded}
-          liveConnected={mcpLiveConnected}
-          onRefresh={refreshSdkStatus}
-        />
+        <LazyBoundary label="Connect app">
+          <ConnectPage placement={flow.placement} installs={sdkInstalls} statusLoaded={sdkStatusLoaded} liveConnected={mcpLiveConnected} onRefresh={refreshSdkStatus} />
+        </LazyBoundary>
       ) : page === 'tests' ? (
         <LazyBoundary label="Campaigns">
           <CampaignsPage
@@ -2497,28 +2394,11 @@ export function App() {
         </LazyBoundary>
       ) : page === 'settings' ? (
         <LazyBoundary label="Settings">
-          <SettingsPage section={settingsSection} installs={sdkInstalls} />
+          <SettingsPage section={settingsSection} />
         </LazyBoundary>
       ) : page === 'mcp' ? (
-        <LazyBoundary label="MCP">
-        <McpPage
-          flow={flow}
-          selectedScreenId={selectedScreen.id}
-          colorMode={previewColorMode}
-          mcpLiveConnected={mcpLiveConnected}
-          activity={mcpActivity}
-          canUndo={history.past.length > 0}
-          onSelectScreen={(id) => {
-            setSelectedScreenId(id);
-            const target = flow.screens.find((s) => s.id === id);
-            setSelection(
-              target?.blocks[0] ? { kind: 'block', blockId: target.blocks[0].id } : { kind: 'frame' },
-            );
-          }}
-          onExecuteTool={handleExecuteMcpTool}
-          onUndo={undo}
-          onOpenStudio={() => setPage('studio')}
-        />
+        <LazyBoundary label="AI tools">
+          <McpPage activity={mcpActivity} />
         </LazyBoundary>
       ) : (
       <main
@@ -2953,15 +2833,17 @@ export function App() {
         </nav>
 
         {insertOpen && canvasView === 'single' && !interactive && (
-          <InsertPanel
-            theme={resolveFlowTheme(flow, previewColorMode)}
-            category={insertCategory}
-            onCategory={setInsertCategory}
-            placement={insertPlacement}
-            onPlacement={setInsertPlacement}
-            onInsert={handleAddElement}
-            onClose={() => setInsertOpen(false)}
-          />
+          <Suspense fallback={<section className="insert-panel" aria-label="Insert" />}>
+            <InsertPanel
+              theme={resolveFlowTheme(flow, previewColorMode)}
+              category={insertCategory}
+              onCategory={setInsertCategory}
+              placement={insertPlacement}
+              onPlacement={setInsertPlacement}
+              onInsert={handleAddElement}
+              onClose={() => setInsertOpen(false)}
+            />
+          </Suspense>
         )}
 
         {/* Center Pane */}
@@ -2988,23 +2870,7 @@ export function App() {
               </button>
             </div>
 
-            <div className="device-select-wrap">
-              <label htmlFor="device-preset" className="sr-only">
-                Device Size
-              </label>
-              <select
-                id="device-preset"
-                className="device-select"
-                value={device.id}
-                onChange={(e) => setDeviceId(e.target.value)}
-              >
-                {platformDevices.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.label} ({preset.width} × {preset.height})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <DevicePicker device={device} onPick={setDeviceId} />
 
             {canvasView === 'single' && interactive && (
               <button

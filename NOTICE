@@ -3,3 +3,11 @@ Copyright 2026 The Kopees Authors
 
 This product includes software developed by the Kopees contributors
 (https://github.com/kopees-org/kopees).
+
+The names and search words of these icon libraries are in packages/core/src/iconRows.ts.
+Their drawings aren't part of this repository: the API loads them when they're used.
+- Phosphor Icons, MIT, Copyright (c) Phosphor Icons (https://phosphoricons.com)
+- Material Symbols, Apache-2.0, Copyright Google LLC (https://fonts.google.com/icons)
+- Hugeicons free icons, MIT, Copyright (c) Hugeicons (https://hugeicons.com)
+- Tabler Icons, MIT, Copyright (c) Paweł Kuna (https://tabler.io/icons)
+- Lucide, ISC, Copyright (c) Lucide Contributors (https://lucide.dev)

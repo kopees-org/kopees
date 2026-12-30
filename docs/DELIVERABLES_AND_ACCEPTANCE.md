@@ -345,10 +345,17 @@ After launch (put off on 2026-12-29):
 ## Deliverable 29: Finishing the product before launch (launch plan, Phase 12)
 
 - [ ] 12.1 "Use Template" always makes a new draft flow in the library, and changes no campaign.
-- [ ] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
+- [x] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
 - [ ] 12.3 A new sign-in page, approved by the maintainer.
 - [ ] 12.4 Email sent through Cloudflare, with one real invite received. Self-hosting still works without it.
 - [ ] 12.5 More phone models in the editor's preview.
 - [ ] 12.6 Pages, places and texts in all of Studio reviewed, with AI & MCP under Integrations. Old links still work.
 - [ ] 12.7 Text Styling labels, the phone's own fonts by name, and icon libraries.
 - [ ] 12.8 Every SDK released: npm 0.13.0, and iOS, Android and Flutter 0.3.0.
+
+## Deliverable 30: Icon libraries
+
+- [x] About 19,000 icons from five open-source libraries in 16 styles, with a search, in Studio's Insert panel, for icon elements and buttons, and as colored pictures for stickers.
+- [x] Shown by the React Native, iOS, Android and Flutter SDKs and Studio's preview, with a built-in icon for older SDKs and when a picture can't be loaded.
+- [x] The MCP tools and the AI agent can find and use them.
+- [ ] SDKs released with them.

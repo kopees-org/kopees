@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
@@ -18,6 +20,7 @@ import { eraseDueWorkspaces } from './erase.js';
 import { InMemoryBrandStore, SqlBrandStore } from './brand.js';
 import { MemoryFileStore } from './files.js';
 import { FolderFileStore } from './folderFiles.js';
+import { IconPictures } from './icons.js';
 import { InMemoryFlowRepository } from './store.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
@@ -25,6 +28,7 @@ import { SqlKeyStore } from './db/sqlKeyStore.js';
 import { retentionDays } from './eventPipeline.js';
 import { SqlFlowRepository } from './db/sqlRepository.js';
 import { InMemoryKeyStore } from './keys.js';
+import { logMailer } from './mailer.js';
 import { WorkspaceRouter, inMemoryWorkspaceRepo } from './tenancy.js';
 
 const port = Number(process.env.PORT ?? 8787);
@@ -59,12 +63,19 @@ const providers: Partial<Record<OAuthProvider, OAuthClient>> = {
   github: oauthClient('GITHUB'),
   google: oauthClient('GOOGLE'),
 };
-const authEnabled = Boolean(providers.github || providers.google);
+// DEV_EMAIL_LOG=1 prints emails here instead of sending them, to try sign-in by email locally.
+const mailer = process.env.DEV_EMAIL_LOG === '1' ? logMailer : undefined;
+if (mailer && process.env.REQUIRE_AUTH === '1') {
+  console.error('DEV_EMAIL_LOG=1 is for your own computer. Remove it, or unset REQUIRE_AUTH.');
+  process.exit(1);
+}
+const authEnabled = Boolean(providers.github || providers.google || mailer);
 const authOptions = (store: AuthOptions['store']): AuthOptions | undefined =>
   authEnabled
     ? {
         store,
         providers,
+        mailer,
         baseUrl: process.env.AUTH_BASE_URL?.trim() || undefined,
         studioUrl: process.env.STUDIO_URL?.trim() || undefined,
       }
@@ -117,6 +128,7 @@ const app = createApiApp({
   billing,
   agent,
   files,
+  icons: new IconPictures(() => readFile(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))),
   brand: db ? new SqlBrandStore(db) : new InMemoryBrandStore(),
   router,
   keys,
@@ -130,15 +142,16 @@ const erase = () =>
     router.forget(id);
     await files.removeAll(id);
   }).catch((err: unknown) => console.error('Erasing deleted workspaces failed', err));
+const forgetCodes = () => accounts.deleteOldSignInCodes().catch((err: unknown) => console.error('Deleting old sign-in codes failed', err));
 void erase();
-setInterval(erase, 60 * 60_000).unref();
+setInterval(() => void Promise.all([erase(), forgetCodes()]), 60 * 60_000).unref();
 
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Kopees Edge API running at http://localhost:${info.port}`);
   console.log(`Kopees MCP HTTP Server ready at http://localhost:${info.port}/mcp`);
   console.log(databasePath ? `Storage: SQLite at ${databasePath}` : 'Storage: in memory (set DATABASE_PATH to persist)');
   console.log(filesPath ? `Uploads: in ${filesPath}` : 'Uploads: in memory (set DATABASE_PATH or FILES_PATH to persist)');
-  const signIn = (Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]);
+  const signIn = [...(Object.keys(providers) as OAuthProvider[]).filter((p) => providers[p]), ...(mailer ? ['email codes, printed here'] : [])];
   console.log(signIn.length ? `Sign-in: ${signIn.join(', ')}` : 'Sign-in: off (set GITHUB_/GOOGLE_CLIENT_ID and _SECRET to enable)');
   console.log(agent ? `AI agent: ${agent.model.id}, ${agent.dailyLimit} replies per workspace per day` : 'AI agent: off (set ANTHROPIC_API_KEY to enable)');
   if (billing) console.log(`Paid plans: on, Stripe ${billing.testMode ? 'test' : 'LIVE'} mode`);

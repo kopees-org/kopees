@@ -53,6 +53,9 @@ export class MemoryRateLimiter implements RateLimiter {
 export const RATE_RULES = {
   /** Sign-in start and callback, per IP. */
   auth: { name: 'auth', limit: 30, windowSeconds: 60 },
+  /** Asking for sign-in codes (each sends an email), per IP. Limits per inbox apply too (emailSignIn.ts). */
+  codes: { name: 'codes', limit: 5, windowSeconds: 60 },
+  codesHourly: { name: 'codes-hourly', limit: 40, windowSeconds: 3600 },
   /** Creating workspace invites (each can send an email), per IP. A daily cap per workspace applies too. */
   invites: { name: 'invites', limit: 10, windowSeconds: 60 },
   /** Analytics batches (up to 100 events each), per IP. Shared NATs still fit comfortably. */
@@ -63,6 +66,8 @@ export const RATE_RULES = {
   keys: { name: 'keys', limit: 20, windowSeconds: 60 },
   /** Publishing to live apps, per caller. */
   publish: { name: 'publish', limit: 30, windowSeconds: 60 },
+  /** Icons that no cache had, per IP. The icon menu itself loads drawings from the libraries. */
+  icons: { name: 'icons', limit: 600, windowSeconds: 60 },
   /** Uploading pictures and animations, per caller. */
   files: { name: 'files', limit: 60, windowSeconds: 60 },
   /** Studio AI agent messages, per caller (the daily quota is separate: see agent/). */
@@ -80,6 +85,16 @@ export const RATE_RULES = {
  */
 export function defaultClientIp(c: Context): string {
   return c.req.header('CF-Connecting-IP') ?? 'unknown';
+}
+
+/** One IPv6 customer has a whole /64 of addresses, so they count as one. */
+export function networkOf(ip: string): string {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head = '', tail] = ip.split('::');
+  const first = head.split(':').filter(Boolean);
+  const last = tail?.split(':').filter(Boolean) ?? [];
+  const groups = tail === undefined ? first : [...first, ...Array<string>(Math.max(0, 8 - first.length - last.length)).fill('0'), ...last];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
 }
 
 /** Middleware applying `rule` with the key from `keyOf`. Answers 429 with Retry-After. */

@@ -1,7 +1,8 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConnectPage, isInstallLive, mergeInstall, type SdkInstallReport } from './ConnectPage';
+import { ConnectPage } from './ConnectPage';
+import { isInstallLive, mergeInstall, type SdkInstallReport } from './sdkInstalls';
 import { SDKS, saveSdk, savedSdk, sdkSetup, type Sdk } from './sdkSetup';
 
 const install = (overrides: Partial<SdkInstallReport> = {}): SdkInstallReport => ({
@@ -48,7 +49,7 @@ describe('Connect app page', () => {
   it('lists live installs with their health checks', () => {
     const html = render([install()]);
     expect(html).toContain('iOS 18.2 · app 2.3.1');
-    expect(html).toContain('1 live install right now.');
+    expect(html).toContain('1 app version is live right now.');
     expect(html).toContain('Flow delivered');
     expect(html).toContain('main_onboarding v6 (variant control).');
     expect(html).toContain('state-pending');

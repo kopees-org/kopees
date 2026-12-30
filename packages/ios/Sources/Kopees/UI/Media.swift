@@ -68,6 +68,42 @@ struct RemoteImage: View {
     }
 }
 
+/// An icon from a flow's `iconUrl`, in one color. `glyph` stands in for a picture that is late or can't be loaded.
+struct IconView: View {
+    let url: String?
+    let glyph: String?
+    let size: Double
+    let color: RGBA
+    @State private var loaded: (url: String, image: UIImage)?
+    @State private var late: String?
+
+    var body: some View {
+        if let url {
+            let image = loaded?.url == url ? loaded?.image : ImageStore.shared.now(url)
+            ZStack {
+                if let image {
+                    Image(uiImage: image).renderingMode(.template).resizable().aspectRatio(contentMode: .fit).foregroundColor(color.color)
+                } else if late == url, let glyph {
+                    FlowText(glyph, size: size, color: color).fixedSize()
+                }
+            }
+            .frame(width: size, height: size)
+            .task(id: url) {
+                if let image = await ImageStore.shared.load(url) {
+                    if !Task.isCancelled { loaded = (url, image) }
+                } else if !Task.isCancelled { late = url }
+            }
+            .task(id: url) {
+                // Before that people see nothing, so the built-in icon doesn't flash.
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                if !Task.isCancelled { late = url }
+            }
+        } else if let glyph {
+            FlowText(glyph, size: size, color: color)
+        }
+    }
+}
+
 private struct PictureView: View {
     let image: UIImage?
     let fills: Bool

@@ -195,6 +195,47 @@ A font is one of `system`, `rounded`, `serif`, `condensed` and `mono`, which com
 
 Files are TTF or OTF, and you need a license to use the font in an app. Phones download them once and keep them. The files of Google fonts hold the letters of Western European languages; other letters show in the phone's own font. Until a file is there, or when it can't be loaded, people see the phone's own letters. React Native apps pass `loadFont` to load files. SDKs before 0.13 (React Native) and 0.3 (iOS, Android and Flutter) show the phone's own letters.
 
+## Icons
+
+An `icon` element and a `button` can show any of about 19,000 icons. `iconUrl` is the icon's address and `icon` one of the built-in names, which people see when the picture can't be loaded and in apps with an SDK from before `iconUrl`. Set both:
+
+```json
+{
+  "id": "icons",
+  "placement": "main_onboarding",
+  "name": "Icons",
+  "entryScreenId": "hello",
+  "screens": [
+    {
+      "id": "hello",
+      "name": "Hello",
+      "blocks": [
+        {
+          "id": "heart",
+          "type": "icon",
+          "icon": "heart",
+          "iconUrl": "https://api.kopees.com/v1/icons/phosphor@2.1.1/bold/heart/shape.png",
+          "iconColor": "#FF3366",
+          "size": 40
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Library | Styles | License |
+|---|---|---|
+| [Phosphor](https://phosphoricons.com) | `regular`, `thin`, `light`, `bold`, `fill`, `duotone` | MIT |
+| [Material Symbols](https://fonts.google.com/icons) | `rounded`, `outlined`, `sharp`, `rounded-fill`, `outlined-fill`, `sharp-fill` | Apache-2.0 |
+| [Hugeicons](https://hugeicons.com), the free set | `rounded` | MIT |
+| [Tabler](https://tabler.io/icons) | `outline`, `filled` | MIT |
+| [Lucide](https://lucide.dev) | `line` | ISC |
+
+Studio has them in a menu with a search, and the MCP tool `find_icons` gives their addresses. In code, use `findIcons` and `iconPath` from `@kopees/core/icons`, and put your API's address before the path.
+
+The API draws the pictures. `shape.png` is one shape that gets the element's color (`iconColor`, or `textColor` on a button). With a color in its place, such as `FF3366.png`, it's a finished picture for a sticker or for `media` of the kind `image_url`, and every SDK version shows it. The library's version is part of the address, so an icon in a live flow never changes. `iconUrl` can also be a picture of your own: a PNG with one shape and nothing behind it.
+
 ## Text and pictures
 
 ### heading
@@ -392,6 +433,7 @@ Every screen already has a main button (`ctaLabel`, `ctaStyle`, or `hideCta` to 
 | `variant` | `primary`, `secondary`, `ghost` | `primary` |
 | `size` | `sm`, `md`, `lg` | |
 | `icon` | An icon name | |
+| `iconUrl` | See [Icons](#icons) | |
 | `align` | `left`, `center`, `right` | |
 | `bgColor`, `textColor`, `borderColor` | Colors | Theme |
 | `textStyle` | See [Fonts and letters](#fonts-and-letters) | |
@@ -403,6 +445,7 @@ A round or square icon button.
 | Field | Values | Default |
 |---|---|---|
 | `icon` | An icon name, such as `close`, `bell` or `arrow_right` | `theme_auto` |
+| `iconUrl` | See [Icons](#icons) | |
 | `action` | See above | `toggle_theme` |
 | `url` | For `open_url` | |
 | `permissionType` | `push`, `att` or `location`, for `permission` | |

@@ -663,7 +663,7 @@ export function getBlockDisplayName(block: Block): string {
               ? 'Dark'
               : block.action !== 'none'
                 ? block.action
-                : block.icon;
+                : (/\/([a-z0-9_-]+)\/shape\.png$/.exec(block.iconUrl ?? '')?.[1]?.replace(/[-_]+/g, ' ') ?? block.icon);
       return `Icon · ${block.label || actionTag}`;
     }
     case 'switch':

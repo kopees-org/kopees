@@ -54,6 +54,7 @@ import {
   SPLIT_PLATFORMS,
   type SplitPlatform,
   withTilt,
+  builtInLike,
 } from '@kopees/core';
 import { FONT_KINDS, LISTED_FONTS, listedFont, withFontFiles } from '@kopees/core/fonts';
 import { z } from 'zod';
@@ -196,6 +197,9 @@ function validateFlowOrThrow(candidate: Flow): Flow {
       if ('imageUrl' in block && block.imageUrl) {
         assertSafeMediaUrl(block.imageUrl);
       }
+      if ('iconUrl' in block && block.iconUrl) {
+        assertSafeMediaUrl(block.iconUrl);
+      }
       if ('url' in block && block.url) {
         assertSafeMediaUrl(block.url);
       }
@@ -212,6 +216,9 @@ function validateFlowOrThrow(candidate: Flow): Flow {
         }
         if (typeof bMode.imageUrl === 'string') {
           assertSafeMediaUrl(bMode.imageUrl);
+        }
+        if (typeof bMode.iconUrl === 'string') {
+          assertSafeMediaUrl(bMode.iconUrl);
         }
         if (typeof bMode.url === 'string') {
           assertSafeMediaUrl(bMode.url);
@@ -322,6 +329,7 @@ export interface McpToolDefinition<TShape extends z.ZodRawShape = z.ZodRawShape>
     adapter: WorkspaceAdapter,
     actor: string,
     library?: FlowLibraryAdapter,
+    apiUrl?: string,
   ) => Promise<{ summary: string; data: unknown; warnings?: string[] }>;
 }
 
@@ -1713,6 +1721,45 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   }),
 
   defineTool({
+    name: 'find_icons',
+    title: 'Find Icons',
+    category: 'layers',
+    safetyLevel: 'read_only',
+    description:
+      'Search 19,000 open-source icons from five libraries: phosphor (regular, thin, light, bold, fill, duotone), material (rounded, outlined, sharp, and each with -fill), hugeicons (rounded), tabler (outline, filled) and lucide (line). Search by what the icon shows, such as "heart" or "workout". For an icon or button element, set both iconUrl and icon from a result: older apps show icon. The icon has the element\'s own color (iconColor, or textColor on a button). To use an icon as a sticker or in media (image_url), pass color and use pictureUrl instead. Keep to one library and style in a flow.',
+    inputSchema: z.object({
+      query: z.string().max(80).optional().describe('What the icon shows, in one or two English words'),
+      library: z.enum(['phosphor', 'material', 'hugeicons', 'tabler', 'lucide']).optional().default('phosphor'),
+      style: z.string().max(40).optional().describe("One of the library's styles. Defaults to its first"),
+      color: z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/).optional().describe('For pictureUrl: the color of the finished picture'),
+      limit: z.number().int().min(1).max(60).optional().default(12),
+    }),
+    exampleArgs: { query: 'workout', library: 'phosphor', style: 'bold' },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async ({ query, library: id, style: wanted, color, limit }, _adapter, _actor, _library, apiUrl = 'https://api.kopees.com') => {
+      // A long list, so only for a search: Studio loads this file too.
+      const { findIcons, iconLibrary, iconPath } = await import('@kopees/core/icons');
+      const library = iconLibrary(id)!;
+      const style = wanted ?? library.styles[0]!.id;
+      if (!library.styles.some((s) => s.id === style)) throw new Error(`${library.name} has no style "${style}". It has: ${library.styles.map((s) => s.id).join(', ')}.`);
+      const found = findIcons({ library: library.id, style, query });
+      const base = apiUrl.replace(/\/+$/, '');
+      return {
+        summary: `${found.length} ${found.length === 1 ? 'icon' : 'icons'} in ${library.name}${found.length > limit ? `, the first ${limit} shown` : ''}`,
+        data: {
+          library: library.id,
+          style,
+          styles: library.styles.map((s) => s.id),
+          icons: found.slice(0, limit).map((name) => {
+            const ref = { library: library.id, style, name };
+            return { name, icon: builtInLike(name), iconUrl: `${base}${iconPath(ref)}`, ...(color && { pictureUrl: `${base}${iconPath(ref, color)}` }) };
+          }),
+        },
+      };
+    },
+  }),
+
+  defineTool({
     name: 'set_theme_background_fill',
     title: 'Set Theme Canvas Fill / Gradient',
     category: 'theme',
@@ -2208,7 +2255,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     description:
       'Safely steer the live Kopees Studio UI: switch pages (overview/home/templates/studio/tests/analytics/mcp/connect/settings, where home shows the Flows library, tests shows Campaigns and connect shows SDK setup and live app status), canvasView (single/map), interactive preview mode, active screen/layer, inspectorTab (design/prototype/theme/code), OS platform (ios/android), device preset, or Studio dark/light UI appearance.',
     inputSchema: z.object({
-      page: z.enum(['overview', 'home', 'templates', 'studio', 'mcp', 'connect', 'settings', 'tests', 'analytics']).optional(),
+      page: z.enum(['overview', 'home', 'templates', 'studio', 'integrations', 'mcp', 'connect', 'keys', 'settings', 'tests', 'analytics']).optional(),
       canvasView: z.enum(['single', 'map']).optional(),
       interactive: z.boolean().optional(),
       selectedScreenId: z.string().min(1).optional(),
@@ -2492,7 +2539,7 @@ export async function executeMcpTool(
   }
 
   try {
-    const result = await tool.handler(parsedInput.data, adapter, actor, context.library);
+    const result = await tool.handler(parsedInput.data, adapter, actor, context.library, context.apiUrl);
     const latestSnap = await adapter.getSnapshot();
     const entry: AgentActivityEntry = {
       id: `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,

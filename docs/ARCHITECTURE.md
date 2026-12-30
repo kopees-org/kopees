@@ -112,6 +112,8 @@ On Cloudflare, a workspace can be tied to a region (`apps/api/src/regions.ts`). 
 
 **Uploads** (`apps/api/src/files.ts`): pictures and Lottie animations in R2, in a folder on Node, or in memory. A file's name is made from its content, so its address can be cached forever. Phones load it without a key at `GET /v1/files/<workspace>/<file>`. The API knows a file by its content and takes the scripts out of animations. Studio shrinks pictures, removes the place and camera saved in photos, and turns SVG into a picture before uploading (`apps/studio/src/uploads.ts`).
 
+**Icons** (`apps/api/src/icons.ts`): phones can't draw SVG without native code, so the API draws the icons of five open-source libraries as PNGs at `GET /v1/icons/<library>@<version>/<style>/<name>/shape.png`. It reads the SVG from jsDelivr and only draws names in the list of `@kopees/core/icons`, which `scripts/icon-list.mjs` makes. An address never changes what it shows, so it's cached forever.
+
 **Brand assets** (`apps/api/src/brand.ts`): which of those pictures are the app's logo, app icon, icons and images, each with a name and a note. They belong to the workspace, so every flow shares them. `GET /v1/brand` lists them, `PUT` and `DELETE /v1/brand/<file>` change them, and the `brand_assets` table holds them (in the workspace's Durable Object when it has a region or there is no D1). Studio shows them in the editor under Assets → Brand (`apps/studio/src/shell/BrandSection.tsx`). `apps/api/src/agent/brand.ts` has what the Studio agent needs: the list for each message, and a tool to look at one picture.
 
 ## Storage changes
@@ -138,7 +140,7 @@ Data belongs to a **workspace**. A self-hosted server is one workspace, `default
 - Keys are stored as SHA-256 hashes (`apps/api/src/keys.ts`, `db/sqlKeyStore.ts`). The first 16 characters are a public lookup id. Verified keys are cached for 30 seconds per process.
 - `WorkspaceRouter` lazily creates each workspace's services: its repository, live draft and SDK health monitor. Every SQL query filters by `workspace_id`, and `apps/api/src/tenancy.test.ts` proves one workspace can't read another's flows, analytics or keys.
 - Key creation and revocation are written to `audit_log`.
-- Sign-in (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`) uses the OAuth authorization-code flow: GitHub, and Google with PKCE. The `state` is held in a 10-minute HttpOnly cookie. Only verified emails are accepted, and one email is one user across providers. The first sign-in creates the user's workspace with them as owner.
+- Sign-in (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`) uses the OAuth authorization-code flow: GitHub, and Google with PKCE. The `state` is held in a 10-minute HttpOnly cookie. With a mailer, people can also sign in with a 6-digit code by email (`emailSignIn.ts`): it's tied to a cookie in the browser that asked for it, and tries and sends are counted in the database. Only verified emails are accepted, and one email is one user however they sign in. The first sign-in creates the user's workspace with them as owner.
   - Sessions are random 256-bit tokens in an HttpOnly, `SameSite=Lax` cookie (`__Host-` on HTTPS). Only the SHA-256 hash is stored, and sessions last 30 days.
   - CORS allows cookies only from `STUDIO_URL`.
   - On Cloudflare, the edge resolves the session to a workspace through D1, and that workspace's object re-checks it.

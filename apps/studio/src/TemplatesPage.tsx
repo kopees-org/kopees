@@ -6,9 +6,10 @@ import { IconPlus } from './icons';
 import { PhonePreview } from './PhonePreview';
 
 interface TemplatesPageProps {
-  activeFlowId: string;
-  onUseTemplate: (template: FlowTemplate) => void;
-  onStartBlank: () => void;
+  /** Makes a new flow from the template. The flow in the editor isn't touched. */
+  onUseTemplate: (template: FlowTemplate) => Promise<void>;
+  /** Makes a new flow with one empty screen. */
+  onStartBlank: () => Promise<void>;
   onContinueEditing: () => void;
 }
 
@@ -23,13 +24,19 @@ const CATEGORIES = [
 ] as const;
 
 export function TemplatesPage({
-  activeFlowId,
   onUseTemplate,
   onStartBlank,
   onContinueEditing,
 }: TemplatesPageProps) {
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const [query, setQuery] = useState('');
+  /** The template a flow is being made from, or 'blank'. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const create = async (key: string, run: () => Promise<void>) => {
+    setCreating(key);
+    await run();
+    setCreating(null);
+  };
   const previewDevice = useMemo(() => getDevicePreset('iphone-16'), []);
 
   const filtered = useMemo(() => {
@@ -59,9 +66,9 @@ export function TemplatesPage({
         </div>
 
         <div className="tpl-hero-actions">
-          <button type="button" className="primary-btn lg" onClick={onStartBlank}>
+          <button type="button" className="primary-btn lg" disabled={creating !== null} onClick={() => void create('blank', onStartBlank)}>
             <IconPlus size={14} />
-            <span>Start Blank Flow</span>
+            <span>{creating === 'blank' ? 'Creating…' : 'Start Blank Flow'}</span>
           </button>
           <button type="button" className="secondary-btn" onClick={onContinueEditing}>
             Resume Current Studio →
@@ -106,7 +113,6 @@ export function TemplatesPage({
         {filtered.map((tpl) => {
           const firstScreen = tpl.flow.screens[0];
           const secondScreen = tpl.flow.screens[1];
-          const isCurrent = tpl.flow.id === activeFlowId;
 
           return (
             <article key={tpl.key} className="tpl-card">
@@ -170,9 +176,11 @@ export function TemplatesPage({
                   <button
                     type="button"
                     className="primary-btn"
-                    onClick={() => onUseTemplate(tpl)}
+                    aria-label={`Use Template: ${tpl.kind}`}
+                    disabled={creating !== null}
+                    onClick={() => void create(tpl.key, () => onUseTemplate(tpl))}
                   >
-                    {isCurrent ? 'Open in Studio' : 'Use Template'}
+                    {creating === tpl.key ? 'Creating…' : 'Use Template'}
                   </button>
                 </div>
               </div>

@@ -318,7 +318,7 @@ class _Block {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 6,
             children: [
-              FlowText(_glyph(block.text('icon'), flow.mode), block.number('size') ?? 20, color),
+              FlowIcon(block.text('iconUrl'), _glyph(block.text('icon'), flow.mode), block.number('size') ?? 20, color),
               if (label != null) Flexible(child: FlowText(label, 13, color, weight: '600')),
             ],
           ),
@@ -367,7 +367,8 @@ class _Block {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 6,
             children: [
-              if (block.text('icon') case final icon?) FlowText(_glyph(icon, flow.mode), size, color),
+              if (block.text('iconUrl') != null || block.text('icon') != null)
+                FlowIcon(block.text('iconUrl'), block.text('icon') == null ? null : _glyph(block.text('icon'), flow.mode), size, color),
               Flexible(
                 child: FlowText(
                   t(block.text('label')),

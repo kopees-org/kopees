@@ -139,7 +139,7 @@ export function blogPost(post) {
 ${post.html}
       <aside>
         <p><b>Kopees</b> lets you design your app’s onboarding in the browser and change it without an app update. It’s open source.</p>
-        <p class="actions"><a class="pill" href="https://app.kopees.com/?signin=1">Start for free</a> <a class="pill dark" href="https://github.com/kopees-org/kopees">View the code</a></p>
+        <p class="actions"><a class="pill" href="https://app.kopees.com/?signup=1">Start for free</a> <a class="pill dark" href="https://github.com/kopees-org/kopees">View the code</a></p>
       </aside>
     </main>`,
   });

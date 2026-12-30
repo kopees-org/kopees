@@ -23,7 +23,7 @@ describe('app address', () => {
     expect(await open(ask('/', 'a=b; kopees_studio=1; c=d'))).toBe('studio');
   });
 
-  it.each(['/?signin=1', '/?invite=abc', '/?auth_error=cancelled', '/?page=connect'])('leaves %s to Studio', (path) => {
+  it.each(['/?signin=1', '/?signup=1', '/?invite=abc', '/?auth_error=cancelled', '/?page=connect'])('leaves %s to Studio', (path) => {
     expect(showsLanding(ask(path))).toBe(false);
   });
 

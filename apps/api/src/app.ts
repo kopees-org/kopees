@@ -50,10 +50,11 @@ import {
 import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
 import { BRAND_LIMITS, BrandAssetBody, bytesOf, isBrandPicture, pictureSize, type BrandStore } from './brand.js';
 import { FILE_LIMITS, FileError, filePath, isFileName, partOf, respondWithFile, saveFile, type FileStore } from './files.js';
+import { respondWithIcon, type IconPictures } from './icons.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { registerStudioSpeed } from './studioSpeed.js';
-import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
+import { MemoryRateLimiter, RATE_RULES, defaultClientIp, networkOf, rateLimit, type RateLimiter } from './rateLimit.js';
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { dayOf, toFunnelPlatform, type FunnelPlatform } from './funnel.js';
 import { appVersionOf, identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
@@ -94,6 +95,8 @@ export interface ApiOptions {
   billing?: Billing;
   /** Uploaded pictures and animations (/v1/files). Off when absent. */
   files?: FileStore;
+  /** Draws the pictures of icons from the icon libraries (/v1/icons). Off when absent. */
+  icons?: IconPictures;
   /** Which uploaded pictures are the workspace's logo, icons and so on (/v1/brand). Off when absent, or without `files`. */
   brand?: BrandStore;
   /**
@@ -374,10 +377,15 @@ export function createApiApp(options: ApiOptions = {}) {
   );
 
   const app = new Hono<AppEnv>();
+  const limiter = options.rateLimiter ?? new MemoryRateLimiter();
+  const clientIp = options.clientIp ?? defaultClientIp;
+  /** This API's address as phones know it, for the addresses that go into flows. */
+  const publicUrl = (c: Context) => (options.auth?.baseUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');
 
   // Phones load these without a key, and Studio from another address. So this comes before the
   // caller is looked up, and before the headers that keep other answers to their own address.
   app.get('/v1/files/:workspace/:file', async (c) => partOf(await respondWithFile(c, options.files), c.req.header('Range')));
+  app.get('/v1/icons/*', rateLimit(limiter, RATE_RULES.icons, clientIp), (c) => respondWithIcon(c.req.raw, options.icons));
 
   app.use('*', secureHeaders());
   app.use(
@@ -438,8 +446,6 @@ export function createApiApp(options: ApiOptions = {}) {
     return c.text('Internal Server Error', 500);
   });
 
-  const limiter = options.rateLimiter ?? new MemoryRateLimiter();
-  const clientIp = options.clientIp ?? defaultClientIp;
   registerStudioSpeed(app, limiter, clientIp);
 
   /**
@@ -515,6 +521,10 @@ export function createApiApp(options: ApiOptions = {}) {
 
   app.use('/v1/auth/:provider/start', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/:provider/callback', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  for (const rule of [RATE_RULES.codes, RATE_RULES.codesHourly]) {
+    app.use('/v1/auth/email/start', onlyMethods(['POST'], rateLimit(limiter, rule, (c) => networkOf(clientIp(c)))));
+  }
+  app.use('/v1/auth/email/verify', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/workspaces/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/account', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/invites/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
@@ -608,6 +618,7 @@ export function createApiApp(options: ApiOptions = {}) {
       adapter: draftOf(c),
       library: c.get('ws').flows,
       actorName: actorHeader,
+      apiUrl: publicUrl(c),
     });
 
     await mcpServer.connect(transport);
@@ -655,6 +666,7 @@ export function createApiApp(options: ApiOptions = {}) {
     const result = await executeMcpTool(body.tool, body.args ?? {}, draftOf(c), {
       library: c.get('ws').flows,
       actor: body.actor ?? 'mcp-playground',
+      apiUrl: publicUrl(c),
     });
     return c.json(result, result.ok ? 200 : 400);
   });
@@ -788,13 +800,14 @@ export function createApiApp(options: ApiOptions = {}) {
           const done = await runAgentTurn({
             model: agent.model,
             workspace: draft,
+            apiUrl: publicUrl(c),
             message,
             history,
             attachments: attachments.attachments,
             memory: agent.memory ? workspaceMemoryTool(agent.memory, ws.id) : undefined,
             brand:
               options.brand && options.files
-                ? { brand: options.brand, files: options.files, workspaceId: ws.id, apiUrl: (options.auth?.baseUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '') }
+                ? { brand: options.brand, files: options.files, workspaceId: ws.id, apiUrl: publicUrl(c) }
                 : undefined,
             emit: send,
             signal: disconnect.signal,

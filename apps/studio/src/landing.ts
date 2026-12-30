@@ -16,10 +16,11 @@ export const skipLanding = (): void => write('1', 31_536_000);
 /** Signed out: the address shows the landing page again. */
 export const showLandingAgain = (): void => write('', 0);
 
-/** The landing page's sign-in links open `/?signin=1`. Once Studio opens, that has done its job. */
+/** The landing page's links open `/?signin=1` and `/?signup=1`. Once Studio opens, they have done their job. */
 export function clearSignInFromUrl(): void {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has('signin')) return;
+  if (!url.searchParams.has('signin') && !url.searchParams.has('signup')) return;
   url.searchParams.delete('signin');
+  url.searchParams.delete('signup');
   window.history.replaceState(window.history.state, '', url);
 }

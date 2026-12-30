@@ -121,8 +121,8 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # [vars]
 # REGIONS = "eu,us,apac"
 
-# Optional: email workspace invites through Cloudflare Email Service (needs D1 and sign-in).
-# Without it, Studio shows an invite link to copy. See docs/SELF_HOSTING.md.
+# Optional: sign-in codes and workspace invites by email, through Cloudflare Email Service (needs D1).
+# Without it, people sign in another way and Studio shows an invite link to copy. See docs/SELF_HOSTING.md.
 # [[send_email]]
 # name = "EMAIL"
 #

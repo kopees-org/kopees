@@ -5,7 +5,7 @@ import { AccountMenu } from './AccountMenu';
 import { AuthContext, inviteTokenFrom, pickWorkspace, type AuthContextValue } from './AuthGate';
 import { InviteProblem } from './InviteProblem';
 import { KeysTable, type ApiKeyRow } from './ApiKeys';
-import { SignInScreen } from './SignInScreen';
+import { CodeForm, SignInScreen } from './SignInScreen';
 import { apiFetch, enableSessionAuth, eventSourceInit, openWorkspaceNext, workspaceEventsUrl } from './apiConfig';
 
 const session = {
@@ -20,11 +20,38 @@ describe('Sign-in screen', () => {
   it('offers the configured providers and the workspace-key escape hatch', () => {
     const html = renderToStaticMarkup(<SignInScreen providers={['github', 'google']} error={null} onUseKey={() => {}} />);
     expect(html).toContain('Sign in to Kopees');
+    expect(html).not.toContain('type="email"');
     expect(html).toContain('Continue with GitHub');
     expect(html).toContain('Continue with Google');
     expect(html).toContain('/v1/auth/github/start?return=');
     expect(html).toContain('Use a workspace key instead');
     expect(html).not.toContain('role="alert"');
+  });
+
+  it('offers a code by email when the server can send one, next to the providers or alone', () => {
+    const render = (providers: string[]) =>
+      renderToStaticMarkup(<SignInScreen providers={providers} emailCodes error={null} onUseKey={() => {}} />);
+    expect(render(['google'])).toContain('Email me a code');
+    expect(render(['google'])).toContain('/v1/auth/google/start?return=');
+    expect(render(['google'])).toContain('>or<');
+    expect(render([])).toContain('Email me a code');
+    expect(render([])).not.toContain('>or<');
+  });
+
+  it('opens on sign-up from the landing page’s sign-up links', () => {
+    vi.stubGlobal('window', { location: { search: '?signup=1', pathname: '/' } });
+    const html = renderToStaticMarkup(<SignInScreen providers={['google']} error={null} onUseKey={() => {}} />);
+    vi.unstubAllGlobals();
+    expect(html).toContain('Create your account');
+    expect(html).toContain('Already have an account?');
+  });
+
+  it('asks for the code in one field that phones can fill in', () => {
+    const html = renderToStaticMarkup(<CodeForm email="ada@example.com" onDone={() => {}} onBack={() => {}} />);
+    expect(html).toContain('ada@example.com');
+    expect(html.match(/<input/g)).toHaveLength(1);
+    expect(html).toContain('autoComplete="one-time-code"');
+    expect(html).toContain('inputMode="numeric"');
   });
 
   it('explains sign-in errors', () => {
@@ -80,7 +107,7 @@ describe('Account menu', () => {
     };
     const html = renderToStaticMarkup(
       <AuthContext.Provider value={value}>
-        <AccountMenu onOpenSettings={() => {}} />
+        <AccountMenu onNavigate={() => {}} />
       </AuthContext.Provider>,
     );
     expect(html).toContain('Acme');
@@ -89,7 +116,7 @@ describe('Account menu', () => {
   });
 
   it('works in workspace-key mode', () => {
-    const html = renderToStaticMarkup(<AccountMenu onOpenSettings={() => {}} />);
+    const html = renderToStaticMarkup(<AccountMenu onNavigate={() => {}} />);
     expect(html).toContain('Workspace settings');
   });
 });
