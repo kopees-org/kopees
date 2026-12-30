@@ -66,6 +66,8 @@ export interface McpToolExecutionContext {
   actor?: string;
   /** The workspace's flows. Without it, tools work on the adapter's one flow. */
   library?: FlowLibraryAdapter;
+  /** The Kopees API's address as phones know it. Pictures of icons come from there. */
+  apiUrl?: string;
 }
 
 export interface McpToolExecutionResult {

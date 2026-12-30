@@ -1813,3 +1813,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Licenses:** those seven can't be shipped with an app, so each stands for a free font with the same letter widths, such as Tinos for Times New Roman. The menu shows that name next to it.
 - **MCP and the AI agent** take these names too.
 - **Checked:** all tests, and searching and picking in the browser.
+
+### Iteration 159: icon libraries
+
+- **About 19,000 icons in 16 styles:** Phosphor, Material Symbols, Hugeicons' free set, Tabler and Lucide, next to the 26 built-in ones. Their licenses (MIT, ISC, Apache-2.0) allow use in customers' apps without a credit there. Remix, Solar and the paid Hugeicons styles are left out because of theirs.
+- **How phones show them:** phones can't draw SVG without native code, so the API draws each icon as a PNG (`GET /v1/icons/…`) that the SDK gives the element's color. The address has the library's version, so an icon in a live flow never changes.
+- **Older SDKs:** icon and button elements keep a built-in icon, `icon`, which older apps show. As a colored picture, for a sticker, a library icon works in every SDK version.
+- **In Studio:** a menu with a search, libraries and styles, in Insert → Icons and in the inspector. The list only loads when the menu opens, and the Insert panel now loads on demand too, so the editor got smaller.
+- **For the agent:** the `find_icons` tool.
+- **Checked:** pictures from every library and style, the menu in the browser, and one flow with all libraries in the demo apps on an iPhone simulator (Swift, Flutter) and an Android emulator (Kotlin, React Native), with a broken address and an old icon. **Not checked:** a real phone, and the agent with a real model.

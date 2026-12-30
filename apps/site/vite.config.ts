@@ -20,6 +20,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@kopees/core/fonts': path.resolve(here, '../../packages/core/src/fontList.ts'),
+      '@kopees/core/icons': path.resolve(here, '../../packages/core/src/iconList.ts'),
       '@kopees/core': path.resolve(here, '../../packages/core/src/index.ts'),
       '@kopees/mcp/templates': path.resolve(here, '../../packages/mcp/src/templates.ts'),
     },

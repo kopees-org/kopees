@@ -60,6 +60,7 @@ import {
   type SafeAreaBounds,
 } from './shell/dragSnap';
 import { clearGuides, drawGuides, drawnBounds, placeGuideLayer, type GuideLayer } from './shell/dragGuides';
+import { IconShape } from './IconShape';
 import { VectorIcon } from './VectorIcons';
 import { cssFamily, lettersOf, useFlowFonts } from './flowFonts';
 import { DecorLayer, FeatureCards, NumberPickerPreview, PercentLoader, PhoneFrame, ReviewCards, Sticker, seeThrough, tiltStyle } from './StickerArt';
@@ -1799,7 +1800,7 @@ function PreviewBlock({
               onTriggerAction(block.action, { url: block.url });
             }}
           >
-            <VectorIcon name={block.icon} size={block.size} colorMode={colorMode} />
+            <IconShape url={block.iconUrl} name={block.icon} size={block.size} colorMode={colorMode} />
             {block.showLabel && block.label && (
               <span className="blk-icon-label">{t(block.label)}</span>
             )}
@@ -1978,8 +1979,8 @@ function PreviewBlock({
               onTriggerAction(block.action, { url: block.url });
             }}
           >
-            {block.icon && (
-              <VectorIcon name={block.icon} size={iconSize} colorMode={colorMode} />
+            {(block.icon || block.iconUrl) && (
+              <IconShape url={block.iconUrl} name={block.icon} size={iconSize} colorMode={colorMode} />
             )}
             <span>{inCase(t(block.label), block.textStyle?.case)}</span>
           </button>

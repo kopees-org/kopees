@@ -143,6 +143,57 @@ class RemoteImage extends StatelessWidget {
   );
 }
 
+/// An icon from a flow's `iconUrl`, in one color. [glyph] stands in for a picture that is late or can't be loaded.
+class FlowIcon extends StatefulWidget {
+  /// Another address is another icon, so nothing stays from the one before.
+  FlowIcon(this.url, this.glyph, this.size, this.color) : super(key: ValueKey(url));
+
+  final String? url;
+  final String? glyph;
+  final double size;
+  final Rgba color;
+
+  @override
+  State<FlowIcon> createState() => _FlowIconState();
+}
+
+class _FlowIconState extends State<FlowIcon> {
+  /// Before that people see nothing, so the built-in icon doesn't flash.
+  Timer? _wait;
+  var _late = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.url != null) _wait = Timer(const Duration(milliseconds: 600), () => setState(() => _late = true));
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final FlowIcon(:url, :glyph, :size, :color) = widget;
+    final text = glyph == null ? const SizedBox.shrink() : FlowText(glyph, size, color);
+    if (url == null) return text;
+    final standIn = OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity, child: text);
+    return SizedBox.square(
+      dimension: size,
+      child: Image(
+        image: SavedImage(url),
+        color: color.color,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+        frameBuilder: (_, picture, frame, _) => frame != null ? picture : (_late ? standIn : const SizedBox.shrink()),
+        errorBuilder: (_, _, _) => standIn,
+      ),
+    );
+  }
+}
+
 /// A picture, drawing, emoji, icon or animation in a flow.
 class MediaView extends StatelessWidget {
   const MediaView(this.media, this.flow, {super.key});

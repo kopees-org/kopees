@@ -1,4 +1,4 @@
-import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
 import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
 import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
@@ -84,7 +84,6 @@ import {
   type InsertCategory,
 } from './elementCatalog';
 import { ElementIcon } from './ElementIcons';
-import { InsertPanel } from './InsertPanel';
 import { createPreviewRunStore } from './previewRun';
 import { ShapeIcon } from './ShapeArt';
 import { withChange, type ElementChange } from './SelectionBox';
@@ -212,6 +211,8 @@ const loadTemplatesPage = () => import('./TemplatesPage');
 const loadMcpPage = () => import('./McpPage');
 const loadOutputPanel = () => import('./FlowOutputPanel');
 const FlowOutputPanel = lazy(() => loadOutputPanel().then((m) => ({ default: m.FlowOutputPanel })));
+const loadInsertPanel = () => import('./InsertPanel');
+const InsertPanel = lazy(() => loadInsertPanel().then((m) => ({ default: m.InsertPanel })));
 const loadMcpEngine = () => import('@kopees/mcp/engine');
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const CampaignsPage = lazy(() => import('./CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
@@ -222,7 +223,7 @@ const McpPage = lazy(() => loadMcpPage().then((m) => ({ default: m.McpPage })));
 
 function preloadLazyPages(): void {
   // A failed preload is retried by React.lazy when the page is opened.
-  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadMcpPage, loadOutputPanel, loadMcpEngine]) load().catch(() => {});
+  for (const load of [loadOverviewPage, loadFlowsPage, loadTemplatesPage, loadMcpPage, loadOutputPanel, loadInsertPanel, loadMcpEngine]) load().catch(() => {});
 }
 
 export function App() {
@@ -982,7 +983,7 @@ export function App() {
       };
 
       const { executeMcpTool } = await loadMcpEngine();
-      const result = await executeMcpTool(tool, args, localAdapter, { actor: 'studio-playground' });
+      const result = await executeMcpTool(tool, args, localAdapter, { actor: 'studio-playground', apiUrl: PUBLIC_API_URL });
       if (result.ok) {
         setToast({ kind: 'undo', msg: `MCP: ${result.summary}` });
       }
@@ -2953,15 +2954,17 @@ export function App() {
         </nav>
 
         {insertOpen && canvasView === 'single' && !interactive && (
-          <InsertPanel
-            theme={resolveFlowTheme(flow, previewColorMode)}
-            category={insertCategory}
-            onCategory={setInsertCategory}
-            placement={insertPlacement}
-            onPlacement={setInsertPlacement}
-            onInsert={handleAddElement}
-            onClose={() => setInsertOpen(false)}
-          />
+          <Suspense fallback={<section className="insert-panel" aria-label="Insert" />}>
+            <InsertPanel
+              theme={resolveFlowTheme(flow, previewColorMode)}
+              category={insertCategory}
+              onCategory={setInsertCategory}
+              placement={insertPlacement}
+              onPlacement={setInsertPlacement}
+              onInsert={handleAddElement}
+              onClose={() => setInsertOpen(false)}
+            />
+          </Suspense>
         )}
 
         {/* Center Pane */}

@@ -31,6 +31,10 @@
     "./fonts": {
       "types": "./dist/fontList.d.ts",
       "import": "./dist/fontList.js"
+    },
+    "./icons": {
+      "types": "./dist/iconList.d.ts",
+      "import": "./dist/iconList.js"
     }
   },
   "files": [
