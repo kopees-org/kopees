@@ -56,7 +56,7 @@ npx wrangler secret put GITHUB_CLIENT_SECRET -c wrangler.kopees.toml
 npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.kopees.toml
 ```
 
-**The server's admin** ([ADMIN.md](ADMIN.md)) is on for the address in `ADMIN_EMAIL` under `[vars]`. Apply `0021_admin.sql` before deploying the API: reading a plan needs it, also without an admin.
+**The server's admin** ([ADMIN.md](ADMIN.md)) is on for the address in `ADMIN_EMAIL` under `[vars]`. Apply `0021_admin.sql` before deploying the API: reading a plan needs it, also without an admin. The admin also needs `0022_refunded_payments.sql`.
 
 **Sign-in codes and invites by email** go through Cloudflare Email Service, from team@kopees.com. Migrations `0006_invites.sql` and `0020_sign_in_codes.sql` must be applied before the API that uses them is deployed. Set up once:
 

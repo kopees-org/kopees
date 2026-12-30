@@ -80,7 +80,7 @@ export function WorkspaceView({ id }: { id: string }) {
         >
           <p className="admin-line">
             {subscription
-              ? `Subscribed to ${subscription.plan === 'pro' ? 'Pro' : 'Team'}, ${subscription.interval === 'year' ? 'yearly' : 'monthly'}. ${nextFor({ subscription, monthly: ['active', 'trialing', 'past_due'].includes(subscription.status) ? 1 : 0 })}.`
+              ? `Subscribed to ${subscription.plan === 'pro' ? 'Pro' : 'Team'}, ${subscription.interval === 'year' ? 'yearly' : 'monthly'}. ${nextFor(subscription)}.`
               : 'No subscription.'}
             {data.grant && ` Given ${data.grant.plan === 'pro' ? 'Pro' : 'Team'} for free until ${formatDate(data.grant.until, 'UTC')}${data.grant.note ? `: ${data.grant.note}` : ''}.`}
           </p>
