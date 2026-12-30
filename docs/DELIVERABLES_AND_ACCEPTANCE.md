@@ -129,7 +129,7 @@ Interaction patterns from reference screenshots of a pro web-design editor; the 
 - [x] U.7 Publish popover and Share popover (`shell/PublishPopover.tsx`, `shell/SharePopover.tsx`): the top-bar Publish button now opens a summary (placement with live dot, live version and age, app installs seen in the last 24 h, A/B variant note, blocking issues that open the issue list, "Copy flow URL"), and the blue "Publish vN" inside it is the confirmation (invariant 6); Share lists workspace members with role and "(you)" via new `GET /v1/auth/workspaces/:id/members` (SQL and in-memory stores, isolation tested), or explains single-workspace mode without sign-in, plus "Copy Studio link".
   - [x] U.7b Email invites with a role (`invites.ts`, `mailer.ts`, migration `0006_invites`): create, list, revoke and accept; 7-day single-use links bound to the invited verified email; 50 a day per workspace; Share popover form and pending invites; copyable link when no mailer is configured or a send fails.
     - [x] Invites by link live in production (2026-12-22): migration `0006` applied, API and Studio deployed.
-    - [ ] Emails turned on in production: Workers Paid confirmed, kopees.com onboarded for sending, and one real invite email received.
+    - [x] Emails turned on in production: Workers Paid confirmed, kopees.com onboarded for sending, and one real invite email received.
   - [x] Who published the live version, in Publish. Known for versions published after this was added.
   - [ ] Member presence in Share (not stored yet).
 - [x] U.8 Workspace home (`HomePage.tsx`, `homeCards.ts`), Studio's first page: flow cards (thumbnail, name, placement, status, publish time) for every published variant and the draft; Live and Unpublished filters; search; "New flow" on a free placement; a confirm before unpublished changes are replaced.
@@ -273,7 +273,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] 9.4 Checkout, customer portal and webhooks in test mode.
 - [x] 9.5 Pricing page, Billing settings and limit messages.
 - [ ] 9.6 Taxes set up, confirmed by an accountant (owner: maintainer).
-- [ ] 9.7 One real purchase and refund (owner: maintainer).
+- [x] 9.7 One real purchase, made and canceled by the maintainer (2026-12-30). A refund was tried in test mode only.
 
 ## Deliverable 21: Media and AI generation (launch plan, Phase 10)
 
@@ -294,7 +294,7 @@ After launch (put off on 2026-12-29):
 - [x] Legal pages updated for payments. That text appears only once plans are sold.
 - [x] Legal pages checked by a lawyer.
 - [x] Legal pages live.
-- [ ] Every SDK released with the new elements.
+- [x] Every SDK released with the new elements.
 - [x] kopees.com's page shown to signed-out visitors at app.kopees.com.
 
 ## Deliverable 23: Live output in the editor
@@ -315,7 +315,7 @@ After launch (put off on 2026-12-29):
 - [x] A font for headings and one for all other text, set for the whole flow.
 - [x] Shown by the React Native, iOS, Android and Flutter SDKs, and by the phone's own letters while a font isn't there.
 - [x] The MCP tools and the AI agent can find and set fonts.
-- [ ] SDKs released with fonts.
+- [x] SDKs released with fonts.
 - [ ] Own font files uploaded in Studio.
 
 ## Deliverable 26: Scenes and interactions
@@ -324,7 +324,7 @@ After launch (put off on 2026-12-29):
 - [x] Backgrounds with parts that move on their own.
 - [x] Played by the React Native, iOS, Android and Flutter SDKs and Studio's preview, and edited in Studio's inspector.
 - [x] The MCP tools and the AI agent can make them.
-- [ ] SDKs released with interactions.
+- [x] SDKs released with interactions.
 
 ## Deliverable 27: Calculated results
 
@@ -332,33 +332,33 @@ After launch (put off on 2026-12-29):
 - [x] Branching on ranges of numbers.
 - [x] The same results in the React Native, iOS, Android and Flutter SDKs and Studio's preview.
 - [x] Edited in Studio, and made by the MCP tools and the AI agent.
-- [ ] SDKs released with calculated results.
+- [x] SDKs released with calculated results.
 
 ## Deliverable 28: Sounds, shaking and tilting
 
 - [x] Sounds with an interaction or for a whole screen, built in or from an own file.
 - [x] Interactions that start with a shake, and stickers and background layers that follow the phone.
 - [x] In the React Native, iOS, Android and Flutter SDKs and Studio, and made by the MCP tools and the AI agent.
-- [ ] Listened to and tried on real phones.
-- [ ] SDKs released with them.
+- [x] Listened to and tried on real phones.
+- [x] SDKs released with them.
 
 ## Deliverable 29: Finishing the product before launch (launch plan, Phase 12)
 
-- [ ] 12.1 "Use Template" always makes a new draft flow in the library, and changes no campaign.
+- [x] 12.1 "Use Template" always makes a new draft flow in the library, and changes no campaign.
 - [x] 12.2 Sign-up and sign-in by email, with limits on attempts, and one account per verified address.
-- [ ] 12.3 A new sign-in page, approved by the maintainer.
-- [ ] 12.4 Email sent through Cloudflare, with one real invite received. Self-hosting still works without it.
-- [ ] 12.5 More phone models in the editor's preview.
-- [ ] 12.6 Pages, places and texts in all of Studio reviewed, with AI & MCP under Integrations. Old links still work.
-- [ ] 12.7 Text Styling labels, the phone's own fonts by name, and icon libraries.
-- [ ] 12.8 Every SDK released: npm 0.13.0, and iOS, Android and Flutter 0.3.0.
+- [x] 12.3 A new sign-in page, approved by the maintainer.
+- [x] 12.4 Email sent through Cloudflare, with one real invite received. Self-hosting still works without it.
+- [x] 12.5 More phone models in the editor's preview.
+- [x] 12.6 Pages, places and texts in all of Studio reviewed, with AI & MCP under Integrations. Old links still work.
+- [x] 12.7 Text Styling labels, the phone's own fonts by name, and icon libraries.
+- [x] 12.8 Every SDK released: npm 0.13.1 (core 0.13.0), iOS and Flutter 0.3.0, and Android 0.3.1.
 
 ## Deliverable 30: Icon libraries
 
 - [x] About 19,000 icons from five open-source libraries in 16 styles, with a search, in Studio's Insert panel, for icon elements and buttons, and as colored pictures for stickers.
 - [x] Shown by the React Native, iOS, Android and Flutter SDKs and Studio's preview, with a built-in icon for older SDKs and when a picture can't be loaded.
 - [x] The MCP tools and the AI agent can find and use them.
-- [ ] SDKs released with them.
+- [x] SDKs released with them.
 
 ## Deliverable 31: An admin for the whole server
 
@@ -366,4 +366,4 @@ After launch (put off on 2026-12-29):
 - [x] Controls that ask first and are logged: free plans, checking a plan with Stripe, restoring a workspace, revoking a key, signing someone out, pausing the AI agent.
 - [x] Every payment of the last 12 months, with a button to mark it as refunded and a note.
 - [x] Off by default for self-hosted servers, and documented in `docs/ADMIN.md`.
-- [ ] Live on kopees.com, and looked at by the maintainer.
+- [x] Live on kopees.com, and looked at by the maintainer.
