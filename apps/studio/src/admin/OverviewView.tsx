@@ -59,7 +59,7 @@ export function OverviewView() {
             <Tile title="Apps connected" value={formatCount(data.totals.connected)} note="Workspaces whose app asked for a flow in 7 days" />
             <Tile
               title="People who saw a flow"
-              value={people.data ? formatCount(people.data.people) : '–'}
+              value={people.data ? formatCount(people.data.people) : people.error ? 'Unknown' : '…'}
               note={people.data ? `This month. ${formatCount(people.data.before)} in all of last month` : people.error ? 'Couldn’t be counted' : 'Counting…'}
             />
           </div>
@@ -103,7 +103,7 @@ export function OverviewView() {
                             <PlanBadge of={{ plan: w.plan, grant: null, subscription: null, eraseAt: null }} />
                           </td>
                           <td className="num">{formatCount(w.people)}</td>
-                          <td className={`num${share !== null && share >= 80 ? ' bad' : ''}`}>{share === null ? '–' : w.people > 0 && share === 0 ? 'Under 1%' : `${share}%`}</td>
+                          <td className={`num${share !== null && share >= 80 ? ' bad' : ''}`}>{share === null ? 'No limit' : w.people > 0 && share === 0 ? 'Under 1%' : `${share}%`}</td>
                         </tr>
                       );
                     })}
