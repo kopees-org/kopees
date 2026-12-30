@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'demo.dart';
 import 'panel.dart';
+import 'players.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,6 +83,9 @@ class OnboardingScreen extends StatelessWidget {
           attributes: const {'platform': 'flutter'},
           requestPermission: (permission) => _ask(context, permission),
           openUrl: (url) async => demo.log('Open $url'),
+          video: (_, video) => FlowVideo(video),
+          playSound: playSound,
+          accelerometer: accelerometer,
           customScreens: {'NativePromo': (_, screen) => NativePromo(screen)},
           onColorModeChange: (mode) => demo.log('Color mode: ${mode.name}'),
           onScreenTiming: (timing) => demo.log(
