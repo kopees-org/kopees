@@ -57,10 +57,14 @@ The SDK has no native dependencies, so the host app injects these through props 
 | `onRequestPermission` | `expo-notifications` (push), `expo-location`, and `expo-tracking-transparency` (ATT, iOS). Each module is loaded lazily, and failures resolve to `denied`. |
 | `renderLottie` | `lottie-react-native` |
 | `renderVideo` | `expo-video` |
+| `onPlaySound` | `expo-audio`, quiet when the phone is on silent |
+| `watchMotion` | `expo-sensors` |
 | `customScreens` | `NativePromo` (`src/CustomWelcome.tsx`). In Studio, add a **Custom** element with componentName `NativePromo`. |
 | `fallback` | `DEMO_FLOW` from `@kopees/core` |
 
 ## Trying the templates
+
+**Feature check**, at the top of the list, has a screen for each newer feature: video, icons and fonts, touch with sounds, tilting and shaking, a looping sound, and results. Each screen says what you should see. `npm run native-data` writes it from `scripts/feature-check.mjs`.
 
 The start page lists every starter template from `packages/mcp/src/templates.ts`. Tap one to run it on the phone. It runs as a bundled flow with nothing to load, so it isn't published and doesn't show up in analytics. Photos in templates still need a connection.
 

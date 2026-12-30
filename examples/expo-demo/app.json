@@ -41,7 +41,14 @@
       "expo-location",
       "expo-notifications",
       "expo-video",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }

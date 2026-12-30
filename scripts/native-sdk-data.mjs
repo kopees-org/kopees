@@ -233,6 +233,7 @@ const files = {
   'packages/android/src/main/kotlin/com/kopees/sdk/GeneratedData.kt': kotlin(shared),
   'packages/flutter/lib/src/generated_data.dart': dart(shared),
   'examples/flutter-demo/assets/flows.json': `${JSON.stringify(flows)}\n`,
+  'examples/expo-demo/src/feature-check.json': `${JSON.stringify(featureCheck)}\n`,
   // The Android and Flutter tests read these too.
   'packages/ios/Tests/KopeesTests/Fixtures/flows.json': `${JSON.stringify(flows)}\n`,
   'packages/ios/Tests/KopeesTests/Fixtures/flow-cases.json': `${JSON.stringify(flowCases([...flows, ...oldFlows, motion, letters, interactive, icons]))}\n`,

@@ -5,10 +5,9 @@ import Constants from 'expo-constants';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DEMO_FLOW } from '@kopees/core';
 import { OnboardingFlow } from '@kopees/react-native';
-import type { FlowTemplate } from '@kopees/mcp/templates';
-import { DebugPanel } from './src/DebugPanel';
+import { DebugPanel, type DemoFlow } from './src/DebugPanel';
 import { customScreens } from './src/CustomWelcome';
-import { createHapticHandler, createPermissionHandler, loadFont, renderLottie, renderVideo, type Logger } from './src/integrations';
+import { createHapticHandler, createPermissionHandler, loadFont, playSound, renderLottie, renderVideo, watchMotion, type Logger } from './src/integrations';
 import { DEFAULT_PLACEMENT, DEFAULT_TIMEOUT_MS, resolveApiUrl } from './src/config';
 import { asyncStorageAdapter, loadSettings, randomUserId, saveSettings } from './src/storage';
 import type { CompletionResult, DemoSettings, LogEntry } from './src/types';
@@ -28,7 +27,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<'panel' | 'flow'>('panel');
   /** The template being tried, or null for the placement's own flow. */
-  const [template, setTemplate] = useState<FlowTemplate | null>(null);
+  const [template, setTemplate] = useState<DemoFlow | null>(null);
   const [runId, setRunId] = useState(0);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [lastResult, setLastResult] = useState<CompletionResult | null>(null);
@@ -73,7 +72,7 @@ export default function App() {
     return () => sub.remove();
   }, [mode, exitFlow]);
 
-  const launch = (picked: FlowTemplate | null) => {
+  const launch = (picked: DemoFlow | null) => {
     log('info', picked ? `try template ${picked.appName}` : `launch ${settings.placement} @ ${apiUrl} as ${settings.userId}`);
     setTemplate(picked);
     setRunId((n) => n + 1);
@@ -88,7 +87,7 @@ export default function App() {
           settings={settings}
           onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
           onLaunch={() => launch(null)}
-          onTryTemplate={launch}
+          onTryFlow={launch}
           log={log}
           logs={logs}
           onClearLogs={() => setLogs([])}
@@ -108,6 +107,8 @@ export default function App() {
             renderLottie={renderLottie}
             renderVideo={renderVideo}
             loadFont={loadFont}
+            onPlaySound={playSound}
+            watchMotion={watchMotion}
             customScreens={customScreens}
             onHaptic={onHaptic}
             onRequestPermission={onRequestPermission}
