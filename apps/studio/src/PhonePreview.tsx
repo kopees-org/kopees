@@ -867,7 +867,7 @@ export function PhonePreview({
         style={{
           width: outerWidth,
           height: outerHeight,
-          borderRadius: device.bezelRadius,
+          borderRadius: device.screenRadius + bezelPad,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
         }}
@@ -948,10 +948,9 @@ export function PhonePreview({
           )}
 
           {/* OS Status Bar */}
-          <div ref={statusBarRef} className={`os-statusbar ${device.platform}`} aria-hidden="true">
+          <div ref={statusBarRef} className={`os-statusbar ${device.platform}`} style={{ height: device.top }} aria-hidden="true">
             <span className="os-time">{device.platform === 'ios' ? '9:41' : '12:00'}</span>
-            {device.notchStyle === 'island' && <div className="os-island" />}
-            {device.notchStyle === 'punchhole' && <div className="os-punchhole" />}
+            {device.cutout !== 'none' && <div className={`os-cutout is-${device.cutout}`} />}
             <div className="os-indicators">
               <span className="os-signal">5G</span>
               <span className="os-battery">
@@ -1416,8 +1415,8 @@ export function PhonePreview({
             );
           })}
 
-          <div ref={bottomBarRef} className="os-bottom-bar" aria-hidden="true">
-            <div className={`os-home-pill ${device.platform}`} />
+          <div ref={bottomBarRef} className="os-bottom-bar" style={{ height: device.bottom }} aria-hidden="true">
+            {device.bottom > 0 && <div className={`os-home-pill ${device.platform}`} />}
           </div>
           </TapsThroughContext.Provider>
           </HoldContext.Provider>
