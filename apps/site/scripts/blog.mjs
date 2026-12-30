@@ -6,14 +6,14 @@ import { Marked } from 'marked';
 const SITE = 'https://kopees.com';
 const root = join(import.meta.dirname, '..');
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const slugify = (text) => text.toLowerCase().replace(/<[^>]*>|&[^;]+;|[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
+const slugify = (text) => text.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
 const longDate = (date) => new Date(date).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 const markdown = new Marked({
   renderer: {
     heading({ tokens, depth }) {
-      const text = this.parser.parseInline(tokens);
-      return `<h${depth} id="${slugify(text)}">${text}</h${depth}>\n`;
+      const id = slugify(this.parser.parseInline(tokens, this.parser.textRenderer));
+      return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
     },
   },
 });
