@@ -38,7 +38,7 @@ section { padding: clamp(72px, 10vw, 150px) max(20px, 4vw) 0; max-width: 1480px;
 
 .nav { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px max(20px, 4vw); background: var(--canvas); }
 .nav nav { display: flex; gap: 6px; }
-.nav nav a, .quiet { padding: 11px 14px; font-size: 15px; color: #d0d0d0; text-decoration: none; }
+.nav nav a, .quiet { white-space: nowrap; padding: 11px 14px; font-size: 15px; color: #d0d0d0; text-decoration: none; }
 .nav nav a:hover, .quiet:hover { color: #fff; }
 .nav-end { justify-self: end; display: flex; align-items: center; gap: 6px; }
 .brand { display: inline-flex; align-items: center; min-height: 44px; }
@@ -233,6 +233,41 @@ footer p { font-size: 14px; }
 .legal th, .legal td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .legal mark { background: #ffc83a; color: #090909; padding: 0 5px; border-radius: 4px; }
 
+.blog { max-width: 1480px; margin: 0 auto; padding: clamp(36px, 4.4vw, 64px) max(20px, 4vw) 0; }
+.blog .lead { margin-top: 24px; }
+.posts { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 56px clamp(24px, 3vw, 44px); margin: clamp(36px, 4vw, 60px) 0 0; padding: 0; }
+.posts a { display: block; text-decoration: none; }
+.posts a:hover h2 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.posts img { width: 100%; border-radius: 20px; }
+.posts h2 { margin-top: 22px; font-size: clamp(24px, 2.2vw, 32px); line-height: 1.1; letter-spacing: -0.03em; }
+.posts p { margin-top: 12px; }
+.when { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+.post h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1; margin: 18px 0 32px; }
+.post h2, .post h3 { scroll-margin-top: 84px; }
+.post h3 { font-size: 22px; }
+.post p, .post li { font-size: 18px; line-height: 1.6; }
+.post .when { font-size: 15px; }
+.post ul, .post ol { margin: 14px 0 0; padding-left: 24px; }
+.post ul + p, .post ol + p, .post pre + p, .post .wide + p { margin-top: 18px; }
+.post li:has(> input) { list-style: none; margin-left: -24px; }
+.post strong { color: #fff; font-weight: 600; }
+.post pre { margin: 20px 0; }
+.post :not(pre) > code { padding: 2px 6px; border-radius: 6px; background: var(--surface-2); font: 0.88em ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: 0; }
+.post hr { height: 1px; margin: 48px 0 32px; border: 0; background: var(--line); }
+.post .wide { margin: 20px 0; overflow-x: auto; }
+.post .wide table { min-width: 560px; }
+.post aside { margin-top: 56px; padding: clamp(24px, 3vw, 36px); border-radius: 28px; background: var(--surface); }
+.post aside .pill { color: #000; }
+.post aside .pill.dark { color: #fff; }
+.post aside .actions { margin-top: 20px; }
+
+@media (max-width: 1140px) {
+  .nav nav { gap: 0; }
+  .nav nav a { padding-inline: 8px; }
+}
+/* The footer has it too. */
+@media (max-width: 960px) { .nav nav a[href^='https://github.com'] { display: none; } }
 @media (max-width: 860px) {
   .nav { grid-template-columns: 1fr auto; }
   .nav nav { display: none; }

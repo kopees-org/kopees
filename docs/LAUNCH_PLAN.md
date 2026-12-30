@@ -37,7 +37,8 @@ The maintainer added payments, a stronger editor, new templates and AI media on 
 | 3 | [9](#phase-9-pricing-and-payments) | Plans, limits, pricing page and Stripe payments | **Yes,** and on. Left: one real purchase and refund |
 | 4 | [10](#phase-10-media-and-ai-generation) | Media: uploads, video and Lottie | **Yes**, and done. AI pictures and motion come after launch |
 | 5 | [12](#phase-12-finishing-the-product-before-launch) | Templates as new flows, email and email sign-in, a new sign-in page, more phones, a tidier Studio, and the SDK release | **Yes** |
-| 6 | [11](#phase-11-company-legal-pages-and-go-live) | Company details, legal pages, last checks | **Yes** |
+| 6 | [13](#phase-13-blog) | A blog on kopees.com | The first posts, yes. The rest follows |
+| 7 | [11](#phase-11-company-legal-pages-and-go-live) | Company details, legal pages, last checks | **Yes** |
 
 What depends on what:
 
@@ -84,6 +85,7 @@ Working notes for a new session:
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
 | **11** | **Company, legal pages and go-live** | **🟡 The legal pages and the pricing page are live, and a lawyer is fine with them. Left: the last checks** |
 | **12** | **Finishing the product before launch** | **🟡 Asked for on 2026-12-29. Six points to build, and one release of every SDK. Fonts, interactions, brand assets and more are already live in Studio** |
+| **13** | **Blog** | **🟡 The pages are built, with two posts as drafts. Left: the maintainer reads them, a date for the first one, and a website deploy** |
 
 ### Open items waiting on the maintainer
 
@@ -488,6 +490,15 @@ Already live in Studio since 2026-12-29. What changes the look or behavior of fl
 | A browser never keeps a missing file after a deploy | #198 | No |
 | Fonts and text styles | #195 | Yes |
 | Interactions (tap, swipe, press and hold, shake, tilt), sounds, calculated results and number ranges | #200 | Yes |
+
+## Phase 13: Blog
+
+Asked for on 2026-12-30: publish posts that are useful right now, before and around the launch.
+
+- **Pages:** kopees.com/blog, a page per post, a feed and a sitemap. A post is a Markdown file in `apps/site/blog`, and stays a draft until it has a date (`apps/site/README.md`).
+- **First posts, proposed:** the store rules for server-driven screens, then how onboarding works offline, three to four days apart. The launch post waits for launch day.
+- **Before any post goes out:** check every claim against the code, the published SDKs and the official pages. Leave out what customers can't use yet.
+- **Publishing** always needs the maintainer's yes.
 
 ---
 

@@ -1813,3 +1813,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Licenses:** those seven can't be shipped with an app, so each stands for a free font with the same letter widths, such as Tinos for Times New Roman. The menu shows that name next to it.
 - **MCP and the AI agent** take these names too.
 - **Checked:** all tests, and searching and picking in the browser.
+
+### Iteration 159: a blog on kopees.com
+
+- **Pages:** `/blog`, a page per post, a feed, a sitemap and `robots.txt`. Posts are Markdown files in `apps/site/blog`, built with `marked` (MIT). Each page has its address, description, picture and article data for search engines.
+- **Drafts:** a post without a date shows up in development only. Without any dated post the built site has no blog and no links to it, so merging this publishes nothing.
+- **Pictures:** `npm run social --workspace=@kopees/site` draws one per post from the template screens.
+- **Posts:** two drafts, on the store rules and on working offline, checked against the SDK code and the pages of Apple and Google.
+- **Also:** the menu fits between 860 and 1140 pixels wide, where "Sign in" used to wrap or overlap.
+- **Checked:** tests, the build with and without a dated post, and the pages at desktop and phone width.
