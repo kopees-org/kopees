@@ -38,6 +38,23 @@ function bundledAssets(flow: Flow): string[] {
   return [...names];
 }
 
+/** What the flow needs that the React Native and Flutter SDKs leave to the app. iOS and Android do it by themselves. */
+function hostNeeds(flow: Flow): { sound: boolean; motion: boolean } {
+  let sound = false;
+  let motion = false;
+  for (const screen of flow.screens) {
+    JSON.stringify(screen, (key, value: unknown) => {
+      if (key === 'tilt' && value) motion = true;
+      return value;
+    });
+    for (const interaction of screen.interactions ?? []) {
+      if (interaction.sound) sound = true;
+      if (interaction.on === 'shake') motion = true;
+    }
+  }
+  return { sound, motion };
+}
+
 export function generateSdkSetup(
   platform: SdkCodePlatform,
   flow: Flow,
@@ -53,6 +70,8 @@ export function generateSdkSetup(
     case 'react_native': {
       const assets = bundledAssets(flow);
       const fonts = Boolean(flow.fonts?.length);
+      const { sound, motion } = hostNeeds(flow);
+      const readme = `${GUIDES}/packages/react-native/README.md`;
       return {
         language: 'tsx',
         install: `npm install @kopees/react-native @kopees/core${fonts ? ' expo-font' : ''}`,
@@ -77,6 +96,8 @@ export function generateSdkSetup(
           '      fallback={fallbackFlow as unknown as Flow}',
           '      colorScheme="system"',
           fonts && '      loadFont={(name, url) => Font.loadAsync({ [name]: url })}',
+          sound && `      // This flow plays sounds. Connect your player with onPlaySound: ${readme}#sounds`,
+          motion && `      // This flow reacts to shaking or tilting. Connect the sensor with watchMotion: ${readme}#shaking-and-tilting`,
           assets.length > 0 && '      // Point each name at the file in your app.',
           assets.length > 0 && '      assetResolver={{',
           ...assets.map((name) => `        ${text(name)}: require(${text(`./${name}`)}),`),
@@ -156,7 +177,9 @@ export function generateSdkSetup(
         guide: `${GUIDES}/packages/android/README.md`,
       };
 
-    case 'flutter':
+    case 'flutter': {
+      const { sound, motion } = hostNeeds(flow);
+      const readme = `${GUIDES}/packages/flutter/README.md`;
       return {
         language: 'dart',
         install: 'flutter pub add kopees',
@@ -186,6 +209,8 @@ export function generateSdkSetup(
           '    userId: userId,',
           '    fallback: offlineFlow,',
           '    onComplete: onFinished,',
+          sound && `    // This flow plays sounds. Connect your player with playSound in options: ${readme}#options`,
+          motion && `    // This flow reacts to shaking or tilting. Connect the sensor with accelerometer in options: ${readme}#options`,
           '    configuration: const KopeesConfiguration(',
           `      apiUrl: ${dollarText(apiUrl)},`,
           publishableKey && `      publishableKey: ${dollarText(publishableKey)},`,
@@ -193,8 +218,9 @@ export function generateSdkSetup(
           '  );',
           '}',
         ),
-        guide: `${GUIDES}/packages/flutter/README.md`,
+        guide: readme,
       };
+    }
   }
 }
 

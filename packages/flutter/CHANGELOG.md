@@ -1,7 +1,13 @@
-## Unreleased
+## 0.3.0
 
 - Fonts: a flow can use any of about 2,000 free Google fonts, your own font files or the phone's own styles, for the whole flow or one text. Files are downloaded once and kept. Until a font is there, or when it can't be loaded, people see the phone's own letters.
 - Text styles: weight, italic, underline, strikethrough, capitals and letter spacing for headings, subtexts, badges and buttons.
+- Icons: icon and button elements can show about 19,000 icons from Phosphor, Material Symbols, Hugeicons, Tabler and Lucide (`iconUrl`), in the element's color. When a picture can't be loaded, people see the built-in icon.
+- Interactions: things on a screen can move after a tap, a long press, a swipe or an answer, with the main button, or when the screen opens, and then go to another screen. Backgrounds can have parts that move on their own.
+- Results: numbers worked out from answers, such as a quiz score, shown in any text. They come with the answers when the flow ends, under keys such as `calc.score`. Rules can ask for a range of numbers.
+- Sounds: 13 built-in ones, or your own file. Pass the new `playSound` option with the player your app uses, such as `audioplayers`. Without it, flows are silent.
+- Shaking and tilting: an interaction can start with a shake, and pictures can follow the phone when people tilt it. Pass the new `accelerometer` option, for example with `sensors_plus`. Without it, flows don't react.
+- 0.2.0 and older leave interactions, sounds and tilting out, and show a result's fallback text and the built-in icon.
 
 ## 0.2.0
 

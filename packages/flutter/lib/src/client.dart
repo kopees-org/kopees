@@ -111,7 +111,7 @@ class KopeesClient {
   KopeesClient.using(this._send, {required this.userId, this.configuration = const KopeesConfiguration()});
 
   /// The version of this package.
-  static const sdkVersion = '0.2.0';
+  static const sdkVersion = '0.3.0';
   static const _batchSize = 50;
   static const _maxUnsent = 200;
 

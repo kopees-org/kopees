@@ -43,6 +43,15 @@ describe('generate_sdk_code', () => {
     expect(generateSdkSetup('react_native', flow).code).toContain('"art/hero.png": require("./art/hero.png")');
   });
 
+  it('says when an app has to connect a player or the sensor', () => {
+    const flow = structuredClone(DEMO_FLOW);
+    flow.screens[0]!.interactions = [{ id: 'shake', on: 'shake', sound: { source: 'pop' } }] as never;
+    expect(generateSdkSetup('react_native', flow).code).toMatch(/onPlaySound[^]*watchMotion/);
+    expect(generateSdkSetup('flutter', flow).code).toMatch(/playSound[^]*accelerometer/);
+    for (const platform of ['ios', 'android'] as const) expect(generateSdkSetup(platform, flow).code).not.toMatch(/[Ss]ound|[Ss]haking/);
+    for (const platform of ['react_native', 'flutter'] as const) expect(generateSdkSetup(platform, DEMO_FLOW).code).not.toMatch(/[Ss]ound|[Ss]haking/);
+  });
+
   it('writes names with special characters as plain text', () => {
     const flow = { ...DEMO_FLOW, placement: `a"$b'\\(c)` };
     expect(generateSdkSetup('ios', flow).code).toContain(String.raw`"a\"$b'\\(c)"`);

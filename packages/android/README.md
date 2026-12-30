@@ -69,7 +69,7 @@ All of them are optional, in `KopeesOptions`:
 | `onColorModeChange`, `onScreenTiming` | Tell your app about a switch to light or dark, and how long each screen took. |
 | `nextImageBaseUrl` | Your Next.js site, to resize pictures that ask for it. |
 
-Videos need no option: the SDK plays them, without sound, after their still picture is there. When animations are off on the phone, people see the picture.
+Videos need no option: the SDK plays them, without sound, after their still picture is there. When animations are off on the phone, people see the picture. Fonts, shaking and tilting need none either: the SDK downloads a flow's fonts and reads the sensor itself, without asking people for a permission.
 
 ## Check your setup
 

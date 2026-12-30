@@ -1806,6 +1806,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **In Studio:** sound fields, "The phone is shaken" with a button to try it, and tilt per layer and sticker. In the preview, the pointer tilts the phone.
 - **Checked:** all test suites and Studio's preview. **Not checked:** how the sounds sound to a person, and shaking, tilting and sound on real phones.
 
+### Iteration 157: iOS, Android and Flutter SDKs 0.3.0, ready to release
+
+- **In it:** fonts and text styles, interactions, calculated results, sounds, shaking and tilting, and icons from five libraries. The changelogs say what an app has to pass for them.
+- **Setup code** from the MCP tools and the AI agent says when a React Native or Flutter app has to connect a player or the sensor for its flow.
+- **Not released yet.** The Android version in the install steps goes up after 0.3.0 is on Maven Central. React Native, core and MCP get 0.13.0 from the version-packages PR.
+
 ### Iteration 158: fonts by the names people know
 
 - **Why:** the maintainer looked for a font family such as SF Pro or Times New Roman, and for a "Text Styling" label.
