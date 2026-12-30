@@ -68,17 +68,17 @@ export function TemplatesPage({
         <div className="tpl-hero-actions">
           <button type="button" className="primary-btn lg" disabled={creating !== null} onClick={() => void create('blank', onStartBlank)}>
             <IconPlus size={14} />
-            <span>{creating === 'blank' ? 'Creating…' : 'Start Blank Flow'}</span>
+            <span>{creating === 'blank' ? 'Creating…' : 'Start with a blank flow'}</span>
           </button>
           <button type="button" className="secondary-btn" onClick={onContinueEditing}>
-            Resume Current Studio →
+            Open the editor
           </button>
         </div>
       </section>
 
       {/* Filter & Search Bar */}
       <div className="tpl-toolbar">
-        <div className="tpl-cats" role="tablist" aria-label="Template Categories">
+        <div className="tpl-cats" role="tablist" aria-label="Categories">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -109,7 +109,7 @@ export function TemplatesPage({
       </div>
 
       {/* Template Cards Grid */}
-      <section className="tpl-grid" aria-label="Onboarding Flow Templates">
+      <section className="tpl-grid" aria-label="Templates">
         {filtered.map((tpl) => {
           const firstScreen = tpl.flow.screens[0];
           const secondScreen = tpl.flow.screens[1];
