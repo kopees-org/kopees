@@ -75,7 +75,7 @@ export function PlanTable({
         <tr>
           <td />
           {billing.plans.map((plan) => (
-            <th key={plan.id} scope="col" aria-current={plan.id === billing.plan ? 'true' : undefined}>
+            <th key={plan.id} scope="col" className={plan.id === billing.plan ? 'is-current' : undefined} aria-current={plan.id === billing.plan ? 'true' : undefined}>
               <span className="plan-name">{plan.name}</span>
               <span className="plan-price">${plan.price[interval]}</span>
               <span className="plan-per">{plan.price[interval] === 0 ? 'forever' : `a ${interval}`}</span>
@@ -95,7 +95,9 @@ export function PlanTable({
           <tr key={label}>
             <th scope="row">{label}</th>
             {billing.plans.map((plan) => (
-              <td key={plan.id}>{value(plan.limits)}</td>
+              <td key={plan.id} className={plan.id === billing.plan ? 'is-current' : undefined}>
+                {value(plan.limits)}
+              </td>
             ))}
           </tr>
         ))}
@@ -190,15 +192,18 @@ export function BillingSettings() {
       <p role="status" className="settings-status">
         {isBack && `This workspace is on ${name}.`}
       </p>
-      <Group>
-        <Row label={name} hint={<span className={summary.problem ? 'billing-problem' : undefined}>{summary.hint}</span>}>
-          {canManage && (subscription || hasInvoices) && (
-            <button type="button" className="ghost-btn" disabled={busy} onClick={() => void goTo(openBillingPortal())}>
-              {subscription ? 'Manage plan' : 'Past invoices'}
-            </button>
-          )}
-        </Row>
-      </Group>
+      <section className="plan-card" aria-label="Your plan">
+        <div>
+          {plan !== null && <span className="plan-current">Your plan</span>}
+          <h2>{name}</h2>
+          <p className={summary.problem ? 'billing-problem' : undefined}>{summary.hint}</p>
+        </div>
+        {canManage && (subscription || hasInvoices) && (
+          <button type="button" className="ghost-btn" disabled={busy} onClick={() => void goTo(openBillingPortal())}>
+            {subscription ? 'Manage plan' : 'Past invoices'}
+          </button>
+        )}
+      </section>
       {problem && (
         <p className="home-dialog-error" role="alert">
           {problem}
