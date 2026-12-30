@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { blog, blogInputs } from './scripts/blog.mjs';
+import { speedReports } from './scripts/speed.mjs';
 import { LEGAL_PAGES, forPlans, legalReady, withoutLegalLinks } from './scripts/legal.mjs';
 
 const here = import.meta.dirname;
@@ -16,6 +17,7 @@ export default defineConfig({
   plugins: [
     react(),
     blog(extras),
+    speedReports(process.env),
     { name: 'legal-plans', transformIndexHtml: { order: 'pre', handler: (html) => forPlans(html, pricing) } },
     { name: 'legal-links', apply: 'build', transformIndexHtml: (html) => (legal ? html : withoutLegalLinks(html)) },
     { name: 'pricing-links', apply: 'build', transformIndexHtml: (html) => (pricing ? html : withoutPricingLinks(html)) },

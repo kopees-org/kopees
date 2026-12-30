@@ -98,9 +98,9 @@ export const blogIndex = (posts) => page({
       <h1>Blog</h1>
       <p class="lead">What we learn about onboarding in mobile apps, and how to build it.</p>
       <ol class="posts">
-${posts.map((post) => `        <li>
+${posts.map((post, i) => `        <li>
           <a href="/blog/${post.slug}">
-            <img src="/social/${post.slug}.png" alt="" width="1200" height="630" />
+            <img src="/social/${post.slug}.webp" alt="" width="1200" height="630"${i > 0 ? ' loading="lazy"' : ''} />
             <h2>${escape(post.title)}</h2>
           </a>
           <p>${escape(post.description)}</p>

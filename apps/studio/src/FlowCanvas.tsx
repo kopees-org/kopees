@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COMPLETE_TARGET,
   getScreenOutgoingTransitions,
@@ -135,7 +135,7 @@ function rectsIntersect(
   return ax1 <= bx2 && ax2 >= bx1 && ay1 <= by2 && ay2 >= by1;
 }
 
-export function FlowCanvas({
+export const FlowCanvas = memo(function FlowCanvas({
   flow,
   device,
   colorMode,
@@ -1403,4 +1403,4 @@ export function FlowCanvas({
       )}
     </div>
   );
-}
+});

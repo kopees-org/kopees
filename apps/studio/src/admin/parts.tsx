@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { LoadingShapes } from '../LoadingShapes';
 import { RANGES, type Range, type Series } from '../analytics';
 import { HomeDialog } from '../HomeDialogs';
 import { LineChart } from '../LineChart';
@@ -74,11 +75,7 @@ export function Status({ of }: { of: { data: unknown; error: string | null; relo
       </div>
     );
   }
-  return of.data ? null : (
-    <p className="home-note" role="status">
-      Loading…
-    </p>
-  );
+  return of.data ? null : <LoadingShapes label="Loading" shape="rows" />;
 }
 
 export function RangeSelect({ value, onChange }: { value: Range; onChange: (range: Range) => void }) {

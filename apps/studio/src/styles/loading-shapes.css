@@ -1,0 +1,62 @@
+/* Grey shapes while something loads (LoadingShapes.tsx). They wait a moment, so a quick answer doesn't make them flash. */
+.loading-shapes {
+  animation: loading-in 200ms ease 150ms both;
+}
+
+.loading-shapes > div {
+  display: grid;
+  gap: 16px;
+}
+
+.loading-shapes > div > span {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  animation: loading-pulse 1.6s ease-in-out infinite;
+}
+
+.loading-shapes > .loading-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.loading-tiles > span {
+  height: 118px;
+}
+
+.loading-shapes > .loading-cards {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.loading-cards > span {
+  height: 400px;
+}
+
+.loading-shapes > .loading-rows {
+  gap: 8px;
+}
+
+.loading-rows > span {
+  height: 56px;
+}
+
+.loading-chart > span {
+  height: 320px;
+}
+
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes loading-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-shapes > div > span {
+    animation: none;
+  }
+}

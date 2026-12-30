@@ -45,7 +45,7 @@ export class HttpBridgeWorkspaceAdapter implements WorkspaceAdapter {
 
   /** The workspace's flows. Unlike edits, these need the API: there's no local fallback. */
   readonly library: FlowLibraryAdapter = {
-    list: async () => (await this.requireApi<{ drafts: FlowDraftSummary[] }>('/v1/studio/drafts')).drafts.map(withoutFlow),
+    list: async () => (await this.requireApi<{ drafts: FlowDraftSummary[] }>('/v1/studio/drafts?flows=0')).drafts.map(withoutFlow),
     create: (input: CreateDraftInput) => this.changeDraft('', 'POST', input),
     open: (id, actor) => this.changeDraft(`/${encodeURIComponent(id)}/open`, 'POST', { actor: actor ?? 'mcp-stdio' }),
     setArchived: (id, archived) => this.changeDraft(`/${encodeURIComponent(id)}`, 'PATCH', { archived }),

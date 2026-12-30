@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { LoadingShapes } from './LoadingShapes';
 import { NameDialog } from './CampaignDialogs';
 import type { Campaign } from './campaigns';
 import { FlowThumb } from './FlowThumb';
-import { FLOW_FILTERS, filterFlowCards, foldersOf, liveUses, toFlowCards, type FlowCard, type FlowFilter } from './homeCards';
+import { FLOW_FILTERS, filterFlowCards, foldersOf, liveUses, readFlowCards, type FlowCard, type FlowFilter } from './homeCards';
 import { HomeDialog } from './HomeDialogs';
 import { IconFolder, IconPlus } from './icons';
 import { reasonOf, request } from './request';
@@ -23,7 +24,7 @@ const EMPTY: Record<FlowFilter, string> = {
 };
 const LAYOUT_KEY = 'kopees.flows.layout';
 
-type Loaded = { status: 'loading' } | { status: 'error'; reason: string } | { status: 'ok'; cards: FlowCard[] };
+type Loaded = { status: 'loading' } | { status: 'error'; reason: string } | { status: 'ok'; cards: FlowCard[]; more: boolean };
 type Dialog = { kind: 'new' | 'rename-folder' } | { kind: 'results' | 'rename' | 'campaign' | 'folder'; card: FlowCard };
 
 interface FlowsPageProps {
@@ -58,15 +59,26 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   });
   const now = Date.now();
 
+  /** Counts the loads, so an older answer never replaces a newer one or a change made since. */
+  const loadRef = useRef(0);
   const load = useCallback(async () => {
+    const run = ++loadRef.current;
+    const isLatest = () => run === loadRef.current;
     try {
       await beforeLoad();
-      setLoaded({ status: 'ok', cards: toFlowCards(await request('/v1/studio/drafts', 'GET')) });
+      const all = await readFlowCards((cards) => {
+        // The first cards show while the rest is on its way. A list that's already there stays until all are in.
+        if (isLatest()) setLoaded((prev) => (prev.status === 'ok' && !prev.more ? prev : { status: 'ok', cards, more: true }));
+      });
+      if (isLatest()) setLoaded({ status: 'ok', cards: all, more: false });
     } catch (err) {
-      setLoaded({ status: 'error', reason: reasonOf(err) });
+      if (isLatest()) setLoaded({ status: 'error', reason: reasonOf(err) });
     }
   }, [beforeLoad]);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    return () => void loadRef.current++;
+  }, [load]);
 
   const cards = loaded.status === 'ok' ? loaded.cards : [];
   const folders = foldersOf(cards);
@@ -75,19 +87,32 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   const shown = filterFlowCards(cards, filter, query, folder);
   const draftUrl = (card: FlowCard) => `/v1/studio/drafts/${encodeURIComponent(card.draftId)}`;
 
-  /** Runs a change, then reloads the cards. Returns what went wrong, if anything. */
-  const change = async (run: () => Promise<unknown>): Promise<string | null> => {
+  const edit = (patch: (card: FlowCard) => FlowCard) => setLoaded((prev) => (prev.status === 'ok' ? { ...prev, cards: prev.cards.map(patch) } : prev));
+  /** Runs a change, shows it, and reloads the cards behind it. Returns what went wrong, if anything. */
+  const change = async (run: () => Promise<unknown>, patch?: (card: FlowCard) => FlowCard): Promise<string | null> => {
     setProblem(null);
     try {
       await run();
     } catch (err) {
       return err instanceof Error ? err.message : 'Something went wrong. Try again.';
     }
-    await load();
+    if (patch) edit(patch);
+    void load();
     onChanged();
     return null;
   };
   const changeNow = async (run: () => Promise<unknown>) => setProblem(await change(run));
+  const only = (card: FlowCard, now: Partial<FlowCard>) => (c: FlowCard) => (c.draftId === card.draftId ? { ...c, ...now } : c);
+  /** Shows it before the server answers. If the server refuses, the card goes back and the reason shows. */
+  const setArchived = async (card: FlowCard, archived: boolean) => {
+    loadRef.current++; // A load that's on its way doesn't know about this yet.
+    edit(only(card, { archived }));
+    const reason = await change(() => request(draftUrl(card), 'PATCH', { archived }));
+    if (!reason) return;
+    edit(only(card, { archived: !archived }));
+    setProblem(reason);
+    void load();
+  };
 
   const showAs = (list: boolean) => {
     setAsList(list);
@@ -101,7 +126,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
   const menuOf = (card: FlowCard): MenuItem[] => {
     const open = (kind: 'results' | 'rename' | 'campaign' | 'folder') => () => setDialog({ kind, card });
     const results = card.published ? [{ label: 'Results', onSelect: open('results') }] : [];
-    if (card.archived) return [...results, { label: 'Restore', onSelect: () => void changeNow(() => request(draftUrl(card), 'PATCH', { archived: false })) }];
+    if (card.archived) return [...results, { label: 'Restore', onSelect: () => void setArchived(card, false) }];
     return [
       { label: 'Add to a campaign', onSelect: open('campaign') },
       ...results,
@@ -110,7 +135,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
       { label: 'Duplicate', onSelect: () => void changeNow(() => request('/v1/studio/drafts', 'POST', { copyOf: card.draftId })) },
       // A flow people get, or the one in the editor, can't be archived.
       ...(liveUses(card) === 0 && card.draftId !== openDraftId
-        ? [{ label: 'Archive', onSelect: () => void changeNow(() => request(draftUrl(card), 'PATCH', { archived: true })) }]
+        ? [{ label: 'Archive', onSelect: () => void setArchived(card, true) }]
         : []),
     ];
   };
@@ -170,7 +195,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
             {problem}
           </p>
         )}
-        {loaded.status === 'loading' && <p className="home-note">Loading flows…</p>}
+        {loaded.status === 'loading' && <LoadingShapes label="Loading flows" shape={asList ? 'rows' : 'cards'} />}
         {loaded.status === 'error' && (
           <div className="home-note" role="alert">
             <p>Couldn’t load this workspace’s flows. {loaded.reason} The one in the editor is safe.</p>
@@ -209,6 +234,11 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
             ))}
           </ul>
         )}
+        {loaded.status === 'ok' && loaded.more && (
+          <p className="home-note" role="status">
+            Loading more flows…
+          </p>
+        )}
       </section>
 
       {dialog?.kind === 'new' && (
@@ -234,7 +264,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
           title="Rename flow"
           submitLabel="Rename"
           name={dialog.card.name}
-          onSubmit={(name) => change(() => request(draftUrl(dialog.card), 'PATCH', { name, actor: 'studio' }))}
+          onSubmit={(name) => change(() => request(draftUrl(dialog.card), 'PATCH', { name, actor: 'studio' }), only(dialog.card, { name }))}
           onClose={() => setDialog(null)}
         />
       )}
@@ -245,9 +275,13 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
           name={folder}
           maxLength={60}
           onSubmit={async (name) => {
-            const reason = await change(() => request(`/v1/studio/folders/${encodeURIComponent(folder)}`, 'PATCH', { name }));
             // Another folder can have this name with other capitals. Then the two are one now.
-            if (!reason) setFolder(folders.find((f) => f !== folder && f.toLowerCase() === name.toLowerCase()) ?? name);
+            const renamed = folders.find((f) => f !== folder && f.toLowerCase() === name.toLowerCase()) ?? name;
+            const reason = await change(
+              () => request(`/v1/studio/folders/${encodeURIComponent(folder)}`, 'PATCH', { name }),
+              (c) => (c.folder === folder ? { ...c, folder: renamed } : c),
+            );
+            if (!reason) setFolder(renamed);
             return reason;
           }}
           onClose={() => setDialog(null)}
@@ -257,7 +291,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
         <FolderDialog
           card={dialog.card}
           folders={folders}
-          onSubmit={(next) => change(() => request(draftUrl(dialog.card), 'PATCH', { folder: next }))}
+          onSubmit={(next) => change(() => request(draftUrl(dialog.card), 'PATCH', { folder: next }), only(dialog.card, { folder: next }))}
           onClose={() => setDialog(null)}
         />
       )}

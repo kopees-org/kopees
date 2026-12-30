@@ -36,6 +36,7 @@ describe.each<[string, () => Promise<FlowRepository>]>([
       '2026-03-02 flow_started android 1',
     ]);
     expect(await rows(repo, '2026-03-02', '2026-03-02')).toHaveLength(2);
+    expect(await repo.getDailyOfAll('2026-03-01', '2026-03-02')).toEqual(await repo.getDaily(placement, '2026-03-01', '2026-03-02'));
     const total = (await rows(repo)).filter((r) => r.includes('flow_started')).length;
     expect((await repo.getFunnel(placement))[0]!.starts).toBe(total);
   });
@@ -334,4 +335,18 @@ it('GET /v1/studio/analytics/:placement/daily checks the range', async () => {
   expect((await get('?from=2026-01-01&to=2026-01-31', 'nope')).status).toBe(401);
   for (const bad of ['', '?from=2026-02-01&to=2026-01-01', '?from=2020-01-01&to=2026-01-01', '?from=x&to=2026-01-01', '?from=2026-13-01&to=2026-13-02'])
     expect((await get(bad)).status).toBe(400);
+});
+
+it('serves the days of every placement at once', async () => {
+  const repo = new InMemoryFlowRepository();
+  await repo.saveFlow('tour', { ...DEMO_FLOW, placement: 'tour' });
+  await repo.recordEvents([event('a', 'flow_started'), { ...event('a', 'flow_started'), placement: 'tour' }], 'ios');
+  const app = createApiApp({ repo, studioApiKey: 'k', requireAuth: true });
+  const get = (query: string, key = 'k') => app.request(`/v1/studio/daily?${query}`, { headers: { 'X-API-Key': key } });
+  const today = new Date().toISOString().slice(0, 10);
+  const { daily, historyDays } = (await (await get(`from=${today}&to=${today}`)).json()) as { daily: Array<{ placement: string; users: number }>; historyDays: null };
+  expect(daily.map((d) => [d.placement, d.users]).sort()).toEqual([[placement, 1], ['tour', 1]].sort());
+  expect(historyDays).toBeNull();
+  expect((await get('from=2026-01-01')).status).toBe(400);
+  expect((await get(`from=${today}&to=${today}`, 'wrong')).status).toBe(401);
 });

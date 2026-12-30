@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LoadingShapes } from './LoadingShapes';
 import { fetchBilling, openBillingPortal, refreshBilling, startCheckout, type BillingInterval, type BillingStatus, type Plan } from './apiConfig';
 import { Group, Row } from './SettingsRow';
 
@@ -180,7 +181,7 @@ export function BillingSettings() {
         {problem}
       </p>
     ) : (
-      <p className="modal-sub">Loading your plan…</p>
+      <LoadingShapes label="Loading your plan" shape="rows" />
     );
   }
 

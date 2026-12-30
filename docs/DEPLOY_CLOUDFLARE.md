@@ -83,7 +83,7 @@ Raw events are kept for 365 days (`EVENT_RETENTION_DAYS` under `[vars]`), or unt
 
 The Studio is a static-assets Worker rather than a Pages project: Cloudflare has merged Pages into Workers, and wrangler no longer creates new Pages projects from a monorepo.
 
-Browsers keep the built files (`/assets/*` in Studio, `/site/*` on the landing page) for a year, because a changed file gets a new name. Requests for them run [worker/assets.ts](../apps/studio/worker/assets.ts) first. It answers a missing file with a 404 that nobody keeps, which matters in the minute after a deploy, when some of Cloudflare's servers still have the old version.
+Browsers keep the built files (`/assets/*` in Studio, `/site/*` on the landing page) for a year, because a changed file gets a new name. The landing page's pictures keep their names, so browsers keep those for a day. Requests for them run [worker/assets.ts](../apps/studio/worker/assets.ts) first. It answers a missing file with a 404 that nobody keeps, which matters in the minute after a deploy, when some of Cloudflare's servers still have the old version.
 
 ## Data regions
 
@@ -234,8 +234,12 @@ npm run dev:worker      # http://localhost:8787 inside workerd, with local DO + 
 - **Analytics live in each workspace's Durable Object.** That is fine at launch scale. A larger store is planned as Phase 5b in [LAUNCH_PLAN.md](LAUNCH_PLAN.md).
 - **The key is stored in the browser's localStorage,** so anyone with access to that browser profile can read it. Rotate it with `wrangler secret put STUDIO_API_KEY`.
 
-## How fast Studio is for real users
+## How fast Studio and the website are for real users
 
-`npm run deploy:studio` builds Studio with `VITE_SPEED_REPORTS=1`. Each visit then sends one report to `POST /v1/studio-speed`: time to first byte, largest paint, slowest reaction and layout shift, with the page and `phone` or `computer`. It has no ids, no cookie and no workspace. Other builds send nothing.
+`npm run deploy:studio` builds Studio with `VITE_SPEED_REPORTS=1`. Each visit then sends one report to `POST /v1/studio-speed`: time to first byte, largest paint, slowest reaction and layout shift, with the page and `phone` or `computer`. It has no ids, no cookie and no workspace. Other builds send nothing. `npm run deploy:site` does the same for the landing page, pricing and the blog of kopees.com.
 
-The API only writes it to its log. In the Cloudflare dashboard, open the `kopees-api` Worker's observability page, filter on the message `Studio speed`, and look at the 75th percentile of `lcp` (good below 2,500), `inp` (below 200) and `cls` (below 0.1). Logs are kept for a few days, so note the numbers down to compare them over time.
+The API only writes it to its log. In the Cloudflare dashboard, open the `kopees-api` Worker's observability page, filter on the message `Studio speed` or `Website speed`, and look at the 75th percentile of `lcp` (good below 2,500), `inp` (below 200) and `cls` (below 0.1). Logs are kept for a few days, so note the numbers down to compare them over time.
+
+## Where a slow request spends its time
+
+1 in 100 requests to the API is traced (`[observability.traces]` in [wrangler.kopees.toml](../apps/api/wrangler.kopees.toml)): how long each call to the database, KV, the Durable Object and other servers took. In the Cloudflare dashboard, open the `kopees-api` Worker's observability page, then Traces. Addresses are kept without what follows the `?`, so no user ids. Each step counts towards the log events of the Cloudflare plan, so look at the usage page before raising the share.

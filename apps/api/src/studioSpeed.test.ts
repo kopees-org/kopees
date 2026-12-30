@@ -17,6 +17,13 @@ describe('POST /v1/studio-speed', () => {
     expect(log.mock.calls).toEqual([[{ message: 'Studio speed', ...report }]]);
   });
 
+  it('tells reports of the website apart', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const app = createApiApp({ studioApiKey: 'secret', requireAuth: true });
+    expect((await send(app, JSON.stringify({ ...report, page: 'post' }))).status).toBe(204);
+    expect(log.mock.calls).toEqual([[{ message: 'Website speed', ...report, page: 'post' }]]);
+  });
+
   it('refuses anything else, so nobody can write to the logs', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const app = new Hono();
