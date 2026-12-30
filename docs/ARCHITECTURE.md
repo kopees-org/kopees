@@ -138,7 +138,7 @@ Data belongs to a **workspace**. A self-hosted server is one workspace, `default
 - Keys are stored as SHA-256 hashes (`apps/api/src/keys.ts`, `db/sqlKeyStore.ts`). The first 16 characters are a public lookup id. Verified keys are cached for 30 seconds per process.
 - `WorkspaceRouter` lazily creates each workspace's services: its repository, live draft and SDK health monitor. Every SQL query filters by `workspace_id`, and `apps/api/src/tenancy.test.ts` proves one workspace can't read another's flows, analytics or keys.
 - Key creation and revocation are written to `audit_log`.
-- Sign-in (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`) uses the OAuth authorization-code flow: GitHub, and Google with PKCE. The `state` is held in a 10-minute HttpOnly cookie. Only verified emails are accepted, and one email is one user across providers. The first sign-in creates the user's workspace with them as owner.
+- Sign-in (`apps/api/src/auth.ts`, `db/sqlAuthStore.ts`) uses the OAuth authorization-code flow: GitHub, and Google with PKCE. The `state` is held in a 10-minute HttpOnly cookie. With a mailer, people can also sign in with a 6-digit code by email (`emailSignIn.ts`): it's tied to a cookie in the browser that asked for it, and tries and sends are counted in the database. Only verified emails are accepted, and one email is one user however they sign in. The first sign-in creates the user's workspace with them as owner.
   - Sessions are random 256-bit tokens in an HttpOnly, `SameSite=Lax` cookie (`__Host-` on HTTPS). Only the SHA-256 hash is stored, and sessions last 30 days.
   - CORS allows cookies only from `STUDIO_URL`.
   - On Cloudflare, the edge resolves the session to a workspace through D1, and that workspace's object re-checks it.

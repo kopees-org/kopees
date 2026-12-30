@@ -44,7 +44,7 @@ export interface AcceptedInvite {
 }
 export type AcceptInviteResult = AcceptedInvite | 'invalid' | 'expired' | 'wrong_email';
 
-const EMAIL_PATTERN = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]+$/;
+export const EMAIL_PATTERN = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]+$/;
 
 /** Validates a create-invite body; returns an error message when it's invalid. */
 export function parseInvite(body: unknown): { email: string; role: InviteRole } | string {

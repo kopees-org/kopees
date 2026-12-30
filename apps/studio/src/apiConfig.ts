@@ -3,7 +3,7 @@
  *
  * Two modes:
  * - **key** (default): the workspace key, sent as X-API-Key. Self-hosting and local dev.
- * - **session**: signed in with GitHub/Google. The API's HttpOnly cookie rides along
+ * - **session**: signed in with GitHub, Google or an email code. The API's HttpOnly cookie rides along
  *   (`credentials: 'include'`) and X-Kopees-Workspace picks one of the user's workspaces.
  *   `AuthGate` switches to this mode when the server offers sign-in and the user signs in.
  *
@@ -241,15 +241,32 @@ export function acceptInvite(token: string) {
   );
 }
 
-/** Providers this server offers ([] when sign-in is off or the API is unreachable). */
-export async function fetchProviders(): Promise<string[]> {
+/** The ways to sign in that a server offers. */
+export interface SignInWays {
+  providers: string[];
+  /** It can email a code. */
+  email: boolean;
+}
+
+/** None when sign-in is off or the API is unreachable. */
+export async function fetchSignInWays(): Promise<SignInWays> {
   try {
     const res = await fetch(apiUrl('/v1/auth/providers'), { credentials: 'include' });
-    if (!res.ok) return [];
-    return ((await res.json()) as { providers?: string[] }).providers ?? [];
+    const ways = res.ok ? ((await res.json()) as Partial<SignInWays>) : {};
+    return { providers: ways.providers ?? [], email: ways.email ?? false };
   } catch {
-    return [];
+    return { providers: [], email: false };
   }
+}
+
+/** Emails a sign-in code. It only works in this browser. */
+export function sendSignInCode(email: string) {
+  return sessionRequest<object>('POST', '/v1/auth/email/start', "Couldn't send the code", { email });
+}
+
+/** Signs in with the emailed code. */
+export function verifySignInCode(code: string) {
+  return sessionRequest<object>('POST', '/v1/auth/email/verify', "Couldn't sign you in", { code });
 }
 
 /** Regions this server can store a new workspace in ([] when it offers no choice). */

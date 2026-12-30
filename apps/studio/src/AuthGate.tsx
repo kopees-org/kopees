@@ -3,8 +3,8 @@ import {
   SIGNED_OUT_EVENT,
   acceptInvite,
   enableSessionAuth,
-  fetchProviders,
   fetchSession,
+  fetchSignInWays,
   getOpenWorkspace,
   getStoredWorkspace,
   openWorkspaceNext,
@@ -12,15 +12,18 @@ import {
   setPrefersKeyAuth,
   signOut,
   type SessionInfo,
+  type SignInWays,
 } from './apiConfig';
-import { preloadEditor, rememberEditor } from './editorChunk';
+import { editorSeenBefore, preloadEditor, rememberEditor } from './editorChunk';
 import { InviteProblem } from './InviteProblem';
 import { clearSignInFromUrl, showLandingAgain, skipLanding } from './landing';
-import { SignInScreen } from './SignInScreen';
 import { WorkspaceSetup, type SetupDestination } from './WorkspaceSetup';
 import './auth.css';
 
-/** Rarely needed, so it's not part of the first download. */
+const loadSignIn = () => import('./SignInScreen');
+/** Signed-in people don't need it, so it's not part of the first download. */
+const SignInScreen = lazy(() => loadSignIn().then((m) => ({ default: m.SignInScreen })));
+/** Rarely needed. */
 const NoWorkspace = lazy(() => import('./NoWorkspace').then((m) => ({ default: m.NoWorkspace })));
 
 export type AuthContextValue =
@@ -51,9 +54,9 @@ export function pickWorkspace(session: SessionInfo, stored: string | null): stri
 
 type GateState =
   | { status: 'loading' }
-  | { status: 'signed_out'; providers: string[]; invited: boolean }
-  | { status: 'invite_problem'; message: string; wrongAccount: boolean; email: string; providers: string[] }
-  | { status: 'no_workspace'; email: string; providers: string[] }
+  | { status: 'signed_out'; ways: SignInWays; invited: boolean }
+  | { status: 'invite_problem'; message: string; wrongAccount: boolean; email: string; ways: SignInWays }
+  | { status: 'no_workspace'; email: string; ways: SignInWays }
   | { status: 'setup'; workspace: SessionInfo['workspaces'][number]; userName: string | null }
   | { status: 'ready'; value: AuthContextValue };
 
@@ -87,11 +90,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<GateState>({ status: 'loading' });
 
   const load = useCallback(async () => {
-    const providers = await fetchProviders();
+    // Probably next for someone new here: fetch it during the session check. If it fails, showing it tries again.
+    if (!editorSeenBefore()) loadSignIn().catch(() => {});
+    const ways = await fetchSignInWays();
+    const canSignIn = ways.providers.length > 0 || ways.email;
     const invite = inviteTokenFrom(window.location.search);
     // An invite needs an account, so it wins over a remembered workspace key.
-    if (providers.length === 0 || (prefersKeyAuth() && !invite)) {
-      if (providers.length > 0) skipLanding();
+    if (!canSignIn || (prefersKeyAuth() && !invite)) {
+      if (canSignIn) skipLanding();
       preloadEditor();
       setState({ status: 'ready', value: { mode: 'key' } });
       return;
@@ -111,7 +117,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           message: joined.error,
           wrongAccount: joined.code === 'wrong_email',
           email: session.user.email,
-          providers,
+          ways,
         });
         return;
       }
@@ -123,11 +129,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // A page that is already open stays in its workspace, whatever another tab opened since.
     const workspaceId = session ? pickWorkspace(session, getOpenWorkspace() ?? getStoredWorkspace()) : null;
     if (session && !workspaceId) {
-      setState({ status: 'no_workspace', email: session.user.email, providers });
+      setState({ status: 'no_workspace', email: session.user.email, ways });
       return;
     }
     if (!session || !workspaceId) {
-      setState({ status: 'signed_out', providers, invited: invite !== null });
+      setState({ status: 'signed_out', ways, invited: invite !== null });
       return;
     }
     // The editor (or setup, then the editor) is next: fetch it while the rest resolves.
@@ -148,7 +154,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       signOut: async () => {
         await signOut();
         showLandingAgain();
-        setState({ status: 'signed_out', providers, invited: false });
+        setState({ status: 'signed_out', ways, invited: false });
       },
     };
     // First sign-in: owners and admins set up the workspace before the editor opens.
@@ -179,39 +185,43 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   );
   if (state.status === 'loading') return splash;
   if (state.status === 'no_workspace') {
-    const { providers, email } = state;
+    const { ways, email } = state;
     return (
       <Suspense fallback={splash}>
         <NoWorkspace email={email} onSignOut={() => void signOut().finally(() => {
           showLandingAgain();
-          setState({ status: 'signed_out', providers, invited: false });
+          setState({ status: 'signed_out', ways, invited: false });
         })} />
       </Suspense>
     );
   }
   if (state.status === 'signed_out') {
     return (
-      <SignInScreen
-        providers={state.providers}
-        error={authErrorFromUrl()}
-        invited={state.invited}
-        onUseKey={() => {
-          setPrefersKeyAuth(true);
-          skipLanding();
-          preloadEditor();
-          setState({ status: 'ready', value: { mode: 'key' } });
-        }}
-      />
+      <Suspense fallback={splash}>
+        <SignInScreen
+          providers={state.ways.providers}
+          emailCodes={state.ways.email}
+          onSignedIn={() => void load()}
+          error={authErrorFromUrl()}
+          invited={state.invited}
+          onUseKey={() => {
+            setPrefersKeyAuth(true);
+            skipLanding();
+            preloadEditor();
+            setState({ status: 'ready', value: { mode: 'key' } });
+          }}
+        />
+      </Suspense>
     );
   }
   if (state.status === 'invite_problem') {
-    const { providers } = state;
+    const { ways } = state;
     return (
       <InviteProblem
         message={state.message}
         wrongAccount={state.wrongAccount}
         email={state.email}
-        onSwitchAccount={() => void signOut().finally(() => setState({ status: 'signed_out', providers, invited: true }))}
+        onSwitchAccount={() => void signOut().finally(() => setState({ status: 'signed_out', ways, invited: true }))}
         onContinue={() => {
           clearInviteFromUrl();
           setState({ status: 'loading' });

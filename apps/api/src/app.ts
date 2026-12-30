@@ -53,7 +53,7 @@ import { FILE_LIMITS, FileError, filePath, isFileName, partOf, respondWithFile, 
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
 import { registerStudioSpeed } from './studioSpeed.js';
-import { MemoryRateLimiter, RATE_RULES, defaultClientIp, rateLimit, type RateLimiter } from './rateLimit.js';
+import { MemoryRateLimiter, RATE_RULES, defaultClientIp, networkOf, rateLimit, type RateLimiter } from './rateLimit.js';
 import { FlowTestError, MAX_RUNNING } from './flowTests.js';
 import { dayOf, toFunnelPlatform, type FunnelPlatform } from './funnel.js';
 import { appVersionOf, identifySdkClient, platformOf, SDK_HEADERS, type SdkHeartbeat } from './sdkHealth.js';
@@ -515,6 +515,10 @@ export function createApiApp(options: ApiOptions = {}) {
 
   app.use('/v1/auth/:provider/start', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/:provider/callback', rateLimit(limiter, RATE_RULES.auth, clientIp));
+  for (const rule of [RATE_RULES.codes, RATE_RULES.codesHourly]) {
+    app.use('/v1/auth/email/start', onlyMethods(['POST'], rateLimit(limiter, rule, (c) => networkOf(clientIp(c)))));
+  }
+  app.use('/v1/auth/email/verify', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/workspaces/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/account', rateLimit(limiter, RATE_RULES.auth, clientIp));
   app.use('/v1/auth/invites/*', rateLimit(limiter, RATE_RULES.auth, clientIp));
