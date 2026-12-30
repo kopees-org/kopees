@@ -10,6 +10,8 @@ In Android Studio, open `packages/android` and run `demo`. Or from a terminal, i
 
 "Emulator" is `npm run dev:api` on your computer, which only an emulator can reach that way. On a phone, pick "Custom" and type your computer's address on the network, such as `http://192.168.1.10:8787`.
 
+The "Feature check" flow shows video, icons, fonts, sounds, touch, tilting, shaking and results, one per screen, and each screen says what you should see. It comes from `scripts/feature-check.mjs`.
+
 The part to copy into your own app is `OnboardingScreen` in `MainActivity.kt`.
 
 For screenshots, one screen can be opened directly:

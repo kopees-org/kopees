@@ -1863,6 +1863,18 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Also:** the menu fits between 860 and 1140 pixels wide, where "Sign in" used to wrap or overlap.
 - **Checked:** tests, the build with and without a dated post, and the pages at desktop and phone width.
 
+### Iteration 164: your plan stands out in Billing
+
+- **Asked for by the maintainer** after the first real purchase of Pro: "Your plan" was small and easy to miss.
+- **Billing** now starts with the plan in a card with the blue selected ring, and the plan's column in the table has the same outline and a "Your plan" label.
+
+### Iteration 165: a flow to try every feature on a phone
+
+- **"Feature check"** in the iOS, Android and Flutter demo apps: video, icons and fonts, touch with sounds, tilting and shaking, a looping sound, and results. Every screen says what you should see. It lives in `scripts/feature-check.mjs` and `npm run native-data` writes it to the demos.
+- **The Flutter demo** now plays video and sounds and reads the motion sensor, with `video_player`, `audioplayers` and `sensors_plus`. The SDK itself still has no plugins.
+- **It found a bug:** in the native Android SDK 0.3.0, an interaction that turns or resizes a sticker swings it around the corner of the screen. Fixed for 0.3.1.
+- **Checked:** every screen in the native Android and Flutter demos on an Android emulator, with touch, sounds, tilting and shaking. On an iPhone simulator only the touch screen. **Not checked:** real phones, TalkBack and VoiceOver.
+
 ### Iteration 166: an admin for the whole server
 
 - **Why:** the maintainer asked for one place with the numbers and controls of the hosted platform, only for one account.
