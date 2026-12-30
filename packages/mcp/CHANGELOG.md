@@ -1,5 +1,34 @@
 # @kopees/mcp
 
+## 0.13.0
+
+### Minor Changes
+
+- 1ec5432: Flows can work out numbers from answers, such as a quiz score or yearly savings (`flow.calculations`), show them in any text as `{{calc.<key>}}` and pass them to the app. Rules can ask for a range of numbers (`atLeast` and `below`). New MCP tool: `set_flow_calculations`.
+- 1ec5432: Interactions can play a sound: one of 13 built-in ones or your own file, once or for as long as a screen is open. React Native apps pass `onPlaySound` with the player they use.
+- e98c24b: Fonts and text styles. A flow can use any of about 2,000 free Google fonts, your own font files or the phone's own styles, for the whole flow (`theme.headingFont`, `theme.bodyFont`) and for one heading, subtext, badge or button (`textStyle`: font, weight, italic, underline or strikethrough, capitals and letter spacing).
+  
+  - React Native: pass `loadFont` so flows can load their fonts, for example with `expo-font`. Without it, people see the phone's own letters.
+  - Core: `withFontFiles` from `@kopees/core/fonts` adds the font files a flow needs.
+  - MCP: the new `find_fonts` tool, and fonts in `update_theme_tokens`, `add_element` and `update_element`.
+- 02ba339: Icon and button elements can show about 19,000 icons from Phosphor, Material Symbols, Hugeicons, Tabler and Lucide, through the new `iconUrl`. `icon` stays as the one that older apps show. `@kopees/core/icons` has the list and a search, and the new MCP tool `find_icons` gives addresses to use.
+- ce00dd5: `set_studio_view` can open the new Integrations and API keys pages in Studio (`integrations`, `keys`).
+- 1ec5432: Interactions can start when people shake the phone, and stickers and background layers can follow when they tilt it (`tilt`). React Native apps pass `watchMotion` with the accelerometer they use.
+- 1ec5432: Things on a screen can move after a tap, a long press, a swipe or an answer, with the main button or when the screen opens, and then go to another screen (`screen.interactions`). A background can have parts that move on their own (`backgroundMedia.layers`). New MCP tool: `set_screen_interactions`.
+- 141acfb: Names of well-known fonts lead to one that flows can use: "Times New Roman" to Tinos, "Arial" to Arimo, "SF Pro" to the phone's own font. Core has `usableFont` and `LOOKALIKE_FONTS`, and the MCP font tools take these names.
+
+### Patch Changes
+
+- 342770a: The setup code for React Native and Flutter says when a flow needs a player for its sounds, or the sensor for shaking and tilting.
+- Updated dependencies [1ec5432]
+- Updated dependencies [1ec5432]
+- Updated dependencies [e98c24b]
+- Updated dependencies [02ba339]
+- Updated dependencies [1ec5432]
+- Updated dependencies [1ec5432]
+- Updated dependencies [141acfb]
+  - @kopees/core@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
