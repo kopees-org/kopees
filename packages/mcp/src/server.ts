@@ -18,6 +18,8 @@ export interface CreateMcpServerOptions {
   actorName?: string;
   /** The workspace's flows. Adds an optional `draftId` to every tool. */
   library?: FlowLibraryAdapter;
+  /** The Kopees API's address as phones know it. Pictures of icons come from there. */
+  apiUrl?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface CreateMcpServerOptions {
  * and 4 guided agent prompts.
  */
 export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServer {
-  const { adapter, actorName = 'mcp-client', library } = options;
+  const { adapter, actorName = 'mcp-client', library, apiUrl } = options;
   const draftId = z.string().optional().describe('Flow to work on (draftId from list_flows). Defaults to the current flow');
 
   const server = new McpServer(
@@ -58,7 +60,7 @@ export function createKopeesMcpServer(options: CreateMcpServerOptions): McpServe
         annotations: tool.annotations,
       },
       async (args) => {
-        const result = await executeMcpTool(tool.name, args, adapter, { actor: actorName, library });
+        const result = await executeMcpTool(tool.name, args, adapter, { actor: actorName, library, apiUrl });
         if (!result.ok) {
           return {
             isError: true,

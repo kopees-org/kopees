@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
@@ -18,6 +20,7 @@ import { eraseDueWorkspaces } from './erase.js';
 import { InMemoryBrandStore, SqlBrandStore } from './brand.js';
 import { MemoryFileStore } from './files.js';
 import { FolderFileStore } from './folderFiles.js';
+import { IconPictures } from './icons.js';
 import { InMemoryFlowRepository } from './store.js';
 import { SqlAuthStore } from './db/sqlAuthStore.js';
 import { openMigratedNodeSqlite } from './db/nodeSqlite.js';
@@ -125,6 +128,7 @@ const app = createApiApp({
   billing,
   agent,
   files,
+  icons: new IconPictures(() => readFile(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))),
   brand: db ? new SqlBrandStore(db) : new InMemoryBrandStore(),
   router,
   keys,

@@ -203,6 +203,7 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
                 asList={asList}
                 showFolder={folder === undefined}
                 menu={menuOf(card)}
+                onAdd={() => setDialog({ kind: 'campaign', card })}
                 onOpen={() => (card.draftId === openDraftId ? onContinueEditing() : void onOpenDraft(card.draftId))}
               />
             ))}
@@ -260,13 +261,13 @@ export function FlowsPage({ openDraftId, beforeLoad, onContinueEditing, onOpenDr
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog?.kind === 'campaign' && <ChooseCampaign card={dialog.card} onChoose={(placement) => onAddToCampaign(placement, dialog.card.draftId)} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'campaign' && <ChooseCampaign name={dialog.card.name} onChoose={(placement) => onAddToCampaign(placement, dialog.card.draftId)} onClose={() => setDialog(null)} />}
     </main>
   );
 }
 
 /** One flow: its picture, its name, and whether anyone gets it. Everything else is in the menu. */
-export function FlowCardView({ card, now, asList = false, showFolder = false, menu, onOpen }: { card: FlowCard; now: number; asList?: boolean; showFolder?: boolean; menu: MenuItem[]; onOpen: () => void }) {
+export function FlowCardView({ card, now, asList = false, showFolder = false, menu, onAdd, onOpen }: { card: FlowCard; now: number; asList?: boolean; showFolder?: boolean; menu: MenuItem[]; onAdd?: () => void; onOpen: () => void }) {
   const uses = liveUses(card);
   const edited = formatAge(card.updatedAt ?? card.published?.updatedAt, now);
   return (
@@ -305,6 +306,11 @@ export function FlowCardView({ card, now, asList = false, showFolder = false, me
             <span className={`home-status ${uses > 0 ? 'live' : 'stopped'}`}>{uses > 0 ? `In ${uses} ${uses === 1 ? 'campaign' : 'campaigns'}` : 'Not in use'}</span>
             {card.published && card.unpublishedChanges && <span className="flow-changes">Unpublished changes</span>}
           </p>
+          {onAdd && uses === 0 && !card.archived && (
+            <button type="button" className="ghost-btn flow-card-add" aria-label={`Add to a campaign: ${card.name}`} onClick={onAdd}>
+              Add to a campaign
+            </button>
+          )}
         </div>
         <MenuButton label={`More for ${card.name}`} items={menu} />
       </div>
@@ -353,7 +359,8 @@ export function FolderDialog({ card, folders, onSubmit, onClose }: { card: FlowC
 
 const CREATE = '';
 
-function ChooseCampaign({ card, onChoose, onClose }: { card: FlowCard; onChoose: (placement: string | null) => void; onClose: () => void }) {
+/** Picks the campaign a flow goes in. Its share of people is the next step, on the campaign's page. */
+export function ChooseCampaign({ name, onChoose, onClose }: { name: string; onChoose: (placement: string | null) => void; onClose: () => void }) {
   const [campaigns, setCampaigns] = useState<Campaign[] | 'loading' | 'error'>('loading');
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => {
@@ -363,7 +370,7 @@ function ChooseCampaign({ card, onChoose, onClose }: { card: FlowCard; onChoose:
   }, []);
   return (
     <HomeDialog
-      title={`Add “${card.name}” to a campaign`}
+      title={`Add “${name}” to a campaign`}
       submitLabel="Continue"
       busyLabel="Opening…"
       disabled={chosen === null}

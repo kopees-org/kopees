@@ -1814,7 +1814,32 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **MCP and the AI agent** take these names too.
 - **Checked:** all tests, and searching and picking in the browser.
 
-### Iteration 159: sign-in by email, and a new sign-in page
+### Iteration 159: more phone models in the editor
+
+- **Why:** the maintainer asked for more phones to preview on. There were five, and some sizes were wrong (the Galaxy S24 Ultra was 412 × 915; it's 384 × 832).
+- **Models:** 15 iPhones, from the iPhone SE to the 18 Pro Max, and 11 Android phones from Google, Samsung and Xiaomi. New visits start on the iPhone 17 or the Pixel 11. Old links still work.
+- **Real shapes:** island, notch, hole or drop, the phone's own corners, and the space it keeps free above and below. The preview used to give screens more room than phones do.
+- **Menu:** headings, a small outline of each phone, and its size. Its code loads when it opens.
+- **Sources:** iPhone sizes and corners come from Xcode's simulators, Pixel 9 and 10 sizes from the Android SDK. Corners, cameras and bars of Android phones are close, not exact. The Redmi Note 15 size is an estimate.
+- **Left out:** the iPhone Duo, whose free space is uneven and couldn't be checked here.
+
+### Iteration 160: Integrations, and calmer Settings
+
+- **Integrations:** one place for Connect app, AI tools (was AI & MCP) and API keys, with what is connected right now. Older links still work.
+- **AI tools:** three steps, with the key put into the setup code, and a list of what the tools did. The raw tool playground is gone: it was for developers of Kopees, not for its customers.
+- **Settings:** rows in boxes. Usage is part of Billing where plans are sold. "Danger zone" became Data and privacy, and leaving or deleting the workspace moved to General.
+- **MCP:** `set_studio_view` opens the new pages.
+
+### Iteration 161: icon libraries
+
+- **About 19,000 icons in 16 styles:** Phosphor, Material Symbols, Hugeicons' free set, Tabler and Lucide, next to the 26 built-in ones. Their licenses (MIT, ISC, Apache-2.0) allow use in customers' apps without a credit there. Remix, Solar and the paid Hugeicons styles are left out because of theirs.
+- **How phones show them:** phones can't draw SVG without native code, so the API draws each icon as a PNG (`GET /v1/icons/…`) that the SDK gives the element's color. The address has the library's version, so an icon in a live flow never changes.
+- **Older SDKs:** icon and button elements keep a built-in icon, `icon`, which older apps show. As a colored picture, for a sticker, a library icon works in every SDK version.
+- **In Studio:** a menu with a search, libraries and styles, in Insert → Icons and in the inspector. The list only loads when the menu opens, and the Insert panel now loads on demand too, so the editor got smaller.
+- **For the agent:** the `find_icons` tool.
+- **Checked:** pictures from every library and style, the menu in the browser, and one flow with all libraries in the demo apps on an iPhone simulator (Swift, Flutter) and an Android emulator (Kotlin, React Native), with a broken address and an old icon. **Not checked:** a real phone, and the agent with a real model.
+
+### Iteration 162: sign-in by email, and a new sign-in page
 
 - **Why:** the maintainer asked for sign-in by email, a sign-in page that doesn't look empty, and emails sent through Cloudflare.
 - **A code, not a password:** people get 6 digits by email and type them in. There is nothing to forget or leak, and the same verified address opens the same account as GitHub or Google.

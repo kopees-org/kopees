@@ -1,0 +1,199 @@
+/* Integrations: the overview, AI tools and API keys (DESIGN.md → Studio UX v2). Cards and steps: ../connectPage.css. */
+
+.integration-group {
+  margin-top: 32px;
+}
+
+.integration-group > header,
+.ai-abilities > header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.integration-group > header p,
+.ai-abilities > header p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.integration-group .connect-sdks {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.integration-group .connect-sdk {
+  height: 100%;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.integration-group + .integration-group:last-child {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+/* AI tools */
+.ai-local summary {
+  width: fit-content;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-local summary:hover {
+  color: var(--text);
+}
+
+.ai-local[open] summary {
+  margin-bottom: 10px;
+}
+
+.ai-prompts,
+.ai-activity,
+.ai-abilities ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-prompts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-prompts li:first-child {
+  padding-top: 0;
+}
+
+.ai-prompts li:last-child {
+  border-bottom: 0;
+}
+
+.ai-prompts p,
+.ai-activity p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ai-prompts button {
+  flex: none;
+}
+
+.ai-activity {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.ai-activity .connect-check {
+  grid-template-columns: 18px minmax(0, 1fr);
+}
+
+.ai-activity small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.ai-abilities {
+  margin-top: 36px;
+}
+
+.ai-abilities > header {
+  margin-bottom: 14px;
+}
+
+.ai-abilities details {
+  border-top: 1px solid var(--border);
+}
+
+.ai-abilities details:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-abilities summary {
+  padding: 13px 2px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ai-abilities summary .home-count {
+  margin-left: 4px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+:is(.ai-abilities, .ai-local) summary:focus-visible {
+  border-radius: var(--radius-xs);
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.ai-abilities details ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 0 40px;
+  padding: 0 2px 14px 18px;
+}
+
+.ai-abilities li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.ai-abilities li strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ai-abilities li code {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.ai-safety {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.ai-safety.guarded_publish {
+  color: var(--text);
+  font-weight: 500;
+}
+
+@media (max-width: 480px) {
+  .ai-abilities details ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* API keys */
+.connect-page > .keys-panel {
+  max-width: 860px;
+  margin-top: 12px;
+}
+
+.integration-group .home-status {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.integration-group .ghost-btn {
+  text-decoration: none;
+}

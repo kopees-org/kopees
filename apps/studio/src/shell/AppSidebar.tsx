@@ -12,14 +12,13 @@ import './sidebar.css';
 const COLLAPSED_KEY = 'kopees.sidebar.collapsed';
 const DOCS_URL = 'https://github.com/kopees-org/kopees#readme';
 
-const PATHS: Record<Exclude<StudioPage, 'templates'> | 'search' | 'docs' | 'collapse' | 'menu', string> = {
+const PATHS: Record<Exclude<StudioPage, 'templates' | 'connect' | 'mcp' | 'keys'> | 'search' | 'docs' | 'collapse' | 'menu', string> = {
   overview: 'M4 4h7v8H4ZM13 4h7v5h-7ZM13 11h7v9h-7ZM4 14h7v6H4Z',
   home: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10 17.5h4',
   studio: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
   tests: 'M4 6h5c5 0 4 12 9 12h2M4 18h5c1.5 0 2.5-1 3.2-2.5M18 6h2M12.8 8.5C13.5 7 14.5 6 16 6h4M17.5 3.5 20 6l-2.5 2.5M17.5 15.5 20 18l-2.5 2.5',
   analytics: 'M4 4v16h16M8 16v-4M12.5 16V8M17 16v-6',
-  connect: 'M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0ZM12 17v4',
-  mcp: 'M12 3v4M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM9.5 12v2M14.5 12v2M2.5 12v3M21.5 12v3',
+  integrations: 'M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0ZM12 17v4',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16.5 16.5 21 21',
   docs: 'M5 4h9l5 5v11H5ZM14 4v5h5M8.5 13h7M8.5 16.5h7',
@@ -61,8 +60,15 @@ const ITEMS: Item[] = [
     route: { page: 'analytics', chart: 'starts' },
     children: (Object.keys(CHARTS) as ChartId[]).map((chart) => ({ label: CHARTS[chart].label, route: { page: 'analytics', chart } })),
   },
-  { label: PAGE_LABELS.connect, icon: 'connect', route: { page: 'connect' } },
-  { label: PAGE_LABELS.mcp, icon: 'mcp', route: { page: 'mcp' } },
+  {
+    label: PAGE_LABELS.integrations,
+    icon: 'integrations',
+    route: { page: 'integrations' },
+    children: [
+      { label: 'All', route: { page: 'integrations' } },
+      ...(['connect', 'mcp', 'keys'] as const).map((page) => ({ label: PAGE_LABELS[page], route: { page } })),
+    ],
+  },
   {
     label: PAGE_LABELS.settings,
     icon: 'settings',
@@ -90,6 +96,8 @@ export interface AppSidebarProps {
 export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme, onOpenPalette, compact = false }: AppSidebarProps) {
   const auth = useAuth();
   const paidPlans = auth.mode === 'session' && auth.paidPlans;
+  // Where plans are sold, Billing shows the usage too.
+  const shown = ({ section }: Route) => section !== (paidPlans ? 'usage' : 'billing');
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSED_KEY) === '1';
@@ -100,7 +108,7 @@ export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme
   // On narrow windows it's a drawer.
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const here = hrefOf(route);
+  const here = hrefOf(paidPlans && route.section === 'usage' ? { ...route, section: 'billing' } : route);
   const rail = (collapsed || compact) && !open;
 
   useEffect(() => setOpen(false), [here]);
@@ -154,7 +162,7 @@ export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme
       {open && <div className="side-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />}
       <aside id="app-sidebar" className={`side${rail ? ' rail' : ''}${open ? ' open' : ''}`} aria-label="Studio">
         <div className="side-head">
-          <AccountMenu variant="workspace" compact={rail} onOpenSettings={(section = 'account') => onNavigate({ page: 'settings', section })} />
+          <AccountMenu variant="workspace" compact={rail} onNavigate={onNavigate} />
         </div>
         <button type="button" className="side-item side-search" aria-label={rail ? 'Search' : undefined} title={rail ? 'Search' : undefined} onClick={onOpenPalette}>
           <Icon name="search" />
@@ -197,7 +205,7 @@ export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme
                   )}
                   {showChildren && (
                     <ul className="side-children">
-                      {item.children!.filter((c) => c.route.section !== 'billing' || paidPlans).map((child) => (
+                      {item.children!.filter((c) => shown(c.route)).map((child) => (
                         <li key={child.label}>{link(child, child.label, 'side-item side-child', hrefOf(child.route) === here ? 'page' : undefined)}</li>
                       ))}
                     </ul>
@@ -226,7 +234,7 @@ export function AppSidebar({ route, onNavigate, live, studioTheme, onToggleTheme
               {!rail && <span className="side-label">Collapse</span>}
             </button>
           )}
-          <AccountMenu variant="account" compact={rail} onOpenSettings={(section = 'account') => onNavigate({ page: 'settings', section })} />
+          <AccountMenu variant="account" compact={rail} onNavigate={onNavigate} />
         </div>
       </aside>
     </>

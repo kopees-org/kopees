@@ -25,7 +25,7 @@ enum FlowImages {
             }
             // A background in parts is drawn from its parts.
             if background, let layers = value["layers"]?.array, !layers.isEmpty { return layers.forEach { layer in layer.text("url").map { _ = found.insert($0) } } }
-            for own in ["photo", "stillUrl"] { if let picture = value.text(own) { found.insert(picture) } }
+            for own in ["photo", "stillUrl", "iconUrl"] { if let picture = value.text(own) { found.insert(picture) } }
             for (key, child) in fields where key != "modes" { collect(child, background: background || key == "backgroundMedia") }
         }
         for target in FlowEngine.targets(flow, from: screen) {

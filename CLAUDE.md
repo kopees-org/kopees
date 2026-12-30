@@ -11,7 +11,7 @@ Server-Driven UI (SDUI) platform for mobile onboarding flows. Teams design flows
 | `packages/ios` | Native iOS SDK in Swift: format, engine and client (`Sources/Kopees/Format`, `Client`) and the SwiftUI renderer (`UI`) | Not an npm package. `Generated/` and the test fixtures come from `npm run native-data`. See ADR 0002. |
 | `packages/android` | Native Android SDK in Kotlin: format, engine, client and the Jetpack Compose renderer, in one package `com.kopees.sdk` | Not an npm package. `GeneratedData.kt` comes from `npm run native-data`; its tests use the iOS fixtures. See ADR 0002. |
 | `packages/flutter` | Flutter SDK in Dart: format, engine, client (`lib/src/`) and the widgets (`lib/src/ui/`). No plugins | Not an npm package. `generated_data.dart` comes from `npm run native-data`; its tests use the iOS fixtures. See ADR 0002. |
-| `packages/mcp` | MCP server: 47 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
+| `packages/mcp` | MCP server: 48 tools (`engine.ts` `MCP_TOOL_DEFINITIONS`), catalog and templates (`catalog.ts`), stdio CLI and HTTP transport | |
 | `apps/api` | Hono API (`src/app.ts`): `GET /v1/flows/:placement` (ETag/304, campaigns and traffic shares), `POST /v1/events`, `/mcp`, Studio SSE bridge, flow library (`flowLibrary.ts`), campaigns (`flowTests.ts`), sign-in and workspaces (`auth.ts`), Studio AI agent (`agent/`) | Runs on Node for dev and on a Cloudflare Worker + Durable Object + KV in prod (`worker/`) |
 | `apps/studio` | Vite + React visual builder (`App.tsx`, `Inspector.tsx`, `PhonePreview.tsx`, `FlowCanvas.tsx`), plus Overview (`OverviewPage.tsx`), Flows (`FlowsPage.tsx`), Campaigns (`CampaignsPage.tsx`, `CampaignPage.tsx`), Analytics, Connect and Settings pages | |
 | `apps/site` | The kopees.com landing page (Vite). Its playable phone uses Studio's `PhonePreview.tsx`; its pictures come from the MCP templates | Not needed for self-hosting |
@@ -70,7 +70,7 @@ Kopees is open source in the Supabase model: free self-hostable code, with kopee
 
 ## Auth and environments
 
-- Public routes: `/health`, `GET /v1/flows/*`, `GET /v1/files/<workspace>/<file>` (uploads), `POST /v1/events`, `POST /v1/studio-speed` (only logged). Everything else needs the workspace key (`X-API-Key` or `Authorization: Bearer`). Locally the key is `dev_studio_key`. In prod it is the `STUDIO_API_KEY` secret, also kept in `~/.config/kopees/studio_api_key`. Never print or commit it.
+- Public routes: `/health`, `GET /v1/flows/*`, `GET /v1/files/<workspace>/<file>` (uploads), `GET /v1/icons/*` (icons as pictures), `POST /v1/events`, `POST /v1/studio-speed` (only logged). Everything else needs the workspace key (`X-API-Key` or `Authorization: Bearer`). Locally the key is `dev_studio_key`. In prod it is the `STUDIO_API_KEY` secret, also kept in `~/.config/kopees/studio_api_key`. Never print or commit it.
 - Prod: https://api.kopees.com (API + `/mcp`) and https://app.kopees.com (Studio). See `docs/DEPLOY_CLOUDFLARE.md`.
 
 ## Docs

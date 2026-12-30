@@ -72,6 +72,8 @@ import {
 } from '../src/auth.js';
 import { SqlitePeopleLedger } from '../src/peopleLedger.js';
 import { partOf, respondWithFile, type FileStore } from '../src/files.js';
+import { IconPictures, respondWithIcon } from '../src/icons.js';
+import iconRenderer from '@resvg/resvg-wasm/index_bg.wasm';
 import { R2FileStore } from './r2Files.js';
 import { isRegion, regionOf, type Region } from '../src/regions.js';
 import { SqlBrandStore } from '../src/brand.js';
@@ -886,6 +888,21 @@ edge.get('/v1/files/:workspace/:file', async (c) => {
     c.executionCtx.waitUntil(caches.default.put(key, kept));
   }
   return partOf(response, c.req.header('Range'));
+});
+
+const icons = new IconPictures(async () => iconRenderer);
+
+// Icons from the icon libraries. Each location draws one once and then has it in its cache.
+edge.get('/v1/icons/*', async (c) => {
+  const { origin, pathname } = new URL(c.req.url);
+  const key = new Request(origin + pathname);
+  const cached = await caches.default.match(key);
+  if (cached) return cached;
+  const retryAfter = edgeLimiter.hit(defaultClientIp(c), RATE_RULES.icons);
+  if (retryAfter > 0) return c.json({ error: `Too many requests (icons). Try again in ${retryAfter}s.` }, 429, { 'Retry-After': String(retryAfter), 'Access-Control-Allow-Origin': '*' });
+  const response = await respondWithIcon(c.req.raw, icons);
+  if (response.status === 200) c.executionCtx.waitUntil(caches.default.put(key, response.clone()));
+  return response;
 });
 
 /** What the queue consumer does with a batch. */

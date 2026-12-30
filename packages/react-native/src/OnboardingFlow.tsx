@@ -81,6 +81,7 @@ import { NumberPicker } from './NumberPicker.js';
 import { SafeArea } from './SafeArea.js';
 import type { ScreenInsets } from './androidInsets.js';
 import { ShapeView, canDrawGradients, gradientStyle } from './Shape.js';
+import { Icon } from './Icon.js';
 import { DecorLayer, Sticker } from './Stickers.js';
 import { answerEventProperties, type AnswerInput } from './answerEvents.js';
 import { askPermission, attempt } from './hostCallbacks.js';
@@ -1366,7 +1367,7 @@ function BlockRenderer({
                 gap: 6,
               }}
             >
-              <Text style={{ fontSize: block.size, color: fg }}>{glyph}</Text>
+              <Icon url={block.iconUrl} glyph={glyph} size={block.size} color={fg} />
               {block.showLabel && block.label ? (
                 <Text style={{ fontSize: 13, fontWeight: '600', color: fg }}>
                   {t(block.label)}
@@ -1504,11 +1505,7 @@ function BlockRenderer({
               },
             ]}
           >
-            {block.icon ? (
-              <Text style={{ fontSize: isSmall ? 13 : 16, color: fg }}>
-                {getNativeIconGlyph(block.icon, colorMode)}
-              </Text>
-            ) : null}
+            <Icon url={block.iconUrl} glyph={block.icon && getNativeIconGlyph(block.icon, colorMode)} size={isSmall ? 13 : 16} color={fg} />
             <Text hug font={buttonFont} look={block.textStyle} style={[styles.ctaText, { fontSize: isSmall ? 13 : 16, color: fg }]}>
               {inCase(t(block.label), block.textStyle?.case)}
             </Text>

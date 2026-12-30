@@ -246,7 +246,7 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
                     .box(fill, corners, line, 1.0).height(size.dp).widthIn(min = size.dp).padding(horizontal = if (label == null) 0.dp else 12.dp),
                 Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
             ) {
-                FlowText(glyph(block.text("icon"), context.mode), block.num("size") ?: 20.0, color)
+                FlowIcon(block.text("iconUrl"), glyph(block.text("icon"), context.mode), block.num("size") ?: 20.0, color)
                 if (label != null) FlowText(label, 13.0, color, weight = "600")
             }
         }
@@ -266,7 +266,7 @@ private class Block(val block: KopeesValue, val slot: BlockSlot, val context: Fl
             Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             val size = if (small) 13.0 else 16.0
-            block.text("icon")?.let { FlowText(glyph(it, context.mode), size, color) }
+            FlowIcon(block.text("iconUrl"), block.text("icon")?.let { glyph(it, context.mode) }, size, color)
             FlowText(t(block.text("label")), size, color, weight = "700", font = theme.buttonFont, style = block["textStyle"])
         }
     }

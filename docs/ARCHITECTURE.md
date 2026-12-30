@@ -112,6 +112,8 @@ On Cloudflare, a workspace can be tied to a region (`apps/api/src/regions.ts`). 
 
 **Uploads** (`apps/api/src/files.ts`): pictures and Lottie animations in R2, in a folder on Node, or in memory. A file's name is made from its content, so its address can be cached forever. Phones load it without a key at `GET /v1/files/<workspace>/<file>`. The API knows a file by its content and takes the scripts out of animations. Studio shrinks pictures, removes the place and camera saved in photos, and turns SVG into a picture before uploading (`apps/studio/src/uploads.ts`).
 
+**Icons** (`apps/api/src/icons.ts`): phones can't draw SVG without native code, so the API draws the icons of five open-source libraries as PNGs at `GET /v1/icons/<library>@<version>/<style>/<name>/shape.png`. It reads the SVG from jsDelivr and only draws names in the list of `@kopees/core/icons`, which `scripts/icon-list.mjs` makes. An address never changes what it shows, so it's cached forever.
+
 **Brand assets** (`apps/api/src/brand.ts`): which of those pictures are the app's logo, app icon, icons and images, each with a name and a note. They belong to the workspace, so every flow shares them. `GET /v1/brand` lists them, `PUT` and `DELETE /v1/brand/<file>` change them, and the `brand_assets` table holds them (in the workspace's Durable Object when it has a region or there is no D1). Studio shows them in the editor under Assets → Brand (`apps/studio/src/shell/BrandSection.tsx`). `apps/api/src/agent/brand.ts` has what the Studio agent needs: the list for each message, and a tool to look at one picture.
 
 ## Storage changes

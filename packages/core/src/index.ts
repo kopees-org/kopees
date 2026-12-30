@@ -12,3 +12,4 @@ export * from './decor.js';
 export * from './picker.js';
 export * from './shapes.js';
 export * from './fonts.js';
+export * from './icons.js';

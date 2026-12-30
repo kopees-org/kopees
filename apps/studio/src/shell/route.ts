@@ -26,8 +26,10 @@ export const PAGE_LABELS: Record<StudioPage, string> = {
   tests: 'Campaigns',
   analytics: 'Analytics',
   templates: 'Templates',
+  integrations: 'Integrations',
   connect: 'Connect app',
-  mcp: 'AI & MCP',
+  mcp: 'AI tools',
+  keys: 'API keys',
   settings: 'Settings',
 };
 
@@ -36,7 +38,7 @@ export const PAGE_SHORTCUTS: Partial<Record<StudioPage, string>> = {
   studio: 'alt+1',
   tests: 'alt+2',
   analytics: 'alt+3',
-  connect: 'alt+4',
+  integrations: 'alt+4',
   settings: 'alt+5',
 };
 
@@ -51,6 +53,8 @@ function toPage(value: string | null): StudioPage {
 export function parseRoute(search: string): Route {
   const params = new URLSearchParams(search);
   const page = toPage(params.get('page'));
+  // API keys were a section of Settings.
+  if (page === 'settings' && params.get('section') === 'keys') return { page: 'keys' };
   const campaign = page === 'tests' ? params.get('campaign') : null;
   const audience = params.get('audience');
   const tab = params.get('tab');

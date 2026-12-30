@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +49,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Loads pictures once, and keeps them for the screens that follow. */
@@ -193,6 +196,26 @@ internal fun RemoteImage(url: String, modifier: Modifier, fills: Boolean = true)
     val picture = remotePicture(url)
     Box(modifier.clipToBounds()) {
         if (picture != null) Image(remember(picture) { picture.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = if (fills) ContentScale.Crop else ContentScale.Fit)
+    }
+}
+
+/** An icon from a flow's `iconUrl`, in one color. [glyph] stands in for a picture that is late or can't be loaded. */
+@Composable
+internal fun FlowIcon(url: String?, glyph: String?, size: Double, color: Rgba) {
+    if (url == null) {
+        if (glyph != null) FlowText(glyph, size, color)
+        return
+    }
+    val picture = remotePicture(url)
+    // Before that people see nothing, so the built-in icon doesn't flash.
+    val late by produceState(false, url) {
+        value = false
+        delay(600)
+        value = true
+    }
+    Box(Modifier.size(size.dp), Alignment.Center) {
+        if (picture != null) Image(remember(picture) { picture.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(color.color))
+        else if (late && glyph != null) FlowText(glyph, size, color, Modifier.wrapContentSize(unbounded = true))
     }
 }
 
