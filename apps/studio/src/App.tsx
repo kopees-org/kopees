@@ -96,6 +96,7 @@ import {
   createScreenFromTemplate,
   type ScreenTemplateKind,
 } from './AddScreenModal';
+import { DevicePicker } from './DevicePicker';
 import type { FlowTemplate } from '@kopees/mcp/templates';
 import type {
   AgentActivityEntry,
@@ -460,10 +461,6 @@ export function App() {
   activityRef.current = mcpActivity;
 
   const device = useMemo(() => getDevicePreset(deviceId), [deviceId]);
-  const platformDevices = useMemo(
-    () => DEVICE_PRESETS.filter((d) => d.platform === platform),
-    [platform],
-  );
   const validation = useMemo(() => FlowSchema.safeParse(flow), [flow]);
   const graphIssues = useMemo(() => validateFlowGraph(flow), [flow]);
   const unreadable = useMemo(() => findUnreadableText(flow), [flow]);
@@ -3011,23 +3008,7 @@ export function App() {
               </button>
             </div>
 
-            <div className="device-select-wrap">
-              <label htmlFor="device-preset" className="sr-only">
-                Device Size
-              </label>
-              <select
-                id="device-preset"
-                className="device-select"
-                value={device.id}
-                onChange={(e) => setDeviceId(e.target.value)}
-              >
-                {platformDevices.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.label} ({preset.width} × {preset.height})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <DevicePicker device={device} onPick={setDeviceId} />
 
             {canvasView === 'single' && interactive && (
               <button
