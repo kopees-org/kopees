@@ -517,7 +517,7 @@ Also live. What changes the look or behavior of flows needs the SDK versions of 
 Asked for on 2026-12-30: publish posts that are useful right now, before and around the launch.
 
 - **Pages:** kopees.com/blog, a page per post, a feed and a sitemap. A post is a Markdown file in `apps/site/blog`, and stays a draft until it has a date (`apps/site/README.md`).
-- **First posts:** the store rules for server-driven screens on 2026-12-30, then how onboarding works offline, three to four days later. The launch post waits for launch day.
+- **First posts:** the store rules for server-driven screens on 2026-12-30, then how onboarding works offline, three to four days later. The launch post is dated 2026-12-31, launch day.
 - **Before any post goes out:** check every claim against the code, the published SDKs and the official pages. Leave out what customers can't use yet.
 - **Publishing** always needs the maintainer's yes.
 

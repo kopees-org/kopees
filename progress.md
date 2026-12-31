@@ -1916,3 +1916,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Quiz answers of an audience** weren't counted apart before, so they start at zero with this version.
 - **Not yet:** a chart over time for one audience. Daily counts don't say which audience people were in.
 - **Checked:** in the browser with 4,500 made-up people in three campaigns, in both interfaces and at phone width.
+
+### Iteration 173: the launch post
+
+- **Post:** why onboarding shouldn't wait for a store review, what Kopees does, what it doesn't do, and what it costs. Dated 2026-12-31.
+- **Checked** against the code, the pricing page, the published SDKs, and the pages of Apple and Google on review times.
+- **Left out of the draft:** retention figures, because the reports behind them couldn't be opened to check.
+- **App Store guideline 2.5.19:** the store rules post had missed this rule from October 16, 2026, against hidden and dormant features. It's now in that post, the launch post and the landing page's answer about the stores, from Apple's own text.
+- **After Iteration 172:** the launch post and the landing page say that the screen funnel is in a campaign's results, not on the Analytics page.
