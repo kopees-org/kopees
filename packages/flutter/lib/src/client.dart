@@ -111,7 +111,7 @@ class KopeesClient {
   KopeesClient.using(this._send, {required this.userId, this.configuration = const KopeesConfiguration()});
 
   /// The version of this package.
-  static const sdkVersion = '0.3.0';
+  static const sdkVersion = '0.3.1';
   static const _batchSize = 50;
   static const _maxUnsent = 200;
 
@@ -303,6 +303,7 @@ class KopeesClient {
       'event': event,
       'flowId': flow.id,
       'variantId': flow.variantId,
+      'flowVersion': flow.version,
       'placement': flow.placement,
       'userId': userId,
       'timestamp': DateTime.now().millisecondsSinceEpoch,
@@ -311,10 +312,11 @@ class KopeesClient {
       if (from != null && from.variant == flow.variantId) 'campaignId': from.campaign,
     });
     if (_queue.length > _maxUnsent) _queue.removeRange(0, _queue.length - _maxUnsent);
-    if (_queue.length >= 5 || event == 'flow_completed') unawaited(flush());
+    // A start goes out at once: people who leave early may close the app before anything else is sent.
+    if (_queue.length >= 5 || event == 'flow_started' || event == 'flow_completed') unawaited(flush());
   }
 
-  /// Sends the events that are waiting. This happens by itself: after a few events, and when a flow ends.
+  /// Sends the events that are waiting. This happens by itself: when a flow starts and ends, and after a few events in between.
   Future<void> flush() async {
     // One at a time, so events that have to wait stay in order.
     if (_isSending) {

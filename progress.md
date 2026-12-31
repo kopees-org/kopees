@@ -1938,7 +1938,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Filters in Results:** one version of a flow, with the screens and quizzes it had, and dates that start on a publish day. An audience for everyone has a platform filter.
 - **Older counts** get the version that was live that day. The day of a publish had two, so it stays out. Audience counts have no days, so their older ones are only under "All versions".
 - **Published versions are kept** in the workspace's Durable Object, the newest 50 per flow. SQL already had them. Versions replaced before this show today's screens.
-- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version.
+- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version. Iteration 180 adds it.
 - **Checked:** in the browser with made-up people, also at phone width, and publishing twice on a local Worker with its Durable Object.
 
 ### Iteration 175: the last points of the speed checklist
@@ -1981,7 +1981,17 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Studio:** the card is exactly as wide as the phone and its edge. The header lost the width number, which the phone menu shows. Its add and duplicate buttons show when a screen is pointed at, selected or has the focus, and always on touch screens. Long names are cut, with the whole name in a tooltip. Lines meet the dots, which were 4 px off in height too.
 - **Checked:** tests, and in a browser three iPhones and three Android phones, zoom from 52% to 152%, Auto-Layout and the keyboard. **Not checked:** a real touch screen.
 
-### Iteration 180: the post about the backup flow
+### Iteration 180: flow starts that were never counted
+
+- **Reported by the maintainer,** with a Flutter app: leaving a flow after a page or two didn't raise Flow starts.
+- **Cause:** all four SDKs kept events in memory until there were 5, or the flow ended. An app that was closed or restarted before that lost the start, so completion rates looked too high.
+- **Fix:** a start is sent at once. React Native also sends what is waiting when the app goes to the background, as the other three did already.
+- **Not a bug:** Flow starts counts people. The same `userId` counts once per flow, so testing again needs a new one.
+- **Events say the flow's version** (`flowVersion`), for results by version.
+- **Costs** one more small request per flow that is opened.
+- **Checked:** new tests in all four SDKs, and Flutter and React Native in the iOS simulator: closing the app on the first screen no longer loses the start. **Not checked:** an Android phone or a real iPhone.
+
+### Iteration 182: the post about the backup flow
 
 - **Asked for by the maintainer** after asking what people see when a flow can't load: a post that also covers security, performance and scalability.
 - **The offline draft** became "What Happens When Your Remote Onboarding Can't Load?" (`remote-onboarding-fallback`), with how to set up and refresh the built-in flow.

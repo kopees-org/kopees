@@ -237,7 +237,7 @@ final class ClientTests: XCTestCase {
             FakeServer.start { $0.httpMethod == "POST" ? .init() : answer }
             let client = client()
             let loaded = await client.loadFlow(placement: "main", fallback: fallback)
-            client.track("flow_started", flow: loaded.flow)
+            client.track("screen_viewed", flow: loaded.flow)
             await client.sendWaiting()
             XCTAssertEqual(FakeServer.events.first?["campaignId"], expected)
         }
@@ -245,9 +245,17 @@ final class ClientTests: XCTestCase {
         storage = MemoryStorage()
         let client = client()
         let bundled = await client.loadFlow(placement: "main", fallback: fallback)
-        client.track("flow_started", flow: bundled.flow)
+        client.track("screen_viewed", flow: bundled.flow)
         await client.sendWaiting()
         XCTAssertEqual(FakeServer.events.first?["campaignId"], .null)
+    }
+
+    func testAStartGoesOutAtOnceWithTheVersionOfTheFlow() async throws {
+        FakeServer.start { _ in .init() }
+        client().track("flow_started", flow: try flow(version: 7))
+        try await wait(for: "the start") { !FakeServer.events.isEmpty }
+        XCTAssertEqual(FakeServer.events.map { $0.text("event") }, ["flow_started"])
+        XCTAssertEqual(FakeServer.events.first?["flowVersion"], 7)
     }
 
     func testKeepsTheNewestEventsWhileOffline() async throws {
@@ -265,7 +273,7 @@ final class ClientTests: XCTestCase {
     func testDropsEventsTheServerRefuses() async throws {
         FakeServer.start { _ in .init(status: 400) }
         let client = client()
-        client.track("flow_started", flow: fallback)
+        client.track("screen_viewed", flow: fallback)
         await client.sendWaiting()
         FakeServer.start { _ in .init() }
         await client.sendWaiting()

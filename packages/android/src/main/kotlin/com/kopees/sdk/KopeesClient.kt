@@ -217,8 +217,8 @@ public class KopeesClient internal constructor(
 
     internal fun track(event: String, flow: KopeesFlow, screenId: String? = null, properties: Map<String, Any?> = emptyMap()) {
         val fields = hashMapOf<String, Any?>(
-            "event" to event, "flowId" to flow.id, "variantId" to flow.variantId, "placement" to flow.placement,
-            "userId" to userId, "timestamp" to System.currentTimeMillis(),
+            "event" to event, "flowId" to flow.id, "variantId" to flow.variantId, "flowVersion" to flow.version,
+            "placement" to flow.placement, "userId" to userId, "timestamp" to System.currentTimeMillis(),
         )
         if (screenId != null) fields["screenId"] = screenId
         if (properties.isNotEmpty()) fields["properties"] = properties
@@ -227,12 +227,13 @@ public class KopeesClient internal constructor(
             if (from?.first == flow.variantId) fields["campaignId"] = from.second
             queue.addLast(KopeesValue.of(fields))
             while (queue.size > MAX_UNSENT) queue.removeFirst()
-            queue.size >= 5 || event == "flow_completed"
+            // A start goes out at once: people who leave early may close the app before anything else is sent.
+            queue.size >= 5 || event == "flow_started" || event == "flow_completed"
         }
         if (send) flush()
     }
 
-    /** Sends the events that are waiting. This happens by itself: after a few events, and when a flow ends. */
+    /** Sends the events that are waiting. This happens by itself: when a flow starts and ends, and after a few events in between. */
     public fun flush() {
         scope.launch { sendWaiting() }
     }
@@ -311,7 +312,7 @@ public class KopeesClient internal constructor(
     }
 
     public companion object {
-        public const val SDK_VERSION: String = "0.3.1"
+        public const val SDK_VERSION: String = "0.3.2"
         private const val BATCH_SIZE = 50
         private const val MAX_UNSENT = 200
 

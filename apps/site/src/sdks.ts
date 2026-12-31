@@ -57,7 +57,7 @@ KopeesOnboarding(
     name: 'Android',
     logo: 'android',
     installLabel: 'In app/build.gradle.kts, under dependencies',
-    install: 'implementation("com.kopees:kopees-android:0.3.1")',
+    install: 'implementation("com.kopees:kopees-android:0.3.2")',
     code: `import com.kopees.sdk.*
 
 KopeesOnboarding(

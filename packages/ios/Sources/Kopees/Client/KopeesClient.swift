@@ -58,7 +58,7 @@ public struct KopeesSetupReport: Sendable {
 /// Loads flows and sends analytics. Never throws and never waits longer than the time limit:
 /// without the network it uses the saved flow, and then the one in your app.
 public final class KopeesClient: @unchecked Sendable {
-    public static let sdkVersion = "0.3.0"
+    public static let sdkVersion = "0.3.1"
 
     private static let batchSize = 50
     private static let maxUnsent = 200
@@ -286,8 +286,8 @@ public final class KopeesClient: @unchecked Sendable {
 
     func track(_ event: String, flow: KopeesFlow, screenId: String? = nil, properties: [String: KopeesValue] = [:]) {
         var fields: [String: KopeesValue] = [
-            "event": .string(event), "flowId": .string(flow.id), "variantId": .string(flow.variantId), "placement": .string(flow.placement),
-            "userId": .string(userId), "timestamp": .number((Date().timeIntervalSince1970 * 1000).rounded()),
+            "event": .string(event), "flowId": .string(flow.id), "variantId": .string(flow.variantId), "flowVersion": .number(Double(flow.version)),
+            "placement": .string(flow.placement), "userId": .string(userId), "timestamp": .number((Date().timeIntervalSince1970 * 1000).rounded()),
         ]
         fields["screenId"] = screenId.map(KopeesValue.string)
         if !properties.isEmpty { fields["properties"] = .object(properties) }
@@ -297,12 +297,13 @@ public final class KopeesClient: @unchecked Sendable {
             }
             queue.append(.object(fields))
             if queue.count > Self.maxUnsent { queue.removeFirst(queue.count - Self.maxUnsent) }
-            return queue.count >= 5 || event == "flow_completed"
+            // A start goes out at once: people who leave early may close the app before anything else is sent.
+            return queue.count >= 5 || event == "flow_started" || event == "flow_completed"
         }
         if send { flush() }
     }
 
-    /// Sends the events that are waiting. This happens by itself: after a few events, and when a flow ends.
+    /// Sends the events that are waiting. This happens by itself: when a flow starts and ends, and after a few events in between.
     public func flush() {
         Task { await self.sendWaiting() }
     }

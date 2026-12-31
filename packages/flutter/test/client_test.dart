@@ -269,6 +269,23 @@ void main() {
       expect(server.events.first.fields, containsPair('campaignId', null));
     });
 
+    test('a start goes out at once, with the version of the flow', () async {
+      server.start((_) => const FlowAnswer(200));
+      client().track('flow_started', flow(7));
+      await waitFor('the start', () => server.events.isNotEmpty);
+      expect(server.events.single.fields, allOf(containsPair('event', 'flow_started'), containsPair('flowVersion', 7)));
+    });
+
+    test('a start that could not be sent goes out with the next events', () async {
+      server.start(offline);
+      final one = client()..track('flow_started', fallback);
+      await waitFor('the first try', () => server.seen.isNotEmpty);
+      server.start((_) => const FlowAnswer(200));
+      one.track('screen_viewed', fallback);
+      await one.flush();
+      expect(server.events.map((event) => event['event']), ['flow_started', 'screen_viewed']);
+    });
+
     test('keep the newest events while offline', () async {
       server.start(offline);
       final one = client();
