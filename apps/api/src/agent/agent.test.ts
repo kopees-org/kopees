@@ -4,6 +4,8 @@ import { DEMO_FLOW, FlowSchema, validateFlowGraph } from '@kopees/core';
 import { executeMcpTool } from '@kopees/mcp';
 import { AGENT_EVAL_CASES, demoFlowWithOrphanScreen, runEvalCase, runEvalSuite } from '../agent.eval.js';
 import { createApiApp } from '../app.js';
+import { fontInfo } from '../fontFile.js';
+import { fontFile } from '../testFiles.js';
 import { InMemoryBrandStore } from '../brand.js';
 import { MemoryFileStore, saveFile } from '../files.js';
 import { openMigratedNodeSqlite } from '../db/nodeSqlite.js';
@@ -891,7 +893,7 @@ describe('brand assets in a reply', () => {
     const add = async (workspaceId: string, name: string) => {
       const bytes = new Uint8Array([...Buffer.from(PNG_1PX, 'base64'), ...Buffer.from(name)]);
       const { file } = await saveFile(files, workspaceId, bytes, `${name}.png`);
-      await brand.put(workspaceId, { file, role: 'logo', name, note: '', width: 1, height: 1, addedAt: '2026-12-29' });
+      await brand.put(workspaceId, { file, role: 'logo', name, note: '', width: 1, height: 1, addedAt: '2026-12-29', details: {} });
       return file;
     };
     const [mine, theirs] = [await add('default', 'Farlight logo'), await add('ws_other', 'Secret logo')];
@@ -911,6 +913,19 @@ describe('brand assets in a reply', () => {
     const blocks = model.requests[1]!.messages.at(-1)!.content as Array<{ content: unknown }>;
     expect(blocks[0]!.content).toMatchObject([{ type: 'image' }, { type: 'text' }]);
     expect(blocks[1]!.content).toMatch(/No brand asset/);
+  });
+
+  it('sets the team’s own font, and Studio gets the new flow', async () => {
+    const files = new MemoryFileStore();
+    const brand = new InMemoryBrandStore();
+    const body = fontFile('Acme Sans', 700);
+    const { file } = await saveFile(files, 'default', body, 'acme.ttf');
+    await brand.put('default', { file, role: 'font', name: 'Acme', note: '', width: null, height: null, addedAt: '2026-12-31', details: { font: fontInfo(body)! } });
+    const model = scriptedModel([async () => message([toolUse('a', 'use_brand_font', { file, texts: 'headings' })], 'tool_use'), reply('Done.')]);
+    const app = createApiApp({ studioApiKey: 'test_secret', requireAuth: true, files, brand, agent: { model, usage: new InMemoryAgentUsageStore(), dailyLimit: 5 } });
+    const events = await readSse(await app.request('https://api.example.com/v1/agent/chat', authed({ message: 'Use our font' })));
+    expect(events.find((e) => e.type === 'tool_result')).toMatchObject({ ok: true, summary: 'Used the font “Acme”' });
+    expect(JSON.stringify(events.filter((e) => e.type === 'flow').at(-1))).toContain(`https://api.example.com/v1/files/default/${file}`);
   });
 
   it('leaves them out where the server has none', async () => {

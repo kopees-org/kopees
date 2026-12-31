@@ -1,4 +1,4 @@
-/** The workspace's own pictures and animations: preparing, uploading, listing and deleting them. */
+/** The workspace's own files: preparing, uploading, listing and deleting them. */
 import { API_BASE, PUBLIC_API_URL, apiFetch } from './apiConfig';
 
 /** As in the API's FileStore, plus where the file is used. */
@@ -16,14 +16,28 @@ export interface WorkspaceFile {
 }
 
 export const ACCEPTED_PICTURES = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml';
-export const ACCEPTED_LOTTIE = 'application/json,.json';
-export const ACCEPTED_VIDEOS = 'video/mp4,.mp4';
+export const ACCEPTED_LOTTIE = 'application/json,.json,.lottie';
+export const ACCEPTED_VIDEOS = 'video/*,.mp4,.mov,.mkv';
 
 /** Sharp on the largest phones, without making anyone download more. */
 const MAX_SIDE = 2048;
 
-export type FileKind = 'picture' | 'video' | 'lottie';
-export const kindOf = (name: string): FileKind => (/\.json$/i.test(name) ? 'lottie' : /\.(mp4|m4v|mov)$/i.test(name) ? 'video' : 'picture');
+export type FileKind = 'picture' | 'video' | 'lottie' | 'sound' | 'font' | 'document';
+const EXTENSIONS: Array<[FileKind, RegExp]> = [
+  ['picture', /\.(png|jpe?g|jfif|webp|gif|svg|avif|hei[cf]|bmp|ico|tiff?)$/i],
+  ['video', /\.(mp4|m4v|mov|webm|mkv|avi|ogv|3gp)$/i],
+  ['lottie', /\.(json|lottie)$/i],
+  ['sound', /\.(mp3|m4a|wav|aac|og[ga]|opus|flac|aiff?|caf)$/i],
+  ['font', /\.(ttf|otf)$/i],
+];
+/** What a file most likely is, from its name. The server looks at its content. */
+export const kindOf = (name: string): FileKind => EXTENSIONS.find(([, ends]) => ends.test(name))?.[0] ?? 'document';
+
+const NEEDS: Array<[RegExp, string]> = [
+  [/\.(woff2?|eot)$/i, 'is a font for websites. Phones need its TTF or OTF file.'],
+  [/\.(docx?|pages|odt|rtf|pptx?|key|xlsx?|numbers)$/i, 'can’t be read here. Save it as a PDF.'],
+  [/\.(psd|ai|eps|fig|sketch|xd|aep|riv|blend|glb|gltf|obj|usdz)$/i, 'can’t be shown by phones. Export it as a picture, a video or a Lottie animation.'],
+];
 
 /** The address apps load the file from. Flows need the whole address. */
 export const fileUrl = (path: string): string => `${PUBLIC_API_URL}${path}`;
@@ -70,7 +84,8 @@ async function preparePicture(file: File): Promise<Blob> {
     if (!blob) throw new Error();
     return blob;
   } catch {
-    throw new Error(`Studio can’t read “${file.name}”. Try a PNG, JPEG or WebP picture.`);
+    // Of all browsers, only Safari opens the photos of an iPhone.
+    throw new Error(`This browser can’t read “${file.name}”. ${/\.hei[cf]$/i.test(file.name) ? 'Add it with Safari, or save it as a JPEG.' : 'Save it as a PNG, JPEG or WebP picture.'}`);
   } finally {
     URL.revokeObjectURL(image.src);
   }
@@ -93,6 +108,12 @@ export async function firstFrame(src: string, name: string): Promise<File> {
       video.onerror = failed;
       video.src = src;
     });
+    // Some browsers have nothing to draw until the video has moved once.
+    await new Promise<void>((done) => {
+      setTimeout(done, 5_000);
+      video.onseeked = () => done();
+      video.currentTime = 0.01;
+    });
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -101,7 +122,7 @@ export async function firstFrame(src: string, name: string): Promise<File> {
     if (!blob) throw new Error();
     return new File([blob], `${name.replace(/\.[a-z0-9]+$/i, '')} still.jpg`, { type: 'image/jpeg' });
   } catch {
-    throw new Error(`Studio can’t play “${name}”. Save it as MP4 with H.264.`);
+    throw new Error(`Studio can’t play “${name}”. Save it as MP4 with H.264, or try another browser.`);
   } finally {
     video.removeAttribute('src');
     video.load();
@@ -118,9 +139,27 @@ export const unreachable = (): never => {
   throw new Error('Couldn’t reach the server. Check your connection.');
 };
 
-export async function uploadFile(file: File): Promise<WorkspaceFile> {
-  const body = file.type === 'application/json' || kindOf(file.name) !== 'picture' ? file : await preparePicture(file);
-  const res = await apiFetch(`/v1/files?name=${encodeURIComponent(file.name)}`, {
+export interface UploadOptions {
+  /** Takes PDFs and texts too, for the AI agent to read. */
+  documents?: boolean;
+  /** Called while a file is converted first, with how much is done, from 0 to 1. */
+  onWork?: (part: number) => void;
+}
+
+/** Makes a file ready for phones and stores it. `seconds` is how long a video or sound is, when it's known. */
+export async function uploadFile(original: File, { documents = false, onWork }: UploadOptions = {}): Promise<WorkspaceFile & { seconds?: number }> {
+  const needs = NEEDS.find(([ends]) => ends.test(original.name))?.[1];
+  if (needs) throw new Error(`“${original.name}” ${needs}`);
+  const kind = kindOf(original.name);
+  let body: Blob = original;
+  let name = original.name;
+  let seconds: number | undefined;
+  if (kind === 'picture' && original.type !== 'application/json') body = await preparePicture(original);
+  else if (kind === 'video' || kind === 'sound') {
+    const ready = await (await import('./convertMedia')).prepareMedia(original, onWork);
+    [body, name, seconds] = [ready.file, ready.file.name, ready.seconds];
+  }
+  const res = await apiFetch(`/v1/files?name=${encodeURIComponent(name)}${documents ? '&documents=1' : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body,
@@ -128,7 +167,7 @@ export async function uploadFile(file: File): Promise<WorkspaceFile> {
     signal: AbortSignal.timeout(5 * 60_000),
   }).catch(unreachable);
   const { file: stored } = (await answerOf(res)) as { file: WorkspaceFile };
-  return { ...stored, live: false, usedIn: [] };
+  return { ...stored, live: false, usedIn: [], ...(seconds !== undefined && { seconds }) };
 }
 
 /** The workspace's files, newest first, or null when this server has no place for them. */

@@ -18,7 +18,7 @@ export interface AssetsPanelProps extends Omit<BrandSectionProps, 'query'> {
   onDeleteStyle?: (id: string) => void;
 }
 
-/** The left panel's Assets tab: the brand's pictures, media used in the flow, theme colors, and saved color styles. */
+/** The left panel's Assets tab: the team's own files, media used in the flow, theme colors, and saved color styles. */
 export function AssetsPanel({
   flow,
   colorMode,
@@ -29,6 +29,8 @@ export function AssetsPanel({
   onDeleteStyle,
   onAddBrandAsset,
   onBrandBackground,
+  onOpeningSound,
+  onUseFont,
 }: AssetsPanelProps) {
   const media = useMemo(() => collectMediaAssets(flow), [flow]);
   const colors = useMemo(() => collectColorAssets(resolveFlowTheme(flow, colorMode)), [flow, colorMode]);
@@ -39,7 +41,7 @@ export function AssetsPanel({
 
   return (
     <div className="assets-panel">
-      <BrandSection query={query} onAddBrandAsset={onAddBrandAsset} onBrandBackground={onBrandBackground} />
+      <BrandSection query={query} onAddBrandAsset={onAddBrandAsset} onBrandBackground={onBrandBackground} onOpeningSound={onOpeningSound} onUseFont={onUseFont} />
 
       <section aria-labelledby="assets-media-title">
         <h3 id="assets-media-title" className="assets-section-title">

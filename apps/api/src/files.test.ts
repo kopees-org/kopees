@@ -5,6 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { DEMO_FLOW, FlowSchema } from '@kopees/core';
 import { createApiApp } from './app.js';
 import { FILE_LIMITS, MemoryFileStore, saveFile, type FileStore } from './files.js';
+import { fontInfo } from './fontFile.js';
+import { fontFile, mp4 as audioOrVideo } from './testFiles.js';
 import { FolderFileStore } from './folderFiles.js';
 
 const bytes = (...parts: Array<string | number[]>): Uint8Array<ArrayBuffer> =>
@@ -197,4 +199,42 @@ describe('uploads', () => {
     const app = createApiApp({ studioApiKey: 'test_secret' });
     expect((await app.request('/v1/files', { headers: auth })).status).toBe(501);
   });
+});
+
+describe('sounds, fonts and documents', () => {
+  const save = (body: Uint8Array<ArrayBuffer>, documents = false) => saveFile(new MemoryFileStore(), 'w', body, 'x', { documents }).then((f) => f.file.split('.')[1]);
+
+  it('takes the sounds and fonts that phones can use', async () => {
+    expect(await save(audioOrVideo('soun', 'mp4a', 'M4A '))).toBe('m4a');
+    expect(await save(new Uint8Array([0x49, 0x44, 0x33, 4]))).toBe('mp3');
+    expect(await save(new Uint8Array([0xff, 0xfb, 0x90, 0x64]))).toBe('mp3');
+    expect(await save(fontFile('Acme', 400))).toBe('ttf');
+    // Apple Lossless, and a font without a name.
+    await expect(save(audioOrVideo('soun', 'alac', 'M4A '))).rejects.toThrow('MP3');
+    await expect(save(fontFile('', 400))).rejects.toThrow('font');
+    await expect(save(new Uint8Array(text('wOF2 and more')))).rejects.toThrow('TTF or OTF');
+  });
+
+  it('takes documents only where they’re welcome, and never hands them out', async () => {
+    const pdf = new Uint8Array(text('%PDF-1.7 and more'));
+    for (const body of [pdf, new Uint8Array(text('# Our voice'))]) await expect(save(body)).rejects.toThrow('Use a picture');
+    expect(await save(pdf, true)).toBe('pdf');
+    expect(await save(new Uint8Array(text('{"colors":["#fff"]}')), true)).toBe('txt');
+    // A program, and nothing at all.
+    for (const body of [new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]), new Uint8Array()]) await expect(save(body, true)).rejects.toThrow('a PDF or a text');
+
+    const files = new MemoryFileStore();
+    const app = createApiApp({ studioApiKey: 'test_secret', requireAuth: true, files });
+    const res = await app.request('/v1/files?name=guide.pdf&documents=1', { method: 'POST', headers: auth, body: pdf });
+    expect(res.status).toBe(201);
+    const { file } = (await res.json()) as Uploaded;
+    expect((await app.request(file.path)).status).toBe(404);
+  });
+});
+
+it('reads a font’s name, weight and slant', () => {
+  expect(fontInfo(fontFile('Acme Sans', 650, true))).toEqual({ family: 'Acme Sans', weight: 650, italic: true });
+  // Some old fonts count weights from 1 to 9.
+  expect(fontInfo(fontFile('Acme', 7))?.weight).toBe(700);
+  expect(fontInfo(fontFile('Acme', 400).slice(0, 90))).toBeNull();
 });

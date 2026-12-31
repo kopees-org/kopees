@@ -10,6 +10,7 @@ import {
   type Theme,
   type VisualMedia,
 } from '@kopees/core';
+import { LottiePicture } from './LottiePicture';
 import { MotionPicture } from './MotionPicture';
 import { SvgShape } from './StickerArt';
 
@@ -291,12 +292,10 @@ export function MediaRenderer({
       );
 
     case 'lottie_url':
-    case 'lottie_asset':
-      // Studio has no Lottie player, so it shows what phones show until the animation is there.
-      if (media.stillUrl) {
-        return <img src={media.stillUrl} alt="" loading="lazy" style={{ width: '100%', height: media.height, objectFit: 'contain', display: 'block' }} />;
-      }
-      return (
+    case 'lottie_asset': {
+      const still = media.stillUrl ? (
+        <img src={media.stillUrl} alt="" loading="lazy" style={{ width: '100%', height: media.height, objectFit: 'contain', display: 'block' }} />
+      ) : (
         <div
           className="media-lottie-card"
           style={{
@@ -320,5 +319,8 @@ export function MediaRenderer({
           </span>
         </div>
       );
+      if (media.kind === 'lottie_asset') return still;
+      return <LottiePicture url={media.url} loop={media.loop} speed={media.speed} height={media.height}>{still}</LottiePicture>;
+    }
   }
 }

@@ -306,8 +306,11 @@ After launch (put off on 2026-12-29):
 ## Deliverable 24: Brand assets
 
 - [x] Logo, app icon, icons and images kept per workspace, with a name and a note, and shared by its flows.
-- [x] Added, changed, used and removed in the editor, under Assets → Brand.
+- [x] Added, changed, used and removed in the editor, under Assets.
 - [x] The Studio agent gets the list with every message and can look at each picture.
+- [x] Any media, many files at once, in folders and zips too: pictures, videos, Lottie animations, sounds, fonts and documents. Videos and sounds are converted in the browser.
+- [x] Animations and videos play in the editor. Sounds, fonts and backgrounds are one click away.
+- [x] The Studio agent opens videos, animations and documents, searches a long list, and uses the team's own fonts.
 
 ## Deliverable 25: Fonts and text styles
 
