@@ -1973,3 +1973,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Works everywhere:** with pictures blocked the name shows instead of the logo. It also fits dark mode, apps that swap light and dark by themselves, small phones and plain text.
 - **Private:** the logo comes from the server's own Studio, and its address is the same for everyone, so it can't tell who opened an email.
 - **Checked:** tests, and pictures of each case in a browser. **Not checked:** real inboxes, which need the deploy. The sender's picture next to the emails is set outside the code.
+
+### Iteration 179: canvas cards as wide as their phones
+
+- **Asked for by the maintainer:** on the canvas, the card around each phone was wider than the phone.
+- **Cause:** the card had no width of its own, so the header above the phone stretched it. The connection lines were drawn for the phone's width, so they started behind the card.
+- **Studio:** the card is exactly as wide as the phone and its edge. The header lost the width number, which the phone menu shows. Its add and duplicate buttons show when a screen is pointed at, selected or has the focus, and always on touch screens. Long names are cut, with the whole name in a tooltip. Lines meet the dots, which were 4 px off in height too.
+- **Checked:** tests, and in a browser three iPhones and three Android phones, zoom from 52% to 152%, Auto-Layout and the keyboard. **Not checked:** a real touch screen.

@@ -110,7 +110,8 @@ interface WireDragState {
 type CanvasTool = 'select' | 'pan';
 
 const CARD_SCALE = 0.56;
-const HEADER_OFFSET_Y = 40;
+/** The card's header (38) and the gap under it (6), as in flow-map.css. */
+const HEADER_OFFSET_Y = 44;
 const FRAME_BORDER_PAD = 12;
 const TERMINAL_W = 168;
 const TERMINAL_H = 90;
@@ -1177,7 +1178,7 @@ export const FlowCanvas = memo(function FlowCanvas({
               className={`flowmap-node ${isPrimarySelected ? 'selected' : ''} ${
                 isInSelection && selectedScreenIds.size > 1 ? 'multi-selected' : ''
               } ${hasError ? 'has-issue' : ''} ${isWireTarget ? 'wire-target' : ''}`}
-              style={{ left: node.x, top: node.y }}
+              style={{ left: node.x, top: node.y, width: nodeOuterWidth }}
               onPointerDown={(e) => startScreenNodeDrag(e, node)}
               onDoubleClick={() => onOpenSingleView(node.screen.id)}
             >
@@ -1200,17 +1201,13 @@ export const FlowCanvas = memo(function FlowCanvas({
                   <IconPlay size={10} />
                 </button>
                 <span className="flowmap-step-num tabular">{idx + 1}</span>
-                <span className="flowmap-node-name">{node.screen.name}</span>
-                <span
-                  className="flowmap-device-chip tabular"
-                  title={`${device.label} · ${device.width} × ${device.height}`}
-                >
-                  {device.width}
+                <span className="flowmap-node-name" title={node.screen.name}>
+                  {node.screen.name}
                 </span>
                 {onAddElementToScreen && (
                   <button
                     type="button"
-                    className="flowmap-node-icon-btn"
+                    className="flowmap-node-icon-btn flowmap-node-action"
                     aria-label={`Add element to ${node.screen.name}`}
                     title={`Add element to ${node.screen.name}`}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1224,7 +1221,7 @@ export const FlowCanvas = memo(function FlowCanvas({
                 )}
                 <button
                   type="button"
-                  className="flowmap-node-icon-btn"
+                  className="flowmap-node-icon-btn flowmap-node-action"
                   aria-label={`Duplicate ${node.screen.name}`}
                   title="Duplicate screen"
                   onPointerDown={(e) => e.stopPropagation()}
