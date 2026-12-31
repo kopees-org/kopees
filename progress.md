@@ -1908,6 +1908,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found:** every new chat paid for the agent's fixed instructions again (about 27,000 tokens), because only the end of the chat was marked for the cache. They now have a mark of their own, so a chat that starts within five minutes of any other reads them for a tenth of the price or less.
 - **Not checked:** the other evals with a real model.
 
+### Iteration 170: a setup prompt for AI agents, and keys that stay after a refresh
+
+- **Connect app** has a prompt for AI coding agents, one per platform, built from the same code as the steps on the page.
+- **A publishable key** is filled in again after a refresh, in the browser that made it. Other browsers see which keys exist. Secret keys are never kept.
+- **Checked:** tests, and in a browser against a local server. **Not checked:** each prompt with a real coding agent in a real app.
+
 ### Iteration 172: results per campaign, analytics for all of them
 
 - **The maintainer's report:** flow starts, the screen funnel and quiz answers were on the Analytics page, but people look for them in a campaign.
@@ -1945,3 +1951,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Measured** in the editor on a processor slowed down 6 times and a slow connection: ready in 2.6 seconds, clicks and typing mostly under 50 ms, both before and after. Fewer redraws made only a small difference.
 - **Found:** the editor's layout doesn't fit a phone's width. The other pages do.
 - **Checked:** tests, also of the iOS and Flutter SDKs, and loading, paging, archiving, a refusal and the speed reports in a browser. **Not checked:** a real cheap Android phone, traces on Cloudflare, and the Android SDK's tests on this computer (CI runs them).
+
+### Iteration 176: a check after the launch
+
+- **Asked for by the maintainer:** a brief test of what's live, the open pull requests, the copy, and the files for contributors.
+- **Fixed in the files:** the native SDKs and the website were missing from the security policy, the license table, the contributor guide and the issue and PR templates. The README has a picture of Studio and lists every demo. Stale numbers in the docs.
+- **Fixed in Studio:** in a window about 1,024 pixels wide, the flow's name and version ran under the search button.
+- **Fixed on the landing page:** it said the AI agent never publishes without asking. It can't publish at all.
+- **Checked:** the public pages, also at phone width, every link in the docs, published versions against the changelogs, and editing and publishing a flow on a local server. **Not checked:** sign-in, payments and the AI agent on kopees.com, and real phones.

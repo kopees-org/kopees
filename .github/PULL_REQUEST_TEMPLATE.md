@@ -20,6 +20,7 @@
 - [ ] Rendered in the SDK (`OnboardingFlow.tsx`)
 - [ ] Mirrored in Studio `PhonePreview.tsx` and editable in `Inspector.tsx`
 - [ ] Creatable via MCP (`catalog.ts`)
+- [ ] Drawn by the iOS, Android and Flutter SDKs (`npm run native-data` first)
 
 **If this changes stored data or a public API route:**
 

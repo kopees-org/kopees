@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A new block touches every layer: core schema → SDK → Studio → MCP. See [Making a full-stack change](https://github.com/kopees-org/kopees/blob/main/CONTRIBUTING.md#making-a-full-stack-change).
+        A new block touches every layer: core schema → every SDK → Studio → MCP. See [Making a full-stack change](https://github.com/kopees-org/kopees/blob/main/CONTRIBUTING.md#making-a-full-stack-change).
   - type: input
     id: name
     attributes:
