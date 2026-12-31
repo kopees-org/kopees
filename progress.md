@@ -1990,3 +1990,9 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Events say the flow's version** (`flowVersion`), for results by version.
 - **Costs** one more small request per flow that is opened.
 - **Checked:** new tests in all four SDKs, and Flutter and React Native in the iOS simulator: closing the app on the first screen no longer loses the start. **Not checked:** an Android phone or a real iPhone.
+
+### Iteration 181: the post about Superwall and RevenueCat
+
+- **Asked for by the maintainer:** show how people go from a finished Kopees onboarding to a Superwall or RevenueCat paywall, with the data of both together.
+- **Post:** code for both, one user ID everywhere, purchases per start instead of per finish, both tools' webhooks, and passing on only what's needed. It says there's no built-in connection, and that both tools can build onboarding too.
+- **Checked:** the code against the types of `expo-superwall` 1.9.2 and `react-native-purchases` 12.5.2, and every claim about the two tools against their documentation. **Not checked:** a real purchase, or the code on a phone.
