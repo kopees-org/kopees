@@ -370,7 +370,8 @@ export class KopeesClient {
       userId: this.userId,
       timestamp: Date.now(),
     });
-    if (this.eventQueue.length >= 5 || event.event === 'flow_completed') {
+    // A start goes out at once: people who leave early may close the app before anything else is sent.
+    if (this.eventQueue.length >= 5 || event.event === 'flow_started' || event.event === 'flow_completed') {
       void this.flush();
     }
   }

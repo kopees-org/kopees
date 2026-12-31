@@ -2,6 +2,7 @@ import React, { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import {
   AccessibilityInfo,
   Animated,
+  AppState,
   Dimensions,
   Easing,
   Image,
@@ -286,13 +287,19 @@ export function OnboardingFlow({
         event: 'flow_started',
         flowId: loaded.id,
         variantId: loaded.variantId,
+        flowVersion: loaded.version,
         placement: loaded.placement,
         // A cached flow is the latest when the server said nothing changed.
         properties: { shown: source === 'fallback' ? 'bundled' : diagnostics?.problem ? 'saved' : 'latest' },
       });
     });
+    // Someone who goes to another app may never come back to this one.
+    const leaving = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void client.flush();
+    });
     return () => {
       active = false;
+      leaving.remove();
       void client.flush();
     };
   }, [client, placement, fallback]);
@@ -333,6 +340,7 @@ export function OnboardingFlow({
       event: 'screen_viewed',
       flowId: flow.id,
       variantId: flow.variantId,
+      flowVersion: flow.version,
       placement: flow.placement,
       screenId: currentScreen.id,
       ...(timing ? { properties: { ...timing, ...left } } : {}),
@@ -488,6 +496,7 @@ export function OnboardingFlow({
       event: 'answer_selected',
       flowId: flow.id,
       variantId: flow.variantId,
+      flowVersion: flow.version,
       placement: flow.placement,
       screenId: currentScreen.id,
       properties,
@@ -499,6 +508,7 @@ export function OnboardingFlow({
       event: 'flow_completed',
       flowId: flow.id,
       variantId: flow.variantId,
+      flowVersion: flow.version,
       placement: flow.placement,
       properties: { durationMs: Math.max(0, Date.now() - startedAt.current), ...leftBy.current },
     });
@@ -543,6 +553,7 @@ export function OnboardingFlow({
       event: 'permission_responded',
       flowId: flow.id,
       variantId: flow.variantId,
+      flowVersion: flow.version,
       placement: flow.placement,
       screenId: currentScreen.id,
       properties: { type, result: res },
@@ -739,6 +750,7 @@ export function OnboardingFlow({
                   event: 'flow_dismissed',
                   flowId: flow.id,
                   variantId: flow.variantId,
+                  flowVersion: flow.version,
                   placement: flow.placement,
                   screenId: resolvedScreen.id,
                 });

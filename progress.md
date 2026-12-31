@@ -1932,7 +1932,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Filters in Results:** one version of a flow, with the screens and quizzes it had, and dates that start on a publish day. An audience for everyone has a platform filter.
 - **Older counts** get the version that was live that day. The day of a publish had two, so it stays out. Audience counts have no days, so their older ones are only under "All versions".
 - **Published versions are kept** in the workspace's Durable Object, the newest 50 per flow. SQL already had them. Versions replaced before this show today's screens.
-- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version.
+- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version. Iteration 176 adds it.
 - **Checked:** in the browser with made-up people, also at phone width, and publishing twice on a local Worker with its Durable Object.
 
 ### Iteration 175: the last points of the speed checklist
@@ -1945,3 +1945,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Measured** in the editor on a processor slowed down 6 times and a slow connection: ready in 2.6 seconds, clicks and typing mostly under 50 ms, both before and after. Fewer redraws made only a small difference.
 - **Found:** the editor's layout doesn't fit a phone's width. The other pages do.
 - **Checked:** tests, also of the iOS and Flutter SDKs, and loading, paging, archiving, a refusal and the speed reports in a browser. **Not checked:** a real cheap Android phone, traces on Cloudflare, and the Android SDK's tests on this computer (CI runs them).
+
+### Iteration 176: flow starts that were never counted
+
+- **Reported by the maintainer,** with a Flutter app: leaving a flow after a page or two didn't raise Flow starts.
+- **Cause:** all four SDKs kept events in memory until there were 5, or the flow ended. An app that was closed or restarted before that lost the start, so completion rates looked too high.
+- **Fix:** a start is sent at once. React Native also sends what is waiting when the app goes to the background, as the other three did already.
+- **Not a bug:** Flow starts counts people. The same `userId` counts once per flow, so testing again needs a new one.
+- **Events say the flow's version** (`flowVersion`), for results by version.
+- **Costs** one more small request per flow that is opened.

@@ -1,3 +1,8 @@
+## 0.3.2
+
+- Flow starts are sent at once. Before, a start waited for a few more events, so analytics could miss people who left a flow early and closed the app.
+- Events say which version of the flow the person saw, so results by version are right on phones that show an older, saved flow.
+
 ## 0.3.1
 
 - An interaction turns and resizes a sticker around the sticker's own middle. In 0.3.0 the sticker swung around the corner of the screen. The same goes for a main button that isn't in its usual place.
