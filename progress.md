@@ -1965,3 +1965,11 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Core:** the table of quiz option words no longer shares anything with other objects, whatever a flow calls its answers. Texts with `{{ }}` are read in one pass, with the same results on 4 million random texts.
 - **Publishing** (Studio, API, MCP) refuses an answer key that JavaScript uses itself, such as `constructor`, and says which screen has it. Saved flows with one still load.
 - **Checked:** tests, and a local API.
+
+### Iteration 178: emails that look like Kopees
+
+- **Why:** the maintainer got the first real emails, and they had no branding.
+- **Both emails**, the sign-in code and the invite, are now a dark card with the logo, a heading, and the code or a white button. They share one layout (`apps/api/src/emailLayout.ts`), so a new email gets the same look.
+- **Works everywhere:** with pictures blocked the name shows instead of the logo. It also fits dark mode, apps that swap light and dark by themselves, small phones and plain text.
+- **Private:** the logo comes from the server's own Studio, and its address is the same for everyone, so it can't tell who opened an email.
+- **Checked:** tests, and pictures of each case in a browser. **Not checked:** real inboxes, which need the deploy. The sender's picture next to the emails is set outside the code.

@@ -5,6 +5,7 @@
  * An invite link carries a random token that works once, for 7 days, and only for someone
  * signed in with the verified email address it was made for.
  */
+import { emailHtml, escapeHtml } from './emailLayout.js';
 import type { MailMessage } from './mailer.js';
 
 /** Owners aren't invited: ownership comes from creating the workspace. */
@@ -61,10 +62,6 @@ export function inviteLink(studioUrl: string, token: string): string {
   return `${studioUrl.replace(/\/+$/, '')}/?invite=${encodeURIComponent(token)}`;
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 /**
  * Names are typed by users and end up in an email we send, so control characters go, and
  * anything a mail client could turn into a link is left out.
@@ -80,6 +77,7 @@ export function inviteEmail(input: {
   workspaceName: string;
   role: InviteRole;
   link: string;
+  studioUrl: string;
 }): MailMessage {
   const inviter = safeName(input.inviterName, 'A teammate');
   const workspace = safeName(input.workspaceName, 'their workspace');
@@ -90,10 +88,16 @@ export function inviteEmail(input: {
     to: input.to,
     subject: `${inviter} invited you to ${workspace} on Kopees`,
     text: `${intro}\n\nAccept the invite: ${input.link}\n\n${how}\n\n${ignore}\n`,
-    html:
-      '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:480px">' +
-      `<p>${escapeHtml(intro)}</p>` +
-      `<p><a href="${escapeHtml(input.link)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#111;color:#fff;text-decoration:none">Accept invite</a></p>` +
-      `<p style="color:#555">${escapeHtml(how)}</p><p style="color:#555">${escapeHtml(ignore)}</p></div>`,
+    html: emailHtml({
+      studioUrl: input.studioUrl,
+      preview: how,
+      title: `Join ${workspace}`,
+      body:
+        `<p style="margin:12px 0 28px;font-size:16px;line-height:24px;color:#c4c4c4">${escapeHtml(intro)}</p>` +
+        '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffffff" style="background:#fff;border-radius:999px">' +
+        `<a href="${escapeHtml(input.link)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:600;color:#000;text-decoration:none">Accept invite</a>` +
+        '</td></tr></table>',
+      notes: [how, ignore],
+    }),
   };
 }
