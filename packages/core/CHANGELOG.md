@@ -1,5 +1,15 @@
 # @kopees/core
 
+## 0.14.0
+
+### Minor Changes
+
+- 62cb8c7: Analytics events can say which version of a flow the person saw, in the optional `flowVersion`.
+
+### Patch Changes
+
+- 5e6e0f5: Answer keys that JavaScript uses itself, such as `constructor`, can't cause problems, and a flow with one can't be published. Long texts with `{{ }}` are read faster.
+
 ## 0.13.0
 
 ### Minor Changes
