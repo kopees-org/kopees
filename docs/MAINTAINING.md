@@ -74,9 +74,10 @@ Fallback: create an npm *automation* token and save it as the repo secret `NPM_T
 ## 2. Going public checklist
 
 - [x] CI is green on `main`.
-- [ ] README has a screenshot or GIF (`docs/assets/studio.png`).
-- [ ] 10–15 issues labeled `good first issue`, each with context, the files to touch and a definition of done.
-- [ ] *Discussions* is turned on (it's off, and the README links to it), with a pinned "Welcome 👋" post and a "Q&A" category.
+- [x] README has a screenshot (`apps/site/public/studio.webp`, shared with the website).
+- [ ] 10 to 15 issues labeled `good first issue`, each with context, the files to touch and a definition of done.
+- [x] *Discussions* is turned on.
+- [ ] Discussions has a pinned "Welcome 👋" post and a "Q&A" category.
 - [x] First release published (see below), so `npm install @kopees/react-native` works.
 - [x] *Settings → General → Danger zone → Change visibility → Public*.
 - [ ] Announce it (X/LinkedIn, r/reactnative, the Expo Discord, dev.to). Save Hacker News and Product Hunt for when the docs site is live.

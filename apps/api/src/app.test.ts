@@ -74,6 +74,18 @@ describe('@kopees/api', () => {
     });
     expect(sampleRes.status).toBe(400);
     expect(((await sampleRes.json()) as { graphIssues?: Array<{ code: string }> }).graphIssues?.map((i) => i.code)).toEqual(['sample_reviews']);
+
+    // Nor can an answer key that JavaScript uses itself
+    const reservedFlow = structuredClone(DEMO_FLOW);
+    const quiz = reservedFlow.screens.flatMap((s) => s.blocks).find((b) => b.type === 'quiz_single');
+    if (quiz?.type === 'quiz_single') quiz.answerKey = 'constructor';
+    const reservedRes = await app.request('/v1/studio/placements/main_onboarding/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': 'test_secret' },
+      body: JSON.stringify(reservedFlow),
+    });
+    expect(reservedRes.status).toBe(400);
+    expect(((await reservedRes.json()) as { graphIssues?: Array<{ code: string }> }).graphIssues?.map((i) => i.code)).toEqual(['reserved_key']);
   });
 
   it('ingests analytics events and computes funnel metrics', async () => {
