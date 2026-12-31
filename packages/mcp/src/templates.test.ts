@@ -69,7 +69,10 @@ describe('flow templates', () => {
   it('has every picture it uses, and uses every picture it has', () => {
     const used = new Set(FLOW_TEMPLATES.flatMap((t) => [...artOf(t.flow)]));
     for (const file of used) expect(existsSync(join(ART_FOLDER, file)), file).toBe(true);
-    expect([...used].sort()).toEqual(readdirSync(ART_FOLDER).filter((f) => /\.(jpg|webp|png)$/.test(f)).sort());
+    const files = readdirSync(ART_FOLDER).filter((f) => /\.(jpg|webp|png)$/.test(f));
+    expect([...used].sort()).toEqual(files.filter((f) => f.endsWith('.webp')).sort());
+    // The JPEG and PNG ones stay for flows made before the pictures were WebP.
+    for (const file of files) expect(files).toContain(file.replace(/(jpg|png)$/, 'webp'));
   });
 
   describe.each(FLOW_TEMPLATES.map((t) => [t.appName, t] as const))('%s', (_name, { key, flow }) => {
@@ -102,7 +105,7 @@ describe('flow templates', () => {
           if (screen.backgroundMedia && !behind.includes('unsplash')) {
             // Our own pictures come in a day and a night version. The color until then is like the picture.
             expect(behind, at).toMatch(OUR_ART);
-            expect(behind.includes('-night.jpg'), at).toBe(mode === 'dark');
+            expect(behind.includes('-night.webp'), at).toBe(mode === 'dark');
           } else if (screen.backgroundMedia) {
             // White words, a dark color until the photo is there, and enough shade behind them.
             expect(screen.inkColor, at).toBe('#FFFFFF');

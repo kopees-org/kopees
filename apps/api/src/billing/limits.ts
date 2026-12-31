@@ -72,10 +72,9 @@ function countLive({ placements, tests, links }: Live, inUse: ReadonlySet<string
 
 async function placementsInUse(repo: FlowRepository, placements: PlacementConfig[], now: number): Promise<Set<string>> {
   const [from, to] = [dayOf(now - IN_USE_DAYS * DAY_MS), dayOf(now)];
-  const opened = await Promise.all(
-    placements.map(async ({ placement }) => ((await repo.getDaily(placement, from, to)).some((c) => c.event === 'flow_started') ? [placement] : [])),
-  );
-  return new Set(opened.flat());
+  const known = new Set(placements.map((p) => p.placement));
+  const opened = (await repo.getDailyOfAll(from, to)).filter((c) => c.event === 'flow_started' && known.has(c.placement));
+  return new Set(opened.map((c) => c.placement));
 }
 
 const readLive = async (repo: FlowRepository): Promise<Live> => {

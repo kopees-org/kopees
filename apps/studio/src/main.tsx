@@ -14,7 +14,9 @@ import './shell/shell.css';
 // opened the editor before starts the download now, alongside the session check.
 if (editorSeenBefore()) preloadEditor();
 // Off unless a build asks for it, so self-hosted Studios send nothing.
-if (import.meta.env.VITE_SPEED_REPORTS === '1') void import('./speed');
+if (import.meta.env.VITE_SPEED_REPORTS === '1') {
+  void Promise.all([import('./speed'), import('./apiConfig')]).then(([speed, { API_BASE }]) => speed.startSpeedReport(speed.pageOf(window.location.search), API_BASE));
+}
 const App = lazy(() => loadEditor().then((m) => ({ default: m.App })));
 
 /** Only the server's admin ever downloads it (docs/ADMIN.md). */

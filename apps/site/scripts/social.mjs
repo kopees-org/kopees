@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Draws the picture of each blog post (1200 by 630), from `card`, `color` and `screens` at the top of the post:
+ * Draws the picture of each blog post (1200 by 630), from `card`, `color` and `screens` at the top of the post.
+ * PNG for link previews, and a much smaller WebP for the blog. Needs Chrome and `cwebp` (brew install webp).
  *
  *   CHROME_PATH=/path/to/chrome npm run social --workspace=@kopees/site
  */
@@ -33,6 +34,7 @@ try {
       .phone:nth-of-type(3) { left: 875px; top: 64px; rotate: 4deg; }
     </style><img class="logo" src="${url(join(site, 'public/logo.svg'))}">${phones}<h1>${card ?? title}</h1>`);
     execFileSync(process.env.CHROME_PATH, ['--headless', '--no-sandbox', '--hide-scrollbars', '--allow-file-access-from-files', '--window-size=1200,630', '--virtual-time-budget=3000', `--screenshot=${join(site, 'public/social', `${slug}.png`)}`, url(page)], { stdio: 'ignore' });
+    execFileSync('cwebp', ['-quiet', '-q', '82', '-m', '6', join(site, 'public/social', `${slug}.png`), '-o', join(site, 'public/social', `${slug}.webp`)]);
     console.log(`public/social/${slug}.png`);
   }
 } finally {

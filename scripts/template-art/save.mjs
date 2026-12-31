@@ -9,10 +9,10 @@ mkdirSync(to, { recursive: true });
 /** Our name: the scene's name. */
 const PHOTOS = { 'valley-sky': 'valley_sky', 'valley-sky-night': 'valley_sky_night', room: 'home', 'room-night': 'home_night', glass: 'glass_day', 'glass-night': 'glass', valley: 'valley', 'valley-night': 'valley_night', temple: 'stoa', 'temple-night': 'stoa_night', silk: 'silk', 'silk-night': 'silk_night' };
 const CUTOUTS = { ridge: 'ridge', 'ridge-night': 'ridge_night', lamp: 'lamp', speaker: 'speaker', dial: 'dial', blinds: 'blinds', column: 'column', urn: 'urn', books: 'book', hourglass: 'hourglass' };
-/** Soft edges and long gradients: these show bands in a PNG of a reasonable size. */
+/** Soft edges and long gradients: these show bands at a lower quality. */
 const LAYERS = { 'valley-sun': 'valley_sun', 'valley-sun-night': 'valley_sun_night', 'valley-hills': 'valley_hills', 'valley-hills-night': 'valley_hills_night' };
 await Promise.all([
-  ...Object.entries(PHOTOS).map(([name, scene]) => sharp(join(from, `${scene}.png`)).flatten().jpeg({ quality: 82, mozjpeg: true }).toFile(join(to, `${name}.jpg`))),
-  ...Object.entries(CUTOUTS).map(([name, scene]) => sharp(join(from, `${scene}.png`)).png({ palette: true, quality: 90, effort: 9 }).toFile(join(to, `${name}.png`))),
+  ...Object.entries(PHOTOS).map(([name, scene]) => sharp(join(from, `${scene}.png`)).flatten().webp({ quality: 82, effort: 6 }).toFile(join(to, `${name}.webp`))),
+  ...Object.entries(CUTOUTS).map(([name, scene]) => sharp(join(from, `${scene}.png`)).webp({ quality: 86, alphaQuality: 95, effort: 6 }).toFile(join(to, `${name}.webp`))),
   ...Object.entries(LAYERS).map(([name, scene]) => sharp(join(from, `${scene}.png`)).webp({ quality: 88, alphaQuality: 95 }).toFile(join(to, `${name}.webp`))),
 ]);

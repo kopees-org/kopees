@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadingShapes } from './LoadingShapes';
 import {
   CHARTS,
   PLATFORMS,
@@ -58,13 +59,12 @@ export function AnalyticsPage({ chart, onNavigate }: { chart: ChartId; onNavigat
     const today = new Date().toISOString().slice(0, 10);
     // Twice the range: the period before is what the change compares with.
     const query = `from=${addDays(today, 1 - 2 * range)}&to=${today}`;
-    Promise.all(
-      campaigns.map(async ({ placement }) => {
-        const { daily, historyDays = null } = (await request(`/v1/studio/analytics/${encodeURIComponent(placement)}/daily?${query}`, 'GET')) as { daily: DailyRow[]; historyDays?: number | null };
-        return { rows: daily.map((r) => ({ ...r, placement })), historyDays };
-      }),
-    )
-      .then((all) => active && setData({ range, today, rows: all.flatMap((a) => a.rows), historyDays: all[0]?.historyDays ?? null }))
+    request(`/v1/studio/daily?${query}`, 'GET')
+      .then((body) => {
+        const { daily, historyDays } = body as { daily: DailyRow[]; historyDays: number | null };
+        const shown = new Set(campaigns.map((c) => c.placement));
+        if (active) setData({ range, today, rows: daily.filter((r) => r.placement !== undefined && shown.has(r.placement)), historyDays });
+      })
       .catch((err) => active && setFailed(reasonOf(err)));
     return () => {
       active = false;
@@ -103,9 +103,7 @@ export function AnalyticsPage({ chart, onNavigate }: { chart: ChartId; onNavigat
           ) : campaigns?.length === 0 ? (
             <p className="modal-sub">Nothing is published yet. Numbers appear here once apps show a published flow.</p>
           ) : !campaigns || !data ? (
-            <p className="modal-sub" role="status">
-              Loading numbers…
-            </p>
+            <LoadingShapes label="Loading numbers" shape="chart" />
           ) : (
             <>
               <div className="analytics-filters">

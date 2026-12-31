@@ -1,12 +1,11 @@
 /**
- * Measures how fast Studio is in real browsers, and sends one report when the page is first left
- * or hidden. Only in builds with VITE_SPEED_REPORTS=1 (see main.tsx).
+ * Measures how fast Studio and kopees.com are in real browsers, and sends one report when the page
+ * is first left or hidden. Only in builds with VITE_SPEED_REPORTS=1 (see main.tsx, and speed.ts in
+ * apps/site).
  *
  * A report has times, the page and the kind of device. No ids, cookies, workspace or names.
  * Browsers that can't measure something leave it out.
  */
-import { API_BASE } from './apiConfig';
-
 const PAGES = ['overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'integrations', 'connect', 'mcp', 'keys', 'settings'];
 
 /** The page in the address, if it's one of ours. Nothing else from the address is sent. */
@@ -39,7 +38,8 @@ export function slowestInteraction(durations: Iterable<number>, interactions: nu
   return slowest[Math.min(slowest.length - 1, Math.floor(interactions / 50))];
 }
 
-function startSpeedReport(): void {
+/** `page` is a word the API knows (apps/api/src/studioSpeed.ts), `api` where the API is ('' for the same origin). */
+export function startSpeedReport(page: string, api: string): void {
   // Opened in the background: the times would say nothing about waiting.
   if (document.visibilityState === 'hidden' || typeof PerformanceObserver === 'undefined') return;
   const shifts: Array<{ startTime: number; value: number }> = [];
@@ -85,10 +85,7 @@ function startSpeedReport(): void {
       cls: countsShifts ? Math.round(layoutShift(shifts) * 1000) / 1000 : undefined,
     };
     // `omit`: without the sign-in cookie, so the server can't tell whose it is.
-    fetch(`${API_BASE}/v1/studio-speed`, { method: 'POST', body: JSON.stringify(report), mode: 'no-cors', credentials: 'omit', keepalive: true }).catch(() => {});
+    fetch(`${api}/v1/studio-speed`, { method: 'POST', body: JSON.stringify(report), mode: 'no-cors', credentials: 'omit', keepalive: true }).catch(() => {});
   };
-  const page = pageOf(window.location.search);
   document.addEventListener('visibilitychange', send);
 }
-
-if (typeof document !== 'undefined') startSpeedReport();

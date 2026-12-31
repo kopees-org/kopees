@@ -1934,3 +1934,14 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Published versions are kept** in the workspace's Durable Object, the newest 50 per flow. SQL already had them. Versions replaced before this show today's screens.
 - **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version.
 - **Checked:** in the browser with made-up people, also at phone width, and publishing twice on a local Worker with its Durable Object.
+
+### Iteration 175: the last points of the speed checklist
+
+- **Asked for by the maintainer:** a checklist of 31 speed points before launch. 11 were only partly done; this finishes what code can do.
+- **API:** GitHub and Google get 8 seconds per call at sign-in, then people are sent back with a message. `GET /v1/studio/daily` has the numbers of every campaign in one answer, for the Overview and Analytics. `GET /v1/studio/drafts` takes `limit`, `offset` and `flows=0`, and is unchanged without them. 1 in 100 requests is traced in production.
+- **Studio:** grey shapes while pages load. Archiving and restoring a flow shows at once and goes back if the server refuses. The Flows page shows the first 50 while it loads the rest. Every call has a time limit (30 seconds, 5 minutes for uploads). The phone, map and side panel no longer draw again for things around them.
+- **Website:** WebP covers on the blog, pictures kept by browsers for a day, and the same anonymous speed report as Studio. The privacy page says so.
+- **Template pictures** are WebP, together half the size. The old files stay, because existing flows use them.
+- **Measured** in the editor on a processor slowed down 6 times and a slow connection: ready in 2.6 seconds, clicks and typing mostly under 50 ms, both before and after. Fewer redraws made only a small difference.
+- **Found:** the editor's layout doesn't fit a phone's width. The other pages do.
+- **Checked:** tests, also of the iOS and Flutter SDKs, and loading, paging, archiving, a refusal and the speed reports in a browser. **Not checked:** a real cheap Android phone, traces on Cloudflare, and the Android SDK's tests on this computer (CI runs them).

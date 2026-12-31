@@ -4,7 +4,7 @@
     ".": { "entry": ["scripts/*.mjs", "scripts/template-art/*.{js,mjs}"], "ignoreDependencies": ["sharp"], "ignoreBinaries": ["afconvert", "wrangler"] },
     "packages/*": {},
     "apps/api": { "ignoreDependencies": ["wrangler"] },
-    "apps/site": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["cwebp"] },
+    "apps/site": { "entry": ["scripts/*.mjs", "src/speed.ts"], "ignoreBinaries": ["cwebp"] },
     "apps/studio": { "entry": ["src/main.tsx", "scripts/*.mjs"] }
   },
   "ignore": ["examples/**"],

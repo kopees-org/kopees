@@ -106,12 +106,12 @@ export interface WorkspaceUpdateBody {
 /** Renames a workspace or saves its first-run setup (signed-in owners and admins). */
 export async function updateWorkspace(id: string, body: WorkspaceUpdateBody): Promise<{ ok: true; workspaceId?: string } | { ok: false; error: string }> {
   try {
-    const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(id)}`), {
+    const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(id)}`), withTimeLimit({
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }));
     const data = (await res.json().catch(() => ({}))) as { error?: string; workspaceId?: string };
     if (res.ok) return { ok: true, workspaceId: data.workspaceId };
     return { ok: false, error: data.error ?? `Couldn't save (HTTP ${res.status})` };
@@ -135,7 +135,7 @@ export async function fetchMembers(
   workspaceId: string,
 ): Promise<{ ok: true; members: WorkspaceMember[] } | { ok: false; error: string }> {
   try {
-    const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members`), { credentials: 'include' });
+    const res = await fetch(apiUrl(`/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members`), withTimeLimit({ credentials: 'include' }));
     if (res.ok) return { ok: true, members: ((await res.json()) as { members: WorkspaceMember[] }).members };
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     return { ok: false, error: data.error ?? `Couldn't load the members (HTTP ${res.status})` };
@@ -160,11 +160,11 @@ type ApiResult<T> = ({ ok: true } & T) | { ok: false; error: string; code?: stri
 /** Calls a session route and turns every failure into a message to show. */
 async function sessionRequest<T extends object>(method: string, path: string, fallback: string, body?: unknown): Promise<ApiResult<T>> {
   try {
-    const res = await fetch(apiUrl(path), {
+    const res = await fetch(apiUrl(path), withTimeLimit({
       method,
       credentials: 'include',
       ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-    });
+    }));
     const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
     if (res.ok) return { ...data, ok: true };
     return { ok: false, error: data.error ?? `${fallback} (HTTP ${res.status})`, code: data.code };
@@ -253,7 +253,7 @@ export interface SignInWays {
 /** None when sign-in is off or the API is unreachable. */
 export async function fetchSignInWays(): Promise<SignInWays> {
   try {
-    const res = await fetch(apiUrl('/v1/auth/providers'), { credentials: 'include' });
+    const res = await fetch(apiUrl('/v1/auth/providers'), withTimeLimit({ credentials: 'include' }));
     const ways = res.ok ? ((await res.json()) as Partial<SignInWays>) : {};
     return { providers: ways.providers ?? [], email: ways.email ?? false };
   } catch {
@@ -274,7 +274,7 @@ export function verifySignInCode(code: string) {
 /** Regions this server can store a new workspace in ([] when it offers no choice). */
 export async function fetchRegions(): Promise<Region[]> {
   try {
-    const res = await fetch(apiUrl('/v1/auth/providers'), { credentials: 'include' });
+    const res = await fetch(apiUrl('/v1/auth/providers'), withTimeLimit({ credentials: 'include' }));
     return res.ok ? (((await res.json()) as { regions?: Region[] }).regions ?? []) : [];
   } catch {
     return [];
@@ -284,7 +284,7 @@ export async function fetchRegions(): Promise<Region[]> {
 /** The signed-in user, or null. */
 export async function fetchSession(): Promise<SessionInfo | null> {
   try {
-    const res = await fetch(apiUrl('/v1/auth/me'), { credentials: 'include' });
+    const res = await fetch(apiUrl('/v1/auth/me'), withTimeLimit({ credentials: 'include' }));
     return res.ok ? ((await res.json()) as SessionInfo) : null;
   } catch {
     return null;
@@ -293,7 +293,7 @@ export async function fetchSession(): Promise<SessionInfo | null> {
 
 export async function signOut(): Promise<void> {
   try {
-    await fetch(apiUrl('/v1/auth/logout'), { method: 'POST', credentials: 'include' });
+    await fetch(apiUrl('/v1/auth/logout'), withTimeLimit({ method: 'POST', credentials: 'include' }));
   } finally {
     sessionWorkspace = null;
   }
@@ -338,6 +338,15 @@ export function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
+/** How long Studio waits for an answer. Long enough for a slow connection, short enough to say that something is wrong. */
+const TIME_LIMIT_MS = 30_000;
+
+/** Adds the time limit to a call that brings no signal of its own. It covers reading the answer too. */
+export const withTimeLimit = (init: RequestInit = {}): RequestInit => (init.signal ? init : { ...init, signal: AbortSignal.timeout(TIME_LIMIT_MS) });
+
+/** The server didn't answer in time, so a change may have been made or not. */
+export const tookTooLong = (err: unknown): boolean => err instanceof Error && err.name === 'TimeoutError';
+
 /**
  * fetch() against the Edge API with the workspace key attached. On 401 it asks for
  * the key again (once) and retries, so a wrong or rotated key can be corrected in place.
@@ -345,7 +354,7 @@ export function apiUrl(path: string): string {
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   if (sessionWorkspace) {
     const res = await fetch(apiUrl(path), {
-      ...init,
+      ...withTimeLimit(init),
       credentials: 'include',
       headers: { ...(init.headers as Record<string, string> | undefined), 'X-Kopees-Workspace': sessionWorkspace },
     });
@@ -355,7 +364,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
 
   const send = (key: string) =>
     fetch(apiUrl(path), {
-      ...init,
+      ...withTimeLimit(init),
       headers: { ...(init.headers as Record<string, string> | undefined), 'X-API-Key': key },
     });
 

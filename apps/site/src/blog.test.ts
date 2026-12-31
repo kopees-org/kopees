@@ -35,6 +35,8 @@ describe('a blog post', () => {
 
 it('lists published posts on the blog, in the feed and in the sitemap', () => {
   expect(blogIndex([post])).toContain('href="/blog/rules"');
+  // The first picture is on the screen at once, so only the others wait.
+  expect(blogIndex([post, post]).match(/rules\.webp"[^>]*>/g)!.map((img) => img.includes('lazy'))).toEqual([false, true]);
   expect(blogFeed([post])).toContain('<link>https://kopees.com/blog/rules</link>');
   expect(siteMap(['/'], [post])).toContain('<loc>https://kopees.com/blog/rules</loc><lastmod>2027-01-05</lastmod>');
 });
@@ -45,7 +47,8 @@ it('leaves no link to a blog without posts', () => {
 
 describe.each(readPosts({ drafts: true }))('$slug', ({ slug, title, description, body }) => {
   it('has a picture, a fitting description and no long dashes', () => {
-    expect(existsSync(new URL(`../public/social/${slug}.png`, import.meta.url))).toBe(true);
+    // PNG for link previews in other apps, WebP for the blog itself.
+    for (const type of ['png', 'webp']) expect(existsSync(new URL(`../public/social/${slug}.${type}`, import.meta.url))).toBe(true);
     expect(description.length).toBeLessThanOrEqual(160);
     expect(title + description + body).not.toMatch(/[–—]/);
   });

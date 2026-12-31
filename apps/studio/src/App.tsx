@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, workspaceEventsUrl } from './apiConfig';
+import { API_REQUIRES_KEY, PUBLIC_API_URL, apiFetch, eventSourceInit, tookTooLong, workspaceEventsUrl } from './apiConfig';
 import type { FlowDraftSummary, StudioPage } from '@kopees/mcp';
 import { EVERYONE_ELSE, publishTargets, type Campaign } from './campaigns';
 import { freshName, liveUses } from './homeCards';
@@ -41,6 +41,7 @@ import {
 } from './shell/panelLayout';
 import { CommandPalette } from './shell/CommandPalette';
 import { LazyBoundary } from './shell/LazyBoundary';
+import { useStableHandlers } from './useStableHandlers';
 import { formatShortcut, isTypingTarget, matchShortcut, type Command } from './shell/shortcuts';
 import { toChart, type ChartId } from './analytics';
 import { toSettingsSection, type SettingsSection } from './settingsSections';
@@ -374,7 +375,7 @@ export function App() {
         setPlacements(toPlacementSummaries(await res.json()));
       })
       .catch(() => setPlacements((prev) => prev ?? []));
-    Promise.all([request('/v1/studio/campaigns', 'GET'), request('/v1/studio/drafts', 'GET')])
+    Promise.all([request('/v1/studio/campaigns', 'GET'), request('/v1/studio/drafts?flows=0', 'GET')])
       .then(([campaigns, drafts]) =>
         setLibrary({ campaigns: (campaigns as { campaigns: Campaign[] }).campaigns, drafts: (drafts as { drafts: FlowDraftSummary[] }).drafts }),
       )
@@ -1507,7 +1508,7 @@ export function App() {
     try {
       if (agentTurnActiveRef.current) throw new Error('The agent is editing. Create a flow when it finishes.');
       await flushDraft();
-      const { drafts } = (await request('/v1/studio/drafts', 'GET')) as { drafts: FlowDraftSummary[] };
+      const { drafts } = (await request('/v1/studio/drafts?flows=0', 'GET')) as { drafts: FlowDraftSummary[] };
       const name = freshName(baseName, drafts.map((d) => d.name));
       const { draft } = (await request('/v1/studio/drafts', 'POST', { name, flow: content })) as { draft: FlowDraftSummary };
       if (!(await openDraft(draft.draftId))) return;
@@ -2064,8 +2065,9 @@ export function App() {
     } catch (err) {
       setToast({
         kind: 'err',
-        msg:
-          err instanceof Error
+        msg: tookTooLong(err)
+          ? 'The server took too long to answer. Reload to see if the flow was published before you try again.'
+          : err instanceof Error
             ? API_REQUIRES_KEY
               ? err.message
               : `${err.message} Start the API with “npm run dev:api”.`
@@ -2078,6 +2080,120 @@ export function App() {
       setPublishing(false);
     }
   };
+
+  // The phone, the map and the panel are big. With the same handlers every time, they only draw
+  // again when what they show changes, not for each message, save or menu around them.
+  const previewHandlers = useStableHandlers({
+    onColorModeChange: setPreviewColorMode,
+    onSelectTarget: handleSelectTarget,
+    onDragStart: pushHistorySnapshot,
+    onDragOffset: handleDragOffset,
+    onDragCommit: handleDragCommit,
+    onNudgeTarget: handleNudgeTarget,
+    onDrawShape: handleDrawShape,
+    onChangeElement: handleChangeElement,
+    onElementMenu: (blockId: string, at: { x: number; y: number }) => setElementMenu({ blockId, ...at }),
+    onSelectScreen: setSelectedScreenId,
+  });
+  const canvasHandlers = useStableHandlers({
+    onSelectScreen: (id: string) => {
+      setSelectedScreenId(id);
+      setSelection({ kind: 'frame' });
+    },
+    onOpenSingleView: (id: string) => {
+      setSelectedScreenId(id);
+      setSelection({ kind: 'frame' });
+      setCanvasView('single');
+    },
+    onPreviewScreen: (id: string) => {
+      setSelectedScreenId(id);
+      setSelection({ kind: 'frame' });
+      setCanvasView('single');
+      setInteractive(true);
+      setResetSignal((n) => n + 1);
+    },
+    onAddElementToScreen: (id: string) => {
+      setSelectedScreenId(id);
+      setCanvasView('single');
+      setInteractive(false);
+      openInsertPanel();
+    },
+    onMoveNodesStart: pushHistorySnapshot,
+    onMoveScreenNodes: handleMoveFlowNodes,
+    onResetLayout: handleResetFlowLayout,
+    onDuplicateScreen: handleDuplicateScreenFromMap,
+    onInsertScreenOnEdge: handleInsertScreenOnEdge,
+    onBreakEdge: handleBreakEdge,
+    onConnectEdge: handleConnectEdge,
+    onShowIssues: () => setPublishErrorOpen(true),
+    onAddNote: handleAddStickyNote,
+    onUpdateNote: handleUpdateStickyNote,
+    onMoveNoteStart: pushHistorySnapshot,
+    onMoveNote: handleMoveStickyNote,
+    onResizeNote: handleResizeStickyNote,
+    onDeleteNote: handleDeleteStickyNote,
+  });
+  const inspectorHandlers = useStableHandlers({
+    onChangeColorMode: handleThemeColorModeChange,
+    onChangeEditModeScope: handleChangeEditModeScope,
+    onSelectTarget: handleSelectTarget,
+    onChangeTab: (next: InspectorTab) => {
+      setAgentOpen(false);
+      setTab(next);
+    },
+    onUpdateScreen: updateSelectedScreen,
+    onResetModeOverrides: handleResetModeOverrides,
+    onCopyModeOverrides: handleCopyModeOverrides,
+    onUpdateTheme: handleUpdateTheme,
+    onUpdateCalculations: handleUpdateCalculations,
+    onAutoDeriveOppositeTheme: handleAutoDeriveOppositeTheme,
+    onMoveBlock: moveBlock,
+    onMoveLayer: handleMoveLayer,
+    onDuplicateBlock: duplicateBlock,
+    onDeleteBlock: deleteBlock,
+    onOpenAddElement: openInsertPanel,
+    onReplayAnimations: () => setAnimationReplayKey((n) => n + 1),
+    onPlayInteraction: (id: string) => setPlayRequest((last) => ({ id, run: (last?.run ?? 0) + 1 })),
+    onSaveColorStyle: handleSaveColorStyle,
+    onDeleteColorStyle: handleDeleteColorStyle,
+  });
+  const agentHandlers = useStableHandlers({ onPublish: () => void publishOta() });
+  const shownScreenId = selectedScreen.id;
+  const agentTab = useMemo(
+    () =>
+      agentStatus
+        ? {
+            active: agentOpen,
+            onSelect: () => setAgentOpen(true),
+            panel: (
+              <AgentPanel
+                key={draftId ?? 'none'}
+                draftId={draftId}
+                status={agentStatus}
+                live={mcpLiveConnected}
+                turns={agentTurnHooks as AgentTurnHooks<unknown>}
+                onTurnFinished={refreshAgentStatus}
+                canPublish={isFlowPublishable}
+                publishing={publishing}
+                onPublish={agentHandlers.onPublish}
+                selectedScreenId={shownScreenId}
+                screens={flow.screens.map((s) => ({ id: s.id, name: s.name }))}
+                onSelectScreen={(screenId) => {
+                  setInteractive(false);
+                  setSelectedScreenId(screenId);
+                  const target = flowRef.current.screens.find((s) => s.id === screenId);
+                  setSelection(
+                    target?.blocks[0]
+                      ? { kind: 'block', blockId: target.blocks[0].id }
+                      : { kind: 'frame' },
+                  );
+                }}
+              />
+            ),
+          }
+        : undefined,
+    [agentStatus, agentOpen, draftId, mcpLiveConnected, agentTurnHooks, refreshAgentStatus, isFlowPublishable, publishing, agentHandlers, shownScreenId, flow.screens],
+  );
 
   return (
     <div className={`studio-root${page === 'studio' ? '' : ' with-sidebar'}`} data-studio-theme={studioTheme}>
@@ -2939,7 +3055,6 @@ export function App() {
                   device={device}
                   scale={zoom}
                   colorMode={previewColorMode}
-                  onColorModeChange={setPreviewColorMode}
                   editModeScope={editModeScope}
                   selectedScreenId={selectedScreen.id}
                   interactive={interactive}
@@ -2947,19 +3062,11 @@ export function App() {
                   animationReplayKey={animationReplayKey}
                   playRequest={playRequest}
                   selection={selection}
-                  onSelectTarget={handleSelectTarget}
-                  onDragStart={pushHistorySnapshot}
-                  onDragOffset={handleDragOffset}
-                  onDragCommit={handleDragCommit}
-                  onNudgeTarget={handleNudgeTarget}
                   dragPositionBus={dragPositionBusRef.current}
                   previewRun={previewRunRef.current}
                   showGrid={showGrid}
                   shapeTool={shapeTool}
-                  onDrawShape={handleDrawShape}
-                  onChangeElement={handleChangeElement}
-                  onElementMenu={(blockId, at) => setElementMenu({ blockId, ...at })}
-                  onSelectScreen={setSelectedScreenId}
+                  {...previewHandlers}
                 />
               </div>
             </div>
@@ -2970,42 +3077,7 @@ export function App() {
               colorMode={previewColorMode}
               selectedScreenId={selectedScreen.id}
               graphIssues={graphIssues}
-              onSelectScreen={(id) => {
-                setSelectedScreenId(id);
-                setSelection({ kind: 'frame' });
-              }}
-              onOpenSingleView={(id) => {
-                setSelectedScreenId(id);
-                setSelection({ kind: 'frame' });
-                setCanvasView('single');
-              }}
-              onPreviewScreen={(id) => {
-                setSelectedScreenId(id);
-                setSelection({ kind: 'frame' });
-                setCanvasView('single');
-                setInteractive(true);
-                setResetSignal((n) => n + 1);
-              }}
-              onAddElementToScreen={(id) => {
-                setSelectedScreenId(id);
-                setCanvasView('single');
-                setInteractive(false);
-                openInsertPanel();
-              }}
-              onMoveNodesStart={pushHistorySnapshot}
-              onMoveScreenNodes={handleMoveFlowNodes}
-              onResetLayout={handleResetFlowLayout}
-              onDuplicateScreen={handleDuplicateScreenFromMap}
-              onInsertScreenOnEdge={handleInsertScreenOnEdge}
-              onBreakEdge={handleBreakEdge}
-              onConnectEdge={handleConnectEdge}
-              onShowIssues={() => setPublishErrorOpen(true)}
-              onAddNote={handleAddStickyNote}
-              onUpdateNote={handleUpdateStickyNote}
-              onMoveNoteStart={pushHistorySnapshot}
-              onMoveNote={handleMoveStickyNote}
-              onResizeNote={handleResizeStickyNote}
-              onDeleteNote={handleDeleteStickyNote}
+              {...canvasHandlers}
             />
           )}
 
@@ -3038,63 +3110,10 @@ export function App() {
           selection={selection}
           colorMode={previewColorMode}
           editModeScope={editModeScope}
-          onChangeColorMode={handleThemeColorModeChange}
-          onChangeEditModeScope={handleChangeEditModeScope}
-          onSelectTarget={handleSelectTarget}
-          onChangeTab={(next) => {
-            setAgentOpen(false);
-            setTab(next);
-          }}
-          agentTab={
-            agentStatus
-              ? {
-                  active: agentOpen,
-                  onSelect: () => setAgentOpen(true),
-                  panel: (
-                    <AgentPanel
-                      key={draftId ?? 'none'}
-                      draftId={draftId}
-                      status={agentStatus}
-                      live={mcpLiveConnected}
-                      turns={agentTurnHooks as AgentTurnHooks<unknown>}
-                      onTurnFinished={refreshAgentStatus}
-                      canPublish={isFlowPublishable}
-                      publishing={publishing}
-                      onPublish={() => void publishOta()}
-                      selectedScreenId={selectedScreen.id}
-                      screens={flow.screens.map((s) => ({ id: s.id, name: s.name }))}
-                      onSelectScreen={(screenId) => {
-                        setInteractive(false);
-                        setSelectedScreenId(screenId);
-                        const target = flowRef.current.screens.find((s) => s.id === screenId);
-                        setSelection(
-                          target?.blocks[0]
-                            ? { kind: 'block', blockId: target.blocks[0].id }
-                            : { kind: 'frame' },
-                        );
-                      }}
-                    />
-                  ),
-                }
-              : undefined
-          }
-          onUpdateScreen={updateSelectedScreen}
-          onResetModeOverrides={handleResetModeOverrides}
-          onCopyModeOverrides={handleCopyModeOverrides}
-          onUpdateTheme={handleUpdateTheme}
-          onUpdateCalculations={handleUpdateCalculations}
-          onAutoDeriveOppositeTheme={handleAutoDeriveOppositeTheme}
-          onMoveBlock={moveBlock}
-          onMoveLayer={handleMoveLayer}
-          onDuplicateBlock={duplicateBlock}
-          onDeleteBlock={deleteBlock}
-          onOpenAddElement={openInsertPanel}
-          onReplayAnimations={() => setAnimationReplayKey((n) => n + 1)}
-          onPlayInteraction={(id) => setPlayRequest((last) => ({ id, run: (last?.run ?? 0) + 1 }))}
+          agentTab={agentTab}
           savedColorStyles={savedColorStyles}
-          onSaveColorStyle={handleSaveColorStyle}
-          onDeleteColorStyle={handleDeleteColorStyle}
           dragPositionBus={dragPositionBusRef.current}
+          {...inspectorHandlers}
         />
       </main>
       )}

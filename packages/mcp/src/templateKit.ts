@@ -92,14 +92,21 @@ export const photoUrl = (name: Photo, width: number, height: number) => `https:/
 
 /**
  * Pictures made for Kopees, under the same license as this package (`scripts/template-art` draws
- * them). jsDelivr serves them from the repository, so a file that a template uses must keep its name.
+ * them). jsDelivr serves them from the repository, so a file that a template uses, or once
+ * used, must keep its name: flows made from it still show it.
  */
 export const artUrl = (file: string) => `https://cdn.jsdelivr.net/gh/kopees-org/kopees@main/packages/mcp/art/${file}`;
 
+type PictureParts = Array<[id: string, name: string, file: string]>;
 /** Our own pictures that also exist in parts, from back to front, so an interaction can move one of them. */
-const PICTURE_PARTS: Record<string, Array<[id: string, name: string, file: string]>> = {
-  'valley.jpg': [['sky', 'Sky', 'valley-sky.jpg'], ['sun', 'Sun', 'valley-sun.webp'], ['hills', 'Hills', 'valley-hills.webp']],
-  'valley-night.jpg': [['sky', 'Sky', 'valley-sky-night.jpg'], ['sun', 'Moon', 'valley-sun-night.webp'], ['hills', 'Hills', 'valley-hills-night.webp']],
+const VALLEY_PARTS: PictureParts = [['sky', 'Sky', 'valley-sky.webp'], ['sun', 'Sun', 'valley-sun.webp'], ['hills', 'Hills', 'valley-hills.webp']];
+const VALLEY_NIGHT_PARTS: PictureParts = [['sky', 'Sky', 'valley-sky-night.webp'], ['sun', 'Moon', 'valley-sun-night.webp'], ['hills', 'Hills', 'valley-hills-night.webp']];
+const PICTURE_PARTS: Record<string, PictureParts> = {
+  'valley.webp': VALLEY_PARTS,
+  'valley-night.webp': VALLEY_NIGHT_PARTS,
+  // Flows made before the pictures were WebP.
+  'valley.jpg': VALLEY_PARTS,
+  'valley-night.jpg': VALLEY_NIGHT_PARTS,
 };
 
 /** The parts of one of our pictures, or undefined for a picture that has none. */

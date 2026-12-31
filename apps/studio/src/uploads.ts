@@ -124,6 +124,8 @@ export async function uploadFile(file: File): Promise<WorkspaceFile> {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body,
+    // A big file on a slow connection.
+    signal: AbortSignal.timeout(5 * 60_000),
   }).catch(unreachable);
   const { file: stored } = (await answerOf(res)) as { file: WorkspaceFile };
   return { ...stored, live: false, usedIn: [] };

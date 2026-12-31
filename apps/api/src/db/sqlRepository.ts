@@ -335,13 +335,21 @@ export class SqlFlowRepository implements FlowRepository {
     return row?.n ?? 0;
   }
 
-  async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
+  getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
+    return this.dailyWhere('placement = ? AND day BETWEEN ? AND ?', placement, from, to);
+  }
+
+  getDailyOfAll(from: string, to: string): Promise<DailyCount[]> {
+    return this.dailyWhere('day BETWEEN ? AND ?', from, to);
+  }
+
+  private async dailyWhere(condition: string, ...values: string[]): Promise<DailyCount[]> {
     const { results } = await this.db
       .prepare(
         `SELECT placement, day, variant_id AS variantId, event, screen_id AS screenId, platform, app_version AS appVersion, flow_version AS flowVersion, users
-           FROM funnel_daily WHERE workspace_id = ? AND placement = ? AND day BETWEEN ? AND ?`,
+           FROM funnel_daily WHERE workspace_id = ? AND ${condition}`,
       )
-      .bind(this.workspaceId, placement, from, to)
+      .bind(this.workspaceId, ...values)
       .all<WithNulls<DailyCount>>();
     return results.map(({ appVersion, flowVersion, ...count }) => ({ ...count, ...(appVersion ? { appVersion } : {}), ...(flowVersion === null ? {} : { flowVersion }) }));
   }

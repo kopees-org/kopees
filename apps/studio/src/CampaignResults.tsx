@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlowSchema, type Flow } from '@kopees/core';
 import type { AbTest } from './abTests';
+import { LoadingShapes } from './LoadingShapes';
 import {
   CHARTS,
   PLATFORMS,
@@ -81,9 +82,7 @@ function LoadState({ failed, retry }: Pick<Loaded<unknown>, 'failed' | 'retry'>)
       </button>
     </p>
   ) : (
-    <p className="modal-sub" role="status">
-      Loading numbers…
-    </p>
+    <LoadingShapes label="Loading numbers" shape="chart" />
   );
 }
 

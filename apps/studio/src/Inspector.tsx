@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, memo, useEffect, useState } from 'react';
 import { ColorPickerTrigger, FillPickerTrigger } from './shell/ColorPicker';
 import type { SavedColorStyle } from './shell/colorMath';
 import { selectionMatchesTarget, type DragPositionBus } from './shell/dragSnap';
@@ -584,7 +584,7 @@ const COMPOUND_COLOR_TYPES = new Set<Block['type']>([
   'custom',
 ]);
 
-export function Inspector({
+export const Inspector = memo(function Inspector({
   flow,
   screen: rawScreen,
   tab,
@@ -1885,7 +1885,7 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
                         backgroundMedia: {
                           media: {
                             kind: 'image_url',
-                            url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&q=80',
+                            url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&w=800&q=80',
                             alt: 'Full-screen background visual',
                             cacheWithNextImage: true,
                             width: 393,
@@ -5335,4 +5335,4 @@ export function OnboardingScreen({ onFinished }: { onFinished: () => void }) {
     </aside>
     </LookColors>
   );
-}
+});
