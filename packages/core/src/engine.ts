@@ -26,6 +26,7 @@ export interface OutgoingTransition {
 export interface FlowGraphIssue {
   code:
     | 'disconnected_screen'
+    | 'reserved_key'
     | 'unreachable_screen'
     | 'no_completion_path'
     | 'dead_end_screen'
@@ -157,6 +158,20 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
 
   for (const screen of flow.screens) {
     for (const message of interactionProblems(flow, screen)) issues.push({ code: 'interaction', screenId: screen.id, screenName: screen.name, message });
+  }
+
+  // Older SDKs can't handle an answer key that every JavaScript object already has.
+  for (const screen of flow.screens) {
+    for (const block of screen.blocks) {
+      const key = 'answerKey' in block ? block.answerKey : undefined;
+      if (!key || !(key in Object.prototype)) continue;
+      issues.push({
+        code: 'reserved_key',
+        screenId: screen.id,
+        screenName: screen.name,
+        message: `“${screen.name}” saves an answer as “${key}”, a word that JavaScript uses itself. Choose another answer key.`,
+      });
+    }
   }
 
   for (const { screenId, message } of calculationProblems(flow)) {
@@ -311,10 +326,11 @@ export type OptionLabels = Record<string, Record<string, string>>;
 
 /** Collects the option labels of every quiz in a flow, for `{{answers.<key>.label}}`. */
 export function optionLabelsOf(flow: Flow): OptionLabels {
-  const labels: OptionLabels = {};
+  // Without a prototype, so a key such as `constructor` is only a key.
+  const labels: OptionLabels = Object.create(null);
   for (const block of flow.screens.flatMap((s) => s.blocks)) {
     if (block.type !== 'quiz_single' && block.type !== 'quiz_multi') continue;
-    const known = (labels[block.answerKey] ??= {});
+    const known = (labels[block.answerKey] ??= Object.create(null) as Record<string, string>);
     for (const option of block.options) known[option.id] = option.label;
   }
   return labels;
@@ -333,7 +349,7 @@ export function interpolateCopy(
   attributes: Record<string, string | number | boolean> = {},
   labels: OptionLabels = {},
 ): string {
-  return template.replace(/\{\{\s*([^}|]+?)(?:\s*\|\s*([^}]+?))?\s*\}\}/g, (_match, rawPath, fallback) => {
+  return template.replace(/\{\{([^}|]+)(?:\|([^}]+))?\}\}/g, (_match, rawPath, fallback) => {
     const path = String(rawPath).trim();
     const defaultVal = fallback !== undefined ? String(fallback).trim() : '';
 
