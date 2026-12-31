@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useState } from 'react';
 import { PLATFORM_LABEL, moved, statusOf, verdictText, type AbTest } from './abTests';
+import { changeLabel } from './analytics';
 import { ConfirmChange, NameDialog, NewAudienceDialog, PickFlowDialog, TakenNote, publishNote, type Confirmable, type NewAudience } from './CampaignDialogs';
-import { EVERYONE_ELSE, cardFor, completionRate, variantIn, type Campaign } from './campaigns';
+import { EVERYONE_ELSE, cardFor, variantIn, type Campaign } from './campaigns';
+import { AudienceDetails, EveryoneResults } from './CampaignResults';
 import type { CampaignView } from './CampaignsPage';
 import { FlowThumb } from './FlowThumb';
 import type { FlowCard } from './homeCards';
@@ -142,12 +144,14 @@ export function CampaignPage({ campaign, cards, view, onView, change, onRefresh,
       <section className="campaign-main" aria-labelledby="audience-title">
         <header className="campaign-head">
           <div>
-            <h2 id="audience-title">{test?.name ?? 'Everyone else'}</h2>
+            <h2 id="audience-title">{test?.name ?? (tab === 'results' ? 'Everyone in this campaign' : 'Everyone else')}</h2>
             <p className="modal-sub">
               {test ? (
                 <>
                   {PLATFORM_LABEL[test.platform]} · {statusOf(test)} · {test.endedAt ? `${date(test.startedAt)} to ${date(test.endedAt)}` : `since ${date(test.startedAt)}`}
                 </>
+              ) : tab === 'results' ? (
+                'In an audience or not.'
               ) : audiences.length > 0 ? (
                 'People who aren’t in an audience above.'
               ) : (
@@ -188,7 +192,10 @@ export function CampaignPage({ campaign, cards, view, onView, change, onRefresh,
             ))}
           {tab === 'results' &&
             (test ? (
-              <AudienceResults test={test} cards={cards} onMakeLive={(winner) => setPending({ kind: 'end', test, winner })} />
+              <>
+                <AudienceResults test={test} cards={cards} onMakeLive={(winner) => setPending({ kind: 'end', test, winner })} />
+                <AudienceDetails key={test.id} test={test} onEveryone={() => show(EVERYONE_ELSE)} />
+              </>
             ) : (
               <EveryoneResults campaign={campaign} />
             ))}
@@ -534,7 +541,10 @@ export function AudienceResults({ test, cards, onMakeLive }: { test: AbTest; car
                 <td>{v.share > 0 ? `${v.share}%` : 'Stopped'}</td>
                 <td>{formatCount(v.starts)}</td>
                 <td>{formatCount(v.reached)}</td>
-                <td>{v.starts > 0 ? `${v.rate}%` : 'None yet'}</td>
+                <td>
+                  {v.starts > 0 ? `${v.rate}%` : 'None yet'}
+                  {i > 0 && v.starts > 0 && test.variants[0]!.starts > 0 && <small>{changeLabel(v.rate, test.variants[0]!.rate, 'rate')?.replace('Same as before', 'The same')}</small>}
+                </td>
                 {test.variants.length > 1 && <td>{i === 0 ? '' : v.chance === null ? 'None yet' : `${Math.min(99, Math.max(1, v.chance))}% chance`}</td>}
                 {!test.endedAt && (
                   <td>
@@ -557,44 +567,6 @@ function goalName({ goal, placement, variants }: AbTest, cards: FlowCard[]): str
   if (goal.type === 'completed') return 'Completed';
   const flow = cardFor(cards, placement, variants[0]!.id)?.flow;
   return `Reached “${flow?.screens.find((s) => s.id === goal.screenId)?.name ?? goal.screenId}”`;
-}
-
-export function EveryoneResults({ campaign }: { campaign: Campaign }) {
-  const flows = campaign.flows.filter((f) => f.starts > 0 || f.ios > 0 || f.android > 0);
-  if (campaign.starts === 0) return <p className="home-note">No one has started a flow here yet. The numbers show up as soon as someone does.</p>;
-  return (
-    <>
-      <div className="campaign-scroll">
-        <table className="campaign-table results">
-          <thead>
-            <tr>
-              <th scope="col">Flow</th>
-              <th scope="col">Started</th>
-              <th scope="col">Completed</th>
-              <th scope="col">Rate</th>
-            </tr>
-          </thead>
-          <tbody>
-            {flows.map((f) => {
-              const rate = completionRate(f);
-              return (
-                <tr key={f.variantId}>
-                  <th scope="row">{f.name}</th>
-                  <td>{formatCount(f.starts)}</td>
-                  <td>{formatCount(f.completions)}</td>
-                  <td>{rate === null ? 'None yet' : `${rate}%`}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="modal-sub">
-        These are all the people in this campaign, in an audience or not, since each flow was first published here. The flows didn’t start together, so this isn’t a fair comparison. For one, add an
-        audience with the flows you want to compare.
-      </p>
-    </>
-  );
 }
 
 export function AudienceSettings({

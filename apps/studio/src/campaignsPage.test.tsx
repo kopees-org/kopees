@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW, type Flow } from '@kopees/core';
 import { commonScreens, moved, takenBy, verdictText, type AbTest, type TestVariant } from './abTests';
-import { AudienceList, AudienceResults, AudienceSettings, EveryoneResults, FlowTiles } from './CampaignPage';
+import { AudienceList, AudienceResults, AudienceSettings, FlowTiles } from './CampaignPage';
+import { EveryoneResults } from './CampaignResults';
 import { ConfirmChange, NewAudienceDialog, TakenNote, publishNote } from './CampaignDialogs';
 import { CampaignList } from './CampaignsPage';
 import { cardFor, completionRate, filterCampaigns, isPlacement, placementFor, variantIn, type Campaign } from './campaigns';
@@ -148,10 +149,7 @@ describe('Campaign page', () => {
     expect(settings(test({ campaign: undefined }))).not.toContain('Pause');
   });
 
-  it('gives everyone else numbers, not a verdict', () => {
-    const out = html(<EveryoneResults campaign={campaign({ flows: [flowOf('a', 100, 10, 5)], starts: 10, completions: 5 })} />);
-    expect(out).toContain('50%');
-    expect(out).toContain('isn’t a fair comparison');
+  it('says so when nobody started a flow yet', () => {
     expect(html(<EveryoneResults campaign={campaign()} />)).toContain('No one has started');
   });
 

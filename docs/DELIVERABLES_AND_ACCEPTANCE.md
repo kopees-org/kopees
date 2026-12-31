@@ -367,3 +367,10 @@ After launch (put off on 2026-12-29):
 - [x] Every payment of the last 12 months, with a button to mark it as refunded and a note.
 - [x] Off by default for self-hosted servers, and documented in `docs/ADMIN.md`.
 - [x] Live on kopees.com, and looked at by the maintainer.
+
+## Deliverable 32: Results per campaign, and analytics for all of them
+
+- [x] A campaign's Results tab has its numbers over time, its flows compared, a screen funnel per flow and its quiz answers.
+- [x] An audience's results have the funnels and quiz answers of its own people.
+- [x] Analytics adds up and compares every campaign, and each leads to its results.
+- [ ] A chart over time for one audience.

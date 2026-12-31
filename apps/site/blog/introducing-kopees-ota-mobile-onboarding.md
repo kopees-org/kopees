@@ -40,9 +40,9 @@ The stores' rules still apply. Apple doesn't allow features that the reviewer co
 
 **Design real screens.** Studio is a visual editor that runs in your browser. Start from one of sixteen templates or an empty screen. Add questions, sliders, rulers for height and weight, pictures, animations and permission requests, and send people down a different path for each answer. The SDKs draw everything with the platform's own views, not a web page.
 
-**Compare flows.** Run several flows at once and choose how many people see each one. Everyone keeps the flow they got. Until each flow has 1,600 starts, Kopees tells you it's too early to call a winner.
+**Compare flows.** Run several flows in one campaign and choose how many people see each one. Everyone keeps the flow they got. Until each flow has 1,600 starts, Kopees tells you it's too early to call a winner.
 
-**See where people leave.** Analytics shows starts, finishes and how many people are left on each screen. Text that people type isn't sent to us by current SDKs. Your app gets it when the flow ends.
+**See where people leave.** A campaign's results show starts, finishes and how many people are left on each screen, with your flows next to each other. Text that people type isn't sent to us by current SDKs. Your app gets it when the flow ends.
 
 **Ask an AI for the first version.** Studio has an agent that edits your flow, and you accept or decline its work screen by screen. It can't publish. You can also connect Claude Code, Cursor or Codex through our [MCP server](https://github.com/kopees-org/kopees/tree/main/packages/mcp). Publishing from there needs an explicit confirmation.
 

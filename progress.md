@@ -1908,9 +1908,19 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found:** every new chat paid for the agent's fixed instructions again (about 27,000 tokens), because only the end of the chat was marked for the cache. They now have a mark of their own, so a chat that starts within five minutes of any other reads them for a tenth of the price or less.
 - **Not checked:** the other evals with a real model.
 
-### Iteration 170: the launch post
+### Iteration 172: results per campaign, analytics for all of them
+
+- **The maintainer's report:** flow starts, the screen funnel and quiz answers were on the Analytics page, but people look for them in a campaign.
+- **A campaign's Results tab** has a chart over time with a line per flow, a table that compares the flows, their screen funnels next to each other, and quiz answers with a column per flow. An audience has the same funnels and answers for its own people under its verdict (`GET /v1/studio/tests/:id/counts`).
+- **Analytics** adds up every campaign, draws a line for each, and compares them in a table that leads to their results. Old links to the funnel and quiz charts open Flow starts.
+- **Quiz answers of an audience** weren't counted apart before, so they start at zero with this version.
+- **Not yet:** a chart over time for one audience. Daily counts don't say which audience people were in.
+- **Checked:** in the browser with 4,500 made-up people in three campaigns, in both interfaces and at phone width.
+
+### Iteration 173: the launch post
 
 - **Post:** why onboarding shouldn't wait for a store review, what Kopees does, what it doesn't do, and what it costs. Dated 2026-12-31.
 - **Checked** against the code, the pricing page, the published SDKs, and the pages of Apple and Google on review times.
 - **Left out of the draft:** retention figures, because the reports behind them couldn't be opened to check.
 - **App Store guideline 2.5.19:** the store rules post had missed this rule from October 16, 2026, against hidden and dormant features. It's now in that post, the launch post and the landing page's answer about the stores, from Apple's own text.
+- **After Iteration 172:** the launch post and the landing page say that the screen funnel is in a campaign's results, not on the Analytics page.

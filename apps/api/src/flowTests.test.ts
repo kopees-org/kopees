@@ -142,6 +142,24 @@ describe.each(implementations)('FlowTests (%s)', (_name, create) => {
     expect(await starts()).toEqual({ One: [0, 4], Two: [8, 0] });
   });
 
+  it('counts screens and quiz answers for the campaign that gave the flow', async () => {
+    const { repo, tests } = await setup();
+    const { id } = await tests.start(input);
+    const quiz = DEMO_FLOW.screens.flatMap((s) => s.blocks).find((b) => b.type === 'quiz_single')!;
+    const option = quiz.options[0]!.id;
+    const answer = (userId: string, campaignId: string | null): AnalyticsEvent => ({
+      flowId: 'f', variantId: 'b', placement, userId, timestamp: Date.now(), event: 'answer_selected', campaignId, properties: { key: quiz.answerKey, value: option },
+    });
+    await repo.recordEvents([answer('q1', id), answer('q2', id), answer('q3', null)], 'ios');
+    await repo.recordEvents([answer('q1', id)], 'ios'); // Again: still one person.
+    const counts = await repo.getCampaignCounts(placement, id);
+    expect(counts.map((c) => [c.variantId, c.event, c.screenId, c.platform, c.users]).sort()).toEqual([
+      ['b', 'answered', quiz.answerKey, 'ios', 2],
+      ['b', 'chose', `${quiz.answerKey}:${option}`, 'ios', 2],
+    ]);
+    expect(await repo.getCampaignCounts('elsewhere', id)).toEqual([]);
+  });
+
   it('works out the campaign for SDKs that do not send it', async () => {
     const { repo, tests } = await setup();
     const { id } = await tests.start({ ...input, platform: 'ios' });
@@ -287,4 +305,20 @@ describe('A/B test routes', () => {
     const list = (await (await app.request('/v1/studio/tests', { headers: { 'X-API-Key': 'k' } })).json()) as { tests: object[] };
     expect(list.tests).toHaveLength(1);
   });
+});
+
+it('GET /v1/studio/tests/:id/counts gives one audience’s counts', async () => {
+  const repo = new InMemoryFlowRepository();
+  const { id } = await new FlowTests(repo).start({ ...input, shares: { control: 100 } });
+  await repo.recordEvents(people('control', 2, 1, id), 'ios');
+  const app = createApiApp({ repo, studioApiKey: 'k', requireAuth: true });
+  const get = (test: string, key = 'k') => app.request(`/v1/studio/tests/${test}/counts`, { headers: { 'X-API-Key': key } });
+  expect(await (await get(id)).json()).toEqual({
+    counts: [
+      { variantId: 'control', event: 'flow_started', screenId: '', platform: 'ios', users: 2 },
+      { variantId: 'control', event: 'flow_completed', screenId: '', platform: 'ios', users: 1 },
+    ],
+  });
+  expect((await get('nope')).status).toBe(404);
+  expect((await get(id, 'nope')).status).toBe(401);
 });
