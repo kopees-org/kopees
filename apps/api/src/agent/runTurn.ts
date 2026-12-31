@@ -4,7 +4,7 @@ import { executeMcpTool, type StudioViewState } from '@kopees/mcp';
 import type { LiveWorkspaceService } from '../workspace.js';
 import type { BrandAsset } from '../brand.js';
 import { attachmentBlocks, type AgentAttachment } from './attachments.js';
-import { BRAND_TOOL_DEFINITION, brandContext, describeBrandTool, runBrandTool, type BrandToolScope } from './brand.js';
+import { BRAND_TOOL_DEFINITIONS, brandContext, describeBrandTool, isBrandTool, runBrandTool, type BrandToolScope } from './brand.js';
 import { compactToolResult, flowGraphIssues } from './compact.js';
 import { MEMORY_TOOL_DEFINITION, describeMemoryCommand, type workspaceMemoryTool } from './memory.js';
 import type { AgentModel } from './model.js';
@@ -84,7 +84,7 @@ export interface RunAgentTurnOptions {
   attachments?: AgentAttachment[];
   /** The workspace's memory tool (see memory.ts). Without it the agent has no memory tool. */
   memory?: ReturnType<typeof workspaceMemoryTool>;
-  /** The team's own pictures. Without it the agent can't see brand assets. */
+  /** The team's own files. Without it the agent can't see brand assets. */
   brand?: BrandToolScope;
   emit: (event: AgentEvent) => void | Promise<void>;
   /** Aborts the turn (the client disconnected). */
@@ -101,7 +101,7 @@ function toolsFor(memory: boolean, brand: boolean): Anthropic.Beta.BetaToolUnion
   const key = `${memory}|${brand}`;
   let tools = toolLists.get(key);
   if (!tools) {
-    tools = [...AGENT_TOOLS, ...(brand ? [BRAND_TOOL_DEFINITION] : []), ...(memory ? [MEMORY_TOOL_DEFINITION] : [])];
+    tools = [...AGENT_TOOLS, ...(brand ? BRAND_TOOL_DEFINITIONS : []), ...(memory ? [MEMORY_TOOL_DEFINITION] : [])];
     toolLists.set(key, tools);
   }
   return tools;
@@ -241,11 +241,16 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<AgentE
           }
           continue;
         }
-        if (use.name === BRAND_TOOL_DEFINITION.name && options.brand) {
-          const summary = describeBrandTool(use.input, assets);
+        if (isBrandTool(use.name) && options.brand) {
+          const summary = describeBrandTool(use.name, use.input, assets);
           try {
-            const content = await runBrandTool(use.input, options.brand);
+            const content = await runBrandTool(use.name, use.input, options.brand, workspace, actor);
             await emit({ type: 'tool_result', id: use.id, name: use.name, ok: true, summary });
+            const { flow, revision } = await workspace.getSnapshot();
+            if (revision > lastEmittedRevision) {
+              lastEmittedRevision = revision;
+              await emit({ type: 'flow', flow, revision });
+            }
             results.push({ type: 'tool_result', tool_use_id: use.id, content });
           } catch (err) {
             const error = err instanceof Error ? err.message : String(err);

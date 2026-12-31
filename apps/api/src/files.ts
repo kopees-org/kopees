@@ -1,20 +1,24 @@
 /**
- * Pictures, videos and animations a workspace uploads for its flows.
+ * What a workspace uploads: pictures, videos, animations, sounds and fonts for its flows, and
+ * documents for the Studio agent to read.
  *
  * A file's name is made from its content, so it never changes at an address and can be cached
  * forever, and uploading the same file twice stores it once. Phones load files without a key,
- * like flows: anyone who has the address can open it.
+ * like flows: anyone who has the address can open it. Documents are never handed out that way,
+ * because no flow shows them.
  *
  * SVG isn't accepted: it can hold scripts, and phones can't draw it. Studio turns it into a
  * picture before uploading.
  */
 import type { Context } from 'hono';
+import { fontInfo, fontType } from './fontFile.js';
 
 export const FILE_LIMITS = {
-  /** Videos too: a flow has to open quickly. */
+  /** Everything else too: a flow has to open quickly. */
   pictureBytes: 5 * 1024 * 1024,
   /** Animations are read as JSON, on the phone too. */
   lottieBytes: 1024 * 1024,
+  textBytes: 200 * 1024,
   /** For one workspace. */
   files: 500,
   totalBytes: 100 * 1024 * 1024,
@@ -27,12 +31,34 @@ const TYPES = {
   gif: 'image/gif',
   mp4: 'video/mp4',
   json: 'application/json',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  pdf: 'application/pdf',
+  txt: 'text/plain; charset=utf-8',
 } as const;
 type Extension = keyof typeof TYPES;
 
+export type FileKind = 'image' | 'video' | 'animation' | 'sound' | 'font' | 'document';
+const KINDS: Record<Extension, FileKind> = {
+  png: 'image',
+  jpg: 'image',
+  webp: 'image',
+  gif: 'image',
+  mp4: 'video',
+  json: 'animation',
+  mp3: 'sound',
+  m4a: 'sound',
+  ttf: 'font',
+  otf: 'font',
+  pdf: 'document',
+  txt: 'document',
+};
+
 /** Both end up in storage paths, so nothing else gets through. */
 const WORKSPACE_ID = /^[A-Za-z0-9_-]{1,100}$/;
-const FILE_NAME = /^[0-9a-f]{32}\.(png|jpg|webp|gif|mp4|json)$/;
+const FILE_NAME = new RegExp(`^[0-9a-f]{32}\\.(${Object.keys(TYPES).join('|')})$`);
 const MAX_LABEL = 100;
 
 export interface StoredFile {
@@ -66,6 +92,9 @@ export class FileError extends Error {
 
 export const isFileName = (file: string): boolean => FILE_NAME.test(file);
 
+/** What a stored file is. Only for names that passed `isFileName`. */
+export const fileKind = (file: string): FileKind => KINDS[file.split('.')[1] as Extension];
+
 /** The path of a file on the API. Studio puts the API's public address before it. */
 export const filePath = (workspaceId: string, file: string): string => `/v1/files/${workspaceId}/${file}`;
 
@@ -79,15 +108,16 @@ function pictureType(b: Uint8Array): Extension | null {
 }
 
 /** The brands of MP4 files. The same container also holds HEIC pictures and QuickTime movies. */
-const MP4_BRAND = /^(isom|iso\d|mp4\d|avc1|M4V |MSNV|dash)$/;
+const MP4_BRAND = /^(isom|iso\d|mp4\d|avc1|M4V |M4A |MSNV|dash)$/;
 
 /**
- * An MP4 video every phone can play, without its notes and its sound track, or null for any other
- * file. Notes can hold the place a phone filmed at. A sound track would stop the music someone is
- * listening to. Both are emptied rather than cut out, so everything else stays where the file says
- * it is. The recorded sound itself is still in the file, but no player finds it.
+ * An MP4 video every phone can play, without its notes and its sound track. Or, for a file with
+ * only sound, that sound. Null for any other file. Notes can hold the place a phone filmed at. A
+ * video's sound track would stop the music someone is listening to. Both are emptied rather than
+ * cut out, so everything else stays where the file says it is. The recorded sound itself is still
+ * in the file, but no player finds it.
  */
-function cleanVideo(upload: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | null {
+function cleanMp4(upload: Uint8Array<ArrayBuffer>): { body: Uint8Array<ArrayBuffer>; extension: 'mp4' | 'm4a' } | null {
   const text = (at: number) => String.fromCharCode(...upload.subarray(at, at + 4));
   if (text(4) !== 'ftyp' || !MP4_BRAND.test(text(8))) return null;
   const bytes = upload.slice();
@@ -120,7 +150,7 @@ function cleanVideo(upload: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | 
     }
     return '';
   };
-  /** The format of a track's pictures, such as `avc1` for H.264. */
+  /** The format of a track, such as `avc1` for H.264 pictures and `mp4a` for AAC sound. */
   const trackFormat = (from: number, to: number): string => {
     for (const [, name, start, end] of parts(from, to)) {
       if (name === 'stsd') return text(start + 12);
@@ -132,23 +162,30 @@ function cleanVideo(upload: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | 
     return '';
   };
 
+  const kinds: string[] = [];
+  for (const [, name, start, end] of parts(0, bytes.length)) {
+    if (name === 'moov') for (const [, part, from, to] of parts(start, end)) if (part === 'trak') kinds.push(trackKind(from, to));
+  }
+  const kept = kinds.includes('vide') || !kinds.includes('soun') ? 'vide' : 'soun';
+
   for (const [at, name, start, end] of parts(0, bytes.length)) {
     if (name === 'udta' || name === 'meta' || name === 'uuid') blank(at, end);
     if (name !== 'moov') continue;
     for (const [inner, part, from, to] of parts(start, end)) {
       if (part === 'udta' || part === 'meta' || part === 'uuid') blank(inner, to);
       if (part !== 'trak') continue;
-      if (trackKind(from, to) !== 'vide') {
+      if (trackKind(from, to) !== kept) {
         blank(inner, to);
         continue;
       }
-      if (!/^avc[13]$/.test(trackFormat(from, to))) throw new FileError('Some phones can’t play this video. Save it as MP4 with H.264.', 400);
+      if (kept === 'soun' && trackFormat(from, to) !== 'mp4a') throw new FileError('Some phones can’t play this sound. Save it as MP3, or as M4A with AAC.', 400);
+      if (kept === 'vide' && !/^avc[13]$/.test(trackFormat(from, to))) throw new FileError('Some phones can’t play this video. Save it as MP4 with H.264.', 400);
       playable = true;
       for (const [deep, note, , until] of parts(from, to)) if (note === 'udta' || note === 'meta') blank(deep, until);
     }
   }
   if (!playable) throw new FileError('There is no video in this file', 400);
-  return bytes;
+  return { body: bytes, extension: kept === 'vide' ? 'mp4' : 'm4a' };
 }
 
 /**
@@ -170,28 +207,59 @@ function cleanLottie(bytes: Uint8Array): Uint8Array<ArrayBuffer> | null {
   return isLottie ? new TextEncoder().encode(JSON.stringify(a)) : null;
 }
 
+/** An MP3: notes first ("ID3"), or a frame of sound right away. */
+const isMp3 = (b: Uint8Array): boolean =>
+  (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1]! & 0xe6) === 0xe2 && b[2]! >>> 4 !== 15 && (b[2]! & 0x0c) !== 0x0c);
+
+const isPdf = (b: Uint8Array): boolean => String.fromCharCode(...b.subarray(0, 5)) === '%PDF-';
+
+/** True for text of any kind. It's only ever stored and read as text. */
+function isText(b: Uint8Array): boolean {
+  if (b.length === 0 || b.length > FILE_LIMITS.textBytes) return false;
+  try {
+    // eslint-disable-next-line no-control-regex
+    return !/[\u0000-\u0008\u000e-\u001a\u001c-\u001f]/.test(new TextDecoder('utf-8', { fatal: true }).decode(b));
+  } catch {
+    return false;
+  }
+}
+
+/** A sound, font or, where those are welcome, a document. */
+function otherType(b: Uint8Array, documents: boolean): Extension | null {
+  const font = fontType(b);
+  if (font) {
+    if (!fontInfo(b)) throw new FileError('This font is damaged, or it has no name', 400);
+    return font;
+  }
+  if (isMp3(b)) return 'mp3';
+  return documents && isPdf(b) ? 'pdf' : null;
+}
+
+const advice = (documents: boolean) =>
+  `Use a picture (PNG, JPEG, WebP or GIF), an MP4 video, a Lottie animation, a sound (MP3 or M4A)${documents ? ', a font (TTF or OTF), a PDF or a text up to 200 KB' : ' or a font (TTF or OTF)'}.`;
+
 const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`;
 
-/** Checks and stores an upload. What it is comes from its content, never from its name. */
-export async function saveFile(store: FileStore, workspaceId: string, upload: Uint8Array<ArrayBuffer>, name: string): Promise<StoredFile> {
+/**
+ * Checks and stores an upload. What it is comes from its content, never from its name. With
+ * `documents`, PDFs and texts are welcome too: only the team's assets take them.
+ */
+export async function saveFile(store: FileStore, workspaceId: string, upload: Uint8Array<ArrayBuffer>, name: string, { documents = false } = {}): Promise<StoredFile> {
   if (!WORKSPACE_ID.test(workspaceId)) throw new FileError('This workspace can’t store files', 400);
   if (upload.byteLength > FILE_LIMITS.pictureBytes) throw new FileError(`Files can be up to ${megabytes(FILE_LIMITS.pictureBytes)}`, 413);
 
   let body = upload;
-  let extension = pictureType(upload);
-  const video = extension ? null : cleanVideo(upload);
-  if (video) {
-    body = video;
-    extension = 'mp4';
-  }
+  let extension = pictureType(upload) ?? otherType(upload, documents);
+  const mp4 = extension ? null : cleanMp4(upload);
+  if (mp4) ({ body, extension } = mp4);
   if (!extension) {
     if (upload.byteLength > FILE_LIMITS.lottieBytes) {
-      throw new FileError(`Use a PNG, JPEG, WebP or GIF picture, an MP4 video, or a Lottie animation up to ${megabytes(FILE_LIMITS.lottieBytes)}`, 413);
+      throw new FileError(`${advice(documents)} Animations can be up to ${megabytes(FILE_LIMITS.lottieBytes)}.`, 413);
     }
     const lottie = cleanLottie(upload);
-    if (!lottie) throw new FileError('Use a PNG, JPEG, WebP or GIF picture, an MP4 video, or a Lottie animation (.json)', 400);
-    body = lottie;
-    extension = 'json';
+    if (!lottie && !(documents && isText(upload))) throw new FileError(advice(documents), 400);
+    body = lottie ?? upload;
+    extension = lottie ? 'json' : 'txt';
   }
 
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', body)).slice(0, 16);
@@ -231,10 +299,10 @@ export async function partOf(whole: Response, range: string | undefined): Promis
   return new Response(bytes.slice(from, to + 1), { status: 206, headers });
 }
 
-/** `GET /v1/files/:workspace/:file`: public, like flows. */
+/** `GET /v1/files/:workspace/:file`: public, like flows. Documents aren't. */
 export async function respondWithFile(c: Context, store: FileStore | undefined): Promise<Response> {
   const { workspace = '', file = '' } = c.req.param() as Record<string, string | undefined>;
-  const found = store && WORKSPACE_ID.test(workspace) && isFileName(file);
+  const found = store && WORKSPACE_ID.test(workspace) && isFileName(file) && fileKind(file) !== 'document';
   const etag = `"${file}"`;
   const unchanged = found && c.req.header('If-None-Match') === etag;
   const body = found && !unchanged ? await store.read(workspace, file) : null;

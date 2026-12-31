@@ -1991,6 +1991,17 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Costs** one more small request per flow that is opened.
 - **Checked:** new tests in all four SDKs, and Flutter and React Native in the iOS simulator: closing the app on the first screen no longer loses the start. **Not checked:** an Android phone or a real iPhone.
 
+### Iteration 181: any media in the assets
+
+- **Asked by the maintainer:** the assets only had places for a logo and pictures. People should be able to add anything, and the AI agent should be able to use it.
+- **Assets:** one place for pictures, videos, Lottie animations, sounds, fonts and documents, with as many files at once as people like, also as a folder, a zip or a .lottie file. No slots to fill in. Pictures can still be marked as a logo or icon.
+- **Converted in the browser:** MOV, WebM and large videos become H.264 MP4 of at most 5 MB, and WAV, OGG and so on become M4A. The code for it (152 kB) only loads when it's needed.
+- **In the editor:** Lottie animations play, with a still picture made for phones. A sound can play when a screen opens, and an own font can be set for headings or all text, and is in the font menu.
+- **Agent:** sees kinds, lengths and font names, opens stills of videos and animations, reads documents, searches lists that are too long for a message, and sets the team's fonts.
+- **Limits that stay:** 5 MB a file (1 MB for Lottie, 200 KB for text), 500 files and 100 MB a workspace. Web pages, scripts and unknown files are refused, because an address on the API could spread them. Web fonts, design files and 3D models are refused with what to do instead, because phones can't show them.
+- **Fixed on the way:** the still picture of a video could be black.
+- **Checked:** tests, and in a browser with real files of each kind, including a 69 MB HEVC MOV that became 4.3 MB. The agent only with a stand-in model. The new column also on a local Cloudflare Worker with an older table. **Not checked:** Safari, Firefox and a phone.
+
 ### Iteration 182: the post about the backup flow
 
 - **Asked for by the maintainer** after asking what people see when a flow can't load: a post that also covers security, performance and scalability.

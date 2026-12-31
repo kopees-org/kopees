@@ -1,27 +1,42 @@
 /**
- * Brand assets: which of a workspace's uploaded pictures are its logo, app icon, icons and images.
- * All its flows share them, and the Studio agent uses them to build screens (agent/brand.ts).
+ * Brand assets: the uploaded files a team works with, such as its logo, pictures, videos,
+ * animations, sounds, fonts and brand guide. All its flows share them, and the Studio agent uses
+ * them to build screens (agent/brand.ts).
  */
 import { z } from 'zod';
 import type { SqlDatabase } from './db/sql.js';
+import { FILE_LIMITS, fileKind, isFileName } from './files.js';
+import type { FontInfo } from './fontFile.js';
 
-/** Most important first: the order the agent reads them in. */
-export const BRAND_ROLES = ['logo', 'logo_dark', 'app_icon', 'icon', 'image'] as const;
+/** What a picture is for. */
+const PICTURE_ROLES = ['logo', 'logo_dark', 'app_icon', 'icon', 'image'] as const;
+/** The order the agent reads them in. For anything but a picture, the role is the kind of file. */
+export const BRAND_ROLES = ['logo', 'logo_dark', 'app_icon', 'font', 'document', 'icon', 'video', 'animation', 'sound', 'image'] as const;
 export type BrandRole = (typeof BRAND_ROLES)[number];
 
-export const BRAND_LIMITS = { assets: 60, nameChars: 60, noteChars: 200 } as const;
+/** As many as a workspace can have files. */
+export const BRAND_LIMITS = { assets: FILE_LIMITS.files, nameChars: 60, noteChars: 200 } as const;
+
+export interface AssetDetails {
+  /** The file of a still picture of a video or an animation. */
+  still?: string;
+  /** How long a video, an animation or a sound is. */
+  seconds?: number;
+  font?: FontInfo;
+}
 
 export interface BrandAsset {
-  /** The uploaded file, `<hash>.<extension>`. A picture is in the list once, so this is its id too. */
+  /** The uploaded file, `<hash>.<extension>`. It's in the list once, so this is its id too. */
   file: string;
   role: BrandRole;
   name: string;
   /** When to use it, in the team's words. */
   note: string;
-  /** In pixels, or null when the picture doesn't say. */
+  /** In pixels, of the file or its still picture. Null when it doesn't say, or has no size. */
   width: number | null;
   height: number | null;
   addedAt: string;
+  details: AssetDetails;
 }
 
 /** One line, without control characters. */
@@ -32,13 +47,22 @@ const line = (max: number) =>
     .transform((s) => s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim())
     .pipe(z.string().max(max));
 
+const isPicture = (file: string): boolean => isFileName(file) && fileKind(file) === 'image';
+
 export const BrandAssetBody = z.object({
   role: z.enum(BRAND_ROLES),
   name: line(BRAND_LIMITS.nameChars).pipe(z.string().min(1)),
   note: line(BRAND_LIMITS.noteChars).default(''),
+  still: z.string().refine(isPicture).optional(),
+  seconds: z.number().min(0).max(86_400).optional(),
 });
 
-export const isBrandPicture = (file: string): boolean => /\.(png|jpg|webp|gif)$/.test(file);
+/** The role a file can have: pictures the one asked for, everything else its kind. */
+export function roleOf(file: string, asked: BrandRole): BrandRole {
+  const kind = fileKind(file);
+  if (kind !== 'image') return kind;
+  return (PICTURE_ROLES as readonly string[]).includes(asked) ? asked : 'image';
+}
 
 export interface BrandStore {
   /** In the order of BRAND_ROLES, then the oldest first. */
@@ -67,24 +91,25 @@ export class InMemoryBrandStore implements BrandStore {
   }
 }
 
-/** In the `brand_assets` table (migrations/0019). */
+/** In the `brand_assets` table (migrations/0019 and 0024). */
 export class SqlBrandStore implements BrandStore {
   constructor(private readonly db: SqlDatabase) {}
 
   async list(workspaceId: string) {
     const { results } = await this.db
-      .prepare('SELECT file, role, name, note, width, height, added_at AS addedAt FROM brand_assets WHERE workspace_id = ?')
+      .prepare('SELECT file, role, name, note, width, height, added_at AS addedAt, details FROM brand_assets WHERE workspace_id = ?')
       .bind(workspaceId)
-      .all<BrandAsset>();
-    return inOrder(results.map((row) => ({ ...row })));
+      .all<Omit<BrandAsset, 'details'> & { details: string }>();
+    return inOrder(results.map((row) => ({ ...row, details: JSON.parse(row.details) as AssetDetails })));
   }
   async put(workspaceId: string, a: BrandAsset) {
     await this.db
       .prepare(
-        `INSERT INTO brand_assets (workspace_id, file, role, name, note, width, height, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (workspace_id, file) DO UPDATE SET role = excluded.role, name = excluded.name, note = excluded.note`,
+        `INSERT INTO brand_assets (workspace_id, file, role, name, note, width, height, added_at, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (workspace_id, file) DO UPDATE SET role = excluded.role, name = excluded.name, note = excluded.note,
+           width = excluded.width, height = excluded.height, details = excluded.details`,
       )
-      .bind(workspaceId, a.file, a.role, a.name, a.note, a.width, a.height, a.addedAt)
+      .bind(workspaceId, a.file, a.role, a.name, a.note, a.width, a.height, a.addedAt, JSON.stringify(a.details))
       .run();
   }
   async remove(workspaceId: string, file: string) {

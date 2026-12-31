@@ -48,8 +48,9 @@ import {
   type AgentServices,
 } from './agent/index.js';
 import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
-import { BRAND_LIMITS, BrandAssetBody, bytesOf, isBrandPicture, pictureSize, type BrandStore } from './brand.js';
-import { FILE_LIMITS, FileError, filePath, isFileName, partOf, respondWithFile, saveFile, type FileStore } from './files.js';
+import { BRAND_LIMITS, BrandAssetBody, bytesOf, pictureSize, roleOf, type BrandStore } from './brand.js';
+import { fontInfo } from './fontFile.js';
+import { FILE_LIMITS, FileError, fileKind, filePath, isFileName, partOf, respondWithFile, saveFile, type FileStore } from './files.js';
 import { respondWithIcon, type IconPictures } from './icons.js';
 import { FlowLibraryError } from './flowLibrary.js';
 import { type ApiKeyKind, type KeyStore } from './keys.js';
@@ -101,7 +102,7 @@ export interface ApiOptions {
   files?: FileStore;
   /** Draws the pictures of icons from the icon libraries (/v1/icons). Off when absent. */
   icons?: IconPictures;
-  /** Which uploaded pictures are the workspace's logo, icons and so on (/v1/brand). Off when absent, or without `files`. */
+  /** The workspace's logo, pictures, videos, fonts and so on (/v1/brand). Off when absent, or without `files`. */
   brand?: BrandStore;
   /**
    * When true, every non-public route (/mcp, /v1/workspace/*, /v1/mcp/*, /v1/studio/*)
@@ -1257,7 +1258,7 @@ export function createApiApp(options: ApiOptions = {}) {
   });
 
   // -------------------------------------------------------------------------
-  // Uploaded pictures and animations (/v1/files)
+  // Uploaded files (/v1/files)
   // -------------------------------------------------------------------------
 
   const filesOff = (c: Context) => c.json({ error: 'Uploads aren’t set up on this server' }, 501);
@@ -1272,7 +1273,7 @@ export function createApiApp(options: ApiOptions = {}) {
       flows.pageWithFlows().then((page) => page.drafts),
       options.brand?.list(id) ?? [],
     ]);
-    const branded = new Set(brand.map((a) => a.file));
+    const branded = new Set(brand.flatMap((a) => [a.file, a.details.still]));
     const live = JSON.stringify(placements);
     const texts = drafts.map((d) => ({ name: d.name, text: JSON.stringify(d.flow) }));
     return c.json({
@@ -1286,12 +1287,12 @@ export function createApiApp(options: ApiOptions = {}) {
     });
   });
 
-  /** The body is the file itself; `?name=` is what to call it. */
+  /** The body is the file itself; `?name=` is what to call it. `?documents=1` takes PDFs and texts too. */
   app.post('/v1/files', async (c) => {
     if (!options.files) return filesOff(c);
     const { id } = c.get('ws');
     try {
-      const stored = await saveFile(options.files, id, new Uint8Array(await c.req.arrayBuffer()), c.req.query('name') ?? '');
+      const stored = await saveFile(options.files, id, new Uint8Array(await c.req.arrayBuffer()), c.req.query('name') ?? '', { documents: c.req.query('documents') === '1' });
       return c.json({ file: { ...stored, path: filePath(id, stored.file) } }, 201);
     } catch (err) {
       if (err instanceof FileError) return c.json({ error: err.message }, err.status);
@@ -1313,7 +1314,7 @@ export function createApiApp(options: ApiOptions = {}) {
   });
 
   // -------------------------------------------------------------------------
-  // Brand assets (/v1/brand): the uploaded pictures that are the app's logo, icons and images
+  // Brand assets (/v1/brand): the files a team builds its flows with
   // -------------------------------------------------------------------------
   const brandOff = (c: Context) => c.json({ error: 'Brand assets aren’t set up on this server' }, 501);
 
@@ -1324,7 +1325,7 @@ export function createApiApp(options: ApiOptions = {}) {
     return c.json({ limits: BRAND_LIMITS, assets: assets.map((a) => ({ ...a, path: filePath(id, a.file) })) });
   });
 
-  /** Makes an uploaded picture a brand asset, or changes its role, name and note. */
+  /** Makes an uploaded file a brand asset, or changes its role, name and note. */
   app.put('/v1/brand/:file', async (c) => {
     if (!options.files || !options.brand) return brandOff(c);
     const file = c.req.param('file');
@@ -1338,11 +1339,25 @@ export function createApiApp(options: ApiOptions = {}) {
     if (!current && assets.length >= BRAND_LIMITS.assets) {
       return c.json({ error: `A workspace can have up to ${BRAND_LIMITS.assets} brand assets. Remove one you don’t use.` }, 409);
     }
-    const body = isFileName(file) && isBrandPicture(file) ? await options.files.read(id, file) : null;
-    if (!body) return c.json({ error: 'Upload the picture first' }, 404);
-    const size = pictureSize(await bytesOf(body));
+    const read = async (name: string) => {
+      const body = isFileName(name) ? await options.files!.read(id, name) : null;
+      return body && (await bytesOf(body));
+    };
+    const body = await read(file);
+    if (!body) return c.json({ error: 'Upload the file first' }, 404);
+    const kind = fileKind(file);
+    const moves = kind === 'video' || kind === 'animation';
+    const { role, name, note } = parsed.data;
+    const still = moves ? (parsed.data.still ?? current?.details.still) : undefined;
+    const picture = kind === 'image' ? body : still ? await read(still) : null;
+    const seconds = moves || kind === 'sound' ? (parsed.data.seconds ?? current?.details.seconds) : undefined;
+    const font = kind === 'font' ? fontInfo(body) : null;
+    const size = picture && pictureSize(picture);
     const asset = {
-      ...parsed.data,
+      role: roleOf(file, role),
+      name,
+      note,
+      details: { ...(still && picture && { still }), ...(seconds !== undefined && { seconds }), ...(font && { font }) },
       file,
       width: size?.width ?? null,
       height: size?.height ?? null,

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usableFont } from '@kopees/core';
+import { useBrandAssets } from './brandAssets';
 import { fontName, known, LOOKALIKES, PHONE_FONTS, type FontPickerProps } from './FontPicker';
 import { addFace, cssFamily, useFontList } from './flowFonts';
 import { IconCheck } from './icons';
@@ -34,6 +35,7 @@ const FontRow = React.memo(function FontRow({ family, name }: { family: string |
 
 export function FontMenu({ label, value, usual, inFlow, onPick }: Omit<FontPickerProps, 'id'>) {
   const fonts = useFontList(true);
+  const assets = useBrandAssets();
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [top, setTop] = useState(0);
@@ -51,17 +53,19 @@ export function FontMenu({ label, value, usual, inFlow, onPick }: Omit<FontPicke
     const meant = words && usableFont(words);
     const familiar = LOOKALIKES.filter((f) => isKind(fonts?.listedFont(f.family)?.kind) && (fits(`${f.name} ${f.family}`) || f.family === meant));
     const used = kind === 'all' ? inFlow.filter((family) => fits(`${fontName(family)} ${family}`)).map(row) : [];
+    const mine = [...new Set(assets?.flatMap((a) => a.details?.font?.family ?? []))].filter((family) => kind === 'all' && fits(family)).map(row);
     const listed = (fonts?.LISTED_FONTS ?? []).filter((f) => isKind(f.kind) && fits(f.family));
     // A name that starts with the search goes before one that only has it somewhere.
     if (words) listed.sort((a, b) => Number(b.family.toLowerCase().startsWith(words)) - Number(a.family.toLowerCase().startsWith(words)));
     return [
       ...(usual !== undefined && !words && kind === 'all' ? [{ family: undefined, name: `Theme font (${fontName(usual)})` }] : []),
       ...(used.length > 0 ? [{ title: 'In this flow' }, ...used] : []),
+      ...(mine.length > 0 ? [{ title: 'Your fonts' }, ...mine] : []),
       ...(phone.length > 0 ? [{ title: 'Phone fonts: iPhone, then Android' }, ...phone] : []),
       ...(familiar.length > 0 ? [{ title: 'Well known, with a free match' }, ...familiar] : []),
       ...(listed.length > 0 ? [{ title: `${listed.length.toLocaleString('en')} ${listed.length === 1 ? 'font' : 'fonts'}` }, ...listed.map((f) => row(f.family))] : []),
     ];
-  }, [fonts, search, kind, inFlow, usual]);
+  }, [fonts, assets, search, kind, inFlow, usual]);
 
   const [at, setAt] = useState(-1);
   const now = rows.findIndex((r) => 'name' in r && r.family === value);

@@ -1,4 +1,4 @@
-/* Assets tab → Brand: the app's logo, icons and pictures */
+/* Assets tab → Your assets: any file the team works with */
 .brand-section {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--border);
@@ -21,6 +21,15 @@
 
 .brand-status:empty {
   display: none;
+}
+
+.brand-status ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  color: var(--err);
+  list-style: none;
 }
 
 .brand-status button {
@@ -48,8 +57,7 @@
   min-width: 0;
 }
 
-.brand-pick,
-.brand-empty {
+.brand-pick {
   display: grid;
   place-items: center;
   width: 100%;
@@ -82,24 +90,115 @@
   object-fit: cover;
 }
 
-.brand-empty {
-  border: 1px dashed var(--border-strong);
+.brand-pick.is-mark {
   background: var(--input-bg);
+  color: var(--text);
+}
+
+.brand-letters {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.brand-kind {
   color: var(--text-secondary);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
 }
 
 .brand-pick:hover,
-.brand-empty:hover:not(:disabled) {
+.brand-add button:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
-.brand-empty:disabled {
+.brand-add {
+  display: flex;
+  gap: 6px;
+  margin: 0 12px 10px;
+}
+
+.brand-add button {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--ui-radius);
+  background: var(--input-bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.brand-add button:disabled {
   cursor: progress;
   opacity: 0.6;
 }
 
+.brand-add-files {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  font-size: var(--ui-text-sm);
+  text-align: left;
+}
+
+.brand-add-files span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.brand-add-files small {
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.brand-add-folder {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+}
+
+.brand-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 12px 10px;
+}
+
+.brand-groups button {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-xs);
+  cursor: pointer;
+}
+
+.brand-groups button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.brand-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 1px 5px;
+  border-radius: var(--ui-radius-sm);
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 10px;
+  pointer-events: none;
+}
+
 .brand-pick:focus-visible,
-.brand-empty:focus-visible,
+.brand-add button:focus-visible,
+.brand-groups button:focus-visible,
 .brand-edit:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
@@ -173,6 +272,42 @@
   background-color: var(--input-bg);
   color: var(--text);
   font-size: var(--ui-text-sm);
+}
+
+.brand-player {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-height: 200px;
+  margin: 0;
+  border-radius: var(--ui-radius-sm);
+}
+
+.brand-player.is-animation {
+  background: repeating-conic-gradient(#85858a 0 25%, #77777c 0 50%) 0 0 / 12px 12px;
+}
+
+.brand-player.is-animation img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.brand-player.is-font {
+  overflow: hidden;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.brand-player.is-font small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font: var(--ui-text-xs) var(--font-body);
+}
+
+.brand-player.is-note {
+  color: var(--text-secondary);
+  line-height: 1.45;
 }
 
 .brand-actions {
