@@ -101,7 +101,7 @@ Working notes for a new session:
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
 | **11** | **Company, legal pages and go-live** | **🟡 The legal pages and the pricing page are live, and a lawyer is fine with them. Launched on 2026-12-31** |
 | **12** | **Finishing the product before launch** | **✅ All steps are live, and every SDK is released (2026-12-30)** |
-| **13** | **Blog** | **🟡 Live since 2026-12-30 with the store rules post. The launch post followed on 2026-12-31. Left: the offline post on 2027-01-02 or 03, then the other drafts** |
+| **13** | **Blog** | **🟡 Live since 2026-12-30 with the store rules post. The launch post and the backup flow post (#235) followed on 2026-12-31. Left: the other drafts** |
 
 ### Open items waiting on the maintainer
 
