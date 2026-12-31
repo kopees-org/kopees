@@ -147,6 +147,14 @@
   transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
+/* The name has the header's room to itself until the screen is pointed at, selected or has the
+   focus. Touch screens can't point, so they always show the actions. */
+@media (hover: hover) {
+  .flowmap-node:not(:hover, :focus-within, .selected) .flowmap-node-action {
+    display: none;
+  }
+}
+
 .flowmap-node-icon-btn:hover {
   border-color: var(--accent);
   color: var(--accent-ink);

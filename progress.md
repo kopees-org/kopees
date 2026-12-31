@@ -1938,7 +1938,7 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Filters in Results:** one version of a flow, with the screens and quizzes it had, and dates that start on a publish day. An audience for everyone has a platform filter.
 - **Older counts** get the version that was live that day. The day of a publish had two, so it stays out. Audience counts have no days, so their older ones are only under "All versions".
 - **Published versions are kept** in the workspace's Durable Object, the newest 50 per flow. SQL already had them. Versions replaced before this show today's screens.
-- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version. Iteration 179 adds it.
+- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version. Iteration 180 adds it.
 - **Checked:** in the browser with made-up people, also at phone width, and publishing twice on a local Worker with its Durable Object.
 
 ### Iteration 175: the last points of the speed checklist
@@ -1966,7 +1966,22 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Publishing** (Studio, API, MCP) refuses an answer key that JavaScript uses itself, such as `constructor`, and says which screen has it. Saved flows with one still load.
 - **Checked:** tests, and a local API.
 
-### Iteration 179: flow starts that were never counted
+### Iteration 178: emails that look like Kopees
+
+- **Why:** the maintainer got the first real emails, and they had no branding.
+- **Both emails**, the sign-in code and the invite, are now a dark card with the logo, a heading, and the code or a white button. They share one layout (`apps/api/src/emailLayout.ts`), so a new email gets the same look.
+- **Works everywhere:** with pictures blocked the name shows instead of the logo. It also fits dark mode, apps that swap light and dark by themselves, small phones and plain text.
+- **Private:** the logo comes from the server's own Studio, and its address is the same for everyone, so it can't tell who opened an email.
+- **Checked:** tests, and pictures of each case in a browser. **Not checked:** real inboxes, which need the deploy. The sender's picture next to the emails is set outside the code.
+
+### Iteration 179: canvas cards as wide as their phones
+
+- **Asked for by the maintainer:** on the canvas, the card around each phone was wider than the phone.
+- **Cause:** the card had no width of its own, so the header above the phone stretched it. The connection lines were drawn for the phone's width, so they started behind the card.
+- **Studio:** the card is exactly as wide as the phone and its edge. The header lost the width number, which the phone menu shows. Its add and duplicate buttons show when a screen is pointed at, selected or has the focus, and always on touch screens. Long names are cut, with the whole name in a tooltip. Lines meet the dots, which were 4 px off in height too.
+- **Checked:** tests, and in a browser three iPhones and three Android phones, zoom from 52% to 152%, Auto-Layout and the keyboard. **Not checked:** a real touch screen.
+
+### Iteration 180: flow starts that were never counted
 
 - **Reported by the maintainer,** with a Flutter app: leaving a flow after a page or two didn't raise Flow starts.
 - **Cause:** all four SDKs kept events in memory until there were 5, or the flow ended. An app that was closed or restarted before that lost the start, so completion rates looked too high.
