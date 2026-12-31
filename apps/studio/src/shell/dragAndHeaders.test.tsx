@@ -247,7 +247,7 @@ describe('U.6 Device frame headers & accessible PhonePreview drag controls', () 
     expect(previewHtml).not.toMatch(/drag-guides|drag-grid/);
   });
 
-  it('renders play trigger, device width chip, and quick add button on FlowCanvas artboard headers', () => {
+  it('renders play trigger and quick add button on FlowCanvas artboards, each as wide as its phone', () => {
     const noop = () => {};
     const html = renderToStaticMarkup(
       <FlowCanvas
@@ -277,8 +277,9 @@ describe('U.6 Device frame headers & accessible PhonePreview drag controls', () 
     );
 
     expect(html).toContain('aria-label="Preview Welcome Hero"');
-    expect(html).toContain('flowmap-device-chip');
-    expect(html).toContain('393');
+    // The phone at 56% with its bezel (234), and 6 for the card on each side.
+    const widths = [...html.matchAll(/class="flowmap-node [^"]*" style="[^"]*width:(\d+)px/g)].map((m) => m[1]);
+    expect(widths).toEqual(DEMO_FLOW.screens.map(() => '246'));
     expect(html).toContain('aria-label="Add element to Welcome Hero"');
   });
 });

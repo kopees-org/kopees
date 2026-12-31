@@ -2359,17 +2359,6 @@ body.is-resizing-panel {
   color: var(--accent-ink);
 }
 
-.flowmap-device-chip {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--panel-elevated);
-  border: 1px solid var(--border-soft);
-  flex-shrink: 0;
-}
-
 /* Direct selection, accessible move button & 60fps drag lift/settle */
 .phone-screen.is-phone-dragging {
   cursor: grabbing;
