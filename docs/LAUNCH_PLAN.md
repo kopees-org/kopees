@@ -18,26 +18,26 @@ This is the working plan for launching kopees.com, the managed cloud, on top of 
 
 **Scope:** Kopees is **onboarding only**. The flows people build have no paywalls, prices, trials or billing, and there is no wording about them in the editor, templates, samples or metrics. A flow ends with `onComplete(answers)`, and the app decides what comes next. What kopees.com itself costs (Phase 9) is a separate thing: it's on the pricing page and in the workspace's billing settings only.
 
-Last updated: 2026-12-30 (see "Next up").
+Last updated: 2026-12-31 (see "Next up").
 
 ---
 
 ## Next up (pick up here)
 
-**Launch day is 2026-12-31,** chosen by the maintainer on 2026-12-30.
+**Kopees launched on 2026-12-31,** with the [launch post](https://kopees.com/blog) (#221). What comes next is in "Can wait until after launch" below, plus one idea that is [not decided yet](#later-idea-revenuecat-and-superwall).
 
 State on 2026-12-30: everything in [Phase 12](#phase-12-finishing-the-product-before-launch) is built, live and released. Payments are on, and the first real purchase worked. The packages on npm are `@kopees/core` 0.13.0 and `@kopees/react-native` and `@kopees/mcp` 0.13.1. The iOS and Flutter SDKs are 0.3.0, and the Android SDK 0.3.1.
 
 ### Launch checklist
 
-Before or on launch day:
+All done on 2026-12-31:
 
-- [ ] A real chat with the Studio agent (3.5). If it fails, the agent can be paused from the admin, and the launch goes on without it.
-- [ ] The launch post: every claim checked, approved by the maintainer, merged and live ([Phase 13](#phase-13-blog)).
+- [x] The Studio agent tried with the real model (iteration 169 in `progress.md`). The maintainer's sign-off of 3.5 is still open.
+- [x] The launch post: every claim checked, approved by the maintainer, merged and live ([Phase 13](#phase-13-blog)).
 - [x] The README's link to GitHub Discussions works: Discussions is on since 2026-12-30.
-- [ ] A budget alert in Cloudflare, and automatic top-up checked to be off for the Claude credit (owner: maintainer).
-- [ ] On the day: a last check of the website, sign-in, publishing and loading a flow in production.
-- [ ] The maintainer's final yes.
+- [x] A budget alert in Cloudflare, and automatic top-up off for the Claude credit (set by the maintainer on 2026-12-30).
+- [x] A check of production around the launch: small fixes from it are in #229.
+- [x] The maintainer's final yes.
 
 Can wait until after launch: a status page, request traces, editor step 7.4, browsing templates by style (8.4), own font files, AI pictures and motion (10.2, 10.3, 10.5), zod 4, a pass with VoiceOver and TalkBack and on a low-end Android phone, and the accountant's answer about income tax.
 
@@ -89,7 +89,7 @@ Working notes for a new session:
 | 1b | Regional data and latency | ✅ Done (R.4 folded into R.5) |
 | 2 | Studio shell in the style of Figma and Framer | ✅ Done (2026-12-21) |
 | **2b** | **Studio UX v2** | **✅ Built and deployed, with invite emails on since 2026-12-30. Follow-ups are in Deliverable 11** |
-| 3 | AI chat agent in Studio | 🟡 Built and live. Left: 3.5, a real chat before launch and the sign-off |
+| 3 | AI chat agent in Studio | 🟡 Built and live. Left: 3.5, the maintainer's own try and sign-off |
 | 4 | SDK speed and smoothness | 🟡 Loading, reliability, animation, memoized blocks and timings built; the device check is next |
 | 5 | Original, launch-quality templates | ✅ Merged and deployed (#109, 2026-12-23) |
 | 5b | Analytics storage at scale | ✅ Done and deployed (#110 to #114, [ADR 0001](adr/0001-analytics-store.md)) |
@@ -99,15 +99,15 @@ Working notes for a new session:
 | **8** | **New template styles** | **🟡 Six new templates are live (#173), with no change to the format. Left: 8.4, browsing by style in Studio** |
 | **9** | **Pricing and payments** | **✅ On in production since 2026-12-29, with Stripe as the seller, which handles sales tax. The first real purchase and cancellation worked on 2026-12-30** |
 | **10** | **Media** | **✅ Uploads, video and Lottie are live. AI generation comes after launch** |
-| **11** | **Company, legal pages and go-live** | **🟡 The legal pages and the pricing page are live, and a lawyer is fine with them. Left: the launch checklist** |
+| **11** | **Company, legal pages and go-live** | **🟡 The legal pages and the pricing page are live, and a lawyer is fine with them. Launched on 2026-12-31** |
 | **12** | **Finishing the product before launch** | **✅ All steps are live, and every SDK is released (2026-12-30)** |
-| **13** | **Blog** | **🟡 Live since 2026-12-30 with the store rules post. Left: the launch post on 2026-12-31, the offline post on 2027-01-02 or 03, then the other drafts** |
+| **13** | **Blog** | **🟡 Live since 2026-12-30 with the store rules post. The launch post and the backup flow post (#235) followed on 2026-12-31. Left: the other drafts** |
 
 ### Open items waiting on the maintainer
 
 - **Phase 3 setup:**
   - ~~add `ANTHROPIC_API_KEY` as a Wrangler secret~~ done (2026-12-22); the agent is on in production;
-  - try a real chat at app.kopees.com, before launch.
+  - try a real chat at app.kopees.com, for the sign-off.
 - ~~Cloudflare settings for kopees.com~~ done and checked (2026-12-30): `http` goes to `https`, `www.kopees.com` goes to `kopees.com` with the path and query kept, and Cloudflare no longer adds its analytics script.
 - **Sign-in checks:** confirm a real browser sign-in at app.kopees.com with GitHub and with Google (Deliverable 8, 1.4).
 - ~~Email from kopees.com~~ done (2026-12-30): sign-in codes and invites are sent from team@kopees.com, and a real one of each arrived.
@@ -118,7 +118,7 @@ Working notes for a new session:
 - **Status page (decide later, 2026-12-23):** a hosted service, so it stays up when Kopees is down. Recommended: Instatus's free plan (15 checks, every 2 minutes, 200 subscribers; an own address costs $20 a month). UptimeRobot is cheaper with an own address ($10 a month), but its free checks run every 5 minutes. Better Stack's free plan is for personal projects only. Prices as of 2026-12-23. The maintainer creates the account.
 - **Request traces:** 1% of requests, or not at all. They count toward Cloudflare usage.
 - ~~GitHub Discussions~~ on since 2026-12-30.
-- **Alerts when costs jump:** a budget alert in Cloudflare (Manage Account → Billing → Billable Usage → Create budget alert). It sends an email and never stops the service. For the AI agent, prepaid credit with automatic top-up off is the limit.
+- ~~Alerts when costs jump~~ done (2026-12-30): a budget alert in Cloudflare (Manage Account → Billing → Billable Usage). It sends an email and never stops the service. For the AI agent, prepaid credit with automatic top-up off is the limit.
 
 ---
 
@@ -477,9 +477,9 @@ Still open: Higgsfield recommends its API for building into a product, and descr
 1. **Register the business name (owner: maintainer; put off on 2026-12-27).** Ontario asks a sole proprietor to register any business name other than their own full name, in the [Ontario Business Registry](https://www.ontario.ca/page/ontario-business-registry-all-services). **Decided on 2026-12-29: not for now.** The question is in the list for the lawyer. Stripe, invoices and the legal pages have to name the same business.
 2. **Legal pages.** The drafts name the sole proprietor, Toronto and Ontario law. They cover payments too: prices, renewal, cancelling, refunds and taxes, and Stripe as a company that handles data. A lawyer is fine with them (2026-12-29). The street address stays out, because the maintainer doesn't want it public. Connecting Higgsfield is added when that is built, after launch. They are live since 2026-12-29, together with the pricing page.
 3. ✅ **Release every SDK** with the new elements: step 12.8, done on 2026-12-30.
-4. **Checks with real people and phones:** ✅ every SDK on a phone with the Feature check flow (sounds, shaking and tilting included), and creating and deleting an EU workspace. Left: a real chat with the Studio agent, and VoiceOver and TalkBack.
-5. **Running it:** ✅ a load test on Cloudflare, and emails (12.4). Left: an alert when costs jump. A status page comes after launch.
-6. **Go:** 2026-12-31, with the maintainer's final yes. See the [launch checklist](#launch-checklist).
+4. **Checks with real people and phones:** ✅ every SDK on a phone with the Feature check flow (sounds, shaking and tilting included), and creating and deleting an EU workspace. The Studio agent was tried with the real model. Left: VoiceOver and TalkBack.
+5. **Running it:** ✅ a load test on Cloudflare, and emails (12.4). An alert when costs jump is on too (2026-12-30). A status page comes after launch.
+6. ✅ **Go:** launched on 2026-12-31, with the maintainer's final yes. See the [launch checklist](#launch-checklist).
 
 ## Phase 12: Finishing the product before launch
 
@@ -520,6 +520,23 @@ Asked for on 2026-12-30: publish posts that are useful right now, before and aro
 - **First posts:** the store rules for server-driven screens on 2026-12-30, then how onboarding works offline, three to four days later. The launch post is dated 2026-12-31, launch day. The offline post was brought forward to the same day, and now also covers speed, security and scale.
 - **Before any post goes out:** check every claim against the code, the published SDKs and the official pages. Leave out what customers can't use yet.
 - **Publishing** always needs the maintainer's yes.
+
+---
+
+## Later idea: RevenueCat and Superwall
+
+**Not decided.** The maintainer asked on 2026-12-31 to keep this here and will think about it later. Nothing gets built before a yes.
+
+The idea: Kopees keeps doing the onboarding, and works well with the tool an app uses for its paywall. RevenueCat comes first, then Superwall.
+
+| Step | What | Good to know |
+|---|---|---|
+| 1 | **Pass the data on.** When someone finishes onboarding, the flow version they saw and the answers the developer picks go to the paywall tool, so paywalls can be targeted by them | The smaller step. The React Native SDK stays free of native modules, so the app's own RevenueCat or Superwall SDK has to do the sending |
+| 2 | **Bring revenue back.** Kopees receives purchase events, matches them to the person, and shows trials, purchases and revenue per person for each flow version in a campaign's results | Needs a way to receive events and match people, which Kopees doesn't have yet. It also needs a decision on scope: today Kopees is onboarding only, with no such wording in its metrics |
+
+**A small first step:** show a flow's `variantId` (such as `control` or `flow_2`) in Studio. It's the value people would see in their paywall tool, and today Studio shows it only where two flows have the same name.
+
+**Why it needs thought:** both tools now build multi-step flows themselves ([Superwall's onboarding guide](https://superwall.com/docs/dashboard/guides/using-superwall-for-onboarding-flows.md), [RevenueCat Flows](https://www.revenuecat.com/blog/company/effortless-optimization-introducing-flows-and-checkpoints)). Kopees would stand out by being open source and working with either one.
 
 ---
 
