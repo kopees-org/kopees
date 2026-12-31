@@ -233,7 +233,7 @@ function asSqlDatabase(db: D1Database): SqlDatabase {
   return db as unknown as SqlDatabase;
 }
 
-/** This object's own storage as a SqlDatabase, holding the tables of migrations/0005, 0018 and 0019. */
+/** This object's own storage as a SqlDatabase, holding the tables of migrations/0005, 0018, 0019 and 0024. */
 function objectDatabase(sql: SqlStorage): SqlDatabase {
   sql.exec(
     `CREATE TABLE IF NOT EXISTS agent_memory (
@@ -242,10 +242,14 @@ function objectDatabase(sql: SqlStorage): SqlDatabase {
      );
      CREATE TABLE IF NOT EXISTS brand_assets (
        workspace_id TEXT NOT NULL, file TEXT NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL,
-       width INTEGER, height INTEGER, added_at TEXT NOT NULL,
+       width INTEGER, height INTEGER, added_at TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}',
        PRIMARY KEY (workspace_id, file)
      )`,
   );
+  // Objects from before migration 0024 have the table without this column.
+  if (!sql.exec('PRAGMA table_info(brand_assets)').toArray().some((column) => column.name === 'details')) {
+    sql.exec("ALTER TABLE brand_assets ADD COLUMN details TEXT NOT NULL DEFAULT '{}'");
+  }
   sql.exec(
     `CREATE TABLE IF NOT EXISTS agent_chats (
        workspace_id TEXT NOT NULL, id TEXT NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL, turns_json TEXT NOT NULL,

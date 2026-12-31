@@ -205,7 +205,7 @@ describe('ColorPicker v2 components', () => {
         savedStyles={savedStyles}
         onDeleteStyle={() => {}}
         onAddBrandAsset={() => {}}
-        onBrandBackground={() => {}}
+        onOpeningSound={() => {}} onUseFont={() => {}} onBrandBackground={() => {}}
       />,
     );
     expect(assetsHtml).toContain('Saved styles');

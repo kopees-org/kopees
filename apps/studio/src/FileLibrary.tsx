@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { IconPlus, IconTrash } from './icons';
 import { reasonOf } from './request';
+import { openFile } from './unpack';
 import {
   ACCEPTED_LOTTIE,
   ACCEPTED_PICTURES,
@@ -11,12 +12,11 @@ import {
   listFiles,
   previewUrl,
   uploadFile,
-  type FileKind,
   type WorkspaceFile,
 } from './uploads';
 
 interface FileLibraryProps {
-  kind: FileKind;
+  kind: 'picture' | 'video' | 'lottie';
   /** The address in use, to mark its file. */
   current: string;
   /** `natural` is a picture's own size, when it's known. A mistake thrown here is shown to the person. */
@@ -25,9 +25,10 @@ interface FileLibraryProps {
 
 const WORDS = {
   picture: { accepts: ACCEPTED_PICTURES, one: 'picture', a: 'a picture', tab: 'Image', hint: 'PNG, JPEG, WebP, GIF or SVG, up to 5 MB.' },
-  video: { accepts: ACCEPTED_VIDEOS, one: 'video', a: 'a video', tab: 'Video', hint: 'MP4 with H.264, up to 5 MB. It plays without sound. A clip of a few seconds loads quickest.' },
-  lottie: { accepts: ACCEPTED_LOTTIE, one: 'animation', a: 'an animation', tab: 'Lottie', hint: 'Lottie JSON, up to 1 MB.' },
+  video: { accepts: ACCEPTED_VIDEOS, one: 'video', a: 'a video', tab: 'Video', hint: 'MP4, MOV or WebM. Large ones are made smaller, to 5 MB at most. It plays without sound. A clip of a few seconds loads quickest.' },
+  lottie: { accepts: ACCEPTED_LOTTIE, one: 'animation', a: 'an animation', tab: 'Lottie', hint: 'Lottie (.json or .lottie), up to 1 MB.' },
 } as const;
+const OTHERS = { sound: 'a sound', font: 'a font', document: 'a document' } as const;
 
 /** Kept between visits, so the files are there at once when the panel opens again. */
 let lastFiles: WorkspaceFile[] | null = null;
@@ -78,15 +79,16 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
 
   const upload = async (file: File | undefined) => {
     if (!file || busy) return;
-    const other = WORDS[kindOf(file.name)];
-    if (other !== words) {
-      setMessage(`That’s ${other.a}. Add it under ${other.tab}.`);
+    const other = kindOf(file.name);
+    if (other !== kind) {
+      setMessage(other in WORDS ? `That’s ${WORDS[other as keyof typeof WORDS].a}. Add it under ${WORDS[other as keyof typeof WORDS].tab}.` : `That’s ${OTHERS[other as keyof typeof OTHERS]}. Add it in the left panel, under Assets.`);
       return;
     }
     setBusy(true);
     setMessage('');
     try {
-      const stored = await uploadFile(file);
+      const [first] = await openFile(file);
+      const stored = await uploadFile(first!);
       // The same picture uploaded again is the file that was there.
       if (!files.some((f) => f.file === stored.file)) keep([stored, ...files]);
       await pick(stored);
@@ -173,7 +175,7 @@ export function FileLibrary({ kind, current, onPick }: FileLibraryProps) {
         <div className="file-confirm" role="alertdialog" aria-label={`Delete ${asked.name}?`}>
           <p>
             Delete “{asked.name}” for good?
-            {asked.brand && ' It’s one of your brand assets.'}
+            {asked.brand && ' It’s one of your assets.'}
             {asked.usedIn.length > 0 && ` These flows use it and will show a gap: ${asked.usedIn.join(', ')}.`}
           </p>
           <div>

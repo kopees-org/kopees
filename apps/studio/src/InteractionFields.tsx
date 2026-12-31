@@ -1,8 +1,10 @@
 import React from 'react';
 import { COMPLETE_TARGET, InteractionSchema, InteractionStepSchema, SOUNDS, SOUND_NAMES, withTilt, type Flow, type Interaction, type InteractionSound, type InteractionStep, type Screen } from '@kopees/core';
+import { useBrandAssets } from './brandAssets';
 import { Amount, Check, Choice, NumberField } from './LookFields';
 import { getDragAccessibleLabel } from './PhonePreview';
 import { IconPlay, IconPlus, IconTrash } from './icons';
+import { fileUrl } from './uploads';
 
 const TRIGGERS: Array<[string, string]> = [['tap', 'Something is tapped'], ['hold', 'Something is pressed and held'], ['swipe', 'Someone swipes'], ['answer', 'An answer is picked'], ['shake', 'The phone is shaken'], ['cta', 'The main button is tapped'], ['open', 'The screen opens']];
 const DIRECTIONS: Array<[string, string]> = [['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right']];
@@ -87,13 +89,15 @@ const OWN_SOUND = 'https://';
 const SOUND_CHOICES: Array<[string, string]> = [['', 'None'], ...SOUND_NAMES.map((name): [string, string] => [name, SOUNDS[name].label]), [OWN_SOUND, 'Own file…']];
 
 function SoundFields({ sound, onChange }: { sound: InteractionSound | undefined; onChange: (sound: InteractionSound | undefined) => void }) {
-  const isOwn = !!sound?.source.startsWith(OWN_SOUND);
+  const mine = (useBrandAssets() ?? []).filter((a) => a.role === 'sound').map((a): [string, string] => [fileUrl(a.path), a.name]);
+  const isMine = mine.some(([source]) => source === sound?.source);
+  const isOwn = !isMine && !!sound?.source.startsWith(OWN_SOUND);
   return (
     <>
       <Choice
         label="Sound"
         value={isOwn ? OWN_SOUND : (sound?.source ?? '')}
-        options={withCurrent(SOUND_CHOICES, isOwn ? OWN_SOUND : (sound?.source ?? ''))}
+        options={withCurrent([...SOUND_CHOICES.slice(0, 1), ...mine, ...SOUND_CHOICES.slice(1)], isOwn ? OWN_SOUND : (sound?.source ?? ''))}
         onChange={(source) => onChange(source ? { volume: 100, delayMs: 0, ...sound, source, loop: SOUND_NAMES.some((name) => name === source && 'loop' in SOUNDS[name]) } : undefined)}
       />
       {sound && (

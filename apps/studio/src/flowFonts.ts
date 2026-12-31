@@ -35,8 +35,26 @@ export function useFontList(wanted: boolean): FontList | undefined {
   return useSyncExternalStore(subscribe, () => list, () => list);
 }
 
+/** The files of the team's own fonts, which are among its assets (brandAssets.ts). */
+let ownFonts: readonly FontFile[] = [];
+export function setOwnFonts(files: readonly FontFile[]): void {
+  ownFonts = files;
+  for (const file of files) addFace(webName(file.family), file.url, file.weight, file.italic);
+}
+
+/** The flow with the files of the team's own fonts it uses, all weights, before those it already has. */
+function withOwnFonts(flow: Flow): Flow {
+  if (ownFonts.length === 0) return flow;
+  const used = new Set(fontsUsed(flow).map((f) => f.family));
+  const own = ownFonts.filter((f) => used.has(f.family));
+  return own.length === 0 ? flow : { ...flow, fonts: [...own, ...(flow.fonts ?? []).filter((f) => !own.some((o) => o.url === f.url))].slice(0, 60) };
+}
+
 /** The flow with the files of its fonts, as far as they're known. The server fills in the rest. */
-export const withFonts = (flow: Flow): Flow => (list ? list.withFontFiles(flow) : flow);
+export const withFonts = (flow: Flow): Flow => {
+  const ready = withOwnFonts(flow);
+  return list ? list.withFontFiles(ready) : ready;
+};
 
 const SYSTEM = 'var(--font-body)';
 
@@ -106,7 +124,7 @@ export const weightName = (weight: number): string => WEIGHTS[weight] ?? String(
 export function weightsOf(family: string, files: readonly FontFile[] = []): number[] {
   const all = Object.keys(WEIGHTS).map(Number);
   if (isPhoneFont(family)) return all;
-  const own = [...new Set(files.filter((f) => f.family === family).map((f) => f.weight))].sort((a, b) => a - b);
+  const own = [...new Set([...files, ...ownFonts].filter((f) => f.family === family).map((f) => f.weight))].sort((a, b) => a - b);
   return list?.listedFont(family)?.weights ?? (own.length > 0 ? own : all);
 }
 
