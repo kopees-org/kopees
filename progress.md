@@ -1980,3 +1980,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Cause:** the card had no width of its own, so the header above the phone stretched it. The connection lines were drawn for the phone's width, so they started behind the card.
 - **Studio:** the card is exactly as wide as the phone and its edge. The header lost the width number, which the phone menu shows. Its add and duplicate buttons show when a screen is pointed at, selected or has the focus, and always on touch screens. Long names are cut, with the whole name in a tooltip. Lines meet the dots, which were 4 px off in height too.
 - **Checked:** tests, and in a browser three iPhones and three Android phones, zoom from 52% to 152%, Auto-Layout and the keyboard. **Not checked:** a real touch screen.
+
+### Iteration 180: the post about the backup flow
+
+- **Asked for by the maintainer** after asking what people see when a flow can't load: a post that also covers security, performance and scalability.
+- **The offline draft** became "What Happens When Your Remote Onboarding Can't Load?" (`remote-onboarding-fallback`), with how to set up and refresh the built-in flow.
+- **Said plainly in the post:** pictures aren't part of the backup, people who stay offline aren't in the Fallback rate, a change can take a minute or more to reach everyone, and no load test was published.
+- **Checked** against the four SDKs, the API and its Worker, and Cloudflare's documentation.
