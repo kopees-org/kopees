@@ -101,10 +101,12 @@ describe('@kopees/core', () => {
     expect(validateFlowGraph(parsed).map((i) => i.code)).toEqual(['reserved_key']);
   });
 
-  it('reads text with many spaces in a token quickly', () => {
+  it('reads long and unusual texts quickly', () => {
     const start = performance.now();
-    interpolateCopy('{{' + ' '.repeat(5000), {});
-    interpolateCopy('{{{{|' + ' '.repeat(5000), {});
+    for (const part of [' ', '{{', '{{|', '{{a|', '}', '{{}', '{{a}', '{{|}}']) {
+      interpolateCopy(`{{${part.repeat(50_000)}`, {});
+      interpolateCopy(`{{a|${part.repeat(50_000)}}}`, {});
+    }
     expect(performance.now() - start).toBeLessThan(1000);
     expect(interpolateCopy('{{  answers.name  |  my friend  }}!', {})).toBe('my friend!');
   });

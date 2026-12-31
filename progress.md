@@ -1948,6 +1948,6 @@ User feedback: show official logos wherever the app names a platform, and make t
 
 ### Iteration 177: unusual answer keys
 
-- **Core:** the table of quiz option words no longer shares anything with other objects, whatever a flow calls its answers. The pattern for `{{ }}` in texts is simpler, with the same results on 1.5 million random texts.
+- **Core:** the table of quiz option words no longer shares anything with other objects, whatever a flow calls its answers. Texts with `{{ }}` are read in one pass, with the same results on 1.5 million random texts.
 - **Publishing** (Studio, API, MCP) refuses an answer key that JavaScript uses itself, such as `constructor`, and says which screen has it. Saved flows with one still load.
 - **Checked:** tests, and a local API.
