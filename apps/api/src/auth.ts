@@ -985,7 +985,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       return c.json({ code: 'not_sent', error: "We can't send codes right now. Please sign in another way, or try again later." }, 503);
     }
     try {
-      await options.mailer.send(codeEmail(email, code));
+      await options.mailer.send(codeEmail(email, code, studio(c)));
     } catch (err) {
       // Log the provider's code only: its message can contain the address.
       console.error(`[kopees] sign-in email failed: ${(err as { code?: string } | null)?.code ?? 'unknown error'}`);
@@ -1225,7 +1225,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       const workspaceName = session.memberships.find((m) => m.workspaceId === workspaceId)?.workspaceName ?? '';
       try {
         await options.mailer.send(
-          inviteEmail({ to: invite.email, inviterName: session.user.name, workspaceName, role: invite.role, link }),
+          inviteEmail({ to: invite.email, inviterName: session.user.name, workspaceName, role: invite.role, link, studioUrl: studio(c) }),
         );
         return c.json({ invite, sent: true }, 201);
       } catch (err) {

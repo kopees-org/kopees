@@ -1035,14 +1035,18 @@ describe('Sign-in codes', () => {
   });
 
   it('come in an email without links', () => {
-    const mail = codeEmail('ada@example.com', '012345');
+    const mail = codeEmail('ada@example.com', '012345', 'https://studio.test/');
     expect(mail.subject).toBe('012345 is your Kopees code');
-    expect(mail.text + mail.html).not.toMatch(/https?:|<a /);
+    expect(mail.text).toContain('012345');
+    expect(mail.html).toContain('<img src="https://studio.test/email-logo.png"');
+    expect(mail.html).toContain('alt="Kopees"');
+    // The logo is the only address in it.
+    expect((mail.text + mail.html).replace('https://studio.test/email-logo.png', '')).not.toMatch(/https?:|<a /);
   });
 });
 
 describe('Invite email', () => {
-  const base = { to: 'a@example.com', role: 'member' as const, link: 'https://studio.test/?invite=abc' };
+  const base = { to: 'a@example.com', role: 'member' as const, link: 'https://studio.test/?invite=abc', studioUrl: 'https://studio.test' };
 
   it('escapes names and drops ones that would read as links', () => {
     const mail = inviteEmail({ ...base, inviterName: 'Ada <b>', workspaceName: 'Focus & Co' });
