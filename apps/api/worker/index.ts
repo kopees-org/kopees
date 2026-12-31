@@ -87,7 +87,7 @@ import { kindOfKey } from '../src/keys.js';
 import { mailerFromEnv, type EmailBinding } from '../src/mailer.js';
 import { KvCachedKeyStore } from '../src/kvKeyCache.js';
 import { installKeyOf, type SdkHeartbeat } from '../src/sdkHealth.js';
-import { campaignKey, dailyKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
+import { KEPT_VERSIONS, campaignKey, dailyKey, versionKey, InMemoryFlowRepository, type ChangedCounts, type DeletedPerson, type FlowRepository, type FlowRepositoryState, type TrafficSplit } from '../src/store.js';
 import { FlowLibrary, MAIN_DRAFT_ID, type FlowLibraryIndex } from '../src/flowLibrary.js';
 import { CallerResolver, DEFAULT_WORKSPACE_ID, WorkspaceRouter } from '../src/tenancy.js';
 import { eraseDueWorkspaces } from '../src/erase.js';
@@ -292,6 +292,8 @@ interface RepoHooks {
   onTests(tests: FlowTest[]): void;
   onCampaignNames(names: CampaignName[]): void;
   onLinks(links: FlowLink[]): void;
+  onVersion(flow: Flow): void;
+  readVersion(key: string): Flow | undefined;
   /** Deletes stored and archived raw events. */
   onDeleteRawEvents(): Promise<void>;
   onDeletePerson(userId: string): DeletedPerson;
@@ -345,6 +347,15 @@ class PersistentFlowRepository extends InMemoryFlowRepository {
     const config = await super.setCampaigns(placement, campaigns);
     this.hooks.onSave(config);
     return config;
+  }
+
+  /** In storage only: every version of every flow would fill the object's memory. */
+  protected override keepVersion(flow: Flow): void {
+    this.hooks.onVersion(flow);
+  }
+
+  protected override async readVersion(placement: string, variantId: string, version: number): Promise<Flow | undefined> {
+    return this.hooks.readVersion(versionKey(placement, variantId, version));
   }
 
   protected override onEvents(events: AnalyticsEvent[]): void {
@@ -422,6 +433,9 @@ export class KopeesHub extends DurableObject<Env> {
 
     sql.exec('CREATE TABLE IF NOT EXISTS campaign_counts (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
     sql.exec('CREATE TABLE IF NOT EXISTS funnel_daily (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
+
+    // Flows as they were published, by `versionKey`.
+    sql.exec('CREATE TABLE IF NOT EXISTS flow_versions (key TEXT PRIMARY KEY, body TEXT NOT NULL)');
 
     const readJson = <T>(key: string): T | undefined => {
       const row = sql.exec<{ value: string }>('SELECT value FROM kv WHERE key = ?', key).toArray()[0];
@@ -553,6 +567,15 @@ export class KopeesHub extends DurableObject<Env> {
       onTests: (tests) => writeJson('tests', tests),
       onCampaignNames: (names) => writeJson('campaign_names', names),
       onLinks: (links) => writeJson('flow_links', links),
+      onVersion: (flow) => {
+        const { placement, variantId, version } = flow;
+        sql.exec('INSERT OR REPLACE INTO flow_versions (key, body) VALUES (?, ?)', versionKey(placement, variantId, version), JSON.stringify(flow));
+        sql.exec('DELETE FROM flow_versions WHERE key = ?', versionKey(placement, variantId, version - KEPT_VERSIONS));
+      },
+      readVersion: (key) => {
+        const row = sql.exec<{ body: string }>('SELECT body FROM flow_versions WHERE key = ?', key).toArray()[0];
+        return row && (JSON.parse(row.body) as Flow);
+      },
     }, people);
     this.repo = repo;
     this.ctx.waitUntil(this.scheduleWork());

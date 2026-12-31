@@ -373,4 +373,6 @@ After launch (put off on 2026-12-29):
 - [x] A campaign's Results tab has its numbers over time, its flows compared, a screen funnel per flow and its quiz answers.
 - [x] An audience's results have the funnels and quiz answers of its own people.
 - [x] Analytics adds up and compares every campaign, and each leads to its results.
+- [x] Results can be limited to one version of a flow, with the screens it had, and to the days since a publish. An audience for everyone can be split by platform.
+- [ ] The SDKs say which version of a flow a person saw.
 - [ ] A chart over time for one audience.

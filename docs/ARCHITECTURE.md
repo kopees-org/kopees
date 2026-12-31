@@ -84,7 +84,7 @@ flowchart LR
    - Onboarding never blocks or crashes the host app.
 5. **Measure.** The SDK posts funnel events (`screen_viewed`, answers, completion) to `POST /v1/events`, with the `campaignId` that chose the flow.
    - On Cloudflare, an optional queue takes the events first. A consumer counts them in the workspace's Durable Object and archives the raw ones to R2 (`apps/api/src/eventPipeline.ts`, [ADR 0001](adr/0001-analytics-store.md)).
-   - The API counts people per flow, step, platform, campaign and UTC day (`apps/api/src/funnel.ts`). Counts per day also know the app version, for up to 20 versions per placement and day. These counts stay after old raw events are dropped. Publishes and changes to splits and audiences are noted per day too, and the charts mark them.
+   - The API counts people per flow, step, platform, campaign and UTC day (`apps/api/src/funnel.ts`). Counts per day also know the app version, for up to 20 versions per placement and day. Counts per day and per campaign also know the version of the flow: the one in the event (`flowVersion`), or the live one when the SDK doesn't send it. Every published version is kept (the newest 50 per flow on Cloudflare), so Studio can show the screens an older version had. These counts stay after old raw events are dropped. Publishes and changes to splits and audiences are noted per day too, and the charts mark them.
    - Studio's Analytics and Campaigns pages read the counts.
 6. **Check in.** Every flow fetch and event batch from the SDK leaves a *heartbeat* (`apps/api/src/sdkHealth.ts`): the SDK version, the OS, the app version and the HTTP status it got, with no user or device ids.
    - Heartbeats fold into one row per placement, SDK, platform and app version (`sdk_installs`).

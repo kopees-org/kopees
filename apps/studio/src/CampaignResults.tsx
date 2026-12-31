@@ -6,19 +6,22 @@ import {
   PLATFORMS,
   addDays,
   compareAnswers,
+  flowVersionsIn,
   measure,
   onPlatform,
+  sum,
   toFunnel,
   versionsIn,
+  withFlowVersions,
   type Breakdown,
   type ChangeRow,
   type ChartId,
   type DailyRow,
+  type FlowVersion,
   type PlatformFilter,
-  type Range,
 } from './analytics';
 import { EVERYONE_ELSE, type Campaign } from './campaigns';
-import { formatValue } from './LineChart';
+import { formatBucket, formatValue } from './LineChart';
 import { ChartView, Select, rangeOptions } from './MetricChart';
 import { reasonOf, request } from './request';
 import { biggestDrop, formatCount, isLinear } from './results';
@@ -35,6 +38,16 @@ export function publishedFlows(body: unknown, placement: string): Flow[] {
 }
 
 const flowsOf = async (placement: string) => publishedFlows(await request('/v1/studio/placements', 'GET'), placement);
+
+const versionsPath = (placement: string) => `/v1/studio/analytics/${encodeURIComponent(placement)}/versions`;
+/** Servers from before versions were kept don't have them, and the rest of the results still work. */
+const versionsOf = (placement: string): Promise<FlowVersion[]> =>
+  request(versionsPath(placement), 'GET').then(
+    (body) => (body as { versions?: FlowVersion[] }).versions ?? [],
+    () => [],
+  );
+
+const dayLabel = (day: string) => formatBucket({ from: day, to: day });
 
 type Loaded<T> = { data: T | null; failed: string | null; retry: () => void };
 
@@ -74,59 +87,163 @@ function LoadState({ failed, retry }: Pick<Loaded<unknown>, 'failed' | 'retry'>)
   );
 }
 
+/** One version of one flow. */
+interface PickedVersion {
+  variantId: string;
+  version: number;
+}
+const pickKey = ({ variantId, version }: PickedVersion) => `${version}:${variantId}`;
+
+/** The versions people had, to look at one alone. */
+function VersionSelect({ choices, versions, flows, value, onChange }: { choices: PickedVersion[]; versions: FlowVersion[]; flows: Flow[]; value: PickedVersion | null; onChange: (pick: PickedVersion | null) => void }) {
+  if (choices.length === 0) return null;
+  const several = new Set(choices.map((c) => c.variantId)).size > 1;
+  return (
+    <Select
+      label="Flow version"
+      value={value ? pickKey(value) : ''}
+      onChange={(key) => onChange(choices.find((c) => pickKey(c) === key) ?? null)}
+      options={[
+        ['', 'All versions'],
+        ...choices.map((c) => {
+          const day = versions.find((v) => v.variantId === c.variantId && v.version === c.version)?.day;
+          const name = several ? `${flows.find((f) => f.variantId === c.variantId)?.name ?? c.variantId}: version` : 'Version';
+          return [pickKey(c), `${name} ${c.version}${day ? ` (${dayLabel(day)})` : ''}`] as const;
+        }),
+      ]}
+    />
+  );
+}
+
+/** The screens and quizzes to show: a picked version's own, or else what's live. */
+function useVersionFlows(placement: string, flows: Flow[], pick: PickedVersion | null): { flows: Flow[]; loading: boolean; missing: boolean } {
+  const [older, setOlder] = useState<{ key: string; flow: Flow | null } | null>(null);
+  const live = pick && flows.find((f) => f.variantId === pick.variantId);
+  const key = pick && live?.version !== pick.version ? pickKey(pick) : null;
+  useEffect(() => {
+    if (key === null) return;
+    let active = true;
+    const [version, variantId] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    request(`${versionsPath(placement)}/${encodeURIComponent(variantId)}/${version}`, 'GET')
+      .then((body) => {
+        const parsed = FlowSchema.safeParse((body as { flow?: unknown }).flow);
+        return parsed.success ? { ...parsed.data, variantId } : null;
+      })
+      .catch(() => null)
+      .then((flow) => active && setOlder({ key, flow }));
+    return () => {
+      active = false;
+    };
+  }, [placement, key]);
+  if (!pick) return { flows, loading: false, missing: false };
+  const own = live ? [live] : [];
+  if (key === null) return { flows: own, loading: false, missing: false };
+  if (older?.key !== key) return { flows: own, loading: true, missing: false };
+  // Its numbers are still right for the screens that are left.
+  return older.flow ? { flows: [older.flow], loading: false, missing: false } : { flows: own, loading: false, missing: true };
+}
+
+const ofVersion = (rows: DailyRow[], pick: PickedVersion | null) => (pick ? rows.filter((r) => r.variantId === pick.variantId && r.flowVersion === pick.version) : rows);
+
+function VersionNote({ pick, missing }: { pick: PickedVersion | null; missing: boolean }) {
+  if (!pick) return null;
+  return (
+    <p className="modal-sub">
+      People count under the version they had when they first got to a step. Apps that don’t send the version count under the one that was live.
+      {missing && ` The screens of version ${pick.version} weren’t kept, so this shows today’s screens.`}
+    </p>
+  );
+}
+
+/** A number of days that end today, or the day of a publish they start on. */
+type Dates = number | string;
+const daysOf = (dates: Dates, today: string) => (typeof dates === 'number' ? dates : Math.round((Date.parse(today) - Date.parse(dates)) / 86_400_000) + 1);
+/** Publish days to start from. */
+const SINCE = 5;
+
+/** The newest days someone published, as far back as the plan and the longest range go. */
+function sinceOptions(versions: FlowVersion[], today: string, historyDays: number | null) {
+  const days = [...new Set(versions.map((v) => v.day))].filter((d) => d <= today && daysOf(d, today) <= Math.min(364, historyDays ?? 364));
+  return days
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, SINCE)
+    .map((day) => {
+      const own = versions.filter((v) => v.day === day);
+      const one = new Set(own.map((v) => v.variantId)).size === 1 && new Set(versions.map((v) => v.variantId)).size === 1;
+      return [day, one ? `Since version ${Math.max(...own.map((v) => v.version))} (${dayLabel(day)})` : `Since the publish on ${dayLabel(day)}`] as const;
+    });
+}
+
 interface CampaignData {
-  range: Range;
+  dates: Dates;
+  /** Days, ending today. */
+  range: number;
   today: string;
   rows: DailyRow[];
   changes: ChangeRow[];
   historyDays: number | null;
   flows: Flow[];
+  versions: FlowVersion[];
 }
 
 /** Everyone in a campaign, over time: a chart, then its flows side by side. */
 export function EveryoneResults({ campaign }: { campaign: Campaign }) {
-  const [range, setRange] = useState<Range>(28);
+  const [dates, setDates] = useState<Dates>(28);
   // `campaign` is a new object after Refresh, which loads the numbers again.
   const load = useMemo(
     () => async (): Promise<CampaignData | null> => {
       if (campaign.starts === 0) return null;
       const today = new Date().toISOString().slice(0, 10);
+      const range = daysOf(dates, today);
       // Twice the range: the period before is what the change compares with.
-      const [body, flows] = await Promise.all([
+      const [body, flows, versions] = await Promise.all([
         request(`/v1/studio/analytics/${encodeURIComponent(campaign.placement)}/daily?from=${addDays(today, 1 - 2 * range)}&to=${today}`, 'GET'),
         flowsOf(campaign.placement),
+        versionsOf(campaign.placement),
       ]);
       const { daily, changes = [], historyDays = null } = body as { daily: DailyRow[]; changes?: ChangeRow[]; historyDays?: number | null };
-      return { range, today, rows: daily, changes, historyDays, flows };
+      return { dates, range, today, rows: withFlowVersions(daily, versions), changes, historyDays, flows, versions };
     },
-    [campaign, range],
+    [campaign, dates],
   );
   const { data, failed, retry } = useLoaded(load);
   if (campaign.starts === 0) return <p className="home-note">No one has started a flow here yet. The numbers show up as soon as someone does.</p>;
   if (failed || !data) return <LoadState failed={failed} retry={retry} />;
-  return <EveryoneNumbers data={data} range={range} onRange={setRange} />;
+  return <EveryoneNumbers placement={campaign.placement} data={data} dates={dates} onDates={setDates} />;
 }
 
-export function EveryoneNumbers({ data, range, onRange }: { data: CampaignData; range: Range; onRange: (range: Range) => void }) {
+export function EveryoneNumbers({ placement, data, dates, onDates }: { placement: string; data: CampaignData; dates: Dates; onDates: (dates: Dates) => void }) {
   const [metric, setMetric] = useState<ChartId>('starts');
   const [platform, setPlatform] = useState<PlatformFilter>('all');
   const [version, setVersion] = useState('');
   const [breakdown, setBreakdown] = useState<Breakdown>('flow');
+  const [picked, setPick] = useState<PickedVersion | null>(null);
+  const start = addDays(data.today, 1 - data.range);
+  const choices = flowVersionsIn(data.rows.filter((r) => r.day >= start), data.flows);
+  // Another period may not have the picked version.
+  const pick = choices.find((c) => picked && pickKey(c) === pickKey(picked)) ?? null;
+  const { flows, loading, missing } = useVersionFlows(placement, data.flows, pick);
   const versions = versionsIn(data.rows);
   // Another range may not have the picked version.
   const appVersion = versions.includes(version) ? version : '';
   const shownBy = breakdown === 'version' && versions.length === 0 ? 'flow' : breakdown;
-  const rows = onPlatform(data.rows, platform).filter((r) => !appVersion || r.appVersion === appVersion);
-  const now = rows.filter((r) => r.day >= addDays(data.today, 1 - data.range));
+  const rows = ofVersion(onPlatform(data.rows, platform), pick).filter((r) => !appVersion || r.appVersion === appVersion);
+  const now = rows.filter((r) => r.day >= start);
   return (
     <div className="analytics-body results-body">
       <div className="analytics-filters">
-        <Select label="Dates" value={String(range)} onChange={(v) => onRange(Number(v) as Range)} options={rangeOptions(data.historyDays)} />
+        <Select
+          label="Dates"
+          value={String(dates)}
+          onChange={(v) => onDates(v.includes('-') ? v : Number(v))}
+          options={[...rangeOptions(data.historyDays), ...sinceOptions(data.versions, data.today, data.historyDays)]}
+        />
+        <VersionSelect choices={choices} versions={data.versions} flows={data.flows} value={pick} onChange={setPick} />
         <Select label="Platform" value={platform} onChange={(v) => setPlatform(v as PlatformFilter)} options={Object.entries(PLATFORMS)} />
         {versions.length > 0 && <Select label="App version" value={appVersion} onChange={setVersion} options={[['', 'All versions'], ...versions.map((v) => [v, v] as const)]} />}
       </div>
       {/* While new numbers load, the old ones stay, faded. */}
-      <div className="analytics-chart results-sections" aria-busy={data.range !== range}>
+      <div className="analytics-chart results-sections" aria-busy={data.dates !== dates || loading}>
         <section className="results-section" aria-labelledby="results-metric">
           <h3 id="results-metric">Over time</h3>
           <div className="analytics-filters">
@@ -139,16 +256,19 @@ export function EveryoneNumbers({ data, range, onRange }: { data: CampaignData; 
             />
           </div>
           <p className="modal-sub">{CHARTS[metric].about}</p>
-          <ChartView chart={metric} rows={rows} changes={data.changes} range={data.range} today={data.today} breakdown={shownBy} groups={data.flows.map((f) => ({ id: f.variantId, name: f.name }))} />
+          {/* An older version always has fewer people than before, so there's no comparison for one. */}
+          <ChartView chart={metric} rows={pick ? now : rows} changes={data.changes} range={data.range} today={data.today} breakdown={shownBy} groups={data.flows.map((f) => ({ id: f.variantId, name: f.name }))} />
         </section>
         {now.length > 0 && (
           <>
-            <FlowComparison rows={now} flows={data.flows} />
-            <Funnels rows={now} flows={data.flows} />
-            <Quizzes rows={now} flows={data.flows} />
+            <FlowComparison rows={now} flows={flows} />
+            <Funnels rows={now} flows={flows} />
+            <Quizzes rows={now} flows={flows} />
           </>
         )}
       </div>
+      <VersionNote pick={pick} missing={missing} />
+      {pick && <p className="modal-sub">Counts from before Kopees recorded flow versions go by the version that was live that day. The day of a publish had two, so it’s left out.</p>}
       <p className="modal-sub">
         Each person counts once per flow, on the day they first got there. Days are in UTC, and today isn’t over yet.
         {platform !== 'all' && ' People counted before Kopees recorded platforms are only under Everyone.'}
@@ -163,25 +283,50 @@ export function AudienceDetails({ test, onEveryone }: { test: AbTest; onEveryone
   // `test` is a new object after Refresh, which loads the numbers again.
   const load = useMemo(
     () => async () => {
-      const [body, flows] = await Promise.all([request(`/v1/studio/tests/${encodeURIComponent(test.id)}/counts`, 'GET'), flowsOf(test.placement)]);
-      return { rows: (body as { counts: Array<Omit<DailyRow, 'day'>> }).counts.map((c) => ({ ...c, day: '' })), flows };
+      const [body, flows, versions] = await Promise.all([
+        request(`/v1/studio/tests/${encodeURIComponent(test.id)}/counts`, 'GET'),
+        flowsOf(test.placement),
+        versionsOf(test.placement),
+      ]);
+      return { rows: (body as { counts: Array<Omit<DailyRow, 'day'>> }).counts.map((c) => ({ ...c, day: '' })), flows, versions };
     },
     [test],
   );
   const { data, failed, retry } = useLoaded(load);
   if (!test.campaign) return <p className="modal-sub">This test is from before campaigns, so it has no screen funnel or quiz answers of its own.</p>;
   if (failed || !data) return <LoadState failed={failed} retry={retry} />;
-  return <AudienceNumbers test={test} rows={data.rows} flows={data.flows} onEveryone={onEveryone} />;
+  return <AudienceNumbers test={test} rows={data.rows} flows={data.flows} versions={data.versions} onEveryone={onEveryone} />;
 }
 
-export function AudienceNumbers({ test, rows, flows, onEveryone }: { test: AbTest; rows: DailyRow[]; flows: Flow[]; onEveryone: () => void }) {
+export function AudienceNumbers({ test, rows, flows, versions, onEveryone }: { test: AbTest; rows: DailyRow[]; flows: Flow[]; versions: FlowVersion[]; onEveryone: () => void }) {
+  const [platform, setPlatform] = useState<PlatformFilter>('all');
+  const [picked, setPick] = useState<PickedVersion | null>(null);
   // In the audience's own order, so the flow the others are compared with comes first.
   const own = test.variants.flatMap((v) => flows.find((f) => f.variantId === v.id) ?? []);
+  const choices = flowVersionsIn(rows, own);
+  const pick = choices.find((c) => picked && pickKey(c) === pickKey(picked)) ?? null;
+  const { flows: shownFlows, loading, missing } = useVersionFlows(test.placement, own, pick);
   if (rows.length === 0 || own.length === 0) return null;
+  const shown = ofVersion(onPlatform(rows, platform), pick);
   return (
-    <div className="analytics-body results-body results-sections">
-      <Funnels rows={rows} flows={own} />
-      <Quizzes rows={rows} flows={own} />
+    <div className="analytics-body results-body results-sections" aria-busy={loading}>
+      {(test.platform === 'all' || choices.length > 0) && (
+        <div className="analytics-filters">
+          {test.platform === 'all' && <Select label="Platform" value={platform} onChange={(v) => setPlatform(v as PlatformFilter)} options={Object.entries(PLATFORMS)} />}
+          <VersionSelect choices={choices} versions={versions} flows={own} value={pick} onChange={setPick} />
+        </div>
+      )}
+      {sum(shown, 'flow_started') === 0 ? (
+        <p className="modal-sub">No one started a flow with these filters.</p>
+      ) : (
+        <>
+          <Funnels rows={shown} flows={shownFlows} />
+          <Quizzes rows={shown} flows={shownFlows} />
+        </>
+      )}
+      {(pick || platform !== 'all') && <p className="modal-sub">The table above always counts everyone in this audience.</p>}
+      <VersionNote pick={pick} missing={missing} />
+      {pick && <p className="modal-sub">People counted before Kopees recorded flow versions are only under All versions.</p>}
       <p className="modal-sub">
         These count since the audience started. For a chart over time, open{' '}
         <a

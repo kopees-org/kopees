@@ -315,8 +315,8 @@ it('GET /v1/studio/tests/:id/counts gives one audience’s counts', async () => 
   const get = (test: string, key = 'k') => app.request(`/v1/studio/tests/${test}/counts`, { headers: { 'X-API-Key': key } });
   expect(await (await get(id)).json()).toEqual({
     counts: [
-      { variantId: 'control', event: 'flow_started', screenId: '', platform: 'ios', users: 2 },
-      { variantId: 'control', event: 'flow_completed', screenId: '', platform: 'ios', users: 1 },
+      { variantId: 'control', event: 'flow_started', screenId: '', platform: 'ios', flowVersion: 1, users: 2 },
+      { variantId: 'control', event: 'flow_completed', screenId: '', platform: 'ios', flowVersion: 1, users: 1 },
     ],
   });
   expect((await get('nope')).status).toBe(404);

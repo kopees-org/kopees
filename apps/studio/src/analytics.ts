@@ -13,7 +13,16 @@ export interface DailyRow {
   platform: 'ios' | 'android' | 'other';
   /** The version of the app people had. Missing when the app didn't send it. */
   appVersion?: string;
+  /** The version of the flow people had. Missing for counts from before this was kept, 0 when it isn't known. */
+  flowVersion?: number;
   users: number;
+}
+
+/** A published version, from `GET /v1/studio/analytics/:placement/versions`. */
+export interface FlowVersion {
+  variantId: string;
+  version: number;
+  day: string;
 }
 
 /** What changed on a placement that day, from the same request. */
@@ -46,6 +55,8 @@ export const unitOf = (metric: ChartId): Unit =>
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
 export type Range = keyof typeof RANGES;
+/** "4 weeks", or "12 days" for a period that isn't one of the ranges. */
+export const periodLabel = (days: number): string => (Object.hasOwn(RANGES, days) ? RANGES[days as Range] : days === 1 ? 'day' : `${days} days`);
 export type Breakdown = 'none' | 'campaign' | 'flow' | 'platform' | 'version';
 
 export interface Bucket {
@@ -65,12 +76,14 @@ const DAY = 86_400_000;
 export const addDays = (day: string, n: number): string => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
 export const toChart = (v: string | null): ChartId => (v !== null && Object.hasOwn(CHARTS, v) ? (v as ChartId) : 'starts');
 
-/** One point per day up to four weeks, then one per week. The last ends today (UTC). */
-export function bucketsFor(range: Range, today: string): Bucket[] {
-  const size = range > 28 ? 7 : 1;
-  return Array.from({ length: range / size }, (_, i) => {
-    const from = addDays(today, 1 - range + i * size);
-    return { from, to: addDays(from, size - 1) };
+/** One point per day up to four weeks, then one per week. The last ends today (UTC), and the first is shorter when the days aren't whole weeks. */
+export function bucketsFor(days: number, today: string): Bucket[] {
+  const size = days > 28 ? 7 : 1;
+  const start = addDays(today, 1 - days);
+  const count = Math.ceil(days / size);
+  return Array.from({ length: count }, (_, i) => {
+    const from = addDays(today, 1 - (count - i) * size);
+    return { from: from < start ? start : from, to: addDays(from, size - 1) };
   });
 }
 
@@ -120,6 +133,30 @@ export const onPlatform = (rows: DailyRow[], platform: PlatformFilter) => (platf
 /** The app versions in some rows, newest first: 2.10 comes before 2.9. */
 export function versionsIn(rows: DailyRow[]): string[] {
   return [...new Set(rows.flatMap((r) => r.appVersion ?? []))].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+}
+
+/**
+ * Gives counts from before versions were kept the version that was live that day. On the day of a
+ * publish people had either, so those stay without one, as do days before the first known publish.
+ */
+export function withFlowVersions(rows: DailyRow[], versions: FlowVersion[]): DailyRow[] {
+  const byFlow = new Map<string, FlowVersion[]>();
+  for (const v of versions) byFlow.set(v.variantId, [...(byFlow.get(v.variantId) ?? []), v]);
+  return rows.map((row) => {
+    if (row.flowVersion !== undefined || !row.day) return row;
+    const published = (byFlow.get(row.variantId) ?? []).filter((v) => v.day <= row.day);
+    const live = published.reduce<FlowVersion | null>((newest, v) => (newest && newest.version > v.version ? newest : v), null);
+    if (!live || (live.day === row.day && live.version > 1)) return row;
+    return { ...row, flowVersion: live.version };
+  });
+}
+
+/** The versions people had of each flow, newest first. Leaves out flows with only one, as there's nothing to tell apart. */
+export function flowVersionsIn(rows: DailyRow[], flows: Array<{ variantId: string }>): Array<{ variantId: string; version: number }> {
+  return flows.flatMap(({ variantId }) => {
+    const versions = [...new Set(rows.flatMap((r) => (r.variantId === variantId && r.flowVersion ? [r.flowVersion] : [])))];
+    return versions.length < 2 ? [] : versions.sort((a, b) => b - a).map((version) => ({ variantId, version }));
+  });
 }
 
 const MAX_SERIES = 4;

@@ -1924,3 +1924,13 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Left out of the draft:** retention figures, because the reports behind them couldn't be opened to check.
 - **App Store guideline 2.5.19:** the store rules post had missed this rule from October 16, 2026, against hidden and dormant features. It's now in that post, the launch post and the landing page's answer about the stores, from Apple's own text.
 - **After Iteration 172:** the launch post and the landing page say that the screen funnel is in a campaign's results, not on the Analytics page.
+
+### Iteration 174: results by flow version
+
+- **The maintainer's question:** what happens to the numbers when a published flow changes? Results mixed the people from before and after.
+- **Counts know the flow's version** (migration 0023): the one the event says (`flowVersion`, new and optional), or the live one for SDKs that don't send it. Adding it to the counts' keys costs no extra write per person. A made-up version, or one more than 20 behind, counts as unknown.
+- **Filters in Results:** one version of a flow, with the screens and quizzes it had, and dates that start on a publish day. An audience for everyone has a platform filter.
+- **Older counts** get the version that was live that day. The day of a publish had two, so it stays out. Audience counts have no days, so their older ones are only under "All versions".
+- **Published versions are kept** in the workspace's Durable Object, the newest 50 per flow. SQL already had them. Versions replaced before this show today's screens.
+- **Not yet:** the SDKs don't send `flowVersion`, so a phone that still shows an older, saved flow counts under the live version.
+- **Checked:** in the browser with made-up people, also at phone width, and publishing twice on a local Worker with its Durable Object.

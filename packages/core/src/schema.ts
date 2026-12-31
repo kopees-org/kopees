@@ -1457,6 +1457,8 @@ export const AnalyticsEventSchema = z.object({
   screenId: z.string().optional(),
   /** The campaign that gave the person this flow; null when none did. Left out by older SDKs. */
   campaignId: z.string().min(1).max(64).nullable().optional(),
+  /** The version of the flow the person saw. Left out by older SDKs. */
+  flowVersion: z.number().int().positive().optional(),
   userId: z.string().min(1).max(128),
   timestamp: z.number().int().positive(),
   properties: z.record(z.unknown()).optional(),

@@ -1148,6 +1148,16 @@ export function createApiApp(options: ApiOptions = {}) {
     });
   });
 
+  /** When each version of a placement's flows was published, to tell their results apart. */
+  app.get('/v1/studio/analytics/:placement/versions', async (c) => c.json({ versions: await c.get('ws').repo.listVersions(c.req.param('placement')) }));
+
+  /** A flow as it was published, so its results can show the screens it had. */
+  app.get('/v1/studio/analytics/:placement/versions/:variantId/:version', async (c) => {
+    const { placement, variantId, version } = c.req.param();
+    const flow = await c.get('ws').repo.getVersion(placement, variantId, Number(version));
+    return flow ? c.json({ flow }) : c.json({ error: 'This version wasn’t kept' }, 404);
+  });
+
   /**
    * Studio API: live SDK health. Which apps have the SDK installed, whether they get
    * their flow, and whether analytics arrive. Updates stream over /v1/workspace/events
