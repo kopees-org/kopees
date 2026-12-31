@@ -70,21 +70,24 @@
   gap: 6px;
 }
 
+/* As wide as the phone's card, so a long name is cut instead of making the card wider. */
 .flowmap-node-label {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
+  height: 38px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--border);
-  padding: 6px 10px;
+  padding: 6px;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
 }
 
 .flowmap-step-num {
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
   border-radius: var(--radius-sm);
@@ -104,14 +107,15 @@
 
 .flowmap-node-name {
   flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 148px;
 }
 
 .flowmap-open-btn {
-  padding: 3px 9px;
+  flex-shrink: 0;
+  padding: 3px 7px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--panel-elevated);

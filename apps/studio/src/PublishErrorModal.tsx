@@ -21,6 +21,7 @@ const ISSUE_LABELS: Record<FlowGraphIssue['code'], string> = {
   sample_reviews: 'Example Reviews',
   interaction: 'Interaction',
   calculation: 'Calculated Result',
+  reserved_key: 'Answer Key',
 };
 
 export function PublishErrorModal({

@@ -19,12 +19,13 @@ If you'd like credit, we'll name you in the advisory.
 
 ## Supported versions
 
-Kopees is pre-1.0. Only the latest released minor version of each `@kopees/*` package, and the current `main` branch, receive security fixes.
+Kopees is pre-1.0. Only the latest released minor version of each `@kopees/*` package and of the iOS, Android and Flutter SDKs, and the current `main` branch, receive security fixes.
 
 ## Scope
 
 **In scope:**
 - `@kopees/core`, `@kopees/react-native` and `@kopees/mcp`.
+- The native SDKs: `kopees-ios`, `com.kopees:kopees-android` and `kopees` on pub.dev.
 - The API (`apps/api`) and Studio (`apps/studio`).
 - The hosted service at kopees.com.
 

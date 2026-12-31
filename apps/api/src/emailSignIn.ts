@@ -9,6 +9,7 @@
  * - Entering the code proves the address, so it opens the account that already has it, like the
  *   verified addresses from GitHub and Google.
  */
+import { emailHtml } from './emailLayout.js';
 import { EMAIL_PATTERN } from './invites.js';
 import type { MailMessage } from './mailer.js';
 
@@ -72,17 +73,21 @@ export function randomCode(): string {
   return String(value[0]! % 1_000_000).padStart(6, '0');
 }
 
-export function codeEmail(to: string, code: string): MailMessage {
+export function codeEmail(to: string, code: string, studioUrl: string): MailMessage {
   const how = `Enter it on the page where you asked for it. It works for ${CODE_TTL_MS / 60_000} minutes.`;
   const ignore = "If you didn't ask for a code, you can ignore this email. Don't share the code with anyone: we'll never ask you for it.";
   return {
     to,
     subject: `${code} is your Kopees code`,
     text: `Your Kopees code is ${code}\n\n${how}\n\n${ignore}\n`,
-    html:
-      '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:480px">' +
-      '<p>Your Kopees code is</p>' +
-      `<p style="font-size:36px;font-weight:600;letter-spacing:6px;margin:0">${code}</p>` +
-      `<p style="color:#555">${how}</p><p style="color:#555">${ignore}</p></div>`,
+    html: emailHtml({
+      studioUrl,
+      preview: how,
+      title: 'Your sign-in code',
+      body:
+        `<p class="code" style="margin:20px 0 16px;font-size:52px;line-height:60px;font-weight:600;letter-spacing:8px;white-space:nowrap;color:#fff">${code}</p>` +
+        `<p style="margin:0;font-size:16px;line-height:24px;color:#c4c4c4">${how}</p>`,
+      notes: [ignore],
+    }),
   };
 }

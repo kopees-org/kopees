@@ -1908,6 +1908,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Found:** every new chat paid for the agent's fixed instructions again (about 27,000 tokens), because only the end of the chat was marked for the cache. They now have a mark of their own, so a chat that starts within five minutes of any other reads them for a tenth of the price or less.
 - **Not checked:** the other evals with a real model.
 
+### Iteration 170: a setup prompt for AI agents, and keys that stay after a refresh
+
+- **Connect app** has a prompt for AI coding agents, one per platform, built from the same code as the steps on the page.
+- **A publishable key** is filled in again after a refresh, in the browser that made it. Other browsers see which keys exist. Secret keys are never kept.
+- **Checked:** tests, and in a browser against a local server. **Not checked:** each prompt with a real coding agent in a real app.
+
 ### Iteration 172: results per campaign, analytics for all of them
 
 - **The maintainer's report:** flow starts, the screen funnel and quiz answers were on the Analytics page, but people look for them in a campaign.
@@ -1945,3 +1951,32 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Measured** in the editor on a processor slowed down 6 times and a slow connection: ready in 2.6 seconds, clicks and typing mostly under 50 ms, both before and after. Fewer redraws made only a small difference.
 - **Found:** the editor's layout doesn't fit a phone's width. The other pages do.
 - **Checked:** tests, also of the iOS and Flutter SDKs, and loading, paging, archiving, a refusal and the speed reports in a browser. **Not checked:** a real cheap Android phone, traces on Cloudflare, and the Android SDK's tests on this computer (CI runs them).
+
+### Iteration 176: a check after the launch
+
+- **Asked for by the maintainer:** a brief test of what's live, the open pull requests, the copy, and the files for contributors.
+- **Fixed in the files:** the native SDKs and the website were missing from the security policy, the license table, the contributor guide and the issue and PR templates. The README has a picture of Studio and lists every demo. Stale numbers in the docs.
+- **Fixed in Studio:** in a window about 1,024 pixels wide, the flow's name and version ran under the search button.
+- **Fixed on the landing page:** it said the AI agent never publishes without asking. It can't publish at all.
+- **Checked:** the public pages, also at phone width, every link in the docs, published versions against the changelogs, and editing and publishing a flow on a local server. **Not checked:** sign-in, payments and the AI agent on kopees.com, and real phones.
+
+### Iteration 177: unusual answer keys
+
+- **Core:** the table of quiz option words no longer shares anything with other objects, whatever a flow calls its answers. Texts with `{{ }}` are read in one pass, with the same results on 4 million random texts.
+- **Publishing** (Studio, API, MCP) refuses an answer key that JavaScript uses itself, such as `constructor`, and says which screen has it. Saved flows with one still load.
+- **Checked:** tests, and a local API.
+
+### Iteration 178: emails that look like Kopees
+
+- **Why:** the maintainer got the first real emails, and they had no branding.
+- **Both emails**, the sign-in code and the invite, are now a dark card with the logo, a heading, and the code or a white button. They share one layout (`apps/api/src/emailLayout.ts`), so a new email gets the same look.
+- **Works everywhere:** with pictures blocked the name shows instead of the logo. It also fits dark mode, apps that swap light and dark by themselves, small phones and plain text.
+- **Private:** the logo comes from the server's own Studio, and its address is the same for everyone, so it can't tell who opened an email.
+- **Checked:** tests, and pictures of each case in a browser. **Not checked:** real inboxes, which need the deploy. The sender's picture next to the emails is set outside the code.
+
+### Iteration 179: canvas cards as wide as their phones
+
+- **Asked for by the maintainer:** on the canvas, the card around each phone was wider than the phone.
+- **Cause:** the card had no width of its own, so the header above the phone stretched it. The connection lines were drawn for the phone's width, so they started behind the card.
+- **Studio:** the card is exactly as wide as the phone and its edge. The header lost the width number, which the phone menu shows. Its add and duplicate buttons show when a screen is pointed at, selected or has the focus, and always on touch screens. Long names are cut, with the whole name in a tooltip. Lines meet the dots, which were 4 px off in height too.
+- **Checked:** tests, and in a browser three iPhones and three Android phones, zoom from 52% to 152%, Auto-Layout and the keyboard. **Not checked:** a real touch screen.

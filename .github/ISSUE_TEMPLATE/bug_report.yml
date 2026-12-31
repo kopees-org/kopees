@@ -6,7 +6,7 @@ body:
     id: area
     attributes:
       label: Area
-      options: [React Native SDK, Studio, API, MCP, Core schema/engine, Self-hosting, Docs, Not sure]
+      options: [React Native SDK, iOS SDK, Android SDK, Flutter SDK, Studio, API, MCP, Core schema/engine, Self-hosting, Docs, Not sure]
     validations: { required: true }
   - type: textarea
     id: what
@@ -26,7 +26,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: "@kopees/react-native 0.1.0, Expo SDK 58, iOS 26 / Android 16, Node 22"
+      placeholder: "@kopees/react-native 0.13.1, Expo SDK 58, iOS 26 / Android 16, Node 22"
   - type: textarea
     id: logs
     attributes:

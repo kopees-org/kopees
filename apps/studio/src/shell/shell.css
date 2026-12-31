@@ -10,7 +10,8 @@
   padding: 0 10px 0 6px;
   gap: var(--ui-gap-3);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The sides keep their size, so in a narrow window the flow name gets shorter instead of running under the buttons. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
 }
 
 .topbar-right {
@@ -33,6 +34,7 @@
 }
 
 .topbar-flow-name {
+  min-width: 0;
   max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2355,17 +2357,6 @@ body.is-resizing-panel {
   background: var(--accent-tint);
   border-color: var(--accent);
   color: var(--accent-ink);
-}
-
-.flowmap-device-chip {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--panel-elevated);
-  border: 1px solid var(--border-soft);
-  flex-shrink: 0;
 }
 
 /* Direct selection, accessible move button & 60fps drag lift/settle */

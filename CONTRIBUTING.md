@@ -49,7 +49,7 @@ Other useful commands, all run from the repo root:
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (port 8787) and Studio (port 5173) together |
-| `npm run build` | Builds everything in dependency order: core → mcp → react-native → api → studio |
+| `npm run build` | Builds everything in dependency order: core → mcp → react-native → api → studio → site |
 | `npm test` | Runs all tests (Vitest) |
 | `npm run typecheck` | Type-checks every package |
 | `npm run dev:expo` | Runs the SDK on your phone via Expo Go (see [examples/expo-demo](examples/expo-demo/README.md)) |
@@ -69,7 +69,9 @@ packages/flutter        The Flutter SDK (Dart). Not an npm package.             
 packages/mcp            MCP server so AI agents can edit flows.                           Apache-2.0
 apps/api                The server. Delivers flows, receives events, hosts /mcp.         AGPL-3.0
 apps/studio             The visual editor (Vite + React).                                 AGPL-3.0
+apps/site               The kopees.com website. Not needed for self-hosting.              AGPL-3.0
 examples/expo-demo      A real Expo app that runs the SDK on a phone.                     Apache-2.0
+examples/*-demo         The same for the iOS, Android and Flutter SDKs.                   Apache-2.0
 ```
 
 For how data flows between them, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -119,7 +121,8 @@ Work through the layers **in this order** in a single PR:
    - `Inspector.tsx` needs a control for every new field.
    - `AddElementModal.tsx` and `ElementIcons.tsx` handle new blocks.
 5. **MCP:** `packages/mcp/src/catalog.ts`, so AI agents can create it too.
-6. **Changeset and docs.**
+6. **Native SDKs:** `packages/ios`, `packages/android` and `packages/flutter` draw it too. Run `npm run build && npm run native-data` first: it updates their copy of the format and the shared test cases.
+7. **Changeset and docs.**
 
 The detailed checklist is in [.claude/skills/sdui-block-change/SKILL.md](.claude/skills/sdui-block-change/SKILL.md). We call this rule **parity**: a feature isn't done until every layer supports it.
 
@@ -152,7 +155,7 @@ Pick the packages you changed and the bump type:
 - **minor:** a new feature.
 - **major:** breaking. Discuss it first.
 
-Then write one sentence for users. This creates a small file in `.changeset/` that you commit with your PR. When maintainers release, these files become the changelog and version bumps. Changes to only docs, Studio or the API don't need one.
+Then write one sentence for users. This creates a small file in `.changeset/` that you commit with your PR. When maintainers release, these files become the changelog and version bumps. Changes to only docs, Studio or the API don't need one. The iOS, Android and Flutter SDKs aren't npm packages: add a line to the `CHANGELOG.md` in their folder instead.
 
 ## Sign your commits (DCO)
 

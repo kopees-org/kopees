@@ -177,6 +177,7 @@ STUDIO_URL=https://studio.example.com   # where people land after signing in; al
 - **On Cloudflare**, sign-in needs the D1 database (see [C](#c-your-own-cloudflare-account)). Put the client ids, `AUTH_BASE_URL` and `STUDIO_URL` under `[vars]` in `wrangler.toml`, and the secrets in with `npx wrangler secret put GITHUB_CLIENT_SECRET`.
 - **By email:** people type their address, get a 6-digit code and enter it. There are no passwords. It turns on by itself when the server can send email, with or without GitHub and Google.
   - On Cloudflare that takes [Email Service](https://developers.cloudflare.com/email-service/) and D1. Onboard a sending domain, then add the `EMAIL` binding and `EMAIL_FROM` (see the comments in `wrangler.toml`). Sending to any address needs the Workers Paid plan. Apply migration `0020_sign_in_codes.sql` first.
+  - The logo in the emails comes from your Studio (`/email-logo.png` at `STUDIO_URL`), so Studio must be reachable from the internet. Where it isn't, people see the name instead. To use your own, replace `apps/studio/public/email-logo.png` (414 × 132 pixels) and build Studio.
   - The Node server can't send email yet, so it offers GitHub, Google and the workspace key. To try email sign-in on your own computer, set `DEV_EMAIL_LOG=1` in `.env.local`: the code is printed in the API's output.
   - A code works once, for 10 minutes, in the browser that asked for it, and stops after 5 wrong tries. One inbox gets at most 5 codes an hour and 20 a day, and the server sends at most 2,000 a day. The answer never says whether an address has an account.
   - The same verified address opens the same account, however someone signs in.
@@ -212,8 +213,8 @@ To turn it on, set `ANTHROPIC_API_KEY`:
 - **Cloudflare:** `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY` (and apply migrations `0004_agent_usage.sql`, `0005_agent_memory.sql` and `0018_agent_chats.sql` if using D1).
 
 Optional tuning:
-- `AGENT_DAILY_LIMIT` — replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.
-- `AGENT_MODEL` / `AGENT_EFFORT` — Claude model ID and effort level (`low` | `medium` | `high` | `xhigh` | `max`; defaults `claude-opus-5-5`, `medium`).
+- `AGENT_DAILY_LIMIT`: replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.
+- `AGENT_MODEL` / `AGENT_EFFORT`: Claude model ID and effort level (`low` | `medium` | `high` | `xhigh` | `max`; defaults `claude-opus-5-5`, `medium`).
 
 Safety defaults: the agent cannot publish live, split users or change campaigns (those tools are excluded), cannot create legacy `paywall_handoff` blocks, collapses each reply into one Studio Undo step, and lets you accept, decline, or request follow-up edits per screen. Workspace memory notes live under `/memories` in SQLite (`DATABASE_PATH`) or D1 and can be viewed or cleared in Studio's **Memory** panel.
 

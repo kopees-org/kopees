@@ -34,7 +34,7 @@ flowchart LR
 | **Core** | `packages/core` | `FlowSchema` (Zod) defines what a flow is: screens, blocks, theme, transitions, variants. It also holds the deterministic engine (navigation, conditions, `{{variable}}` interpolation, graph validation) and `DEMO_FLOW`. Every other piece imports it. |
 | **SDK** | `packages/react-native` | `KopeesClient` fetches and caches flows. `<OnboardingFlow>` renders them with React Native primitives and runs the engine on the device. |
 | **Native SDKs** | `packages/ios`, `packages/android`, `packages/flutter` | The same in Swift, Kotlin and Dart, for apps without React Native. The flow format, the drawings and their test cases are generated from `packages/core` ([ADR 0002](adr/0002-native-sdks.md)). |
-| **MCP** | `packages/mcp` | 46 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
+| **MCP** | `packages/mcp` | 48 typed tools, plus resources and prompts, so AI agents can edit the same workspace Studio edits. Runs over stdio or HTTP. |
 | **API** | `apps/api` | Hono app. Public: flow delivery and event intake. Private (workspace key): workspace editing, the flow library, publishing, traffic, campaigns, analytics, `/mcp`, `/v1/agent/*` (built-in Studio AI agent), and the Server-Sent Events stream that keeps Studio live. |
 | **Studio** | `apps/studio` | Vite + React visual editor with a live phone preview that mirrors the SDK renderer. |
 
@@ -134,7 +134,7 @@ Data belongs to a **workspace**. A self-hosted server is one workspace, `default
 | `kp_sec_…` secret key | the key's workspace | Everything |
 | `kp_pub_…` publishable key | the key's workspace | Public routes only (`403` elsewhere) |
 | session cookie (signed in with GitHub/Google) | one of the user's workspaces (`X-Kopees-Workspace`, or their first) | Everything a secret key can, in that workspace. Writes need Studio's `Origin` (CSRF guard). |
-| unknown or revoked `kp_…` key | — | `401` |
+| unknown or revoked `kp_…` key | none | `401` |
 
 - Public routes are `/health`, `GET /v1/flows/*` and `POST /v1/events`; apps call these. Keys go in `X-API-Key` or `Authorization: Bearer`.
 - Keys are stored as SHA-256 hashes (`apps/api/src/keys.ts`, `db/sqlKeyStore.ts`). The first 16 characters are a public lookup id. Verified keys are cached for 30 seconds per process.
