@@ -87,6 +87,30 @@ describe('@kopees/core', () => {
     );
   });
 
+  it.each(['__proto__', 'constructor', 'toString'])('keeps the answer key %s apart from other objects', (key) => {
+    const flow = structuredClone(DEMO_FLOW);
+    const quiz = flow.screens.flatMap((s) => s.blocks).find((b) => b.type === 'quiz_single');
+    if (quiz?.type !== 'quiz_single') throw new Error('The demo flow has a quiz');
+    quiz.answerKey = key;
+    quiz.options[0]!.id = 'leaked';
+    // Flows saved with such a key still load.
+    const parsed = FlowSchema.parse(JSON.parse(JSON.stringify(flow)));
+    const labels = optionLabelsOf(parsed);
+    expect(Object.keys(labels)).toContain(key);
+    for (const shared of [{}, Object, Object.prototype.toString]) expect('leaked' in shared).toBe(false);
+    expect(validateFlowGraph(parsed).map((i) => i.code)).toEqual(['reserved_key']);
+  });
+
+  it('reads long and unusual texts quickly', () => {
+    const start = performance.now();
+    for (const part of [' ', '{{', '{{|', '{{a|', '}', '{{}', '{{a}', '{{|}}']) {
+      interpolateCopy(`{{${part.repeat(50_000)}`, {});
+      interpolateCopy(`{{a|${part.repeat(50_000)}}}`, {});
+    }
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(interpolateCopy('{{  answers.name  |  my friend  }}!', {})).toBe('my friend!');
+  });
+
   it('shows the words of a quiz option with .label, and its id without', () => {
     const labels = optionLabelsOf(DEMO_FLOW);
     const text = 'Plan: {{answers.goal.label | better focus}}';

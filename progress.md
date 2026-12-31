@@ -1960,6 +1960,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Fixed on the landing page:** it said the AI agent never publishes without asking. It can't publish at all.
 - **Checked:** the public pages, also at phone width, every link in the docs, published versions against the changelogs, and editing and publishing a flow on a local server. **Not checked:** sign-in, payments and the AI agent on kopees.com, and real phones.
 
+### Iteration 177: unusual answer keys
+
+- **Core:** the table of quiz option words no longer shares anything with other objects, whatever a flow calls its answers. Texts with `{{ }}` are read in one pass, with the same results on 4 million random texts.
+- **Publishing** (Studio, API, MCP) refuses an answer key that JavaScript uses itself, such as `constructor`, and says which screen has it. Saved flows with one still load.
+- **Checked:** tests, and a local API.
+
 ### Iteration 178: emails that look like Kopees
 
 - **Why:** the maintainer got the first real emails, and they had no branding.
