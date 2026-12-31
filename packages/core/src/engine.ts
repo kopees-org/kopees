@@ -26,6 +26,7 @@ export interface OutgoingTransition {
 export interface FlowGraphIssue {
   code:
     | 'disconnected_screen'
+    | 'reserved_key'
     | 'unreachable_screen'
     | 'no_completion_path'
     | 'dead_end_screen'
@@ -157,6 +158,20 @@ export function validateFlowGraph(flow: Flow): FlowGraphIssue[] {
 
   for (const screen of flow.screens) {
     for (const message of interactionProblems(flow, screen)) issues.push({ code: 'interaction', screenId: screen.id, screenName: screen.name, message });
+  }
+
+  // Older SDKs can't handle an answer key that every JavaScript object already has.
+  for (const screen of flow.screens) {
+    for (const block of screen.blocks) {
+      const key = 'answerKey' in block ? block.answerKey : undefined;
+      if (!key || !(key in Object.prototype)) continue;
+      issues.push({
+        code: 'reserved_key',
+        screenId: screen.id,
+        screenName: screen.name,
+        message: `“${screen.name}” saves an answer as “${key}”, a word that JavaScript uses itself. Choose another answer key.`,
+      });
+    }
   }
 
   for (const { screenId, message } of calculationProblems(flow)) {
@@ -311,13 +326,39 @@ export type OptionLabels = Record<string, Record<string, string>>;
 
 /** Collects the option labels of every quiz in a flow, for `{{answers.<key>.label}}`. */
 export function optionLabelsOf(flow: Flow): OptionLabels {
-  const labels: OptionLabels = {};
+  // Without a prototype, so a key such as `constructor` is only a key.
+  const labels: OptionLabels = Object.create(null);
   for (const block of flow.screens.flatMap((s) => s.blocks)) {
     if (block.type !== 'quiz_single' && block.type !== 'quiz_multi') continue;
-    const known = (labels[block.answerKey] ??= {});
+    const known = (labels[block.answerKey] ??= Object.create(null) as Record<string, string>);
     for (const option of block.options) known[option.id] = option.label;
   }
   return labels;
+}
+
+/** Replaces every `{{path | fallback}}` in one pass over the text. A regular expression takes far longer on a long run of `{`. */
+function replaceTokens(text: string, valueOf: (path: string, fallback: string) => string): string {
+  let result = '';
+  let from = 0;
+  for (let brace = text.indexOf('}'); brace !== -1; brace = text.indexOf('}', brace + 1)) {
+    if (brace < from || text[brace + 1] !== '}') continue;
+    // A token holds no `}`, so it starts after the last one.
+    const start = Math.max(from, text.lastIndexOf('}', brace - 1) + 1);
+    const part = text.slice(start, brace);
+    let open = part.indexOf('{{');
+    // Its path isn't empty.
+    while (open !== -1 && part[open + 2] === '|') open = part.indexOf('{{', open + 2);
+    const inside = open === -1 ? '' : part.slice(open + 2);
+    if (!inside) continue;
+    const bar = inside.indexOf('|');
+    // `{{path |}}` isn't a token.
+    if (bar === inside.length - 1) continue;
+    const path = bar === -1 ? inside : inside.slice(0, bar);
+    const fallback = bar === -1 ? '' : inside.slice(bar + 1);
+    result += text.slice(from, start + open) + valueOf(path.trim(), fallback.trim());
+    from = brace + 2;
+  }
+  return result + text.slice(from);
 }
 
 /**
@@ -333,10 +374,7 @@ export function interpolateCopy(
   attributes: Record<string, string | number | boolean> = {},
   labels: OptionLabels = {},
 ): string {
-  return template.replace(/\{\{\s*([^}|]+?)(?:\s*\|\s*([^}]+?))?\s*\}\}/g, (_match, rawPath, fallback) => {
-    const path = String(rawPath).trim();
-    const defaultVal = fallback !== undefined ? String(fallback).trim() : '';
-
+  return replaceTokens(template, (path, defaultVal) => {
     let resolved: unknown;
     if (path.startsWith('answers.')) {
       const key = path.slice('answers.'.length);

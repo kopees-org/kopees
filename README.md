@@ -16,9 +16,7 @@ Design native onboarding flows visually, A/B test them, and ship changes over th
 
 </div>
 
-<!-- TODO: add a Studio screenshot or GIF at docs/assets/studio.png and uncomment:
-<p align="center"><img src="docs/assets/studio.png" alt="Kopees Studio editing an onboarding flow" width="900"></p>
--->
+<p align="center"><img src="apps/site/public/studio.webp" alt="Kopees Studio: the elements to add on the left, an onboarding screen on a phone in the middle, and its settings on the right" width="900"></p>
 
 ## Why Kopees
 
@@ -27,7 +25,7 @@ Onboarding is the screen sequence you change most and can ship least often. With
 - **Native, not a WebView.** SDKs for React Native and Expo, Swift (SwiftUI), Kotlin (Jetpack Compose) and Flutter draw every screen with the platform's own views.
 - **Never blocks your app.** A 700 ms network budget, then the cached flow, then a bundled fallback. Every payload is schema-validated.
 - **Visual Studio.** A Figma-like editor with a live phone preview, a flow map with branching, themes, light and dark modes, and undo.
-- **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders and more — focused on onboarding only.
+- **Composable blocks.** Headings, media, quizzes, inputs, social proof, feature lists, comparisons, permissions (push, ATT, location), loaders and more, for onboarding only.
 - **Many flows, one switch.** Keep as many flows as you like, each with its own draft. Make one live, or split users between several by percentage, with separate splits for iOS and Android.
 - **Experiments built in.** Run campaigns that compare flows for everyone or one platform. Each user keeps the flow they got, and results say when it's too early to tell.
 - **Analytics.** Starts, completions and the drop-off per screen, for each flow, by day and platform.
@@ -101,7 +99,9 @@ Studio / AI agents ──edit──► API ──publish──► GET /v1/flows/
 | [`packages/mcp`](packages/mcp) | MCP server for AI agents | Apache-2.0 |
 | [`apps/api`](apps/api) | Hono API on Node or Cloudflare Workers | AGPL-3.0 |
 | [`apps/studio`](apps/studio) | Visual flow builder (Vite + React) | AGPL-3.0 |
+| [`apps/site`](apps/site) | The kopees.com website. Not needed for self-hosting | AGPL-3.0 |
 | [`examples/expo-demo`](examples/expo-demo) | Expo app running the SDK on a real device | Apache-2.0 |
+| [`examples/ios-demo`](examples/ios-demo), [`android-demo`](examples/android-demo), [`flutter-demo`](examples/flutter-demo) | The same for the iOS, Android and Flutter SDKs | Apache-2.0 |
 
 More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -120,7 +120,7 @@ Everyone participating agrees to our [Code of Conduct](CODE_OF_CONDUCT.md).
 ## License
 
 Kopees uses an open-core model like Supabase:
-- The SDK, core, MCP server and examples are [Apache-2.0](LICENSE-APACHE). You can use them in any app, commercial or not.
-- The API and Studio are [AGPL-3.0](LICENSE-AGPL). You can self-host them freely. If you offer a modified version as a service, you must share your changes.
+- The SDKs, core, MCP server and examples are [Apache-2.0](LICENSE-APACHE). You can use them in any app, commercial or not.
+- The API, Studio and the website are [AGPL-3.0](LICENSE-AGPL). You can self-host them freely. If you offer a modified version as a service, you must share your changes.
 
 Your mobile app is not affected by the AGPL. See [LICENSE](LICENSE) for details.
