@@ -6,6 +6,7 @@ import {
   bucketsFor,
   changeLabel,
   measure,
+  periodLabel,
   sum,
   timeUnder,
   toMarks,
@@ -15,7 +16,6 @@ import {
   type ChangeRow,
   type ChartId,
   type DailyRow,
-  type Range,
 } from './analytics';
 import { LineChart, formatBucket, formatValue } from './LineChart';
 import { formatCount } from './results';
@@ -59,7 +59,8 @@ export function ChartView({
   /** This period and the one before it. */
   rows: DailyRow[];
   changes?: ChangeRow[];
-  range: Range;
+  /** Days, ending today. */
+  range: number;
   today: string;
   breakdown: Breakdown;
   /** The flows by variant, or the campaigns by placement: what a line can stand for. */
@@ -122,7 +123,7 @@ export function ChartView({
     <>
       <p className="analytics-total">
         <strong>{formatValue(total, unit, none)}</strong>
-        {change && <span>{change === 'Same as before' ? change : `${change} from the ${RANGES[range]} before`}</span>}
+        {change && <span>{change === 'Same as before' ? change : `${change} from the ${periodLabel(range)} before`}</span>}
       </p>
       {series.length > 1 && (
         <ul className="chart-legend" aria-label="Lines">

@@ -225,7 +225,7 @@ it('app versions survive a restart, next to days counted before them', async () 
   expect((await daily).map((d) => [d.appVersion, d.users])).toEqual([[undefined, 2], ['1.0', 1]]);
 });
 
-it('migration 0016 keeps the days counted before app versions', async () => {
+it('migrations 0016 and 0023 keep the days counted before versions', async () => {
   const db = await openMigratedNodeSqlite(':memory:');
   const repo = await SqlFlowRepository.open(db, 'default', { seedDemo: true });
   const read = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8');
@@ -237,8 +237,50 @@ it('migration 0016 keeps the days counted before app versions', async () => {
     .bind(placement, variantId)
     .run();
   await db.exec(read('0016_daily_app_version.sql'));
+  await db.exec(read('0023_flow_version_counts.sql'));
   expect(await rows(repo)).toEqual(['2026-03-01 flow_started ios 7']);
   expect((await repo.getDaily(placement, '2026-03-01', '2026-03-01'))[0]).not.toHaveProperty('appVersion');
+  expect((await repo.getDaily(placement, '2026-03-01', '2026-03-01'))[0]).not.toHaveProperty('flowVersion');
+});
+
+describe.each<[string, () => Promise<FlowRepository>]>([
+  ['memory', async () => new InMemoryFlowRepository()],
+  ['SQLite', async () => SqlFlowRepository.open(await openMigratedNodeSqlite(':memory:'), 'default', { seedDemo: true })],
+])('counts by flow version (%s)', (_name, create) => {
+  const byVersion = async (repo: FlowRepository) =>
+    (await repo.getDaily(placement, '2026-03-01', '2026-03-02')).filter((d) => d.event === 'flow_started').map((d) => `v${d.flowVersion} ${d.users}`).sort();
+
+  it('count each person once, under the version they had', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-01T12:00:00Z') });
+    const repo = await create();
+    const first = DEMO_FLOW.version;
+    // Older SDKs don't say, so they had the live one.
+    await repo.recordEvents([event('a', 'flow_started'), event('b', 'flow_started', { flowVersion: first })], 'ios');
+    vi.setSystemTime(new Date('2026-03-02T12:00:00Z'));
+    await repo.saveFlow(placement, { ...DEMO_FLOW, screens: DEMO_FLOW.screens.slice(0, 2), name: 'Shorter' });
+    // `d`'s phone still shows the old one. `a` was counted already, and `e` counts once though both versions are in the batch.
+    await repo.recordEvents([
+      event('a', 'flow_started'), event('c', 'flow_started'), event('d', 'flow_started', { flowVersion: first }),
+      event('e', 'flow_started', { flowVersion: first }), event('e', 'flow_started', { flowVersion: first + 1 }),
+      event('made_up', 'flow_started', { flowVersion: 999 }),
+    ], 'ios');
+    expect(await byVersion(repo)).toEqual(['v0 1', `v${first} 2`, `v${first} 2`, `v${first + 1} 1`]);
+    expect((await repo.getFunnel(placement))[0]!.starts).toBe(6);
+
+    expect((await repo.listVersions(placement)).map((v) => [v.variantId, v.version])).toEqual([[variantId, first], [variantId, first + 1]]);
+    expect((await repo.getVersion(placement, variantId, first))!.screens).toHaveLength(DEMO_FLOW.screens.length);
+    expect((await repo.getVersion(placement, variantId, first + 1))!.name).toBe('Shorter');
+    expect(await repo.getVersion(placement, variantId, 99)).toBeUndefined();
+  });
+});
+
+it('GET /v1/studio/analytics/:placement/versions lists versions and gives one', async () => {
+  const app = createApiApp({ repo: new InMemoryFlowRepository(), studioApiKey: 'k', requireAuth: true });
+  const get = (path: string) => app.request(`/v1/studio/analytics/${placement}/versions${path}`, { headers: { 'X-API-Key': 'k' } });
+  expect(((await (await get('')).json()) as { versions: unknown[] }).versions).toHaveLength(1);
+  expect(((await (await get(`/${variantId}/${DEMO_FLOW.version}`)).json()) as { flow: { name: string } }).flow.name).toBe(DEMO_FLOW.name);
+  expect((await get(`/${variantId}/99`)).status).toBe(404);
+  expect((await app.request(`/v1/studio/analytics/${placement}/versions`)).status).toBe(401);
 });
 
 it('POST /v1/events counts the app version from the SDK’s header', async () => {

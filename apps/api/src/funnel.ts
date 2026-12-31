@@ -38,8 +38,33 @@ export interface FunnelCount extends FunnelStep {
   users: number;
 }
 
+/** Which version of the flow people had. Missing for counts from before this was kept, 0 when it isn't known. */
+interface PerVersion {
+  flowVersion?: number;
+}
+
+/**
+ * How many versions back from the live one get their own count. Anyone holding an app's
+ * publishable key can send made-up ones, so the rest count together as 0.
+ */
+export const MAX_FLOW_VERSIONS_BACK = 20;
+
+/** Older SDKs don't say which version they showed. Most phones have the live one. */
+function countedVersion(sent: number | undefined, live: number): number {
+  if (sent === undefined) return live;
+  return sent <= live && sent > live - MAX_FLOW_VERSIONS_BACK ? sent : 0;
+}
+
+/** A version of a flow that was published. */
+export interface FlowVersion {
+  variantId: string;
+  version: number;
+  /** `2026-12-22` */
+  day: string;
+}
+
 /** People who first reached a step on one day (UTC, by the server's clock: phones can be wrong). */
-export interface DailyCount extends FunnelCount {
+export interface DailyCount extends FunnelCount, PerVersion {
   /** `2026-12-22` */
   day: string;
   /** The version of the app they had. Missing when the app didn't send one. */
@@ -66,7 +91,7 @@ export interface PlacementChange {
 }
 
 /** People who reached a step because a campaign gave them the flow. */
-export interface CampaignCount extends FunnelCount {
+export interface CampaignCount extends FunnelCount, PerVersion {
   campaignId: string;
 }
 
@@ -135,7 +160,7 @@ export interface TimedStep {
   range: string;
 }
 
-type FunnelHit = FunnelStep & { timed?: TimedStep; userId: string; timestamp: number; campaignId?: string | null };
+type FunnelHit = FunnelStep & { flowVersion: number; timed?: TimedStep; userId: string; timestamp: number; campaignId?: string | null };
 
 /**
  * The steps a batch reached. Only published flows and their screens count: anyone holding an
@@ -144,7 +169,7 @@ type FunnelHit = FunnelStep & { timed?: TimedStep; userId: string; timestamp: nu
 export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]): FunnelHit[] {
   const flows = new Map(
     configs.flatMap((c) =>
-      c.variants.map((v) => [JSON.stringify([c.placement, v.id]), new Set(v.flow.screens.map((s) => s.id))] as const),
+      c.variants.map((v) => [JSON.stringify([c.placement, v.id]), { screens: new Set(v.flow.screens.map((s) => s.id)), version: v.flow.version }] as const),
     ),
   );
   const placements = new Set(configs.map((c) => c.placement));
@@ -162,21 +187,23 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
     const { placement, variantId, screenId = '', userId, timestamp, campaignId, properties } = received;
     const event = countedAs(received);
     const flowKey = JSON.stringify([placement, variantId]);
-    const screens = flows.get(flowKey);
+    const live = flows.get(flowKey);
+    const screens = live?.screens;
+    const flowVersion = live ? countedVersion(received.flowVersion, live.version) : 0;
     const shown = event === 'flow_started' ? toShown(properties?.shown) : null;
     // Apps can bundle a flow that was never published. Those count together, without a flow.
-    if (!screens && shown === 'bundled' && placements.has(placement)) return [{ placement, variantId: '', event: 'opened_bundled', screenId: '', userId, timestamp }];
+    if (!screens && shown === 'bundled' && placements.has(placement)) return [{ placement, variantId: '', event: 'opened_bundled', screenId: '', userId, timestamp, flowVersion }];
     if (screens && received.event === 'answer_selected') {
       const { key, value } = properties ?? {};
       const options = typeof key === 'string' ? quizzesOf(flowKey, placement, variantId).get(key) : undefined;
       if (!options) return [];
       const chosen = [...new Set<unknown>(Array.isArray(value) ? value : [value])].filter((v): v is string => typeof v === 'string' && options.has(v));
       if (chosen.length === 0) return [];
-      const answer = { placement, variantId, userId, timestamp, campaignId };
+      const answer = { placement, variantId, userId, timestamp, campaignId, flowVersion };
       return [{ ...answer, event: 'answered', screenId: String(key) }, ...chosen.map((v): FunnelHit => ({ ...answer, event: 'chose', screenId: `${String(key)}:${v}` }))];
     }
     if (!screens || !event) return [];
-    const hit = { placement, variantId, userId, timestamp, campaignId };
+    const hit = { placement, variantId, userId, timestamp, campaignId, flowVersion };
     if (shown) return [{ ...hit, event, screenId: '' }, { ...hit, event: `opened_${shown}`, screenId: '' }];
     // The event a skip or back tap led to says which screen it was on.
     const { from, via } = properties ?? {};

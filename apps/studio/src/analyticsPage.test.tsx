@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEMO_FLOW, type Flow } from '@kopees/core';
-import { axisTicks, bucketsFor, changeLabel, compareAnswers, toChart, toMarks, toSeries, versionsIn, type Breakdown, type ChartId, type DailyRow } from './analytics';
+import { axisTicks, bucketsFor, changeLabel, compareAnswers, flowVersionsIn, toChart, toMarks, toSeries, versionsIn, withFlowVersions, type Breakdown, type ChartId, type DailyRow } from './analytics';
 import { CampaignComparison } from './AnalyticsPage';
 import { AudienceNumbers, EveryoneNumbers, FlowComparison, Funnels, Quizzes, publishedFlows } from './CampaignResults';
 import type { AbTest } from './abTests';
@@ -28,6 +28,18 @@ describe('analytics numbers', () => {
       for (const [i, b] of buckets.entries()) if (i > 0) expect(Date.parse(b.from) - Date.parse(buckets[i - 1]!.to)).toBe(86_400_000);
     }
     expect(bucketsFor(91, today)).toHaveLength(13);
+    // Since a publish 30 days ago: the first week is short.
+    expect(bucketsFor(30, today)).toHaveLength(5);
+    expect(bucketsFor(30, today)[0]).toEqual({ from: '2026-11-23', to: '2026-11-24' });
+    expect(bucketsFor(1, today)).toEqual([{ from: today, to: today }]);
+  });
+
+  it('finds the flow version of older counts by day, unless both were live', () => {
+    const versions = [{ variantId: 'control', version: 1, day: '2026-12-01' }, { variantId: 'control', version: 4, day: '2026-12-10' }];
+    const older = ['2026-11-30', '2026-12-01', '2026-12-09', '2026-12-10', '2026-12-11'].map((day) => row(day, 1));
+    const rows = withFlowVersions([...older, row('2026-12-11', 1, { flowVersion: 3 }), row('2026-12-11', 1, { flowVersion: 0 })], versions);
+    expect(rows.map((r) => r.flowVersion)).toEqual([undefined, 1, 1, undefined, 4, 3, 0]);
+    expect(flowVersionsIn(rows, [{ variantId: 'control' }]).map((v) => v.version)).toEqual([4, 3, 1]);
   });
 
   it('leaves a gap in the rate on days nobody started', () => {
@@ -224,17 +236,22 @@ describe('A campaign’s results', () => {
   });
 
   it('leaves the details out when the period is empty', () => {
-    const data = (rows: DailyRow[]) => ({ range: 7 as const, today, rows, changes: [], historyDays: null, flows: [flow('a')] });
-    const show = (rows: DailyRow[]) => html(<EveryoneNumbers data={data(rows)} range={7} onRange={() => {}} />);
-    expect(show([started('a', 3)])).toContain('Screen funnel');
+    const data = (rows: DailyRow[]) => ({ dates: 7, range: 7, today, rows, changes: [], historyDays: null, flows: [flow('a')], versions: [{ variantId: 'a', version: 1, day: '2026-11-01' }, { variantId: 'a', version: 2, day: '2026-12-20' }] });
+    const show = (rows: DailyRow[]) => html(<EveryoneNumbers placement="main" data={data(rows)} dates={7} onDates={() => {}} />);
+    const one = show([started('a', 3)]);
+    expect(one).toContain('Screen funnel');
+    expect(one).toContain('Since version 2 (Dec 20)');
+    expect(one).not.toContain('Flow version');
+    expect(show([row(today, 3, { variantId: 'a', flowVersion: 2 }), row(today, 1, { variantId: 'a', flowVersion: 1 })])).toContain('Version 2 (Dec 20)');
     const empty = show([row('2026-12-10', 3, { variantId: 'a' })]);
     expect(empty).toContain('No one reached a flow in this period');
     expect(empty).not.toContain('Screen funnel');
   });
 
   it('shows an audience only its own flows, the compared one first', () => {
-    const test = { placement: 'main', variants: [{ id: 'b' }, { id: 'a' }] } as AbTest;
-    const out = html(<AudienceNumbers test={test} rows={['a', 'b', 'c'].map((id) => started(id, 5))} flows={['a', 'b', 'c'].map((id) => flow(id))} onEveryone={() => {}} />);
+    const test = { placement: 'main', platform: 'all', variants: [{ id: 'b' }, { id: 'a' }] } as AbTest;
+    const out = html(<AudienceNumbers test={test} rows={['a', 'b', 'c'].map((id) => started(id, 5))} flows={['a', 'b', 'c'].map((id) => flow(id))} versions={[]} onEveryone={() => {}} />);
     expect([...out.matchAll(/<h4>(.)<\/h4>/g)].map((m) => m[1])).toEqual(['B', 'A']);
+    expect(out).toContain('Platform');
   });
 });

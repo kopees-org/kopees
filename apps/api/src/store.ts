@@ -9,7 +9,7 @@ import {
 } from '@kopees/core';
 import type { CampaignName, FlowLink } from './campaigns.js';
 import type { FlowTest } from './flowTests.js';
-import { MAX_DAILY_VERSIONS, attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FunnelPlatform, type PlacementChange } from './funnel.js';
+import { MAX_DAILY_VERSIONS, attributeEvents, buildFunnel, dayOf, type CampaignCount, funnelHits, type DailyCount, type FunnelCount, type FlowVersion, type FunnelPlatform, type PlacementChange } from './funnel.js';
 import { MemoryPeopleLedger, type PeopleLedger } from './peopleLedger.js';
 import {
   applyHeartbeat,
@@ -54,6 +54,8 @@ const MAX_EVENTS = 50_000;
 const MAX_COUNTED = 2 * MAX_EVENTS;
 /** Changes remembered per workspace. There's at most one per day, flow and kind. */
 const MAX_CHANGES = 2000;
+/** Published versions kept per flow, so results can show the screens a version had. */
+export const KEPT_VERSIONS = 50;
 
 /** Who published a flow's live version, as in `actorOf` (app.ts). */
 export interface PublishedBy {
@@ -115,6 +117,10 @@ export interface FlowRepository extends SdkInstallStore {
   countPeople(month: string): Promise<number>;
   /** When flows were published and splits or audiences changed, on the same days. */
   listChanges(placement: string, from: string, to: string): Promise<PlacementChange[]>;
+  /** The versions of a placement's flows, oldest first. Some published on the same day as a newer one can be missing. */
+  listVersions(placement: string): Promise<FlowVersion[]>;
+  /** A flow as it was published, or undefined when that version wasn't kept. */
+  getVersion(placement: string, variantId: string, version: number): Promise<Flow | undefined>;
   /** A/B tests, running and ended. Use FlowTests to start and end them. */
   listTests(): Promise<FlowTest[]>;
   saveTest(test: FlowTest): Promise<void>;
@@ -202,7 +208,12 @@ export interface ChangedCounts {
 }
 
 export function campaignKey(c: Omit<CampaignCount, 'users'>): string {
-  return JSON.stringify([c.campaignId, c.variantId, c.event, c.screenId, c.platform]);
+  // Rows from before flow versions were counted keep their key.
+  return JSON.stringify([c.campaignId, c.variantId, c.event, c.screenId, c.platform, ...(c.flowVersion === undefined ? [] : [c.flowVersion])]);
+}
+
+export function versionKey(placement: string, variantId: string, version: number): string {
+  return JSON.stringify([placement, variantId, version]);
 }
 
 function changeKey(c: PlacementChange): string {
@@ -210,8 +221,8 @@ function changeKey(c: PlacementChange): string {
 }
 
 export function dailyKey(c: Omit<DailyCount, 'users'>): string {
-  // Rows from before versions were counted keep their key.
-  return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform, ...(c.appVersion ? [c.appVersion] : [])]);
+  // Rows from before versions were counted keep their key. The flow's is a number, so the two can't be mixed up.
+  return JSON.stringify([c.placement, c.day, c.variantId, c.event, c.screenId, c.platform, ...(c.appVersion ? [c.appVersion] : []), ...(c.flowVersion === undefined ? [] : [c.flowVersion])]);
 }
 
 /**
@@ -231,6 +242,7 @@ export class InMemoryFlowRepository implements FlowRepository {
   private versions: { day: string; seen: Map<string, Set<string>> } = { day: '', seen: new Map() };
   private campaignCounts = new Map<string, CampaignCount>();
   private changes = new Map<string, PlacementChange>();
+  private flowVersions = new Map<string, Flow>();
   private readonly people: PeopleLedger;
   private readonly keepEvents: boolean;
   protected sdkInstalls = new Map<string, SdkInstall>();
@@ -327,6 +339,8 @@ export class InMemoryFlowRepository implements FlowRepository {
     const config: PlacementConfig = { ...existing, placement, variants: nextVariants };
 
     this.placements.set(placement, config);
+    if (prevVariant) this.keepOlder(prevVariant.flow);
+    this.keepVersion(updatedFlow);
     this.noteChange({ placement, kind: 'published', variantId, version: nextVersion, ...(by ? { by } : {}) });
     return config;
   }
@@ -354,6 +368,44 @@ export class InMemoryFlowRepository implements FlowRepository {
     this.placements.set(placement, config);
     this.noteChange({ placement, kind: 'audiences' });
     return config;
+  }
+
+  /** The version a publish replaces may be from before versions and changes were kept. */
+  private keepOlder(flow: Flow): void {
+    this.keepVersion(flow);
+    const { placement, variantId, version, updatedAt } = flow;
+    const noted = [...this.changes.values()].some((c) => c.placement === placement && c.variantId === variantId && c.version === version);
+    if (noted || !updatedAt) return;
+    const change: PlacementChange = { placement, kind: 'published', variantId, version, day: updatedAt.slice(0, 10) };
+    // A newer one that day was noted already.
+    if (!this.changes.has(changeKey(change))) this.changes.set(changeKey(change), change);
+  }
+
+  /** For subclasses that save published versions somewhere else. */
+  protected keepVersion(flow: Flow): void {
+    this.flowVersions.set(versionKey(flow.placement, flow.variantId, flow.version), flow);
+    this.flowVersions.delete(versionKey(flow.placement, flow.variantId, flow.version - KEPT_VERSIONS));
+  }
+
+  protected async readVersion(placement: string, variantId: string, version: number): Promise<Flow | undefined> {
+    return this.flowVersions.get(versionKey(placement, variantId, version));
+  }
+
+  async getVersion(placement: string, variantId: string, version: number): Promise<Flow | undefined> {
+    const live = this.placements.get(placement)?.variants.find((v) => v.id === variantId)?.flow;
+    return live?.version === version ? live : this.readVersion(placement, variantId, version);
+  }
+
+  async listVersions(placement: string): Promise<FlowVersion[]> {
+    const known = new Map<string, FlowVersion>();
+    const add = (v: FlowVersion) => {
+      const key = versionKey(placement, v.variantId, v.version);
+      if (!known.has(key)) known.set(key, v);
+    };
+    for (const { placement: on, variantId, version, day } of this.changes.values()) if (on === placement && variantId && version) add({ variantId, version, day });
+    // Published before changes were noted.
+    for (const { id, flow } of this.placements.get(placement)?.variants ?? []) if (flow.updatedAt) add({ variantId: id, version: flow.version, day: flow.updatedAt.slice(0, 10) });
+    return [...known.values()].sort((a, b) => a.version - b.version);
   }
 
   private noteChange(change: Omit<PlacementChange, 'day'>): void {
@@ -508,7 +560,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.daily.set(key, next);
       changedDaily.set(key, next);
     };
-    for (const { userId, timestamp, campaignId, timed, ...step } of funnelHits(batch, this.configsOf(batch))) {
+    for (const { userId, timestamp, campaignId, timed, flowVersion, ...step } of funnelHits(batch, this.configsOf(batch))) {
       const { placement, variantId, event, screenId } = step;
       if (event === 'flow_started') {
         const day = dayFor({ timestamp });
@@ -516,7 +568,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       }
       if (campaignId) {
         if (this.people.add(JSON.stringify(['campaign', campaignId, variantId, event, screenId]), userId, dayFor({ timestamp }))) {
-          const own = { ...step, campaignId, platform };
+          const own = { ...step, campaignId, platform, flowVersion };
           const key = campaignKey(own);
           const next = { ...own, users: (this.campaignCounts.get(key)?.users ?? 0) + 1 };
           this.campaignCounts.set(key, next);
@@ -529,7 +581,7 @@ export class InMemoryFlowRepository implements FlowRepository {
       this.counts.set(key, next);
       changed.set(key, next);
       const day = dayFor({ timestamp });
-      const dated = { ...step, platform, day, ...(appVersion && this.takesVersion(placement, day, appVersion) ? { appVersion } : {}) };
+      const dated = { ...step, platform, day, ...(appVersion && this.takesVersion(placement, day, appVersion) ? { appVersion } : {}), flowVersion };
       addDaily(dated);
       if (timed) addDaily({ ...dated, event: timed.event, screenId: timed.range });
     }
