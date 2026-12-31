@@ -2001,3 +2001,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Limits that stay:** 5 MB a file (1 MB for Lottie, 200 KB for text), 500 files and 100 MB a workspace. Web pages, scripts and unknown files are refused, because an address on the API could spread them. Web fonts, design files and 3D models are refused with what to do instead, because phones can't show them.
 - **Fixed on the way:** the still picture of a video could be black.
 - **Checked:** tests, and in a browser with real files of each kind, including a 69 MB HEVC MOV that became 4.3 MB. The agent only with a stand-in model. The new column also on a local Cloudflare Worker with an older table. **Not checked:** Safari, Firefox and a phone.
+
+### Iteration 182: the post about the backup flow
+
+- **Asked for by the maintainer** after asking what people see when a flow can't load: a post that also covers security, performance and scalability.
+- **The offline draft** became "What Happens When Your Remote Onboarding Can't Load?" (`remote-onboarding-fallback`), with how to set up and refresh the built-in flow.
+- **Said plainly in the post:** pictures aren't part of the backup, people who stay offline aren't in the Fallback rate, a change can take a minute or more to reach everyone, and no load test was published.
+- **Checked** against the four SDKs, the API and its Worker, and Cloudflare's documentation.
