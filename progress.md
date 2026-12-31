@@ -1990,3 +1990,10 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Events say the flow's version** (`flowVersion`), for results by version.
 - **Costs** one more small request per flow that is opened.
 - **Checked:** new tests in all four SDKs, and Flutter and React Native in the iOS simulator: closing the app on the first screen no longer loses the start. **Not checked:** an Android phone or a real iPhone.
+
+### Iteration 182: the post about the backup flow
+
+- **Asked for by the maintainer** after asking what people see when a flow can't load: a post that also covers security, performance and scalability.
+- **The offline draft** became "What Happens When Your Remote Onboarding Can't Load?" (`remote-onboarding-fallback`), with how to set up and refresh the built-in flow.
+- **Said plainly in the post:** pictures aren't part of the backup, people who stay offline aren't in the Fallback rate, a change can take a minute or more to reach everyone, and no load test was published.
+- **Checked** against the four SDKs, the API and its Worker, and Cloudflare's documentation.
