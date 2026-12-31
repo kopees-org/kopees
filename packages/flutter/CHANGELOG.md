@@ -1,3 +1,8 @@
+## 0.3.1
+
+- Flow starts are sent at once. Before, a start waited for a few more events, so analytics could miss people who left a flow early and closed the app.
+- Events say which version of the flow the person saw, so results by version are right on phones that show an older, saved flow.
+
 ## 0.3.0
 
 - Fonts: a flow can use any of about 2,000 free Google fonts, your own font files or the phone's own styles, for the whole flow or one text. Files are downloaded once and kept. Until a font is there, or when it can't be loaded, people see the phone's own letters.

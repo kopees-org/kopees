@@ -21,6 +21,29 @@ const settle = () => new Promise((done) => setTimeout(done, 5));
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('a flow that starts', () => {
+  const start = { event: 'flow_started', flowId: 'f', variantId: 'v', flowVersion: 7, placement: 'p' } as const;
+
+  it('is sent at once, with its version', async () => {
+    const fetch = vi.fn(async (_url: string, _init: { body: string }) => new Response(null, { status: 202 }));
+    vi.stubGlobal('fetch', fetch);
+    new KopeesClient({ baseUrl: 'http://api.test', userId: 'a' }).track(start);
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[0]![1].body)).toMatchObject({ events: [{ event: 'flow_started', flowVersion: 7 }] });
+  });
+
+  it('is sent with the next events when the phone was offline', async () => {
+    const { client, answers, sent, track } = setup();
+    answers.push('offline');
+    client.track({ ...start, screenId: 'start' });
+    await settle();
+    track(1, 1);
+    await client.flush();
+    expect(sent).toEqual([['start', '1']]);
+  });
+});
+
 describe('events that could not be sent', () => {
   it.each(['offline', 500, 429] as const)('are sent later, in order (%s)', async (problem) => {
     const { client, answers, sent, track } = setup();

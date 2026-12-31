@@ -231,16 +231,25 @@ class ClientTest {
             val answer = served(flow(1), campaign)
             server.start { if (it.body != null) Answer() else answer }
             val client = client()
-            client.track("flow_started", client.loadFlow("main", fallback).flow)
+            client.track("screen_viewed", client.loadFlow("main", fallback).flow)
             client.sendWaiting()
             assertEquals(campaign, server.events.first()["campaignId"])
         }
         storage = MemoryStorage()
         server.start { if (it.body != null) Answer() else Answer(offline = true) }
         val client = client()
-        client.track("flow_started", client.loadFlow("main", fallback).flow)
+        client.track("screen_viewed", client.loadFlow("main", fallback).flow)
         client.sendWaiting()
         assertEquals(KopeesValue.Null, server.events.first()["campaignId"])
+    }
+
+    @Test
+    fun aStartGoesOutAtOnceWithTheVersionOfTheFlow() = runBlocking {
+        server.start { Answer() }
+        client().track("flow_started", flow(7))
+        waitFor("the start") { server.events.isNotEmpty() }
+        assertEquals(listOf("flow_started"), server.events.map { it.text("event") })
+        assertEquals(KopeesValue.of(7), server.events.first()["flowVersion"])
     }
 
     @Test
@@ -260,7 +269,7 @@ class ClientTest {
     fun dropsEventsTheServerRefuses() = runBlocking {
         server.start { Answer(400) }
         val client = client()
-        client.track("flow_started", fallback)
+        client.track("screen_viewed", fallback)
         client.sendWaiting()
         server.start { Answer() }
         client.sendWaiting()
