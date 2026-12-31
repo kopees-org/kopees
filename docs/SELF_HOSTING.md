@@ -212,8 +212,8 @@ To turn it on, set `ANTHROPIC_API_KEY`:
 - **Cloudflare:** `cd apps/api && npx wrangler secret put ANTHROPIC_API_KEY` (and apply migrations `0004_agent_usage.sql`, `0005_agent_memory.sql` and `0018_agent_chats.sql` if using D1).
 
 Optional tuning:
-- `AGENT_DAILY_LIMIT` — replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.
-- `AGENT_MODEL` / `AGENT_EFFORT` — Claude model ID and effort level (`low` | `medium` | `high` | `xhigh` | `max`; defaults `claude-opus-5-5`, `medium`).
+- `AGENT_DAILY_LIMIT`: replies per workspace per UTC day (default `50`). A reply that never reaches the model is returned to the quota.
+- `AGENT_MODEL` / `AGENT_EFFORT`: Claude model ID and effort level (`low` | `medium` | `high` | `xhigh` | `max`; defaults `claude-opus-5-5`, `medium`).
 
 Safety defaults: the agent cannot publish live, split users or change campaigns (those tools are excluded), cannot create legacy `paywall_handoff` blocks, collapses each reply into one Studio Undo step, and lets you accept, decline, or request follow-up edits per screen. Workspace memory notes live under `/memories` in SQLite (`DATABASE_PATH`) or D1 and can be viewed or cleared in Studio's **Memory** panel.
 
