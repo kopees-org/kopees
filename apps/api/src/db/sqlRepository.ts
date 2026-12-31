@@ -304,7 +304,10 @@ export class SqlFlowRepository implements FlowRepository {
 
   async getCampaignFunnel(placement: string, campaignId: string): Promise<VariantFunnel[]> {
     const config = await this.getPlacement(placement);
-    if (!config) return [];
+    return config ? buildFunnel(config, await this.getCampaignCounts(placement, campaignId)) : [];
+  }
+
+  async getCampaignCounts(placement: string, campaignId: string): Promise<CampaignCount[]> {
     const { results } = await this.db
       .prepare(
         `SELECT campaign_id AS campaignId, placement, variant_id AS variantId, event, screen_id AS screenId, platform, users
@@ -312,7 +315,7 @@ export class SqlFlowRepository implements FlowRepository {
       )
       .bind(this.workspaceId, campaignId, placement)
       .all<CampaignCount>();
-    return buildFunnel(config, results);
+    return results;
   }
 
   /** From the raw events, which are kept longer than two months unless `eventRetentionDays` says otherwise. */

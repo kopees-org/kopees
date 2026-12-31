@@ -711,26 +711,27 @@ A campaign is one place in the app (a placement) with a name. It's the only page
 - **Campaign page:** the sidebar becomes its icon rail. On the left are the name, the placement (with copy) and the **audiences**, checked top to bottom. "Everyone else" is always last: it can't be moved, paused or removed. An open audience has Move up and Move down, and audiences can be dragged.
 - **Tabs of an audience:**
   - **Flows:** a preview of each flow with its share. "Add flow" lists every flow of the library and "New flow", then asks for the split, even to start with. "Edit split" offers separate iOS and Android splits for Everyone else. The first flow of a campaign goes live for everyone, and the dialog says so.
-  - **Results:** a verdict in one sentence, then a table with each flow's people, starts, goal count, rate and chance to beat the first flow. Until every flow has 1,600 people it says "Too early to tell", and never names a leader. One flow has nothing to compare with. Everyone else shows numbers without a verdict, because its flows didn't start together.
+  - **Results:** a verdict in one sentence, then a table with each flow's people, starts, goal count, rate and chance to beat the first flow. Until every flow has 1,600 people it says "Too early to tell", and never names a leader. One flow has nothing to compare with. Below are a **screen funnel** per flow, next to each other (the three busiest, then "Show all"), and **quiz answers**: one table per question, with a column per flow that asks it. Flows ask the same question when they share the answer key and an option. Everyone else covers the whole campaign ("Everyone in this campaign") for a period: filters for dates, platform and app version, a chart over time with a line per flow, a table that compares the flows, then the funnels and quiz answers. It gives no verdict, because its flows didn't start together.
   - **Settings:** name, Pause or Resume, End. Who it's for and the goal are fixed once it starts, so results stay comparable.
 - **When an earlier audience gets the same people,** a note says so, on the form and on the audience.
 - **Confirming:** everything that changes live apps says who is affected, on a button labeled "Update live apps" (invariant 6).
-- **Later:** a chart over time, new installs only, notification opt-in as a goal, audiences by country or app version.
+- **Later:** a chart over time for one audience, new installs only, notification opt-in as a goal, audiences by country or app version.
 
 ### Analytics (mode `⌥3`)
 
-The layout follows a product-analytics pattern: pick a chart type on the left, read one big chart on the right.
+Every campaign, added up and compared. What belongs to one campaign (its screen funnel, quiz answers and flows) is in that campaign's Results tab. The layout follows a product-analytics pattern: pick a chart type on the left, read one big chart on the right.
 
-- **Left:** the charts: Flow starts, Completed flows, Completion rate, Screen funnel.
-- **Filters:** one row above the chart: dates (7 days, 4, 13 or 52 weeks), placement when there's more than one, platform, app version once apps send one, and "Break down by" (nothing, flow, platform, app version). Up to four weeks shows days, longer ranges show weeks.
+- **Left:** the charts: Flow starts, Completed flows, Completion rate, Time to complete, Notifications allowed, Loading time, Fallback rate.
+- **Filters:** one row above the chart: dates (7 days, 4, 13 or 52 weeks), platform, app version once apps send one, and "Break down by" (campaign, nothing, platform, app version). With several campaigns it starts on campaign. Up to four weeks shows days, longer ranges show weeks.
 - **Chart:**
   - The total with its change against the period before.
   - A line per series, with a light fill when there's only one. A day nobody started leaves a gap in the rate, not a zero.
   - Pointing at the chart, or the arrow keys, shows the date and every line's value. "Show as a table" has every number.
-  - With more than four flows, the four with the most starts get a line and the rest share "Other flows".
-- **Funnel:** a horizontal bar per screen for one flow. It names the screen most people leave on only when everyone sees the same screens in order.
+  - With more than four campaigns (or flows, in Results), the four with the most starts get a line and the rest share "Other campaigns".
+- **Campaigns compared:** a table with each campaign's flows, starts, change, completed, rate, typical time and notifications. Each row opens the campaign's Results tab.
+- **Funnel (in Results):** a horizontal bar per screen of a flow. It names the screen most people leave on only when everyone sees the same screens in order.
 - **No sample data:** without numbers the page says so and links to Connect app.
-- **Dataviz rules:** series are blue, orange, aqua and yellow in that order, and grey for everything else (`--series-*` in `analytics-page.css`). Each interface has its own steps, checked for color blindness. The earlier blue and violet pair looked the same to people with protanopia. A color belongs to a flow or platform, not its rank. Gridlines are quiet and numbers use `tabular-nums`.
+- **Dataviz rules:** series are blue, orange, aqua and yellow in that order, and grey for everything else (`--series-*` in `analytics-page.css`). Each interface has its own steps, checked for color blindness. The earlier blue and violet pair looked the same to people with protanopia. A color belongs to a flow, campaign or platform, not its rank. Gridlines are quiet and numbers use `tabular-nums`.
 - **App versions:** the four newest get a line, the newest in blue. Older ones and people whose app sends none share one grey line, named for what's in it.
 - **Later:** an Ask bar for questions in plain words.
 

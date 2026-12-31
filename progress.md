@@ -1907,3 +1907,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **Tried with real calls:** the maintainer's sunset request on Opus 5.5, and that, a boat that sails after an answer and a hidden screen on Sonnet 5.6. All passed their checks.
 - **Found:** every new chat paid for the agent's fixed instructions again (about 27,000 tokens), because only the end of the chat was marked for the cache. They now have a mark of their own, so a chat that starts within five minutes of any other reads them for a tenth of the price or less.
 - **Not checked:** the other evals with a real model.
+
+### Iteration 172: results per campaign, analytics for all of them
+
+- **The maintainer's report:** flow starts, the screen funnel and quiz answers were on the Analytics page, but people look for them in a campaign.
+- **A campaign's Results tab** has a chart over time with a line per flow, a table that compares the flows, their screen funnels next to each other, and quiz answers with a column per flow. An audience has the same funnels and answers for its own people under its verdict (`GET /v1/studio/tests/:id/counts`).
+- **Analytics** adds up every campaign, draws a line for each, and compares them in a table that leads to their results. Old links to the funnel and quiz charts open Flow starts.
+- **Quiz answers of an audience** weren't counted apart before, so they start at zero with this version.
+- **Not yet:** a chart over time for one audience. Daily counts don't say which audience people were in.
+- **Checked:** in the browser with 4,500 made-up people in three campaigns, in both interfaces and at phone width.

@@ -246,34 +246,26 @@
 
 .funnel li {
   display: grid;
-  grid-template-columns: minmax(90px, 180px) minmax(0, 1fr) 96px;
-  align-items: center;
-  gap: 2px 12px;
-}
-
-.quiz-answers {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.quiz-answers h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.quiz-answers .modal-sub {
-  margin: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
 }
 
 .funnel-name {
   overflow-wrap: anywhere;
 }
 
+.funnel-track {
+  display: block;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--panel-elevated);
+}
+
 .funnel-track > span {
   display: block;
-  height: 20px;
+  height: 8px;
   border-radius: 0 4px 4px 0;
   background: var(--series-1);
 }
@@ -289,10 +281,82 @@
 
 .funnel-note,
 .funnel-taps {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   color: var(--text-secondary);
 }
 
 .funnel .drop .funnel-name {
   font-weight: 600;
+}
+
+/* A campaign's Results tab, and the campaigns on the Analytics page */
+.analytics-body.results-body {
+  max-width: 1120px;
+}
+
+.results-sections {
+  gap: 32px;
+}
+
+.results-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.results-section :is(h2, h3) {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.analytics-body > .analytics-chart > .results-section:not(:first-child) {
+  margin-top: 16px;
+}
+
+.results-more {
+  align-self: flex-start;
+  min-height: 32px;
+}
+
+.funnels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+
+.funnel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+  padding: 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.funnel-card h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.quiz-table caption {
+  padding: 14px 14px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.quiz-table .funnel-track {
+  width: 100%;
+  min-width: 90px;
+  margin-top: 6px;
+}
+
+.quiz-table :is(th, td):not(:first-child) {
+  text-align: left;
 }

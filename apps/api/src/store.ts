@@ -105,6 +105,8 @@ export interface FlowRepository extends SdkInstallStore {
   getFunnel(placement: string, platform?: FunnelPlatform): Promise<VariantFunnel[]>;
   /** Like getFunnel, for the people one campaign gave a flow. */
   getCampaignFunnel(placement: string, campaignId: string): Promise<VariantFunnel[]>;
+  /** Every step people reached because one campaign gave them a flow. */
+  getCampaignCounts(placement: string, campaignId: string): Promise<CampaignCount[]>;
   /** Replaces the placement's running campaigns, in order. Use FlowTests to change them. */
   setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig>;
   /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
@@ -458,7 +460,11 @@ export class InMemoryFlowRepository implements FlowRepository {
 
   async getCampaignFunnel(placement: string, campaignId: string): Promise<VariantFunnel[]> {
     const config = this.placements.get(placement);
-    return config ? buildFunnel(config, [...this.campaignCounts.values()].filter((c) => c.campaignId === campaignId)) : [];
+    return config ? buildFunnel(config, await this.getCampaignCounts(placement, campaignId)) : [];
+  }
+
+  async getCampaignCounts(placement: string, campaignId: string): Promise<CampaignCount[]> {
+    return [...this.campaignCounts.values()].filter((c) => c.placement === placement && c.campaignId === campaignId);
   }
 
   async countPeople(month: string): Promise<number> {

@@ -17,7 +17,7 @@ describe('Sidebar', () => {
     expect(current(html)).toEqual(['?page=campaigns']);
     expect(current(render({ page: 'templates' }))).toEqual(['?page=templates']);
     expect(current(render({ page: 'mcp' }))).toEqual(['?page=mcp']);
-    expect(current(render({ page: 'analytics', chart: 'funnel' }))).toEqual(['?page=analytics&amp;chart=funnel']);
+    expect(current(render({ page: 'analytics', chart: 'rate' }))).toEqual(['?page=analytics&amp;chart=rate']);
   });
 
   it('shows a section’s pages only while it is open', () => {
