@@ -1404,6 +1404,16 @@ export function createApiApp(options: ApiOptions = {}) {
   // -------------------------------------------------------------------------
   app.get('/v1/studio/tests', async (c) => c.json({ tests: await c.get('ws').flows.tests.list() }));
 
+  /** People who reached each step because this audience gave them the flow. Studio's Results tab adds them up. */
+  app.get('/v1/studio/tests/:id/counts', async (c) => {
+    const { repo } = c.get('ws');
+    const id = c.req.param('id');
+    const test = (await repo.listTests()).find((t) => t.id === id);
+    if (!test) return c.json({ error: 'Test not found' }, 404);
+    const counts = await repo.getCampaignCounts(test.placement, id);
+    return c.json({ counts: counts.map(({ placement: _same, campaignId: _id, ...count }) => count) });
+  });
+
   const testError = (c: Context, err: unknown): Response => {
     if (err instanceof FlowTestError || err instanceof TrafficError) return c.json({ error: err.message }, err.status);
     throw err;

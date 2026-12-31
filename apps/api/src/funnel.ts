@@ -172,7 +172,7 @@ export function funnelHits(batch: AnalyticsEvent[], configs: PlacementConfig[]):
       if (!options) return [];
       const chosen = [...new Set<unknown>(Array.isArray(value) ? value : [value])].filter((v): v is string => typeof v === 'string' && options.has(v));
       if (chosen.length === 0) return [];
-      const answer = { placement, variantId, userId, timestamp };
+      const answer = { placement, variantId, userId, timestamp, campaignId };
       return [{ ...answer, event: 'answered', screenId: String(key) }, ...chosen.map((v): FunnelHit => ({ ...answer, event: 'chose', screenId: `${String(key)}:${v}` }))];
     }
     if (!screens || !event) return [];

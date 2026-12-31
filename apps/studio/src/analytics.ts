@@ -3,6 +3,8 @@ import type { Flow } from '@kopees/core';
 /** People who first reached a step on a day, from `GET /v1/studio/analytics/:placement/daily`. */
 export interface DailyRow {
   day: string;
+  /** Set on the Analytics page, which adds up every campaign. The API leaves it out. */
+  placement?: string;
   /** Empty for bundled flows that were never published. */
   variantId: string;
   event: 'flow_started' | 'screen_viewed' | 'flow_completed' | 'notifications_allowed' | 'notifications_denied' | 'completed_in' | 'loaded_in' | 'skipped' | 'went_back' | 'opened_latest' | 'opened_saved' | 'opened_bundled' | 'answered' | 'chose';
@@ -30,11 +32,9 @@ export const CHARTS = {
   notifications: { label: 'Notifications allowed', about: 'People who allowed notifications, out of the people who were asked and answered.' },
   load: { label: 'Loading time', about: 'How long people typically wait for a flow’s first screen. Half of them waited less.' },
   fallback: { label: 'Fallback rate', about: 'People who saw a saved or bundled flow because the latest one didn’t arrive in time, out of everyone who opened a flow.' },
-  answers: { label: 'Quiz answers', about: 'What people picked in a flow’s quizzes, out of everyone who answered.' },
-  funnel: { label: 'Screen funnel', about: 'How many people reached each screen of a flow.' },
 } as const;
 export type ChartId = keyof typeof CHARTS;
-export type Metric = Exclude<ChartId, 'funnel' | 'answers'>;
+export type Metric = ChartId;
 
 export const PLATFORMS = { all: 'Everyone', ios: 'iOS', android: 'Android' } as const;
 export type PlatformFilter = keyof typeof PLATFORMS;
@@ -46,7 +46,7 @@ export const unitOf = (metric: ChartId): Unit =>
 /** Whole weeks, so every point of a weekly chart covers seven days. */
 export const RANGES = { 7: '7 days', 28: '4 weeks', 91: '13 weeks', 364: '52 weeks' } as const;
 export type Range = keyof typeof RANGES;
-export type Breakdown = 'none' | 'flow' | 'platform' | 'version';
+export type Breakdown = 'none' | 'campaign' | 'flow' | 'platform' | 'version';
 
 export interface Bucket {
   from: string;
@@ -124,13 +124,14 @@ export function versionsIn(rows: DailyRow[]): string[] {
 
 const MAX_SERIES = 4;
 
-/** The lines of a chart. With more than four flows, the ones with the most starts get a line and the rest share one. The four newest app versions do. */
+/** The lines of a chart. With more than four flows or campaigns, the ones with the most starts get a line and the rest share one. The four newest app versions do. */
 export function toSeries(
   rows: DailyRow[],
   metric: Metric,
   breakdown: Breakdown,
   buckets: Bucket[],
-  flows: Array<{ id: string; name: string }>,
+  /** The flows by variant, or the campaigns by placement. */
+  groups: Array<{ id: string; name: string }>,
 ): Series[] {
   const shown = within(rows, { from: buckets[0]!.from, to: buckets.at(-1)!.to });
   const line = (id: string, label: string, slot: number, own: DailyRow[]): Series => ({
@@ -160,15 +161,16 @@ export function toSeries(
       ...(rest.length > 0 ? [line('rest', label, 0, rest)] : []),
     ];
   }
-  const startsOf = (id: string) => sum(shown.filter((r) => r.variantId === id), 'flow_started');
-  const active = flows.filter((f) => shown.some((r) => r.variantId === f.id));
+  const groupOf = (r: DailyRow) => (breakdown === 'campaign' ? r.placement : r.variantId);
+  const startsOf = (id: string) => sum(shown.filter((r) => groupOf(r) === id), 'flow_started');
+  const active = groups.filter((g) => shown.some((r) => groupOf(r) === g.id));
   const top = active.length <= MAX_SERIES ? active : [...active].sort((a, b) => startsOf(b.id) - startsOf(a.id)).slice(0, MAX_SERIES);
-  // In published order, so a color stays with its flow when the filters change.
-  const kept = active.filter((f) => top.includes(f));
-  const rest = shown.filter((r) => !kept.some((f) => f.id === r.variantId));
+  // In their own order, so a color stays with its flow when the filters change.
+  const kept = active.filter((g) => top.includes(g));
+  const rest = shown.filter((r) => !kept.some((g) => g.id === groupOf(r)));
   return [
-    ...kept.map((f, i) => line(f.id, f.name, i + 1, shown.filter((r) => r.variantId === f.id))),
-    ...(rest.length > 0 ? [line('rest', 'Other flows', 0, rest)] : []),
+    ...kept.map((g, i) => line(g.id, g.name, i + 1, shown.filter((r) => groupOf(r) === g.id))),
+    ...(rest.length > 0 ? [line('rest', breakdown === 'campaign' ? 'Other campaigns' : 'Other flows', 0, rest)] : []),
   ];
 }
 
@@ -229,6 +231,8 @@ export function toFunnel(rows: DailyRow[], flow: Flow): { starts: number; comple
 
 export interface QuizAnswers {
   id: string;
+  /** What the answers are stored under. Flows that ask the same thing share it. */
+  key: string;
   question: string;
   multiple: boolean;
   answered: number;
@@ -246,6 +250,7 @@ export function toAnswers(rows: DailyRow[], flow: Flow): QuizAnswers[] {
       return [
         {
           id: block.id,
+          key: block.answerKey,
           question: block.question || screen.name,
           multiple: block.type === 'quiz_multi',
           answered,
@@ -257,6 +262,50 @@ export function toAnswers(rows: DailyRow[], flow: Flow): QuizAnswers[] {
       ];
     }),
   );
+}
+
+export interface QuizComparison {
+  id: string;
+  question: string;
+  multiple: boolean;
+  /** The flows that ask it, with how many people answered. */
+  flows: Array<{ id: string; name: string; answered: number }>;
+  /** Every option any of them has. A flow without the option has no cell. */
+  options: Array<{ id: string; label: string; cells: Array<{ users: number; share: number } | null> }>;
+}
+
+/** The quizzes of some flows side by side. Two are one question when they share the answer key and an option. */
+export function compareAnswers(rows: DailyRow[], flows: Flow[]): QuizComparison[] {
+  const questions: Array<Array<{ flow: Flow; quiz: QuizAnswers }>> = [];
+  for (const flow of flows) {
+    for (const quiz of toAnswers(rows, flow)) {
+      const has = (o: { id: string }) => quiz.options.some((own) => own.id === o.id);
+      const asked = questions.find((q) => q[0]!.quiz.key === quiz.key && q.some((a) => a.flow === flow || a.quiz.options.some(has)));
+      const same = asked?.find((a) => a.flow === flow);
+      // A flow can ask twice under one key, for example on two branches. The counts are shared.
+      if (same) same.quiz = { ...same.quiz, options: [...same.quiz.options, ...quiz.options.filter((o) => !same.quiz.options.some((s) => s.id === o.id))] };
+      else if (asked) asked.push({ flow, quiz });
+      else questions.push([{ flow, quiz }]);
+    }
+  }
+  return questions.map((asked) => {
+    const labels = new Map<string, string>();
+    for (const { quiz } of asked) for (const o of quiz.options) if (!labels.has(o.id)) labels.set(o.id, o.label);
+    return {
+      id: `${asked[0]!.flow.variantId}:${asked[0]!.quiz.id}`,
+      question: asked[0]!.quiz.question,
+      multiple: asked.some((a) => a.quiz.multiple),
+      flows: asked.map(({ flow, quiz }) => ({ id: flow.variantId, name: flow.name, answered: quiz.answered })),
+      options: [...labels].map(([id, label]) => ({
+        id,
+        label,
+        cells: asked.map(({ quiz }) => {
+          const own = quiz.options.find((o) => o.id === id);
+          return own ? { users: own.users, share: own.share } : null;
+        }),
+      })),
+    };
+  });
 }
 
 /** The top of the axis and its three or four gridlines, on round numbers. */

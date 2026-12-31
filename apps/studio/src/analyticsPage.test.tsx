@@ -1,9 +1,13 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DEMO_FLOW } from '@kopees/core';
-import { axisTicks, bucketsFor, changeLabel, toChart, toMarks, toSeries, versionsIn, type Breakdown, type ChartId, type DailyRow } from './analytics';
-import { ChartView, toPlacements } from './AnalyticsPage';
+import { DEMO_FLOW, type Flow } from '@kopees/core';
+import { axisTicks, bucketsFor, changeLabel, compareAnswers, toChart, toMarks, toSeries, versionsIn, type Breakdown, type ChartId, type DailyRow } from './analytics';
+import { CampaignComparison } from './AnalyticsPage';
+import { AudienceNumbers, EveryoneNumbers, FlowComparison, Funnels, Quizzes, publishedFlows } from './CampaignResults';
+import type { AbTest } from './abTests';
+import type { Campaign } from './campaigns';
+import { ChartView } from './MetricChart';
 
 const today = '2026-12-22';
 const row = (day: string, users: number, patch: Partial<DailyRow> = {}): DailyRow => ({
@@ -12,7 +16,7 @@ const row = (day: string, users: number, patch: Partial<DailyRow> = {}): DailyRo
 const flows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id.toUpperCase() }));
 const view = (chart: ChartId, rows: DailyRow[], breakdown: Breakdown = 'none') =>
   renderToStaticMarkup(
-    <ChartView chart={chart} rows={rows} range={7} today={today} breakdown={breakdown} flows={[{ ...DEMO_FLOW, variantId: 'control' }]} onOpenConnect={() => {}} />,
+    <ChartView chart={chart} rows={rows} range={7} today={today} breakdown={breakdown} groups={[{ id: 'control', name: DEMO_FLOW.name }]} onOpenConnect={() => {}} />,
   );
 
 describe('analytics numbers', () => {
@@ -84,6 +88,8 @@ describe('analytics numbers', () => {
     expect(axisTicks(85, 'seconds')).toEqual([0, 30, 60, 90]);
     expect(axisTicks(1800, 'seconds').at(-1)).toBe(1800);
     expect(toChart('toString')).toBe('starts');
+    // It moved to a campaign's Results tab.
+    expect(toChart('funnel')).toBe('starts');
   });
 });
 
@@ -99,7 +105,8 @@ describe('Analytics page', () => {
 
   it('says so when there is nothing to show', () => {
     expect(view('starts', [row('2026-12-10', 10)])).toContain('No one reached a flow in this period');
-    expect(toPlacements({ placements: [{ placement: 'p', variants: [{ id: 'x', flow: { broken: true } }] }] })).toEqual([]);
+    expect(publishedFlows({ placements: [{ placement: 'p', variants: [{ id: 'x', flow: { broken: true } }, { id: 'y', flow: DEMO_FLOW }] }] }, 'p').map((f) => f.variantId)).toEqual(['y']);
+    expect(publishedFlows({}, 'p')).toEqual([]);
   });
 
   it('shows the share of people who allowed notifications', () => {
@@ -133,18 +140,6 @@ describe('Analytics page', () => {
     expect(view('fallback', [row(today, 5)])).toContain('Nothing to show for this period');
   });
 
-  it('shows what people picked in each quiz', () => {
-    const quiz = DEMO_FLOW.screens.flatMap((s) => s.blocks).find((b) => b.type === 'quiz_single')!;
-    const [first] = quiz.options;
-    const html = view('answers', [
-      row(today, 40, { event: 'answered', screenId: quiz.answerKey }),
-      row(today, 30, { event: 'chose', screenId: `${quiz.answerKey}:${first!.id}` }),
-    ]);
-    expect(html).toContain('40 answered');
-    expect(html).toContain('<strong>75%</strong> 30');
-    expect(html).toContain('No answers in this period, and could pick more than one');
-  });
-
   it('shows how long people wait for the first screen', () => {
     const loaded = (range: string, users: number) => row(today, users, { event: 'loaded_in', screenId: range });
     const html = view('load', [loaded('1000-1500', 10), loaded('100-150', 50), loaded('150-200', 40)]);
@@ -153,27 +148,93 @@ describe('Analytics page', () => {
     expect(view('load', [row(today, 5)])).toContain('No times in this period');
   });
 
-  it('draws the funnel of a flow', () => {
-    const [first, second] = DEMO_FLOW.screens;
-    const html = view('funnel', [
-      row(today, 10),
-      row(today, 10, { event: 'screen_viewed', screenId: first!.id }),
-      row(today, 4, { event: 'screen_viewed', screenId: second!.id }),
-    ]);
-    expect(html).toContain('width:100%');
-    expect(html).toContain('width:40%');
-    expect(html).not.toContain('funnel-taps');
+  it('compares campaigns, with a line for the busiest and a link to each one’s results', () => {
+    const at = (placement: string, users: number, patch: Partial<DailyRow> = {}) => row(today, users, { placement, ...patch });
+    const rows = [at('home', 10), at('home', 5, { event: 'flow_completed' }), at('tour', 40), at('home', 8, { day: '2026-12-10' })];
+    // Both flows are called "control": lines follow the campaign, not the variant.
+    const groups = [{ id: 'home', name: 'Home' }, { id: 'tour', name: 'Tour' }];
+    expect(toSeries(rows, 'starts', 'campaign', bucketsFor(7, today), groups).map((s) => [s.label, s.total])).toEqual([['Home', 10], ['Tour', 40]]);
+    const campaigns = groups.map(({ id, name }): Campaign => ({ placement: id, name, audiences: [], ended: [], flows: [], starts: 0, completions: 0 }));
+    const html = renderToStaticMarkup(<CampaignComparison campaigns={campaigns} rows={rows} range={7} today={today} onNavigate={() => {}} />);
+    expect(html.indexOf('>Tour<')).toBeLessThan(html.indexOf('>Home<'));
+    expect(html).toContain('href="?page=campaigns&amp;campaign=home&amp;audience=everyone-else&amp;tab=results"');
+    expect(html).toContain('<td>10</td><td>+25%</td><td>5</td><td>50%</td>');
+  });
+});
+
+describe('A campaign’s results', () => {
+  const flow = (variantId: string, patch: Partial<Flow> = {}): Flow => ({ ...DEMO_FLOW, variantId, name: variantId.toUpperCase(), ...patch });
+  const [first, second] = DEMO_FLOW.screens;
+  const quiz = DEMO_FLOW.screens.flatMap((s) => s.blocks).find((b) => b.type === 'quiz_single')!;
+  const started = (variantId: string, users: number) => row(today, users, { variantId });
+  const html = renderToStaticMarkup;
+
+  it('draws a funnel for each flow, next to each other', () => {
+    const viewed = (variantId: string, screenId: string, users: number) => row(today, users, { variantId, event: 'screen_viewed', screenId });
+    const rows = [started('a', 10), viewed('a', first!.id, 10), viewed('a', second!.id, 4), started('b', 20), viewed('b', second!.id, 15)];
+    const out = html(<Funnels rows={rows} flows={[flow('a'), flow('b'), flow('unseen')]} />);
+    expect(out).toContain('width:40%');
+    expect(out).toContain('width:75%');
+    expect(out).not.toContain('UNSEEN');
+    expect(out).not.toContain('funnel-taps');
+    expect(out).not.toContain('Show all');
+  });
+
+  it('starts with the three busiest flows', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    const out = html(<Funnels rows={ids.map((id, i) => started(id, i + 1))} flows={ids.map((id) => flow(id))} />);
+    expect([...out.matchAll(/<h4>(.)<\/h4>/g)].map((m) => m[1])).toEqual(['B', 'C', 'D']);
+    expect(out).toContain('Show all 4 flows');
   });
 
   it('shows how many people skipped or went back on a screen', () => {
-    const [first, second] = DEMO_FLOW.screens;
-    const html = view('funnel', [
-      row(today, 10),
-      row(today, 1200, { event: 'skipped', screenId: first!.id }),
-      row(today, 2, { event: 'skipped', screenId: second!.id }),
-      row(today, 3, { event: 'went_back', screenId: second!.id }),
+    const tapped = (event: DailyRow['event'], screenId: string, users: number) => row(today, users, { variantId: 'a', event, screenId });
+    const out = html(<Funnels rows={[started('a', 10), tapped('skipped', first!.id, 1200), tapped('skipped', second!.id, 2), tapped('went_back', second!.id, 3)]} flows={[flow('a')]} />);
+    expect(out).toContain('>1,200 skipped<');
+    expect(out).toContain('>2 skipped, 3 went back<');
+  });
+
+  it('puts the same question of two flows in one table', () => {
+    const [one, two] = quiz.options;
+    const rows = ['a', 'b'].flatMap((variantId, i) => [
+      started(variantId, 50),
+      row(today, 40, { variantId, event: 'answered', screenId: quiz.answerKey }),
+      row(today, i === 0 ? 30 : 10, { variantId, event: 'chose', screenId: `${quiz.answerKey}:${one!.id}` }),
     ]);
-    expect(html).toContain('>1,200 skipped<');
-    expect(html).toContain('>2 skipped, 3 went back<');
+    const without = flow('b', { screens: DEMO_FLOW.screens.map((s) => ({ ...s, blocks: s.blocks.map((b) => (b.id === quiz.id && b.type === 'quiz_single' ? { ...b, options: b.options.filter((o) => o.id !== two!.id) } : b)) })) });
+    const [asked] = compareAnswers(rows, [flow('a'), without]);
+    expect(asked!.flows.map((f) => [f.name, f.answered])).toEqual([['A', 40], ['B', 40]]);
+    expect(asked!.options[0]!.cells).toEqual([{ users: 30, share: 75 }, { users: 10, share: 25 }]);
+    expect(asked!.options.find((o) => o.id === two!.id)!.cells).toEqual([{ users: 0, share: 0 }, null]);
+    // The same key with other options is another question.
+    const other = flow('b', { screens: [{ ...first!, blocks: [{ ...quiz, options: [{ ...one!, id: 'other' }] }] }] });
+    expect(compareAnswers(rows, [flow('a', { screens: [{ ...first!, blocks: [quiz] }] }), other]).map((q) => q.flows.map((f) => f.name))).toEqual([['A'], ['B']]);
+    const out = html(<Quizzes rows={rows} flows={[flow('a'), without]} />);
+    expect(out).toContain('40 answered');
+    expect(out).toContain('Not an option');
+    expect(html(<Quizzes rows={[started('a', 1)]} flows={[flow('a', { screens: [] })]} />)).toContain('no quizzes');
+  });
+
+  it('compares flows, and only calls it fair in an audience', () => {
+    const rows = [started('a', 10), row(today, 5, { variantId: 'a', event: 'flow_completed' }), started('b', 20)];
+    const out = html(<FlowComparison rows={rows} flows={[flow('a'), flow('b')]} />);
+    expect(out.indexOf('>B<')).toBeLessThan(out.indexOf('>A<'));
+    expect(out).toContain('For a fair comparison, add an audience');
+    expect(html(<FlowComparison rows={rows.slice(0, 2)} flows={[flow('a')]} />)).not.toContain('fair');
+  });
+
+  it('leaves the details out when the period is empty', () => {
+    const data = (rows: DailyRow[]) => ({ range: 7 as const, today, rows, changes: [], historyDays: null, flows: [flow('a')] });
+    const show = (rows: DailyRow[]) => html(<EveryoneNumbers data={data(rows)} range={7} onRange={() => {}} />);
+    expect(show([started('a', 3)])).toContain('Screen funnel');
+    const empty = show([row('2026-12-10', 3, { variantId: 'a' })]);
+    expect(empty).toContain('No one reached a flow in this period');
+    expect(empty).not.toContain('Screen funnel');
+  });
+
+  it('shows an audience only its own flows, the compared one first', () => {
+    const test = { placement: 'main', variants: [{ id: 'b' }, { id: 'a' }] } as AbTest;
+    const out = html(<AudienceNumbers test={test} rows={['a', 'b', 'c'].map((id) => started(id, 5))} flows={['a', 'b', 'c'].map((id) => flow(id))} onEveryone={() => {}} />);
+    expect([...out.matchAll(/<h4>(.)<\/h4>/g)].map((m) => m[1])).toEqual(['B', 'A']);
   });
 });

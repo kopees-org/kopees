@@ -2390,7 +2390,7 @@ export function App() {
         </LazyBoundary>
       ) : page === 'analytics' ? (
         <LazyBoundary label="Analytics">
-          <AnalyticsPage chart={chart} placement={flow.placement} onOpenConnect={() => setPage('connect')} />
+          <AnalyticsPage chart={chart} onNavigate={navigate} />
         </LazyBoundary>
       ) : page === 'settings' ? (
         <LazyBoundary label="Settings">

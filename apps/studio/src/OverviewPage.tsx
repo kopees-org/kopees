@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CHARTS, PLATFORMS, RANGES, addDays, unitOf, type DailyRow, type PlatformFilter, type Range } from './analytics';
-import { Select, rangeOptions } from './AnalyticsPage';
+import { Select, rangeOptions } from './MetricChart';
 import type { Campaign } from './campaigns';
 import { FlowThumb } from './FlowThumb';
 import { toFlowCards, type FlowCard } from './homeCards';
