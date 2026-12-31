@@ -35,7 +35,7 @@ export default defineConfig({
     assetsDir: 'site',
     // `play` is the playable phone that the landing page opens in a frame.
     rollupOptions: {
-      input: ['index', 'play', ...extras, ...blogInputs].map((page) => path.resolve(here, `${page}.html`)),
+      input: ['index', '404', 'play', ...extras, ...blogInputs].map((page) => path.resolve(here, `${page}.html`)),
       // Ten characters, for the reason in apps/studio/vite.config.ts.
       output: { entryFileNames: 'site/[name]-[hash:10].js', chunkFileNames: 'site/[name]-[hash:10].js', assetFileNames: 'site/[name]-[hash:10][extname]' },
     },

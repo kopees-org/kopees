@@ -8,6 +8,7 @@ npm run dev --workspace=@kopees/site   # http://localhost:5174
 
 - It's also what people see at app.kopees.com when they aren't signed in. A new file in `public/` needs its path in `apps/studio/wrangler.kopees.toml`; a test checks that.
 - `index.html` holds all the text. `src/main.ts` adds the template picker and the split slider.
+- `404.html` is what a wrong address shows (`not_found_handling` in `wrangler.kopees.toml`).
 - `play.html` is one playable phone, drawn by Studio's own `PhonePreview`. The page opens it in a frame when someone taps **Tap through it**, so visitors who don't never download it.
 - `privacy.html`, `terms.html` and `data-processing.html` are the legal pages. Change the date when you change the text. Put `<mark>` around anything that isn't settled: while a mark is left, the build leaves out these pages and the links to them, and `npm run deploy:site` checks that. Text about paying is between `<!-- paid -->` and `<!-- /paid -->`, and is only there with `PRICING=1`. What it replaces is between `<!-- free -->` and `<!-- /free -->`. So the free version can go live before the facts about payments are known.
 - `pricing.html` stays out of the build, with the links to it, until you build with `PRICING=1`. A test compares it with the plans in `apps/api/src/billing/plans.ts`.
