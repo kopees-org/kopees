@@ -15,6 +15,12 @@ enabled = true
 # Flow requests have the app user's id in the address (?userId=…). Keep it out of the logs.
 redact_query_string = true
 
+# How long each step of a request took, for 1 in 100 requests. Each step counts towards the log
+# events of the plan, so ask the maintainer before raising it.
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
+
 [[durable_objects.bindings]]
 name = "HUB"
 class_name = "KopeesHub"

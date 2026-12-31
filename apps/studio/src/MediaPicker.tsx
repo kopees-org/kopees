@@ -99,7 +99,7 @@ export function MediaPicker({
     } else if ((nextMode === 'image_url' || nextMode === 'video') && value?.kind !== 'image_url') {
       onChange({
         kind: 'image_url',
-        url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&q=80',
+        url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&w=600&q=80',
         alt: 'Onboarding hero graphic',
         cacheWithNextImage: true,
         width: 240,

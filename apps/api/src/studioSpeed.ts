@@ -1,6 +1,6 @@
 /**
- * How fast Studio is for the people who use it. Studio sends one report per visit
- * (apps/studio/src/speed.ts) when it's built with VITE_SPEED_REPORTS=1.
+ * How fast Studio and kopees.com are for the people who use them. Each visit sends one report
+ * (apps/studio/src/speed.ts) from builds with VITE_SPEED_REPORTS=1.
  *
  * Reports need no key, because the sign-in screen sends them too. They're only logged, with
  * nothing that says who it was. Anyone can send one, so only known words and numbers get through.
@@ -13,10 +13,13 @@ import { RATE_RULES, rateLimit, type RateLimiter } from './rateLimit.js';
 const PATH = '/v1/studio-speed';
 const Milliseconds = z.number().int().min(0).max(600_000).optional();
 
+/** Pages of kopees.com (apps/site). */
+const WEBSITE_PAGES = ['website', 'pricing', 'blog', 'post'] as const;
+
 const SpeedReport = z
   .object({
     /** The page the visit started on. `start` when the address named none. */
-    page: z.enum(['start', 'overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'integrations', 'connect', 'mcp', 'keys', 'settings']),
+    page: z.enum(['start', 'overview', 'home', 'tests', 'studio', 'analytics', 'templates', 'integrations', 'connect', 'mcp', 'keys', 'settings', ...WEBSITE_PAGES]),
     device: z.enum(['phone', 'computer']),
     /** Waiting for the first byte. */
     ttfb: Milliseconds,
@@ -39,7 +42,8 @@ export function registerStudioSpeed<E extends Env>(app: Hono<E>, limiter: RateLi
       // Sent as plain text, so browsers need no extra request before it.
       const report = SpeedReport.safeParse(await c.req.text().then(JSON.parse).catch(() => null));
       if (!report.success) return c.json({ error: 'Not a speed report' }, 400);
-      console.log({ message: 'Studio speed', ...report.data });
+      const website = (WEBSITE_PAGES as readonly string[]).includes(report.data.page);
+      console.log({ message: website ? 'Website speed' : 'Studio speed', ...report.data });
       return c.body(null, 204);
     },
   );

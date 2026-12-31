@@ -212,6 +212,19 @@ describe('flow library routes and tools', () => {
     expect((await app.request('/v1/studio/drafts', { method: 'POST', body: '{}' })).status).toBe(401);
   });
 
+  it('serves the list in pages, and without the flows', async () => {
+    const { call } = setup();
+    for (const name of ['B', 'C']) await call('/v1/studio/drafts', 'POST', { name });
+    const all = (await call('/v1/studio/drafts')).json;
+    expect([all.total, all.drafts.length]).toEqual([3, 3]);
+    const pages = await Promise.all([0, 2, 4].map(async (offset) => (await call(`/v1/studio/drafts?limit=2&offset=${offset}`)).json));
+    expect(pages.map((p) => [p.total, p.drafts.length])).toEqual([[3, 2], [3, 1], [3, 0]]);
+    expect(pages.flatMap((p) => p.drafts)).toEqual(all.drafts);
+    const names = (await call('/v1/studio/drafts?flows=0')).json.drafts;
+    expect(names).toEqual(all.drafts.map(({ flow: _flow, ...rest }: any) => rest));
+    for (const query of ['limit=0', 'limit=x', 'offset=-1', 'flows=2']) expect((await call(`/v1/studio/drafts?${query}`)).status).toBe(400);
+  });
+
   it('creates, renames, opens and archives over HTTP', async () => {
     const { call } = setup();
     const created = await call('/v1/studio/drafts', 'POST', { name: 'Second' });

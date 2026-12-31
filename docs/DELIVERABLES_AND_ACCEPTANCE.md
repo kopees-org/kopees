@@ -376,3 +376,11 @@ After launch (put off on 2026-12-29):
 - [x] Results can be limited to one version of a flow, with the screens it had, and to the days since a publish. An audience for everyone can be split by platform.
 - [ ] The SDKs say which version of a flow a person saw.
 - [ ] A chart over time for one audience.
+
+## Deliverable 33: Speed checklist
+
+- [x] Loading shapes, time limits on every call, paging of the flow list, one request for the Overview's numbers, and archiving that shows at once.
+- [x] WebP pictures in templates and on the blog, kept by browsers for a day.
+- [x] Anonymous speed reports from kopees.com, and traces for 1 in 100 API requests.
+- [x] The editor measured on a simulated slow device.
+- [ ] Studio and an app with the SDK tried on a real cheap Android phone.

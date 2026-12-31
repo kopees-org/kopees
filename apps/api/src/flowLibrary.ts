@@ -17,6 +17,12 @@ import { LiveWorkspaceService, type LiveWorkspaceState, type WorkspaceEvent } fr
 export const MAIN_DRAFT_ID = 'main';
 export const MAX_DRAFTS = 200;
 
+/** A part of the list. Without a limit, everything after the offset. */
+export interface DraftRange {
+  offset?: number;
+  limit?: number;
+}
+
 export interface FlowLibraryIndex {
   currentId: string;
   /** `folder` is missing on flows that aren't in one. */
@@ -97,11 +103,22 @@ export class FlowLibrary implements FlowLibraryAdapter {
   }
 
   async list(): Promise<FlowDraftSummary[]> {
-    return (await this.listWithFlows()).map(({ flow: _flow, ...summary }) => summary);
+    return (await this.page()).drafts;
   }
 
-  /** The list with each draft's flow (Studio's cards draw it), current first, then newest. */
-  async listWithFlows(): Promise<Array<FlowDraftSummary & { flow: Flow }>> {
+  async page(range: DraftRange = {}): Promise<{ drafts: FlowDraftSummary[]; total: number }> {
+    const { drafts, total } = await this.read(range);
+    return { drafts: drafts.map(({ flow: _flow, ...summary }) => summary), total };
+  }
+
+  /** With each draft's flow, which Studio's cards draw. */
+  async pageWithFlows(range: DraftRange = {}): Promise<{ drafts: Array<FlowDraftSummary & { flow: Flow }>; total: number }> {
+    const { drafts, total } = await this.read(range);
+    return { drafts: drafts.map((draft) => ({ ...draft, flow: structuredClone(draft.flow) })), total };
+  }
+
+  /** Current first, then newest. The flows are the library's own: copy them before they leave it. */
+  private async read({ offset = 0, limit }: DraftRange): Promise<{ drafts: Array<FlowDraftSummary & { flow: Flow }>; total: number }> {
     const published = await this.adoptPublished();
     const inTests = new Set(
       (await this.repo.listTests())
@@ -114,7 +131,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
         const info = published.get(slot);
         return info ? [{ placement, variantId, live: reachesUsers(info) || inTests.has(slot) }] : [];
       });
-    return [...this.entries]
+    const drafts = [...this.entries]
       .map(([draftId, entry]) => {
         const flow = entry.live.exportState().present;
         const live = published.get(slotOf(flow.placement, flow.variantId));
@@ -131,7 +148,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           published: live ? publishedInfo(live) : null,
           unpublishedChanges: !live || !sameContent(flow, live.flow),
           uses: usesOf(slotOfFlow(flow)),
-          flow: structuredClone(flow),
+          flow,
         };
       })
       .sort(
@@ -140,6 +157,7 @@ export class FlowLibrary implements FlowLibraryAdapter {
           (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') ||
           a.draftId.localeCompare(b.draftId),
       );
+    return { drafts: drafts.slice(offset, limit === undefined ? undefined : offset + limit), total: drafts.length };
   }
 
   async create(input: CreateDraftInput = {}): Promise<FlowDraftSummary> {

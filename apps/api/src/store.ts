@@ -113,6 +113,8 @@ export interface FlowRepository extends SdkInstallStore {
   setCampaigns(placement: string, campaigns: CampaignRule[]): Promise<PlacementConfig>;
   /** Daily counts of a placement from `from` to `to`, both included (`2026-12-22`). */
   getDaily(placement: string, from: string, to: string): Promise<DailyCount[]>;
+  /** The same for every placement at once. */
+  getDailyOfAll(from: string, to: string): Promise<DailyCount[]>;
   /** People who opened a published flow in a month (`2026-12`), each counted once. */
   countPeople(month: string): Promise<number>;
   /** When flows were published and splits or audiences changed, on the same days. */
@@ -525,6 +527,10 @@ export class InMemoryFlowRepository implements FlowRepository {
 
   async getDaily(placement: string, from: string, to: string): Promise<DailyCount[]> {
     return [...this.daily.values()].filter((c) => c.placement === placement && c.day >= from && c.day <= to);
+  }
+
+  async getDailyOfAll(from: string, to: string): Promise<DailyCount[]> {
+    return [...this.daily.values()].filter((c) => c.day >= from && c.day <= to);
   }
 
   /** Whether a version still gets its own count that day (see MAX_DAILY_VERSIONS). */

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   advanceSession,
   backgroundFillCss,
@@ -280,7 +280,7 @@ function getBlockHeaderZone(block: Block): 'left' | 'center' | 'right' {
   return 'right';
 }
 
-export function PhonePreview({
+export const PhonePreview = memo(function PhonePreview({
   flow,
   device,
   scale,
@@ -1461,7 +1461,7 @@ export function PhonePreview({
     </div>
     </FontFiles>
   );
-}
+});
 
 function PreviewBlock({
   block,

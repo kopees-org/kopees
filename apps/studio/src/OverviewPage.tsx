@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadingShapes } from './LoadingShapes';
 import { CHARTS, PLATFORMS, RANGES, addDays, unitOf, type DailyRow, type PlatformFilter, type Range } from './analytics';
 import { Select, rangeOptions } from './MetricChart';
 import type { Campaign } from './campaigns';
@@ -59,17 +60,16 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
     const today = new Date().toISOString().slice(0, 10);
     // Twice the range: the period before is what the change compares with.
     const query = `from=${addDays(today, 1 - 2 * range)}&to=${today}`;
-    Promise.all(
-      loaded.campaigns
-        .filter((c) => c.flows.length > 0)
-        .map(async ({ placement }) => {
-          const body = await request(`/v1/studio/analytics/${encodeURIComponent(placement)}/daily?${query}`, 'GET');
-          const { daily, historyDays = null } = body as { daily: DailyRow[]; historyDays?: number | null };
-          if (active) setHistoryDays(historyDays);
-          return [placement, daily] as const;
-        }),
-    )
-      .then((all) => active && setNumbers({ range, today, rows: new Map(all) }))
+    request(`/v1/studio/daily?${query}`, 'GET')
+      .then((body) => {
+        if (!active) return;
+        const { daily, historyDays } = body as { daily: Array<DailyRow & { placement: string }>; historyDays: number | null };
+        // Every campaign with flows has its place, also without numbers yet.
+        const rows = new Map(loaded.campaigns.filter((c) => c.flows.length > 0).map((c): [string, DailyRow[]] => [c.placement, []]));
+        for (const { placement, ...row } of daily) rows.get(placement)?.push(row);
+        setHistoryDays(historyDays);
+        setNumbers({ range, today, rows });
+      })
       .catch((err) => active && setFailed({ what: 'numbers', reason: reasonOf(err) }));
     return () => {
       active = false;
@@ -106,7 +106,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
             </button>
           </div>
         )}
-        {!loaded && !failed && <p className="home-note">Loading…</p>}
+        {!loaded && !failed && <LoadingShapes label="Loading the overview" shape="tiles" />}
         <PlanNotice />
         {steps && <Checklist steps={steps} onNavigate={onNavigate} />}
         {loaded && everStarted && failed?.what !== 'numbers' && (summary && numbers ? (
@@ -119,9 +119,7 @@ export function OverviewPage({ beforeLoad, connected, onNavigate, onOpenDraft }:
             <p className="modal-sub">Someone who starts two flows counts once for each. Days are in UTC, and today isn’t over yet.</p>
           </>
         ) : (
-          <p className="home-note" role="status">
-            Loading numbers…
-          </p>
+          <LoadingShapes label="Loading numbers" shape="tiles" />
         ))}
         {summary && summary.campaigns.length > 0 && <LiveCampaigns campaigns={summary.campaigns} onNavigate={onNavigate} />}
         {loaded && <RecentFlows cards={loaded.cards} onNavigate={onNavigate} onOpenDraft={onOpenDraft} />}

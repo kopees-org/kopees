@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadingShapes } from './LoadingShapes';
 import { apiFetch } from './apiConfig';
 import { IconCheck, IconCopy } from './icons';
 import { rememberKey } from './NewKey';
@@ -200,7 +201,7 @@ export function KeysPanel() {
               </div>
             )}
 
-            {load.status === 'loading' && <p className="keys-empty">Loading…</p>}
+            {load.status === 'loading' && <LoadingShapes label="Loading keys" shape="rows" />}
             {load.status === 'error' && (
               <p className="keys-error" role="alert">
                 {load.message}

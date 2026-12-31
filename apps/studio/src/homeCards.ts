@@ -1,5 +1,6 @@
 import { FlowSchema, type Flow } from '@kopees/core';
 import type { FlowDraftSummary } from '@kopees/mcp';
+import { request } from './request';
 import { platformShares } from './traffic';
 
 /** One flow of the workspace, from `GET /v1/studio/drafts`. */
@@ -16,6 +17,21 @@ export function toFlowCards(body: unknown): FlowCard[] {
     if (!parsed.success || typeof draft.draftId !== 'string') return [];
     return [{ ...draft, flow: parsed.data }];
   });
+}
+
+const PAGE = 50;
+
+/** Every flow of the workspace, a page at a time. `onPage` gets the ones so far, while there are more. */
+export async function readFlowCards(onPage: (cards: FlowCard[]) => void): Promise<FlowCard[]> {
+  // By id: a flow that moves in the list while it's read can be on two pages.
+  const cards = new Map<string, FlowCard>();
+  for (let offset = 0; ; offset += PAGE) {
+    const body = await request(`/v1/studio/drafts?limit=${PAGE}&offset=${offset}`, 'GET');
+    for (const card of toFlowCards(body)) if (!cards.has(card.draftId)) cards.set(card.draftId, card);
+    const { total = 0 } = body as { total?: number };
+    if (offset + PAGE >= total) return [...cards.values()];
+    onPage([...cards.values()]);
+  }
 }
 
 /** Placements where some people get this flow. Servers without `uses` only say it for the flow's own. */

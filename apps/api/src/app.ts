@@ -325,6 +325,13 @@ const TrafficBody = z.object({ shares: Shares, ios: Shares.optional(), android: 
 /** Two years: a year, and the one before to compare it with. */
 const MAX_DAILY_DAYS = 732;
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)));
+/** Pages of the flow list. Without a limit it's the whole list, as before. */
+const DraftsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+  /** `0` leaves out the flows themselves, for callers that only need names and where a flow is used. */
+  flows: z.enum(['0', '1']).default('1'),
+});
 const DailyQuery = z.object({ from: Day, to: Day }).refine(({ from, to }) => {
   const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
   return days >= 0 && days <= MAX_DAILY_DAYS;
@@ -1127,6 +1134,22 @@ export function createApiApp(options: ApiOptions = {}) {
     return c.json({ placement, variants: await c.get('ws').repo.getFunnel(placement, platform.data) });
   });
 
+  /** The first day a plan shows: twice its days, because charts compare a period with the one before it. */
+  const withinPlan = async (workspaceId: string, from: string): Promise<{ from: string; historyDays: number | null }> => {
+    const historyDays = (await billing?.limitsOf(workspaceId))?.historyDays ?? null;
+    const oldest = historyDays === null ? '' : dayOf(Date.now() - 2 * historyDays * 86_400_000);
+    return { from: from > oldest ? from : oldest, historyDays };
+  };
+
+  /** The days of every placement in one answer, for the Overview. */
+  app.get('/v1/studio/daily', async (c) => {
+    const query = DailyQuery.safeParse({ from: c.req.query('from'), to: c.req.query('to') });
+    if (!query.success) return c.json({ error: `Send "from" and "to" as YYYY-MM-DD, at most ${MAX_DAILY_DAYS} days apart` }, 400);
+    const { id, repo } = c.get('ws');
+    const { from, historyDays } = await withinPlan(id, query.data.from);
+    return c.json({ daily: await repo.getDailyOfAll(from, query.data.to), historyDays });
+  });
+
   /** People per day who first reached each step, and what changed on those days. The Analytics page adds them up. */
   app.get('/v1/studio/analytics/:placement/daily', async (c) => {
     const query = DailyQuery.safeParse({ from: c.req.query('from'), to: c.req.query('to') });
@@ -1134,10 +1157,7 @@ export function createApiApp(options: ApiOptions = {}) {
     const placement = c.req.param('placement');
     const { id, repo } = c.get('ws');
     const { to } = query.data;
-    // Twice the plan's days, because charts compare a period with the one before it.
-    const historyDays = (await billing?.limitsOf(id))?.historyDays ?? null;
-    const oldest = historyDays === null ? '' : dayOf(Date.now() - 2 * historyDays * 86_400_000);
-    const from = query.data.from > oldest ? query.data.from : oldest;
+    const { from, historyDays } = await withinPlan(id, query.data.from);
     const [daily, changes] = await Promise.all([repo.getDaily(placement, from, to), repo.listChanges(placement, from, to)]);
     return c.json({
       placement,
@@ -1249,7 +1269,7 @@ export function createApiApp(options: ApiOptions = {}) {
     const [files, placements, drafts, brand] = await Promise.all([
       options.files.list(id),
       repo.listPlacements(),
-      flows.listWithFlows(),
+      flows.pageWithFlows().then((page) => page.drafts),
       options.brand?.list(id) ?? [],
     ]);
     const branded = new Set(brand.map((a) => a.file));
@@ -1342,7 +1362,15 @@ export function createApiApp(options: ApiOptions = {}) {
   // -------------------------------------------------------------------------
   // Flow library (/v1/studio/drafts): every flow of the workspace, each with its own draft
   // -------------------------------------------------------------------------
-  app.get('/v1/studio/drafts', async (c) => c.json({ drafts: await c.get('ws').flows.listWithFlows() }));
+  app.get('/v1/studio/drafts', async (c) => {
+    const query = DraftsQuery.safeParse(c.req.query());
+    if (!query.success) return c.json({ error: '"limit" is 1 to 200, "offset" is 0 or more, and "flows" is 0 or 1' }, 400);
+    const { limit, offset, flows } = query.data;
+    const library = c.get('ws').flows;
+    const range = { offset, limit };
+    const { drafts, total } = flows === '0' ? await library.page(range) : await library.pageWithFlows(range);
+    return c.json({ drafts, total });
+  });
 
   app.post('/v1/studio/drafts', async (c) => {
     const parsed = CreateDraftBody.safeParse(await c.req.json().catch(() => null));

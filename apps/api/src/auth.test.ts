@@ -162,6 +162,25 @@ describe.each(setups)('Sign-in and sessions: %s', (_name, create) => {
     expect(me.workspaces[0]).toMatchObject({ name: "Ada's workspace", role: 'owner' });
   });
 
+  it('sends people back when GitHub doesn’t answer in time, or its answer is cut off', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { auth } = await create();
+    const hangs = (_url: string, init: RequestInit = {}) => new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)));
+    const cutOff = async () => new Response('{"access_to');
+    for (const answer of [hangs, cutOff]) {
+      const app = createApiApp({
+        requireAuth: true,
+        auth: { store: auth, providers: { github: { clientId: 'gh_id', clientSecret: 'gh_secret' } }, baseUrl: API, studioUrl: STUDIO, fetch: answer, providerTimeoutMs: 5 },
+      });
+      const jar = new Jar();
+      const start = await app.request(`${API}/v1/auth/github/start`);
+      jar.take(start);
+      const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
+      const back = await app.request(`${API}/v1/auth/github/callback?code=c&state=${state}`, { headers: { Cookie: jar.header() } });
+      expect([back.status, back.headers.get('location')]).toEqual([302, `${STUDIO}/?auth_error=provider_error`]);
+    }
+  });
+
   it('lets a session act on its own workspace, with a cross-site write guard', async () => {
     const { app } = await makeApp({ github: { id: '7', email: 'ben@example.com', name: 'Ben' } });
     const { jar } = await signIn(app, 'github');

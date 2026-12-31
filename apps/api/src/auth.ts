@@ -755,9 +755,17 @@ class OAuthError extends Error {
   }
 }
 
+/** For each call to GitHub or Google. */
+const PROVIDER_TIMEOUT_MS = 8000;
+
 async function readJson<T>(res: Response, what: string): Promise<T> {
   if (!res.ok) throw new OAuthError('provider_error', `${what} failed with HTTP ${res.status}`);
-  return (await res.json()) as T;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    // Cut off by the time limit, or not JSON.
+    throw new OAuthError('provider_error', `${what} gave no usable answer`);
+  }
 }
 
 async function fetchGitHubProfile(fetchFn: FetchLike, client: OAuthClient, code: string, redirectUri: string): Promise<OAuthProfile> {
@@ -853,6 +861,8 @@ export interface AuthOptions {
   adminEmail?: string | null;
   /** For tests. */
   fetch?: FetchLike;
+  /** For tests. */
+  providerTimeoutMs?: number;
 }
 
 /** Turns `?return=` into a safe path on Studio (no open redirects). */
@@ -909,7 +919,15 @@ export function isAuthRoute(path: string): boolean {
  * - `DELETE /v1/auth/account`           delete the account (`{ confirm: <its email> }`)
  */
 export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, sessions: SessionResolver): void {
-  const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+  const ask: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+  /** Asks GitHub or Google. Someone is waiting to be signed in, so no answer in time is a failed sign-in. */
+  const fetchFn: FetchLike = async (input, init) => {
+    try {
+      return await ask(input, { ...init, signal: AbortSignal.timeout(options.providerTimeoutMs ?? PROVIDER_TIMEOUT_MS) });
+    } catch (err) {
+      throw new OAuthError('provider_error', `no answer (${err instanceof Error ? err.name : 'unknown error'})`);
+    }
+  };
   const enabled = OAUTH_PROVIDERS.filter((p) => options.providers[p]);
   const base = (c: Context) => (options.baseUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');
   const studio = (c: Context) => (options.studioUrl ?? new URL(c.req.url).origin).replace(/\/+$/, '');

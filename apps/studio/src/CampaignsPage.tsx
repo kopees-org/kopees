@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadingShapes } from './LoadingShapes';
 import { CampaignPage } from './CampaignPage';
 import { NewCampaignDialog } from './CampaignDialogs';
 import { CAMPAIGN_FILTERS, completionRate, filterCampaigns, isLive, type Campaign, type CampaignFilter } from './campaigns';
@@ -73,7 +74,7 @@ export function CampaignsPage({ view, onView, beforeLoad, onOpenDraft, onChanged
             </button>
           )}
         </header>
-        {loaded.status === 'loading' && <p className="home-note">Loading campaigns…</p>}
+        {loaded.status === 'loading' && <LoadingShapes label="Loading campaigns" shape="rows" />}
         {loaded.status === 'error' && (
           <div className="home-note" role="alert">
             <p>Couldn’t load the campaigns. {loaded.reason} Live apps aren’t affected.</p>

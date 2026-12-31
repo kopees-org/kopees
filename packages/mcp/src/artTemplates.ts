@@ -41,12 +41,12 @@ const RIDGE_HEIGHT = 380;
 const ridge = (offsetY: number): Part => {
   const picture = (file: string) => ({ kind: 'image_url' as const, url: artUrl(file), alt: '', cacheWithNextImage: false, width: 440, height: RIDGE_HEIGHT, fit: 'cover' as const });
   return {
-    type: 'media', fullBleed: true, media: picture('ridge.png'), modes: { dark: { media: picture('ridge-night.png') } },
+    type: 'media', fullBleed: true, media: picture('ridge.webp'), modes: { dark: { media: picture('ridge-night.webp') } },
     layout: { offsetY, animation: { entrance: 'slide_up', durationMs: 1400 } },
   };
 };
 
-const scene = (name: string, light: Omit<Scene, 'file'>, dark: Omit<Scene, 'file'>) => ({ light: { file: `${name}.jpg`, ...light }, dark: { file: `${name}-night.jpg`, ...dark } });
+const scene = (name: string, light: Omit<Scene, 'file'>, dark: Omit<Scene, 'file'>) => ({ light: { file: `${name}.webp`, ...light }, dark: { file: `${name}-night.webp`, ...dark } });
 const ROOM = scene('room', { bg: '#D9AE80', ink: '#33160D' }, { bg: '#261310', ink: '#FFE9D6' });
 const GLASS = scene('glass', { bg: '#D3CBDF', ink: '#1B1242' }, { bg: '#0B0D18', ink: '#F6F4FF' });
 const VALLEY = scene('valley', { bg: '#7A4F4C', ink: '#FFFFFF', button: '#FFD9B0', buttonText: '#2A1A2B' }, { bg: '#1A2136', ink: '#FFFFFF', button: '#DDE5FF', buttonText: '#10162A' });
@@ -76,11 +76,11 @@ export const ART_DRAFTS: Draft[] = [
     dark: { bg: '#1D0F0D', surface: '#33201B', picked: '#54301F', border: '#57382D', button: '#FFC58F', buttonText: '#2B120A', text: '#FFEFE2', muted: '#D9B49C', accent: '#FFB27A' },
     steps: [
       { id: 'welcome', name: 'Welcome', cta: 'Set up my home', at: 'bottom', motion: 'fade', scene: ROOM, gap: 10, parts: [words('Your home, in a better light', 44), lead('Lamps, sound and heat in one calm place.')] },
-      { id: 'first', name: 'First device', gap: 20, parts: [words('What should we set up first?', 36), objects('first', [['light', 'lamp.png', 'Light'], ['sound', 'speaker.png', 'Sound'], ['heat', 'dial.png', 'Heat'], ['blinds', 'blinds.png', 'Blinds']])], when: [['first', 'light', 'warmth']], then: 'rooms' },
-      { id: 'warmth', name: 'Warmth', at: 'center', gap: 16, parts: [object('lamp.png', 250), words('How warm do you like your evenings?', 34, { align: 'center' }), number('warmth', 'Warmth', { style: 'slider', min: 1, max: 10, step: 1, initial: 3, minLabel: 'Candle', maxLabel: 'Daylight' })] },
+      { id: 'first', name: 'First device', gap: 20, parts: [words('What should we set up first?', 36), objects('first', [['light', 'lamp.webp', 'Light'], ['sound', 'speaker.webp', 'Sound'], ['heat', 'dial.webp', 'Heat'], ['blinds', 'blinds.webp', 'Blinds']])], when: [['first', 'light', 'warmth']], then: 'rooms' },
+      { id: 'warmth', name: 'Warmth', at: 'center', gap: 16, parts: [object('lamp.webp', 250), words('How warm do you like your evenings?', 34, { align: 'center' }), number('warmth', 'Warmth', { style: 'slider', min: 1, max: 10, step: 1, initial: 3, minLabel: 'Candle', maxLabel: 'Daylight' })] },
       { id: 'rooms', name: 'Rooms', gap: 20, parts: [words('Which rooms do you use most?', 36), plainChips('rooms', [['living', 'Living room'], ['kitchen', 'Kitchen'], ['bedroom', 'Bedroom'], ['office', 'Home office'], ['hall', 'Hallway'], ['bath', 'Bathroom'], ['kids', 'Kids’ room']])] },
-      { id: 'evening', name: 'Evening', cta: 'Sounds right', at: 'center', gap: 16, motion: 'slide_up', parts: [object('blinds.png', 210), words('One tap for the whole evening', 36, { align: 'center' }), numerals([['1', 'Lights go low', 'Slowly, so you hardly notice.'], ['2', 'Blinds come down', 'Room by room.'], ['3', 'Heat eases off', 'And it’s back before you wake.']])] },
-      { id: 'nearby', name: 'Location', at: 'center', gap: 16, parts: [object('dial.png', 220), words('Warm when you walk in', 36, { align: 'center' }), lead('We use your location only to see when you’re on your way home.', 'center'), ask('location', 'Use my location')] },
+      { id: 'evening', name: 'Evening', cta: 'Sounds right', at: 'center', gap: 16, motion: 'slide_up', parts: [object('blinds.webp', 210), words('One tap for the whole evening', 36, { align: 'center' }), numerals([['1', 'Lights go low', 'Slowly, so you hardly notice.'], ['2', 'Blinds come down', 'Room by room.'], ['3', 'Heat eases off', 'And it’s back before you wake.']])] },
+      { id: 'nearby', name: 'Location', at: 'center', gap: 16, parts: [object('dial.webp', 220), words('Warm when you walk in', 36, { align: 'center' }), lead('We use your location only to see when you’re on your way home.', 'center'), ask('location', 'Use my location')] },
       { id: 'building', name: 'Setting up', motion: 'fade', at: 'bottom', scene: ROOM, parts: [counting('Starting with {{answers.first.label | your home}}', 'Naming the rooms', 'Dimming the lamps')] },
       { id: 'ready', name: 'Ready', cta: 'Go home', motion: 'fade', at: 'bottom', scene: ROOM, gap: 10, parts: [words('Come on in. The light’s on.', 44), lead('{{answers.first.label | Your first device}} is ready to connect.')] },
     ],
@@ -147,12 +147,12 @@ export const ART_DRAFTS: Draft[] = [
     dark: { bg: '#171B22', surface: '#242A33', picked: '#33443F', border: '#4A5160', button: '#E3C98E', buttonText: '#1D1A12', text: '#F4EFE4', muted: '#BDB8AA', accent: '#E3C98E' },
     steps: [
       { id: 'welcome', name: 'Welcome', cta: 'Enter', at: 'bottom', motion: 'fade', scene: TEMPLE, gap: 8, parts: [words('Old books, unhurried', 42, { align: 'center', weight: '400' }), lead('The great works, a few pages at a time.', 'center')] },
-      { id: 'draws', name: 'Interest', gap: 20, parts: [words('What draws you in?', 38, { align: 'center', weight: '400' }), { type: 'spacer', heightPx: 8, showDivider: true, dividerColor: '#A98B4E' }, objects('draws', [['thought', 'column.png', 'Philosophy'], ['myth', 'urn.png', 'Myth'], ['novel', 'books.png', 'Novels'], ['history', 'hourglass.png', 'History']])] },
+      { id: 'draws', name: 'Interest', gap: 20, parts: [words('What draws you in?', 38, { align: 'center', weight: '400' }), { type: 'spacer', heightPx: 8, showDivider: true, dividerColor: '#A98B4E' }, objects('draws', [['thought', 'column.webp', 'Philosophy'], ['myth', 'urn.webp', 'Myth'], ['novel', 'books.webp', 'Novels'], ['history', 'hourglass.webp', 'History']])] },
       { id: 'read', name: 'Reading habit', gap: 18, parts: [words('How do you read now?', 38, { align: 'center', weight: '400' }), plainList('read', [['daily', 'Every day', 'It’s part of the evening'], ['some', 'Now and then', 'When there’s time'], ['stopped', 'I used to', 'And I’d like it back']])], when: [['read', 'stopped', 'back']], then: 'time' },
-      { id: 'back', name: 'Welcome back', cta: 'I’d like that', at: 'center', motion: 'fade', gap: 14, parts: [object('hourglass.png', 230), words('Then we start small', 38, { align: 'center', weight: '400' }), lead('A short passage a day is enough to finish more than you’d think.', 'center')] },
+      { id: 'back', name: 'Welcome back', cta: 'I’d like that', at: 'center', motion: 'fade', gap: 14, parts: [object('hourglass.webp', 230), words('Then we start small', 38, { align: 'center', weight: '400' }), lead('A short passage a day is enough to finish more than you’d think.', 'center')] },
       { id: 'time', name: 'Minutes', at: 'center', gap: 26, parts: [words('How long is your evening page?', 38, { align: 'center', weight: '400' }), number('time', 'Minutes', { style: 'ruler', min: 5, max: 60, step: 1, initial: 20, unit: 'min' })] },
-      { id: 'evening', name: 'An evening', cta: 'Begin', at: 'center', gap: 14, parts: [object('books.png', 200), words('What an evening holds', 38, { align: 'center', weight: '400' }), numerals([['I', 'A passage', 'Short enough to finish.'], ['II', 'A note', 'What the hard words meant then.'], ['III', 'A question', 'One thought to keep for tomorrow.']])] },
-      { id: 'reminder', name: 'Reminder', at: 'center', gap: 14, parts: [object('urn.png', 230), words('Shall we ring the bell?', 38, { align: 'center', weight: '400' }), lead('One quiet reminder, at the hour you choose.', 'center'), ask('push', 'Yes, please', 'No, thank you')] },
+      { id: 'evening', name: 'An evening', cta: 'Begin', at: 'center', gap: 14, parts: [object('books.webp', 200), words('What an evening holds', 38, { align: 'center', weight: '400' }), numerals([['I', 'A passage', 'Short enough to finish.'], ['II', 'A note', 'What the hard words meant then.'], ['III', 'A question', 'One thought to keep for tomorrow.']])] },
+      { id: 'reminder', name: 'Reminder', at: 'center', gap: 14, parts: [object('urn.webp', 230), words('Shall we ring the bell?', 38, { align: 'center', weight: '400' }), lead('One quiet reminder, at the hour you choose.', 'center'), ask('push', 'Yes, please', 'No, thank you')] },
       { id: 'ready', name: 'Ready', cta: 'Open the first page', motion: 'fade', at: 'bottom', scene: TEMPLE, gap: 8, parts: [words('Your shelf is ready', 42, { align: 'center', weight: '400' }), lead('We begin with {{answers.draws.label | a classic}}.', 'center')] },
     ],
   },
