@@ -1,5 +1,15 @@
 # @kopees/mcp
 
+## 0.14.0
+
+### Patch Changes
+
+- 96fdd59: The Android setup code installs version 0.3.2 of the SDK, which counts everyone who starts a flow.
+- 276d4c8: The pictures of the templates are WebP now, about half the size. Flows made from a template before keep the pictures they have. Listing flows no longer loads every flow's content.
+- Updated dependencies [5e6e0f5]
+- Updated dependencies [62cb8c7]
+  - @kopees/core@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes

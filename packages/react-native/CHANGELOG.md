@@ -1,5 +1,14 @@
 # @kopees/react-native
 
+## 0.14.0
+
+### Patch Changes
+
+- aa881da: Flow starts are sent at once, and waiting events when the app goes to the background. Before, analytics could miss people who left a flow early and closed the app. Events also say which version of the flow the person saw (`flowVersion`).
+- Updated dependencies [5e6e0f5]
+- Updated dependencies [62cb8c7]
+  - @kopees/core@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes
