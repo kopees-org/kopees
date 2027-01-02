@@ -10,7 +10,7 @@ import { openMigratedNodeSqlite } from '../db/nodeSqlite.js';
 import { SqlAuthStore } from '../db/sqlAuthStore.js';
 import { SqlKeyStore } from '../db/sqlKeyStore.js';
 import { FakeStripe } from './fakeStripe.js';
-import { InMemoryBillingStore, PLANS, SqlBillingStore, billingFromEnv, planById, type BillingEnv, type BillingStore } from './index.js';
+import { InMemoryBillingStore, PLANS, PlanLimitError, SqlBillingStore, billingFromEnv, canUpgrade, planById, type PlanLimits, type BillingEnv, type BillingStore } from './index.js';
 import { StripeClient, encodeForm, isSignedByStripe, signPayload } from './stripe.js';
 import { setUpStripe } from '../stripeSetup.js';
 
@@ -273,9 +273,9 @@ describe('Plan limits', () => {
     const { aiReplies } = planById('free').limits;
     const today = utcDay();
     for (let i = 0; i < aiReplies!; i++) await usage.takeTurn(ada.workspace.id, today, 99);
-    expect((await ada.call('GET', '/v1/agent/status')).body).toMatchObject({ period: 'month', limit: aiReplies, used: aiReplies, remaining: 0 });
+    expect((await ada.call('GET', '/v1/agent/status')).body).toMatchObject({ period: 'month', limit: aiReplies, used: aiReplies, remaining: 0, canUpgrade: true });
     const refused = await ada.call('POST', '/v1/agent/chat', { message: 'hi' });
-    expect(refused).toMatchObject({ status: 429, body: { code: 'agent_quota', period: 'month', limit: aiReplies } });
+    expect(refused).toMatchObject({ status: 429, body: { code: 'agent_quota', planLimit: 'aiReplies', period: 'month', limit: aiReplies, error: expect.stringContaining('bigger plan') } });
 
     await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
     stripe.subscribe('cus_1', 'pro');
@@ -287,7 +287,7 @@ describe('Plan limits', () => {
     const { person, stripe, billing } = await setup();
     const ada = await person('ada');
     const invite = (email: string) => ada.call('POST', `/v1/auth/workspaces/${ada.workspace.id}/invites`, { email, role: 'member' });
-    expect(await invite('bob@example.com')).toMatchObject({ status: 403, body: { code: 'plan_limit', error: expect.stringContaining('for one person.') } });
+    expect(await invite('bob@example.com')).toMatchObject({ status: 403, body: { code: 'plan_limit', planLimit: 'members', error: expect.stringContaining('for one person.') } });
     await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
     stripe.subscribe('cus_1', 'pro');
     await billing.refresh(ada.workspace.id);
@@ -302,7 +302,7 @@ describe('Plan limits', () => {
     const { person, stripe, billing } = await setup();
     const ada = await person('ada');
     const add = (name: string) => ada.call('POST', '/v1/auth/workspaces', { name });
-    expect(await add('Second')).toMatchObject({ status: 403, body: { code: 'plan_limit' } });
+    expect(await add('Second')).toMatchObject({ status: 403, body: { code: 'plan_limit', planLimit: 'workspaces' } });
     await ada.call('POST', '/v1/billing/checkout', { plan: 'pro', interval: 'month' });
     stripe.subscribe('cus_1', 'pro');
     await billing.refresh(ada.workspace.id);
@@ -348,6 +348,15 @@ it('gives more on every bigger plan, and two months free by the year', () => {
   }
 });
 
+it('offers a bigger plan only where one has more', () => {
+  const [free, pro, team] = PLANS.map((p) => p.limits) as [PlanLimits, PlanLimits, PlanLimits];
+  expect(Object.keys(free).filter((key) => !canUpgrade(key as keyof PlanLimits, free))).toEqual([]);
+  expect(Object.keys(pro).filter((key) => canUpgrade(key as keyof PlanLimits, pro))).toEqual(['people', 'aiReplies', 'historyDays', 'members']);
+  expect(Object.keys(team).filter((key) => canUpgrade(key as keyof PlanLimits, team))).toEqual([]);
+  expect(new PlanLimitError('members', free, 'Full.').message).toContain('Settings → Billing');
+  expect(new PlanLimitError('members', team, 'Full.').message).toBe('Full.');
+});
+
 describe('Limits on what is live', () => {
   const started = (placement: string, userId: string, variantId = 'a') => ({ event: 'flow_started' as const, flowId: 'f', placement, variantId, userId, timestamp: Date.now() });
 
@@ -366,7 +375,7 @@ describe('Limits on what is live', () => {
     await call('GET', '/v1/billing');
     return { ...all, call, publish, split, upgrade, repo: all.repos.get(id)! };
   }
-  const refused = { status: 403, body: { code: 'plan_limit' } };
+  const refused = (planLimit: string) => ({ status: 403, body: { code: 'plan_limit', planLimit } });
 
   it('has room for one campaign people use, and counts one without anybody only once it is used', async () => {
     const { publish, repo, call, upgrade } = await workspace();
@@ -374,7 +383,7 @@ describe('Limits on what is live', () => {
     // Nobody opened that one, so it isn't in the way.
     expect((await publish('welcome')).status).toBe(200);
     await repo.recordEvents([started('welcome', 'u1')]);
-    expect(await publish('other')).toMatchObject(refused);
+    expect(await publish('other')).toMatchObject(refused('campaigns'));
     expect(await repo.getPlacement('other')).toBeUndefined();
     // What is live can always be published again.
     expect((await publish('welcome')).status).toBe(200);
@@ -387,11 +396,11 @@ describe('Limits on what is live', () => {
     const { publish, split, call } = await workspace();
     for (const id of ['a', 'b', 'c']) expect((await publish('welcome', id)).status).toBe(200);
     expect((await split('welcome', { a: 50, b: 50 })).status).toBe(200);
-    expect(await split('welcome', { a: 40, b: 30, c: 30 })).toMatchObject(refused);
+    expect(await split('welcome', { a: 40, b: 30, c: 30 })).toMatchObject(refused('liveFlows'));
     // Swapping one for another is fine.
     expect((await split('welcome', { a: 50, c: 50 })).status).toBe(200);
     const test = { name: 'T', placement: 'welcome', platform: 'all', goal: { type: 'completed' }, controlId: 'b', shares: { b: 100 } };
-    expect(await call('POST', '/v1/studio/tests', test)).toMatchObject(refused);
+    expect(await call('POST', '/v1/studio/tests', test)).toMatchObject(refused('liveFlows'));
     expect((await call('GET', '/v1/studio/tests')).body.tests).toEqual([]);
   });
 
@@ -400,8 +409,8 @@ describe('Limits on what is live', () => {
     for (const id of ['a', 'b']) await publish('welcome', id);
     const ios = { name: 'T', placement: 'welcome', platform: 'ios', goal: { type: 'completed' }, controlId: 'a', shares: { a: 50, b: 50 } };
     const own = { ios: { a: 100 }, android: { b: 100 } };
-    expect(await call('POST', '/v1/studio/tests', ios)).toMatchObject(refused);
-    expect(await split('welcome', { a: 50, b: 50 }, own)).toMatchObject(refused);
+    expect(await call('POST', '/v1/studio/tests', ios)).toMatchObject(refused('audiences'));
+    expect(await split('welcome', { a: 50, b: 50 }, own)).toMatchObject(refused('audiences'));
     expect((await split('welcome', { a: 50, b: 50 }, { ios: { a: 50, b: 50 }, android: { a: 50, b: 50 } })).status).toBe(200);
     expect((await call('POST', '/v1/studio/tests', { ...ios, platform: 'all' })).status).toBe(201);
     await upgrade();
@@ -420,7 +429,7 @@ describe('Limits on what is live', () => {
     expect((await call('GET', '/v1/billing')).body.plan).toBe('free');
     expect((await publish('welcome', 'c')).status).toBe(200);
     expect((await split('welcome', { a: 20, b: 40, c: 40 })).status).toBe(200);
-    expect(await split('welcome', { a: 20, b: 40, c: 20, d: 20 })).toMatchObject(refused);
+    expect(await split('welcome', { a: 20, b: 40, c: 20, d: 20 })).toMatchObject(refused('liveFlows'));
     expect((await call('PUT', `/v1/studio/tests/${test.id}/shares`, { shares: { a: 10, b: 90 } })).status).toBe(200);
     expect((await call('POST', `/v1/studio/tests/${test.id}/end`, {})).status).toBe(200);
     expect((await repo.getPlacement('welcome'))!.variants).toHaveLength(4);
@@ -435,7 +444,7 @@ describe('Limits on what is live', () => {
     expect((await publish('welcome')).status).toBe(200);
     expect((await call('GET', '/v1/billing')).body).toMatchObject({ publishingPaused: false, usage: { people: 5_001 } });
     before = 5_001;
-    expect(await publish('welcome')).toMatchObject(refused);
+    expect(await publish('welcome')).toMatchObject(refused('people'));
     expect((await call('GET', '/v1/billing')).body.publishingPaused).toBe(true);
     const key = (await call('POST', '/v1/keys', { kind: 'publishable', name: 'app' })).body as { key?: string; secret?: string };
     const served = await app.request(`${API}/v1/flows/welcome?userId=u`, { headers: { 'X-API-Key': (key.key ?? key.secret)! } });

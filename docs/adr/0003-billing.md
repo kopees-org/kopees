@@ -41,6 +41,8 @@ A price in Stripe says which plan it buys in its metadata. When a price changes,
 - **Campaigns:** the ones somebody opened in the last 30 days, and the one being changed. A placement made by mistake doesn't use up the plan.
 - **Analytics history:** charts reach as far back as the plan says. The numbers themselves are kept, so they're there after choosing a bigger plan.
 
+A refusal because of a plan has `planLimit` in its JSON, the name of the limit. Studio then opens the Upgrade dialog, if a bigger plan has more of it.
+
 ## What we give up
 
 - A payment page can't open while Stripe is down. Plans that are already paid keep working.

@@ -1267,6 +1267,13 @@ body.is-resizing-panel {
   line-height: 1.4;
 }
 
+.agent-quota-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap-2);
+}
+
 .agent-note.is-error {
   color: var(--err);
 }

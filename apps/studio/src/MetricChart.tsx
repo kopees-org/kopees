@@ -17,26 +17,28 @@ import {
   type ChartId,
   type DailyRow,
 } from './analytics';
+import { askToUpgrade } from './apiConfig';
 import { LineChart, formatBucket, formatValue } from './LineChart';
 import { formatCount } from './results';
 import './styles/analytics-page.css';
 
-/** The periods to choose from. Ones the plan doesn't show stay in the list, so people know they exist. */
+/** The periods to choose from. Ones the plan doesn't show stay in the list, and offer an upgrade. */
 export function rangeOptions(historyDays: number | null): SelectOption[] {
   return Object.entries(RANGES).map(([days, label]) =>
     historyDays !== null && Number(days) > historyDays ? [days, `Last ${label} (bigger plan)`, true] : [days, `Last ${label}`],
   );
 }
 
-type SelectOption = readonly [value: string, text: string, disabled?: boolean];
+type SelectOption = readonly [value: string, text: string, needsUpgrade?: boolean];
 
 export function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: SelectOption[] }) {
+  const choose = (picked: string) => (options.find(([v]) => v === picked)?.[2] ? askToUpgrade('historyDays') : onChange(picked));
   return (
     <label>
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map(([v, text, disabled]) => (
-          <option key={v} value={v} disabled={disabled}>
+      <select value={value} onChange={(e) => choose(e.target.value)}>
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
             {text}
           </option>
         ))}

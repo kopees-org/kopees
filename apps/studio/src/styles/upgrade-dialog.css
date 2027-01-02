@@ -1,0 +1,86 @@
+.upgrade-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.upgrade-dialog .modal-sub {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.upgrade-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upgrade-plans > li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+}
+
+.upgrade-plans > li:first-child {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.upgrade-plans h3,
+.upgrade-price,
+.upgrade-ask {
+  margin: 0;
+  font-size: 13px;
+}
+
+.upgrade-price {
+  color: var(--text-secondary);
+}
+
+.upgrade-price strong {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.upgrade-plans ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.upgrade-plans ul li {
+  display: flex;
+  gap: 8px;
+}
+
+.upgrade-plans ul li:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.upgrade-plans svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.upgrade-ask a {
+  color: var(--accent-ink);
+}
+
+.upgrade-dialog .ghost-btn {
+  justify-content: center;
+  text-decoration: none;
+}

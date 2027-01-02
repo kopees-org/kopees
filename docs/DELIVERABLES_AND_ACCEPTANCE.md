@@ -272,6 +272,7 @@ The agent edits flows through the MCP tools on the workspace's live session. It 
 - [x] 9.3 Plans and limits enforced on the server. A limit never stops onboarding in a live app.
 - [x] 9.4 Checkout, customer portal and webhooks in test mode.
 - [x] 9.5 Pricing page, Billing settings and limit messages.
+- [x] An Upgrade dialog opens wherever a plan limit stops someone and a bigger plan has more.
 - [ ] 9.6 Taxes set up, confirmed by an accountant (owner: maintainer).
 - [x] 9.7 One real purchase, made and canceled by the maintainer (2026-12-30). A refund was tried in test mode only.
 

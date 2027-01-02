@@ -57,7 +57,7 @@ import {
 import { hashKey, newId, randomString, timingSafeEqual } from './keys.js';
 import { isRegion, regionOf, type Region } from './regions.js';
 import type { Mailer } from './mailer.js';
-import { isSubscribed, type Billing } from './billing/index.js';
+import { isSubscribed, upgradeHint, type Billing } from './billing/index.js';
 import { isAdmin } from './adminEmail.js';
 
 export type OAuthProvider = 'github' | 'google';
@@ -1105,7 +1105,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     }
     const created = await options.store.createWorkspace(session.user.id, name, region, max);
     if (created === 'limit' && max < OWNED_WORKSPACES_LIMIT) {
-      return c.json({ code: 'plan_limit', error: 'You can have one free workspace. Choose a paid plan for it in Settings → Billing, then you can add another.' }, 403);
+      return c.json({ code: 'plan_limit', planLimit: 'workspaces', error: 'You can have one free workspace. Choose a paid plan for it in Settings → Billing, then you can add another.' }, 403);
     }
     if (created === 'limit') {
       return c.json({ code: 'workspace_limit', error: `You can own up to ${OWNED_WORKSPACES_LIMIT} workspaces.` }, 403);
@@ -1198,8 +1198,9 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
     if (typeof input === 'string') return c.json({ error: input }, 400);
 
     const workspaceId = c.req.param('id');
-    const maxMembers = (await billing?.limitsOf(workspaceId))?.members;
-    if (maxMembers != null) {
+    const plan = await billing?.limitsOf(workspaceId);
+    const maxMembers = plan?.members;
+    if (plan && maxMembers != null) {
       const [members, pending] = await Promise.all([
         options.store.listMembers(session.user.id, workspaceId),
         options.store.listInvites(session.user.id, workspaceId),
@@ -1208,7 +1209,7 @@ export function registerAuthRoutes(app: Hono<any>, options: AuthOptions, session
       const others = typeof pending === 'string' ? 0 : pending.filter((i) => i.email !== input.email).length;
       if (typeof members !== 'string' && members.length + others >= maxMembers && !members.some((m) => m.email === input.email)) {
         const size = maxMembers === 1 ? 'one person' : `${maxMembers} people, including pending invites`;
-        return c.json({ code: 'plan_limit', error: `This workspace's plan is for ${size}. An owner can choose a bigger plan in Settings → Billing.` }, 403);
+        return c.json({ code: 'plan_limit', planLimit: 'members', error: `This workspace's plan is for ${size}.${upgradeHint('members', plan)}` }, 403);
       }
     }
     const token = randomString(43); // ≈ 256 bits

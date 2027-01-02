@@ -11,11 +11,16 @@ import type { FlowLink } from '../campaigns.js';
 import type { FlowTest } from '../flowTests.js';
 import { dayOf } from '../funnel.js';
 import { applyTraffic, publishedShare, reachesUsers, type FlowRepository } from '../store.js';
-import type { PlanLimits } from './plans.js';
+import { upgradeHint, type PlanLimits } from './plans.js';
 
 export class PlanLimitError extends Error {
-  constructor(what: string) {
-    super(`${what} An owner can choose a bigger plan in Settings → Billing.`);
+  constructor(
+    /** Which limit, so Studio can offer the plans that have more of it. */
+    readonly limit: keyof PlanLimits,
+    plan: PlanLimits,
+    what: string,
+  ) {
+    super(`${what}${upgradeHint(limit, plan)}`);
     this.name = 'PlanLimitError';
   }
 }
@@ -109,10 +114,10 @@ export function withPlanLimits<T extends FlowRepository>(repo: T, limits: () => 
     const inUse = (await placementsInUse(repo, before.placements, Date.now())).add(placement);
     const [had, has] = [countLive(before, inUse), countLive(change(before), inUse)];
     if (plan.campaigns !== null && has.campaigns > plan.campaigns && has.campaigns > had.campaigns) {
-      throw new PlanLimitError(`This plan has room for ${plural(plan.campaigns, 'live campaign', 'live campaigns')}. Drafts are unlimited.`);
+      throw new PlanLimitError('campaigns', plan, `This plan has room for ${plural(plan.campaigns, 'live campaign', 'live campaigns')}. Drafts are unlimited.`);
     }
     if (plan.liveFlows !== null && has.liveFlows > plan.liveFlows && has.liveFlows > had.liveFlows) {
-      throw new PlanLimitError(`This plan has room for ${plural(plan.liveFlows, 'live flow', 'live flows')}. Stop one first. Drafts are unlimited.`);
+      throw new PlanLimitError('liveFlows', plan, `This plan has room for ${plural(plan.liveFlows, 'live flow', 'live flows')}. Stop one first. Drafts are unlimited.`);
     }
   };
   const replace = (live: Live, config: PlacementConfig): Live => ({
@@ -126,6 +131,8 @@ export function withPlanLimits<T extends FlowRepository>(repo: T, limits: () => 
       if (plan) {
         if ((await peopleUse(repo, plan.people)).publishingPaused) {
           throw new PlanLimitError(
+            'people',
+            plan,
             `More than ${plural(plan.people!, 'person', 'people')} opened your flows this month, and last month too. Your live flows keep working, but publishing is paused.`,
           );
         }
@@ -145,7 +152,7 @@ export function withPlanLimits<T extends FlowRepository>(repo: T, limits: () => 
       if (config) {
         const next = { ...config, variants: applyTraffic(config.variants, traffic) };
         if (!plan.audiences && splitsPlatforms(next) && !splitsPlatforms(config)) {
-          throw new PlanLimitError('On this plan, iOS and Android people get the same split.');
+          throw new PlanLimitError('audiences', plan, 'On this plan, iOS and Android people get the same split.');
         }
         await makeRoom(plan, placement, (live) => replace(live, next));
       }
@@ -158,7 +165,7 @@ export function withPlanLimits<T extends FlowRepository>(repo: T, limits: () => 
         const old = (await repo.listTests()).find((t) => t.id === test.id);
         const platforms: SplitPlatform[] = ['ios', 'android'];
         if (!plan.audiences && platforms.some((p) => p === test.platform) && !(old && isRunning(old))) {
-          throw new PlanLimitError('On this plan, a campaign is for everyone.');
+          throw new PlanLimitError('audiences', plan, 'On this plan, a campaign is for everyone.');
         }
         await makeRoom(plan, test.placement, (live) => ({ ...live, tests: [...live.tests.filter((t) => t.id !== test.id), test] }));
       }

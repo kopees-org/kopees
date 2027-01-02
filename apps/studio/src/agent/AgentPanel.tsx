@@ -27,6 +27,7 @@ import {
   type AgentStopReason,
   type AgentStreamEvent,
 } from './agentClient';
+import { askToUpgrade } from '../apiConfig';
 import { activeDraft } from '../draftSync';
 import { ChatHistory } from './ChatHistory';
 import { useAgentChat } from './useAgentChat';
@@ -232,6 +233,17 @@ export function AgentPanel({
   const running = turns.some((t) => t.status === 'running');
   const remaining = status.remaining ?? 0;
   const outOfQuota = status.limit !== undefined && remaining <= 0;
+  const canUpgrade = outOfQuota && status.canUpgrade === true;
+  /** With an upgrade on offer, people can still write: sending opens the Upgrade dialog and keeps the message. */
+  const stopped = outOfQuota && !canUpgrade;
+  const turnEnded = useRef(false);
+
+  // The status is loaded again after each turn. If that turn was the last one, say so right away.
+  useEffect(() => {
+    if (!turnEnded.current) return;
+    turnEnded.current = false;
+    if (canUpgrade) askToUpgrade('aiReplies');
+  }, [status, canUpgrade]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -261,7 +273,8 @@ export function AgentPanel({
       const files = pending;
       const targets = focusScreens;
       const userText = text.trim() || (files.length ? 'Take a look at the attached file(s).' : '');
-      if (!userText || running || loading || outOfQuota || !live) return;
+      if (!userText || running || loading || stopped || !live) return;
+      if (canUpgrade) return askToUpgrade('aiReplies');
       setHistoryOpen(false);
       // The reply belongs to this flow, also when another one is opened before it ends.
       const sentTo = activeDraft();
@@ -363,10 +376,11 @@ export function AgentPanel({
             ? 'The agent finished and changed the flow.'
             : 'The agent finished.',
       );
+      turnEnded.current = true;
       onTurnFinished();
       inputRef.current?.focus();
     },
-    [running, loading, outOfQuota, live, turns, setTurns, saveNow, hooks, onTurnFinished, pending, focusScreens],
+    [running, loading, stopped, canUpgrade, live, turns, setTurns, saveNow, hooks, onTurnFinished, pending, focusScreens],
   );
 
   const addFiles = useCallback(
@@ -401,7 +415,7 @@ export function AgentPanel({
     if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     setDragging(false);
-    if (live && !outOfQuota && !running) void addFiles(Array.from(e.dataTransfer.files));
+    if (live && !stopped && !running) void addFiles(Array.from(e.dataTransfer.files));
   };
 
   const toggleMemory = async () => {
@@ -642,7 +656,7 @@ export function AgentPanel({
                     type="button"
                     className="agent-suggestion"
                     onClick={() => void send(s)}
-                    disabled={!live || outOfQuota}
+                    disabled={!live || stopped}
                   >
                     {s}
                   </button>
@@ -869,11 +883,18 @@ export function AgentPanel({
         {saveProblem && <p className="agent-note is-error">{saveProblem}</p>}
         {!live && <p className="agent-note">Reconnecting to your workspace… The agent needs a live connection.</p>}
         {outOfQuota && (
-          <p className="agent-note">
-            {status.period === 'month'
-              ? `This workspace has used its ${status.limit} agent replies for this month. An owner can choose a bigger plan in Settings → Billing.`
-              : `You've used today's ${status.limit} agent replies. The limit resets at 00:00 UTC.`}
-          </p>
+          <div className="agent-quota-note">
+            <p className="agent-note">
+              {status.period === 'month'
+                ? `This workspace has used its ${status.limit} agent replies for this month. New ones come on the 1st, at 00:00 UTC.`
+                : `You've used today's ${status.limit} agent replies. The limit resets at 00:00 UTC.`}
+            </p>
+            {canUpgrade && (
+              <button type="button" className="publish-btn" onClick={() => askToUpgrade('aiReplies')}>
+                Upgrade
+              </button>
+            )}
+          </div>
         )}
         {focusScreens.length > 0 && (
           <div className="agent-focus-bar" aria-label="Selected screens for follow-up">
@@ -947,7 +968,7 @@ export function AgentPanel({
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          disabled={!live || outOfQuota}
+          disabled={!live || stopped}
         />
         <input
           ref={fileInputRef}
@@ -966,7 +987,7 @@ export function AgentPanel({
               type="button"
               className="ghost-sm-btn"
               onClick={() => fileInputRef.current?.click()}
-              disabled={!live || outOfQuota || running || pending.length >= ATTACHMENT_LIMITS.files}
+              disabled={!live || stopped || running || pending.length >= ATTACHMENT_LIMITS.files}
               aria-label="Attach images, PDFs or text files"
               title="Attach images, PDFs or text files (or paste or drop them here)"
             >
@@ -977,7 +998,7 @@ export function AgentPanel({
                 type="button"
                 className="ghost-sm-btn"
                 aria-pressed={activeScreenFocused}
-                disabled={!live || outOfQuota || running}
+                disabled={!live || stopped || running}
                 title="Target the currently open screen in your next message"
                 onClick={() => toggleFocusScreen(activeScreenTarget)}
               >
@@ -994,7 +1015,7 @@ export function AgentPanel({
             <button
               type="submit"
               className="publish-btn agent-send"
-              disabled={(!draft.trim() && pending.length === 0) || !live || outOfQuota}
+              disabled={(!draft.trim() && pending.length === 0) || !live || stopped}
             >
               Send
             </button>

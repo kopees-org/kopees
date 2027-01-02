@@ -118,6 +118,31 @@ function wentToStripe(): boolean {
   }
 }
 
+/** Leaves Studio for a page of Stripe's. Returns what went wrong, if it can't. */
+export async function goToStripe(page: ReturnType<typeof openBillingPortal>): Promise<string | null> {
+  const result = await page;
+  if (!result.ok) return result.error;
+  try {
+    sessionStorage.setItem(AT_STRIPE, '1');
+  } catch {
+    // Stripe's event still updates the plan.
+  }
+  window.location.assign(result.url);
+  return null;
+}
+
+export function IntervalChoice({ value, onChange }: { value: BillingInterval; onChange: (interval: BillingInterval) => void }) {
+  return (
+    <div className="plan-interval" role="group" aria-label="Pay by">
+      {(['month', 'year'] as const).map((choice) => (
+        <button key={choice} type="button" className={`seg-btn${value === choice ? ' active' : ''}`} aria-pressed={value === choice} onClick={() => onChange(choice)}>
+          {choice === 'month' ? 'Monthly' : 'Yearly, 2 months free'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Whom people pay, and in which money. */
 export function priceNote({ seller, soldByStripe }: BillingStatus): string {
   const price = 'Prices are in US dollars, for this workspace, before tax.';
@@ -161,18 +186,10 @@ export function BillingSettings() {
   const goTo = async (page: ReturnType<typeof openBillingPortal>) => {
     setBusy(true);
     setProblem(null);
-    const result = await page;
-    if (!result.ok) {
-      setProblem(result.error);
-      setBusy(false);
-      return;
-    }
-    try {
-      sessionStorage.setItem(AT_STRIPE, '1');
-    } catch {
-      // Stripe's event still updates the plan.
-    }
-    window.location.assign(result.url);
+    const error = await goToStripe(page);
+    if (!error) return;
+    setProblem(error);
+    setBusy(false);
   };
 
   if (!billing) {
@@ -228,13 +245,7 @@ export function BillingSettings() {
       )}
       {plan !== null && (
         <>
-          <div className="plan-interval" role="group" aria-label="Pay by">
-            {(['month', 'year'] as const).map((choice) => (
-              <button key={choice} type="button" className={`seg-btn${interval === choice ? ' active' : ''}`} aria-pressed={interval === choice} onClick={() => setChosenInterval(choice)}>
-                {choice === 'month' ? 'Monthly' : 'Yearly, 2 months free'}
-              </button>
-            ))}
-          </div>
+          <IntervalChoice value={interval} onChange={setChosenInterval} />
           <PlanTable
             billing={billing}
             interval={interval}
