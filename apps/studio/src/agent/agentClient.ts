@@ -15,6 +15,8 @@ export interface AgentStatus {
   limit?: number;
   used?: number;
   remaining?: number;
+  /** A bigger plan has more replies. */
+  canUpgrade?: boolean;
   busy?: boolean;
   reason?: string;
 }

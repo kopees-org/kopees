@@ -58,6 +58,15 @@ export const PLANS: readonly Plan[] = [
   },
 ];
 
+const size = (limit: PlanLimits[keyof PlanLimits]): number => (limit === null ? Infinity : Number(limit));
+
+/** Whether a bigger plan has more of this than a workspace has now. */
+export const canUpgrade = (limit: keyof PlanLimits, now: PlanLimits): boolean => PLANS.some((p) => size(p.limits[limit]) > size(now[limit]));
+
+/** What to do about a limit, for messages. Empty when no plan has more. */
+export const upgradeHint = (limit: keyof PlanLimits, now: PlanLimits): string =>
+  canUpgrade(limit, now) ? ' An owner can choose a bigger plan in Settings → Billing.' : '';
+
 export const planById = (id: PlanId): Plan => PLANS.find((p) => p.id === id)!;
 
 export const isPaidPlan = (value: unknown): value is PaidPlanId => (PAID_PLANS as readonly unknown[]).includes(value);

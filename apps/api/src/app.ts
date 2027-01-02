@@ -47,7 +47,7 @@ import {
   type AgentHistoryMessage,
   type AgentServices,
 } from './agent/index.js';
-import { PLANS, PlanLimitError, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, type Billing } from './billing/index.js';
+import { PLANS, PlanLimitError, canUpgrade, isInterval, isPaidPlan, isSubscribed, liveUse, peopleUse, planById, upgradeHint, type Billing } from './billing/index.js';
 import { BRAND_LIMITS, BrandAssetBody, bytesOf, pictureSize, roleOf, type BrandStore } from './brand.js';
 import { fontInfo } from './fontFile.js';
 import { FILE_LIMITS, FileError, fileKind, filePath, isFileName, partOf, respondWithFile, saveFile, type FileStore } from './files.js';
@@ -456,7 +456,7 @@ export function createApiApp(options: ApiOptions = {}) {
   );
 
   app.onError((err, c) => {
-    if (err instanceof PlanLimitError) return c.json({ error: err.message, code: 'plan_limit' }, 403);
+    if (err instanceof PlanLimitError) return c.json({ error: err.message, code: 'plan_limit', planLimit: err.limit }, 403);
     console.error(err);
     return c.text('Internal Server Error', 500);
   });
@@ -693,17 +693,17 @@ export function createApiApp(options: ApiOptions = {}) {
   const billing = options.billing;
   /** A plan's allowance is for a month. Without plans the server's own limit is for a day. */
   const agentAllowance = async (workspaceId: string, daily: number, day: string) => {
-    const monthly = (await billing?.limitsOf(workspaceId))?.aiReplies;
-    return monthly == null
-      ? { period: 'day' as const, limit: daily, from: day }
-      : { period: 'month' as const, limit: monthly, from: monthStart(day) };
+    const plan = await billing?.limitsOf(workspaceId);
+    return plan?.aiReplies == null
+      ? { period: 'day' as const, limit: daily, from: day, plan: null }
+      : { period: 'month' as const, limit: plan.aiReplies, from: monthStart(day), plan };
   };
   /** Workspaces with a turn in progress: one at a time, so two turns never interleave edits. */
   const agentBusy = new Set<string>();
 
   app.get('/v1/agent/status', async (c) => {
     if (!agent) return c.json({ enabled: false, reason: 'ANTHROPIC_API_KEY is not set on this server' });
-    const { period, limit, from } = await agentAllowance(c.get('ws').id, agent.dailyLimit, utcDay());
+    const { period, limit, from, plan } = await agentAllowance(c.get('ws').id, agent.dailyLimit, utcDay());
     const used = await agent.usage.turnsUsed(c.get('ws').id, from);
     return c.json({
       enabled: true,
@@ -712,6 +712,8 @@ export function createApiApp(options: ApiOptions = {}) {
       limit,
       used,
       remaining: Math.max(0, limit - used),
+      /** A bigger plan has more replies. */
+      canUpgrade: plan !== null && canUpgrade('aiReplies', plan),
       busy: agentBusy.has(c.get('ws').id),
     });
   });
@@ -795,13 +797,12 @@ export function createApiApp(options: ApiOptions = {}) {
       return c.json({ error: 'The AI agent is paused for now. Your flows and chats are safe, and you can keep editing by hand.', code: 'agent_paused' }, 503);
     }
     const day = utcDay();
-    const { period, limit, from } = await agentAllowance(ws.id, agent.dailyLimit, day);
+    const { period, limit, from, plan } = await agentAllowance(ws.id, agent.dailyLimit, day);
     if (!(await agent.usage.takeTurn(ws.id, day, limit, from))) {
-      const error =
-        period === 'day'
-          ? `This workspace has used its ${limit} agent replies for today. The limit resets at 00:00 UTC.`
-          : `This workspace has used its plan's ${limit} agent replies for this month. An owner can choose a bigger plan in Settings → Billing.`;
-      return c.json({ error, code: 'agent_quota', period, limit }, 429);
+      const error = plan
+        ? `This workspace has used its plan's ${limit} agent replies for this month. New ones come on the 1st, at 00:00 UTC.${upgradeHint('aiReplies', plan)}`
+        : `This workspace has used its ${limit} agent replies for today. The limit resets at 00:00 UTC.`;
+      return c.json({ error, code: 'agent_quota', period, limit, ...(plan ? { planLimit: 'aiReplies' } : {}) }, 429);
     }
     agentBusy.add(ws.id);
     const draft = draftOf(c);

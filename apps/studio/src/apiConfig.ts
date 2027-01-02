@@ -157,14 +157,35 @@ export interface PendingInvite {
 
 type ApiResult<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string };
 
+/** What a plan can run out of. `workspaces`: everyone can have one free workspace. */
+export type PlanLimit = keyof Plan['limits'] | 'workspaces';
+
+/** Opens the Upgrade dialog (UpgradeHost.tsx), if a bigger plan has more of this. */
+export const PLAN_LIMIT_EVENT = 'kopees:plan-limit';
+export function askToUpgrade(limit: PlanLimit): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<PlanLimit>(PLAN_LIMIT_EVENT, { detail: limit }));
+}
+
+/** Offers an upgrade when the server refused something because of the plan, whoever asked for it. */
+function offerUpgrade(res: Response): Response {
+  if (res.status === 403 || res.status === 429) {
+    void res
+      .clone()
+      .json()
+      .then((body: { planLimit?: PlanLimit } | null) => body?.planLimit && askToUpgrade(body.planLimit))
+      .catch(() => {});
+  }
+  return res;
+}
+
 /** Calls a session route and turns every failure into a message to show. */
 async function sessionRequest<T extends object>(method: string, path: string, fallback: string, body?: unknown): Promise<ApiResult<T>> {
   try {
-    const res = await fetch(apiUrl(path), withTimeLimit({
+    const res = offerUpgrade(await fetch(apiUrl(path), withTimeLimit({
       method,
       credentials: 'include',
       ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-    }));
+    })));
     const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
     if (res.ok) return { ...data, ok: true };
     return { ok: false, error: data.error ?? `${fallback} (HTTP ${res.status})`, code: data.code };
@@ -359,7 +380,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
       headers: { ...(init.headers as Record<string, string> | undefined), 'X-Kopees-Workspace': sessionWorkspace },
     });
     if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-    return res;
+    return offerUpgrade(res);
   }
 
   const send = (key: string) =>
@@ -368,12 +389,12 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
       headers: { ...(init.headers as Record<string, string> | undefined), 'X-API-Key': key },
     });
 
-  const res = await send(ensureWorkspaceKey());
+  const res = offerUpgrade(await send(ensureWorkspaceKey()));
   if (res.status !== 401 || !API_REQUIRES_KEY) return res;
 
   setWorkspaceKey(null);
   const retryKey = promptForWorkspaceKey('That workspace key was rejected. Enter your Kopees workspace key:');
-  return retryKey ? send(retryKey) : res;
+  return retryKey ? offerUpgrade(await send(retryKey)) : res;
 }
 
 /** SSE stream URL. EventSource cannot send headers, so the key goes in the query string. */

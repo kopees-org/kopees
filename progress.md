@@ -2008,3 +2008,12 @@ User feedback: show official logos wherever the app names a platform, and make t
 - **The offline draft** became "What Happens When Your Remote Onboarding Can't Load?" (`remote-onboarding-fallback`), with how to set up and refresh the built-in flow.
 - **Said plainly in the post:** pictures aren't part of the backup, people who stay offline aren't in the Fallback rate, a change can take a minute or more to reach everyone, and no load test was published.
 - **Checked** against the four SDKs, the API and its Worker, and Cloudflare's documentation.
+
+### Iteration 183: an Upgrade dialog at every plan limit
+
+- **Asked for by the maintainer:** when the agent's monthly replies run out, or any other plan limit is reached, offer an upgrade right there instead of only naming Settings.
+- **The dialog** says what ran out, shows only the plans that have more of it, and goes straight to Stripe's page. Someone who already pays changes the plan on Stripe's billing page. Members who can't buy see which owner to ask.
+- **It opens** right after the agent's last reply and when sending another message (the message is kept), and when the server refuses a publish, campaign, traffic split, audience, invite or second free workspace. Also for a longer period in analytics, and once a month on Overview when the plan's people are used up.
+- **Nothing opens** where no plan has more, such as on Team, or on servers without paid plans. The file limits are the same on every plan, so they don't offer one.
+- **API:** refusals because of a plan say which limit (`planLimit`), and the agent's status says if a bigger plan has more replies (`canUpgrade`). Messages no longer suggest a bigger plan on the biggest one.
+- **Checked:** tests, and in a browser with a stand-in for Stripe and for the AI model, also at phone size. **Not checked:** Safari, the light theme and a real payment.

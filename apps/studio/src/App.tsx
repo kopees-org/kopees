@@ -108,6 +108,7 @@ import type {
 } from '@kopees/mcp/engine';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { PublishErrorModal } from './PublishErrorModal';
+import { UpgradeHost } from './UpgradeHost';
 import {
   DEFAULT_DEVICE_BY_PLATFORM,
   DEVICE_PRESETS,
@@ -3160,6 +3161,7 @@ export function App() {
         onConfirm={confirmDeleteScreen}
       />
 
+      <UpgradeHost />
       <PublishErrorModal
         open={publishErrorOpen}
         graphIssues={graphIssues}
